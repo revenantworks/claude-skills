@@ -41,6 +41,12 @@ member's version.
 - **skillwright**: The slim doctrine lists eval cases that share words with a cut.
 - **handoffwright**: The terminal starter prompt is handed over as a pointer command.
 - Foundation pack: reference contents lists match their headings.
+## [warden-v1.2.2] - 2026-11-28
+
+### Fixed
+
+- **gatewarden**: On a busy machine, a disguised push such as ``git pu`sh`` could slip past the push gate when one of its checks crashed. The push, go-live and Hyper-V hooks now refuse such a command whenever a check fails partway.
+
 
 ## [warden-v1.2.1] - 2026-11-27
 
