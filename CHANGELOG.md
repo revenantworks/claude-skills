@@ -5,6 +5,43 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [gamedev-v1.4.0] - 2026-11-29
+
+### New
+
+- **uismith**: A whole-game UI audit: an inventory of every screen, click budgets for the
+  common actions, a fit check at every size, scale and theme, tap-through of every overlay,
+  and warning ranking. It ends in a findings batch another session can take in.
+- **uismith**: Interaction checks for touch and mouse, and a lessons loop: each audit's
+  findings become rules with their own test cases (report only when no observer runs).
+- **godotsmith**: Rules for sharded GUT runs and a proof that every shard ran.
+
+### Improved
+
+- **godotsmith**: Points to landwright's rework mode for checks during a large rework.
+- Gamedev pack: reference contents lists match their headings.
+
+## [foundation-v1.3.0] - 2026-11-29
+
+### New
+
+- **landwright**: A `ci` audit mode that measures local and hosted run time and proposes
+  cuts that keep the verdict, with CI speed rules: one stamped run per land, cheap checks
+  first, a deadline on every step, and a fast lane per unit.
+- **landwright**: Rework mode: new rules ship switched off and old pins are re-measured once
+  per playtest checkpoint, not every batch.
+- **dispatchwright**: A standard run tracker: one data block drives the page, eleven item
+  states, a neutral default theme with a picker, a sync script whose check catches drift
+  between the tracker and the ledger, and a format for handing findings to another session.
+
+### Improved
+
+- **dispatchwright**: The ledger guard falls back to the launch-root pointer; better
+  cross-repo, compaction and run-branch handling.
+- **skillwright**: The slim doctrine lists eval cases that share words with a cut.
+- **handoffwright**: The terminal starter prompt is handed over as a pointer command.
+- Foundation pack: reference contents lists match their headings.
+
 ## [warden-v1.2.1] - 2026-11-27
 
 ### Improved
