@@ -1,6 +1,6 @@
-# Trigger evals — revenantworks-gamedev-uismith — 27 queries (17 should / 10 shouldn't)
+# Trigger evals — revenantworks-gamedev-uismith — 31 queries (18 should / 13 shouldn't)
 
-Counts: 27 queries (17 should, 10 should-not, 3 pairs)
+Counts: 31 queries (18 should, 13 should-not, 3 pairs)
 
 Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`. Status: **authored, not run** — a cold judge
 reading only name + description has not scored this table yet. Read each query against the name and
@@ -41,3 +41,7 @@ Direct, versus a critique of the built page, Critique; F3) both fire uismith in 
 | 25 | Score the settings page's hierarchy and spacing. | fire | Critique |
 | 26 | uismith critique on the built site | fire | Critique, named (native `ui-taste-p3`) |
 | 27 | Pass or fail this page against our brand. | not fire | brandscribe `gate` (a brand pass, not a critique) |
+| 28 | My game takes too many taps to do anything on a phone. Count the taps for the common actions and cut them. | fire | Audit, action budget (native `trigger-tap-budget`) |
+| 29 | Build the new radial build menu test-first, one slice at a time. | not fire | slicesmith (native `nearmiss-slicesmith-build`) |
+| 30 | My GUT suite passes locally but one test flakes in CI. Prove which run is real. | not fire | godotsmith (native `nearmiss-godotsmith-flake-proof`) |
+| 31 | Rewrite the tutorial hint lines so they read friendlier. | not fire | commscribe (native `nearmiss-commscribe-hint-text`) |

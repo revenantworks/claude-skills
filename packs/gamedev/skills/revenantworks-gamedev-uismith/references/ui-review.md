@@ -110,6 +110,10 @@ what the source shows.
 
 Reset any emulated viewport size when done.
 
+**Checks prove themselves** (R6, R12; `interaction-checks.md` §5-6). A checker or render row that
+matched nothing is NOT-RUN, never a pass. A review of a redesign lists the old surfaces' checks by
+grep and names each one's replacement; a bar never loosens to make the redesign pass.
+
 ## 6. Handback
 
 The reply **opens with two fixed lines**, whatever else the review found: the injected-lines slot,
