@@ -1,6 +1,6 @@
 # Changelog — revenantworks-foundation-landwright
 
-## [Unreleased]
+## [1.1.0] — 2026-11-29
 
 2026-11-29 (a two-game CI review; observations 0747, 0752; owner ruling 2026-11-29 on the
 nightly): new `ci` mode, a report-only audit of CI time (`references/ci-speed.md`: a step table

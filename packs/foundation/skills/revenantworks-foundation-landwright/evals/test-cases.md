@@ -1,6 +1,6 @@
 # Assertion Suite — revenantworks-foundation-landwright
 
-> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0 · suite authored 2026-11-24, alongside the member's first build · **29 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
+> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19) · suite authored 2026-11-24, alongside the member's first build · **29 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
 
 ## Contents
 
