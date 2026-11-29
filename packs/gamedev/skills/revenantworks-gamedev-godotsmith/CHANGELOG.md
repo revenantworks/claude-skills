@@ -1,6 +1,6 @@
 # Changelog — revenantworks-gamedev-godotsmith
 
-## [Unreleased]
+## [1.1.0] — 2026-11-29
 
 2026-11-29 (owner ruling, rework mode): `test-tiers.md` section 10 gains the Godot form of
 landwright's C19: during a major rework new rules sit behind a default-off project setting, safety
