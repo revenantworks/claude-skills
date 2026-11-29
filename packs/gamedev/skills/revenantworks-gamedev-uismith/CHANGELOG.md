@@ -1,7 +1,8 @@
 # Changelog — revenantworks-gamedev-uismith
 
-## [Unreleased]
+## [1.3.0] — 2026-11-29
 
+- The lessons loop names its fallback: without a task observer, the Candidate observations block is report-only, and `compatibility` names the task observer as optional.
 2026-11-29 (a two-game UI review, rules R1-R16; observations 0746, 0751, 0754): new whole-game
 `audit` pass (`references/game-audit.md`: surface inventory, action budget, fit matrix, tap-through,
 alert ranking, positive controls, playtest measures, fix slices sized to their check, output as an

@@ -7,7 +7,9 @@ rules) or a rule census. Never on a Direct, Probe, Audit or Critique run.
 
 1. **Capture.** Each UI unit's report ends with a Candidate observations block (`game-audit.md`
    §8). The session's task observer writes each as an observation tagged `skill: uismith`, with its
-   area: `rule`, `check`, `metric` or `eval`.
+   area: `rule`, `check`, `metric` or `eval`. Without a task observer the block is report-only:
+   it stays in the unit's report for the controller or the next fold to read, and nothing is
+   written to a log.
 2. **Fold weekly.** The review folds the open uismith observations into the reference that owns the
    subject. One commit per fold, with a CHANGELOG line naming the observation ids, and at least one
    eval case per new rule (a behaviour case, plus a near-miss when the rule sits on a sibling's

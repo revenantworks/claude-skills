@@ -2,9 +2,9 @@
 name: revenantworks-gamedev-uismith
 description: Directs screens, critiques built ones and proves they fit — game menus and HUD, web dashboards, artifacts, store pages and plugin panes. Writes the design brief (layout, hierarchy, spacing and type scales, every state, focus and hit size, a check against generic output), scores a built page or dist/ against a 31-rule UI floor with a ship verdict, and probes the rendered page at phone-to-desktop widths in every theme. Trigger to design or lay out a menu, HUD, dashboard, settings screen or panel, or review its mockup; to critique a built UI before it ships (hierarchy, spacing, states, generic look); when a page scrolls sideways on a phone, text clips or a dark theme breaks; for UI direction before a build, even unasked; to audit a whole game's UI (taps, touch, overlays); or say /rw-uismith (direct, critique, probe, audit). The probe needs optional Playwright. Palettes, type and brand passes are brandscribe's; sprites pixelsmith's; Godot scenes godotsmith's; words commscribe's.
 license: Apache-2.0
-compatibility: Optional, declared - stdlib Python runs scripts/ui_check.py (critique); Python 3 with Playwright for Python and Chromium runs scripts/probe.py (headless). Both run, not read; the user installs Playwright. Without one, its step reports NOT-RUN with the install line and work goes on from source, screenshots or a description. Loads the named file or URL plus what it requests; sends nothing. Named siblings (brandscribe, pixelsmith, godotsmith, commscribe, slicesmith) are never required.
+compatibility: Optional, declared - stdlib Python runs scripts/ui_check.py (critique); Python 3 with Playwright for Python and Chromium runs scripts/probe.py (headless). Both run, not read; the user installs Playwright. Without one, its step reports NOT-RUN with the install line and work goes on from source, screenshots or a description. Loads the named file or URL plus what it requests; sends nothing. Named siblings and a task observer are optional; without one, Candidates stay in the report.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   profile: standard
   pack: gamedev
   brand: revenantworks
