@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.9] — 2026-12-08
+
+- tests: the script suites tolerate a loaded machine; the shipped gate is unchanged (`hooklib.BUDGET` stays 20 s). Two failures showed only beside other work and passed alone: a temp `git clone` in `PushGateBypassTests.setUp` exited 128, and a push-gate case ran past the 20 s budget in a parallel shard and failed closed. New `_load.py`: `run_git` retries a clone that exits 128 (4 tries, 0.5/1/2 s backoff, half-made target cleared; a clone that keeps failing still raises), and `budget_env` gives each hook spawned as a process a 50 s budget unless the case sets `GATEWARDEN_BUDGET` (under the 60 s spawn kill; the in-process runner already gives an hour). `test_time_budget_fails_closed_on_a_push_line` still tests the budget with its own 0.05 s. Wired into the `git` helper and the process spawn of `test_hooks`, `test_hooks_shapes` and `test_hooks_public_branch`. Tests: `test_load` (shipped budget pinned at 20 s, a case budget wins, a failing clone stays red, a transient 128 is retried, other commands are not)
+
 ## [1.1.8] — 2026-12-05
 
 - The call-cap hook's call digests use HMAC-SHA-256 under its per-install salt instead of a

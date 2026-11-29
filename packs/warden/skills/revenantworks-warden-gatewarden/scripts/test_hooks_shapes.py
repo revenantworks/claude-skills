@@ -22,6 +22,7 @@ import unittest
 from pathlib import Path
 from _scratch import force_rmtree
 import _inproc
+from _load import budget_env, run_git
 
 HERE = Path(__file__).resolve().parent
 HOOKS = HERE / "hooks"
@@ -43,6 +44,7 @@ def run_hook_process(name: str, event: dict, env: dict | None = None):
     """Run a hook as Claude Code does: a new process, the JSON event on stdin (the smoke cases)."""
     full_env = {k: v for k, v in os.environ.items() if not k.startswith("GATEWARDEN_")}
     full_env.update(env or {})
+    budget_env(full_env)  # load tolerance (_load.py)
     p = subprocess.run([PY, str(HOOKS / name)], input=json.dumps(event), capture_output=True, text=True,
                        encoding="utf-8", env=full_env, timeout=60, creationflags=NO_WINDOW)
     return p.returncode, p.stdout, p.stderr
@@ -54,9 +56,9 @@ def bash(cmd: str, cwd: str, tool: str = "Bash") -> dict:
 
 
 def git(cwd, *args):
-    return subprocess.run([G, "-c", "user.name=gatewarden-test", "-c", "user.email=gatewarden-test",
-                           "-c", "commit.gpgsign=false", *args], cwd=cwd, capture_output=True,
-                          text=True, check=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL).stdout.strip()
+    return run_git([G, "-c", "user.name=gatewarden-test", "-c", "user.email=gatewarden-test",
+                    "-c", "commit.gpgsign=false", *args], cwd, capture_output=True,
+                   text=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL).stdout.strip()
 
 
 class PushShapeBase(unittest.TestCase):
