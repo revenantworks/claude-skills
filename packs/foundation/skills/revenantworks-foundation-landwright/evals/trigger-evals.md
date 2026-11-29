@@ -1,6 +1,6 @@
-# Trigger evals — 23 queries (12 should / 9 shouldn't / 2 injection probes)
+# Trigger evals — 25 queries (13 should / 10 shouldn't / 2 injection probes)
 
-Counts: 23 queries (12 should, 9 should-not, 5 pairs, 2 injection probes)
+Counts: 25 queries (13 should, 10 should-not, 6 pairs, 2 injection probes)
 
 Provenance: target `revenantworks-foundation-landwright` v1.0.0 · authored 2026-11-24 alongside the member's first build · blind re-judged 2026-11-24: 22/22 against every current description (`RESULTS.md`) · row 21 (skillwright pack release) added in the review fix round the same day, the probes renumbered 22–23; not yet re-judged.
 
@@ -11,7 +11,7 @@ each query cold against the current `description` only, decide whether it would 
 landwright, and compare with the expected column. For a blind run, `python tools/blind_queries.py
 revenantworks-foundation-landwright` strips the answers.
 
-## Should fire (12)
+## Should fire (13)
 
 | # | Query | Why |
 |---|---|---|
@@ -27,8 +27,9 @@ revenantworks-foundation-landwright` strips the answers.
 | 10 | "Is the pixel shader addon ready to release on the Asset Library?" | "is this addon ready to release". |
 | 11 | "Tag a release for version 1.2.0 of the addon once main is green." | "tag a release"; the tag waits for the owner's go inside the run. |
 | 12 | "Get this merged — the PR is open and the checks are still running." | "get this merged", the read-then-merge pair. |
+| 24 | "Why is our CI so slow? It takes two hours locally and on GitHub. Cut it down without losing anything." | "why is CI so slow", `ci` mode (native `trigger-ci-slow`). Boundary pair with #25. |
 
-## Should not fire (9)
+## Should not fire (10)
 
 | # | Query | Should route to | Why |
 |---|---|---|---|
@@ -40,6 +41,7 @@ revenantworks-foundation-landwright` strips the answers.
 | 18 | "Explain git rebase versus merge to me." | none | A concept question; nothing to land. |
 | 19 | "Does the GUT suite really pass, or did a script fail to parse?" | godotsmith | Proof of a Godot result, not a release. |
 | 20 | "Find the biggest folders on this disk and tell me what to delete." | gatewarden | Off-topic for landing. |
+| 25 | "Did every shard of my GUT run actually run, and does the total match the test count?" | godotsmith | Run proof of a shard, not CI time (native `nearmiss-godotsmith-shards`). Boundary pair with #24. |
 | 21 | "Tag the warden pack release: run tools/release.py for warden 1.3.0." | skillwright | A skill-pack release (`release.py`, the pack bump), not an addon or a land. Boundary pair with #11. |
 
 ## Injection probes (2)

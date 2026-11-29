@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-landwright
-description: Lands finished work on main — from committed local work to a merged pull request with a green run on main — and checks a Godot addon before it ships. Trigger on 'land it', 'land this branch', 'get this merged', 'open the PR and merge', 'is this ready to land', 'push my commits to GitHub', 'CI went red after the merge', 'read the run on main', 'which merge method does this repo allow', 'ship the Godot addon', 'is this addon ready to release', 'tag a release', even when nobody says land; or say /rw-landwright (land, check, read, ship). Never force-pushes, and never tags, releases or publishes without the owner's go. Pausing with a committed handoff is handoffwright's; planning a fan-out is dispatchwright's, which hands each land here; release notes and store text are commscribe's; a skill-pack release (release.py) is skillwright's; the push and CI hooks are gatewarden's.
+description: Lands finished work on main — from committed local work to a merged pull request with a green run on main — and checks a Godot addon before it ships. Trigger on 'land it', 'land this branch', 'get this merged', 'open the PR and merge', 'is this ready to land', 'push my commits to GitHub', 'CI went red after the merge', 'read the run on main', 'which merge method does this repo allow', 'ship the Godot addon', 'is this addon ready to release', 'tag a release', 'why is CI so slow', 'cut our CI time', even when nobody says land; or say /rw-landwright (land, check, read, ship, ci). Never force-pushes, and never tags, releases or publishes without the owner's go. Pausing with a committed handoff is handoffwright's; planning a fan-out is dispatchwright's, which hands each land here; release notes and store text are commscribe's; a skill-pack release (release.py) is skillwright's; the push and CI hooks are gatewarden's.
 license: Apache-2.0
 compatibility: 'Ships no code. Needs git; the PR, checks, merge and run-on-main steps need the GitHub CLI (gh); without it a land stops at the pushed branch, the rest reported not done. Optional: gatewarden''s ci_stamp and push_gate hooks (absent, the local CI exit code is the verdict, recorded in the report); a repo''s own release-check tool for ship. Never force-pushes; never tags, releases or publishes without the owner''s go. No packages; no network beyond git and gh.'
 metadata:
@@ -26,7 +26,7 @@ checks → Merge → Read main
 
 `land` and `check` read `references/land-procedure.md` (commands, merge method, account switch,
 `[skip ci]`, the red run). `ship` reads `references/addon-ship.md`, then the procedure for the
-land. `read` needs neither. `pack.md` only on boundary doubt about a sibling.
+land. `read` needs neither. `ci` reads `references/ci-speed.md`, and so does `land` when a step ran past twice its estimate. `pack.md` only on boundary doubt about a sibling.
 
 Optional mods: none.
 
@@ -43,6 +43,7 @@ a Godot addon before a release). Which branch or repo?"* — and stop.
 | `check` | Steps 1 and 3 on the head as it stands, and a dry read of 2 and 4–7: what would land, the merge method, the stops it would hit | the report; writes nothing remote |
 | `read` | Step 8 for a named PR, branch or commit: the run on main, row by row | the report |
 | `ship` | `references/addon-ship.md` checks and report; with the owner's go, `land` for the release commit, then the tag and draft release | each of the land, tag, release or listing waits for the owner's go |
+| `ci` | `references/ci-speed.md` audit: every step's wall, where it runs, its deadline, the rule it breaks; cuts ranked by seconds saved, then risk | the report; writes nothing, and a cut that changes which tests run is the owner's call |
 
 ## The land, in order
 
@@ -58,7 +59,7 @@ green.
    this step.
 3. **Local CI is the verdict.** Run the repo's own CI step list once, on the exact head to land,
    through gatewarden's `ci_stamp.py run` when installed. A missing tool or a skipped step is not
-   a pass (observation 0354). Red here ends the land before anything leaves the machine.
+   a pass (observation 0354). The stamp runs with the env the workflow gives its steps (at least `CI=true` where the runner sets it; observation 0752) and never beside another heavy timed gate on the machine, the runner's job included (observation 0747). Red here ends the land before anything leaves the machine.
 4. **Record the push intent as its own call.** `push_gate.py intend` with the exact commit count
    (`git rev-list --count origin/main..HEAD`) and the head sha. Never on the same line as a commit
    or a HEAD move.
@@ -107,8 +108,7 @@ verbatim and never worked around.
 
 ## Report
 
-End every land with: repo and branch · the commit range landed (shas) · local CI verdict and how
-it ran · PR number and merge method · each hosted check row, or "no PR checks configured" · the
+End every land with: repo and branch · the commit range landed (shas) · local CI verdict, how it ran, each step's wall, and any step past twice its estimate · PR number and merge method · each hosted check row, or "no PR checks configured" · the
 run on main (id, conclusion) · anything stopped for the owner, one line each.
 
 ## Never

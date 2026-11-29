@@ -1,5 +1,19 @@
 # Changelog — revenantworks-foundation-landwright
 
+## [Unreleased]
+
+2026-11-29 (a two-game CI review; observations 0747, 0752; owner ruling 2026-11-29 on the
+nightly): new `ci` mode, a report-only audit of CI time (`references/ci-speed.md`: a step table
+from measured walls, cuts ranked by seconds saved, rules C1-C18). One verdict run per tree; the
+stamp covers the workflow's steps or lists the ones it does not; the stamp runs with the
+workflow's env (`CI=true`); slots equal real cores and balance is measured before it is tuned;
+every step has a measured deadline; cheap gates run first; a heavy timed gate never overlaps
+another on the same machine; no nightly is assumed (a sim or core land runs the full fixed-seed
+set, a view-only or docs-only land the gate set, a playtest build the full set); speed never
+moves a bar. `land` step 3 runs the stamp in the workflow's env and never beside another heavy
+gate, and the report records each step's wall. Ten new eval cases (19-28) and two trigger rows.
+Version unchanged: the bump waits for the pack release.
+
 ## [1.0.0] — 2026-11-24
 
 First build (owner pick 2026-11-24: one landing-and-release member with an addon-shipping
