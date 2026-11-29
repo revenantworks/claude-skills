@@ -1,5 +1,22 @@
 # Changelog — revenantworks-gamedev-uismith
 
+## [1.3.0] — 2026-11-29
+
+- The lessons loop names its fallback: without a task observer, the Candidate observations block is report-only, and `compatibility` names the task observer as optional.
+2026-11-29 (a two-game UI review, rules R1-R16; observations 0746, 0751, 0754): new whole-game
+`audit` pass (`references/game-audit.md`: surface inventory, action budget, fit matrix, tap-through,
+alert ranking, positive controls, playtest measures, fix slices sized to their check, output as an
+`rw-intake/1` batch). New `references/interaction-checks.md`: each input method its own code path
+(the synthesized click after a touch, `aria-modal="false"` on non-modal pop-ups, real touch events,
+Godot touch and gamepad focus), tap-through per overlay, fit as size × UI-scale × theme with a text
+floor, play-area share, a positive control on every invariant check, a redesign keeps every bar
+(check lists by grep), deterministic layout reads (a flaky read is P1). New `references/lessons.md`:
+the rule register and the weekly fold that turns `skill: uismith` observations into rules, one eval
+per rule. `direction.md` brief gains Surface inventory, Budget and Danger fields and the input-aware
+word slot; `surfaces.md` ranks alerts; `ui-review.md` makes checks prove themselves; `probe.md`
+probes mockups and shows a contact sheet before install. New eval cases for every rule and the audit
+mode. Version unchanged: the bump waits for the pack release.
+
 ## [1.2.0] — 2026-11-24
 
 2026-11-24 (owner pick, SK1r item 1): brandscribe's `ui` mode moves here as `critique`, a scored

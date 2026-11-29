@@ -19,6 +19,7 @@ rows, two CI platforms). The shapes are generic; the numbers are that project's.
 7. A short-run mode is refused by every gate tool
 8. Gate cost: rows that prove nothing of their own
 9. Retiring a switch
+10. Sharded CI: where it runs, and proof each shard ran
 
 ---
 
@@ -52,7 +53,7 @@ change is sound and that its own switch is neutral.
 |---|---|---|---|
 | **T1 build** | each unit or change, before it is handed back | lint, import, guards, harnesses; the scripts the change edits plus the scripts that read a symbol it changed (budgeted, section 5); the base trajectory rows **to the short horizon**; the off-row of each switch the diff adds or edits, to the short horizon | ~15 min |
 | **T2 join** | each merge of a wave, **on the merged head** | T1 over the merged diff; every script except the project's long trajectory file(s); the base rows to the full horizon; every row of each switch the wave added or edited; the re-pin proof; budget 0, nothing dropped; jobs = the rig's free cores | ~45 min |
-| **T3 gate** | a playtest point, a milestone, a land | the full walk on every CI platform, every row to the full horizon; CI itself | unattended, while the person plays the last preview or overnight |
+| **T3 gate** | a playtest point, a milestone, a land that changes the simulation or core logic | the full walk on every CI platform, every row to the full horizon; CI itself | unattended, while the person plays the last preview |
 
 The loop: units build and pass T1 → the join runs T2 and cuts a preview → the person plays while
 T3 runs → the notes and any T3 reds become the next round's rows → build fast again.
@@ -65,7 +66,7 @@ keep that cheap: a T3 red still names the switch and the day. Land rules do not 
 count and each process's correctness, never isolation between tests or scripts: a switch one
 row leaks turns the next row red only when both share a process. A change that parallelises a
 run names the one-process proof it removes and where that proof moves (a per-test reset that
-makes order irrelevant, a checkpoint or scheduled one-process run), in the same commit as the
+makes order irrelevant, or a one-process run at a named checkpoint), in the same commit as the
 land-rule text.
 
 ## 3. A short-run horizon for long trajectory tests
@@ -160,9 +161,9 @@ on a locked file.
 
 A switch that makes a check cheaper by checking less is safe only where it is asked for. In the
 worked project the build tool set the horizon variable for its own jobs and cleared it from its
-parent shell. The re-pin tool, the nightly gate, the bisect tool and the local CI walk all built
+parent shell. The re-pin tool, the full-gate tool, the bisect tool and the local CI walk all built
 their children's environment from the inherited one and had never heard of it. A shell left with
-it set would have run a re-pin or a nightly to day 30, compared nothing at day 120, and reported
+it set would have run a re-pin or a full gate to day 30, compared nothing at day 120, and reported
 green.
 
 - **Every tool that gives a gate verdict refuses the variable when it is set**: it exits before
@@ -228,3 +229,44 @@ a recorded ruling, never "played in a build".
   a grep for the retired names — and still left three switches unproven and four manual controls
   reading tables nobody could reproduce. Proving what remains is green does not show that what was
   removed was covered elsewhere.
+
+## 10. Sharded CI: where it runs, and proof each shard ran
+
+The general CI-speed rules (one verdict run per tree, deadlines, fail fast, caches) are
+landwright's `references/ci-speed.md`. These are the Godot-specific ones, from a review of a
+simulation game whose GUT suite is several hundred scripts and several thousand tests.
+
+- **A heavy GUT suite runs on a self-hosted runner, never a hosted one.** A hosted two-vCPU run at
+  that size was still in Tests after three hours and was cancelled. The self-hosted Linux runner is
+  also the Linux gate: it caught a Linux-only rounding red that the Windows stamp missed, so a
+  green local stamp does not replace it.
+- **Measure balance before tuning it.** Compare the suite's wall against CPU seconds divided by
+  slots. The review measured 34,615 CPU-s over 8 slots: 4,327 s ideal against 4,367 s run, 0.9 %
+  off. Past that point only less work or more real cores cut time; slots equal real free cores,
+  never threads (twelve shards plus six more on eight cores ran every row slower).
+- **Prove every shard ran.** A sharded green is the sum of its shards, so each shard reports its
+  scripts, its test count and its result, and the run fails unless:
+  1. the shards' scripts, added up, equal the collector's script list, each script once;
+  2. the shards' test counts add up to the unsharded count the CI guard pins;
+  3. no shard ran 0 tests, exited before GUT's summary line, or logged a parse error
+     (`gut-traps.md`): any of those is that shard red or NOT RUN, never green.
+  The verdict line names the shard count and the totals it checked.
+- **Each shard job has a deadline from the duration table** (about twice its measured weight, a
+  fixed ceiling for a row the table does not know), kills the whole Godot process tree, and names
+  the shard and the script it was in. One job with no deadline held its slot for about five hours.
+- **Keep the duration table fresh from every green run**, per script and per split row: a stale
+  row (measured at 2.4 times its listed time) packs shards badly and sets wrong deadlines. Split a
+  script per test when it alone floors the wall (section 8).
+- **Import once per run.** Cache the engine binary and `.godot/imported` keyed on the hash of
+  `project.godot`, the assets and the engine version, never on the date; a workflow that imports
+  in two jobs pays twice.
+- **No nightly is assumed** (owner ruling, 2026-11-29: the machine runs no scheduled CI). A land
+  that changes the simulation or core logic runs the full fixed-seed set; a view-only or docs-only
+  land runs the gate set; a playtest build runs the full set. The stamp records which set ran, and
+  a mode variable is set explicitly, never inherited (section 7).
+- **Rework mode** (owner ruling, 2026-11-29; the engine-neutral rule is landwright's
+  `references/ci-speed.md` C19). During a major rework the new rules sit behind a project setting
+  that defaults off, so the old GUT pins stay valid untouched; the safety checks (no crash,
+  determinism, saves load, screens fit, positive controls) run every time; old snapshots and
+  fixed-seed pins are re-measured once per playtest checkpoint, not every batch; a unit runs only
+  the scripts it changes and the full suite runs at each land.

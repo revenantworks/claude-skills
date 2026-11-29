@@ -48,6 +48,12 @@ Name both commits even when the repo is absent or git cannot confirm them; the u
 the evidence, and the line says so. A missing file changes what was run (NOT-RUN rows), never the
 stale line or the plan. Regenerating the committed copy is a separate step after the generator fix.
 
+**Mockups are probed too** (R15, observation 0751). A mockup page, a theme or any visual work is
+probed like a shipped page before anyone builds on it, and the person who asked sees a **contact
+sheet** (one image or page laying out every width × theme screenshot) before the work is installed,
+published or committed. Visual work once went in before its owner had seen it; the contact sheet is
+the gate's evidence, and "probed, not yet seen" is never "approved".
+
 ## 2. Widths and themes
 
 **Widths**, default `320, 375, 768, 1024, 1440` CSS px. 320 is the width WCAG 2.2 criterion 1.4.10

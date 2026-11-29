@@ -34,6 +34,9 @@ One document, one section per field. A field with nothing to say is written `non
 | Purpose | One sentence: what the screen is for and the one primary action per view |
 | Users and input | Device, viewing distance, input methods (touch, mouse, keyboard, gamepad) |
 | Content inventory | Real or realistic content, with the longest value, the empty case and the largest number |
+| Surface inventory (R2) | A redesign or consolidation only: the surface table (opener, contents, taps from idle, overlaps, platforms), the problem list with each exact change, the surface count before and after (`game-audit.md` §2). One home per job, and one modal at a time: a second request queues (R3) |
+| Budget (R1) | The ten commonest actions, taps or presses from idle per input method, a ceiling, before and after, and the live check that counts "after" (`game-audit.md` §3) |
+| Danger (R10) | Each destructive or rare action: placed away from common ones, behind a second input with its cost stated ("Abandon run: lose 3 turns"); rare actions sit further from the thumb than common ones |
 | Layout | Regions, reading order, the grid, and the width or resolution set it must hold |
 | Hierarchy | What is seen first, second and third, and what carries the rank (weight, space, position, contrast) |
 | Spacing scale | One base unit and its steps, named from the tokens; every gap on the page is a step |
@@ -43,7 +46,7 @@ One document, one section per field. A field with nothing to say is written `non
 | Motion | What each motion shows (a change of state or place) and its reduced-motion fallback (`prefers-reduced-motion` on the web) |
 | Accessibility | The bars in section 3 that apply, and the focus path (order, first focus, how focus returns) |
 | Tokens | Each role used, mapped to its source (brand definition, project tokens, host theme); open roles listed, never filled with invented values |
-| Word slots | Each label, message and empty-state line as a slot with a length budget, handed to commscribe |
+| Word slots | Each label, message and empty-state line as a slot with a length budget, handed to commscribe. Each slot carries its input and state (R11): no key or click hint on touch, a gamepad glyph only with a pad connected, and no bare number whose meaning hides behind hover |
 | Open questions | What the brief could not settle, one line each |
 
 ## 3. Accessibility bars (WCAG 2.2)

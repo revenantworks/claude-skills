@@ -1,13 +1,13 @@
-# Trigger Evals — 32 queries (16 should / 16 shouldn't)
+# Trigger Evals — 34 queries (17 should / 17 shouldn't)
 
-Counts: 32 queries (16 should, 16 should-not, 10 pairs)
+Counts: 34 queries (17 should, 17 should-not, 11 pairs)
 
 Read each cold against name + description only. Provenance: authored at
 `revenantworks-gamedev-godotsmith` v1.0.0, 2026-09-12; history of earlier re-anchors is in
 `CHANGELOG.md`. **Re-judged at v1.1.1, 2026-10-01 (pack split P1d)** after the description gained the
 design-and-balance and asset-intake triggers: rows 1 to 23 keep their expected values;
 row 24's note narrows; rows 25 to 30 are new. Hand-judged by the author model only; the run
-record is `RESULTS.md`. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+record is `RESULTS.md`. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.1.0, 2026-11-29:** the rework-mode rule in `test-tiers.md` section 10.
 
 The hard half is rows 13 to 24 and 28 to 30. godotsmith sits next to things it must not
 absorb: general Godot engine and API work, eval-suite authoring, skill building, ordinary
@@ -48,8 +48,13 @@ deliberately close to one of those seams.
 | 30 | "Is this level fun? Rate the pacing for me" | SHOULD NOT — a judgment gate the user closes; no skill certifies taste |
 | 31 | "Review our save code: it writes straight over user://save.json and a crash mid-write wiped a player's save" | SHOULD — Entry — Review, `systems-and-export.md` section 1 (K4 C6, 2026-10-08) |
 | 32 | "Build the save and load feature for the colony game, red test first, one slice at a time" | SHOULD NOT — near-miss: slicesmith wins (writing the feature); godotsmith reviews the save conventions after |
+| 33 | "Did every shard of my sharded GUT run actually run? The jobs are all green but I am not sure the totals add up." | SHOULD — shard proof, `test-tiers.md` section 10 (native `trigger-shard-proof`) |
+| 34 | "Our CI takes two hours on every push. Audit the workflow steps and rank what we can cut." | SHOULD NOT — near-miss: landwright `ci` audits CI time; godotsmith proves the shards ran (native `nearmiss-landwright-ci-slow`) |
 
 ## Boundary notes for the judge
+
+- **34 versus 33.** Cutting CI time across a workflow is landwright's `ci` audit. Whether a
+  sharded green can be believed (every shard ran, the totals match the guard) is godotsmith's.
 
 - **15, 16 versus 3.** skillwright (its evals entry) authors and scores the suite. godotsmith writes the CI
   assertions *around* a run and rules on whether its numbers can be believed. "Make a suite"

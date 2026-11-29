@@ -22,7 +22,12 @@ A pane lives inside a host that sets its width, its theme and its fonts.
 
 The probe does not run inside a game. Fit is checked from the user's screenshots, one per
 resolution and state, against the brief; run proof and the scene review are godotsmith's. Godot 4
-is the worked case.
+is the worked case. A whole-game pass (every screen and overlay) is `game-audit.md`; the input
+paths, the size × UI-scale × theme matrix and the play-area share are `interaction-checks.md`.
+
+- **Alerts are ranked, capped, actionable and true** (R9). Only an alert the player can act on now
+  interrupts; routine lines go to a log the player opens. The brief states a lines-per-minute
+  budget and the audit measures it (`game-audit.md` §4).
 
 - **A resolution set, not a width set.** The brief lists every target display as resolution and
   aspect ratio (a 16:9 set from 1280 by 720 up, plus 16:10, ultrawide or 4:3 when the game supports

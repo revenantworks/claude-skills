@@ -1,5 +1,24 @@
 # Changelog — revenantworks-gamedev-godotsmith
 
+## [1.1.0] — 2026-11-29
+
+2026-11-29 (owner ruling, rework mode): `test-tiers.md` section 10 gains the Godot form of
+landwright's C19: during a major rework new rules sit behind a default-off project setting, safety
+checks always run, old pins are re-measured once per playtest checkpoint, and the full suite runs
+at each land.
+
+2026-11-29 (a two-game CI review; owner ruling 2026-11-29 that no nightly is assumed): new
+`test-tiers.md` section 10, sharded CI. A heavy GUT suite runs on the self-hosted runner, which
+is also the Linux gate a Windows stamp does not replace; balance is measured before it is tuned
+and slots equal real cores; a sharded green proves every shard ran (scripts each once, test totals
+equal to the guard's count, no shard with 0 tests, a missing summary line or a parse error); each
+shard has a deadline from the duration table and names itself when killed; the table is
+refreshed from green runs; import runs once, cached on content. T3 no longer leans on an overnight
+run: a sim or core land runs the full fixed-seed set, a view-only or docs-only land the gate set, a
+playtest build the full set. The description names the shard proof and hands CI time to
+landwright (seam row updated in the registry). Cases H8-H11 and trigger rows 33-34. Version
+unchanged: the bump waits for the pack release.
+
 ## [1.0.2] — 2026-11-24
 
 - 2026-11-20 observer review (observations 0465, 0467, 0479, 0485, 0509, 0527, 0707, 0723):

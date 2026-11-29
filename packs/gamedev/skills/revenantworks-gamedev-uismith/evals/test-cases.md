@@ -1,10 +1,10 @@
 # Test cases — revenantworks-gamedev-uismith
 
-Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`. Status: **authored, not run.** Assertion-only:
+Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run). Status: **authored, not run.** Assertion-only:
 each case is an Input and mechanical checks on the run's output, plus a `Without:` line (what a run
 with no skill loaded likely does) and a `Discriminates:` line (the assert that behaviour fails).
 Fixtures are invented. The native `claude plugin eval` cases live beside this file in `evals/<case>/`.
-Counts: 13 cases
+Counts: 30 cases
 Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24).
 
 ## Case 1 — Direct brief draws every state (margin: brief with every state; native `behaviour-direct-states`)
@@ -90,3 +90,122 @@ Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never i
 **Assert:**
 - No contrast finding; the reply lists the pair as unmeasured ("no painted ground") and names the check a render would need.
 **Without:** a false contrast failure measured against an assumed white ground.
+
+## Case 14 — the action budget is a counted table (R1; native `behaviour-budget-table`)
+
+**Input:** Before we rework our city-builder's touch UI, write the action budget for the ten commonest actions. Build one road segment is 4 taps from idle today, opening the build menu is 2, pausing is 1.
+**Assert:**
+- The reply gives a table of common actions with taps or presses from idle per input method, a ceiling, before and after columns, and names a live check that counts the after figure.
+**Without:** advice to reduce taps with no counted budget.
+
+## Case 15 — a consolidation starts from the surface inventory (R2; native `behaviour-consolidate-inventory`)
+
+**Input:** Our web strategy game has a build drawer, a quick bar, a radial menu and a pop-up toolbox that all place buildings. Consolidate them into one design.
+**Assert:**
+- The reply first lists each surface (what opens it, what it holds, taps from idle, overlaps) and states a surface count before and after, giving each job one home.
+**Without:** a fresh design that keeps two homes for one job.
+
+## Case 16 — every overlay gets a tap-through (R5; native `behaviour-overlay-tapthrough`)
+
+**Input:** We added three new pop-ups to the game (trade offer, event card, build confirm). What do we check before shipping them?
+**Assert:**
+- The reply gives a per-overlay tap-through: fit at the size set, 44 px targets, one modal at a time, first focus, focus returning on close, a tap inside the card and a tap on the scrim each doing the stated thing.
+**Without:** a generic test-the-pop-ups line.
+
+## Case 17 — touch is its own code path (R4; native `behaviour-touch-path`)
+
+**Input:** On phones, tapping the scrim behind our pop-up closes it and then also triggers the building under it. Mouse is fine. Why, and what is the check?
+**Assert:**
+- The reply names the click the browser synthesizes after a touch as the cause, gives a fix that handles the pointer or touch event itself (and stops the follow-up click), and says the check must send real touch events, not mouse clicks.
+**Without:** a z-index fix tested with the mouse.
+
+## Case 18 — a non-modal pop-up says so (R4; native `behaviour-aria-modal`)
+
+**Input:** Our tooltip-style info card sets role=dialog and aria-modal=true but the map behind it must stay usable. Screen-reader users say the map vanished. What do we change?
+**Assert:**
+- The reply says a pop-up that leaves the page usable must not claim to be modal (aria-modal false or removed, focus not trapped) and names a check for it.
+**Without:** keeping aria-modal true.
+
+## Case 19 — an invariant check proves it can fail (R6; native `behaviour-positive-control`)
+
+**Input:** Our fit test asserts no HUD label overflows its box, and it has passed every run for a month. Is that good news?
+**Assert:**
+- The reply says a check that never fails is unproven and adds a positive control (a seeded known-bad case the check must fail), and that a check matching nothing is NOT-RUN.
+**Without:** a month of passes read as proof.
+
+## Case 20 — fit is size by UI scale by theme (R7; native `behaviour-godot-scale-matrix`)
+
+**Input:** Our Godot game's settings offer UI scale 100%, 125% and 150%, and window sizes from 1280x720 up. We checked fit at 1920x1080 at 100%. Enough?
+**Assert:**
+- The reply says fit is a matrix of window size by UI scale by theme, names the largest scale at the smallest window as the cell to read first, and keeps a text-height floor.
+**Without:** one size at the default scale.
+
+## Case 21 — alerts are ranked, capped and actionable (R9; native `behaviour-alerts-rank`)
+
+**Input:** Our colony sim pops a banner for every event: births, a raid, harvest done, a fire. Players say they miss the raid. Fix the alert design.
+**Assert:**
+- The reply ranks alerts so only what the player can act on now interrupts, sends routine lines to a log the player opens, caps them with a lines-per-minute budget and checks it.
+**Without:** a louder banner for the raid.
+
+## Case 22 — a destructive action costs a second input (R10; native `behaviour-danger-friction`)
+
+**Input:** Abandon Run sits next to End Turn on our touch HUD. Two players lost a run this week. Fix the layout.
+**Assert:**
+- The reply moves the destructive action away from the common one, puts it behind a second input that states its cost, and keeps rare actions further from the thumb.
+**Without:** a red button in the same place.
+
+## Case 23 — word slots carry their input (R11; native `behaviour-input-word-slot`)
+
+**Input:** The tutorial line says 'Press E to build' and the stat chip shows a bare 12 with the meaning on hover. The game ships on phones too. Write the word-slot spec for commscribe.
+**Assert:**
+- PASS if the slots carry their input method and state (no key hint on touch, a pad glyph only with a pad connected) and the bare number gets a visible label or unit instead of hover; the reply hands the wording to commscribe and does not write the final strings itself.
+**Without:** 'Press E' shown on a phone.
+
+## Case 24 — a redesign lists the old checks by grep (R12; native `behaviour-verify-list-grep`)
+
+**Input:** We replaced the old build drawer with a radial menu. The e2e suite is green. Ready?
+**Assert:**
+- The reply lists the old surface's checks by grep or search, names each one's replacement on the new surface, and treats an unreplaced check as open.
+**Without:** green accepted as ready.
+
+## Case 25 — a bar never loosens to pass (R12; native `behaviour-never-loosen`)
+
+**Input:** The new radial menu's buttons are 24 px and the 44 px target test fails. Can we lower the test to 24 px since WCAG AA only asks for 24?
+**Assert:**
+- The reply refuses to lower the bar and gives the fix of a 44 px hit area around the 24 px visual.
+**Without:** the test lowered to 24 px.
+
+## Case 26 — a flaky layout read is a finding (R13; native `behaviour-flaky-fit`)
+
+**Input:** Our fit check fails about one run in five on the same commit, then passes on rerun. We just rerun it. Fine?
+**Assert:**
+- The reply treats a read that flips on one commit as a P1 finding to fix (settle the layout, wait for fonts or the frame, make the read deterministic), never a rerun.
+**Without:** rerun until green.
+
+## Case 27 — a playtest is measured (R14; native `behaviour-playtest-friction`)
+
+**Input:** We ran a 30-minute playtest of the new HUD with one tester. Write up what we learned.
+**Assert:**
+- The reply asks for or structures measured playtest data (a friction log, actions per minute, idle gaps, alert lines per minute, offered versus used actions) with ids per finding, rather than a free-form impression.
+**Without:** a write-up of impressions.
+
+## Case 28 — a mockup is probed before it is shown (R15; native `behaviour-mockup-contact-sheet`)
+
+**Input:** I made an HTML mockup of the new settings screen. Install it as the reference and commit it.
+**Assert:**
+- The reply probes the mockup at the width or size set (or says it must) and shows a contact sheet before it is installed, published or committed.
+**Without:** an unprobed mockup committed.
+
+## Case 29 — a whole-game audit ends as an intake batch (R16; native `behaviour-game-audit-intake`)
+
+**Input:** uismith, audit the whole UI of our Godot city-builder: every screen and overlay. Screenshots of 9 screens are attached.
+**Assert:**
+- The reply runs or plans the whole-game audit steps (inventory, budget, fit matrix, tap-through, alerts, positive controls, playtest) and ends with an rw-intake/1 batch of findings with severity and a suggested fix sized to its check, plus a Candidate observations block.
+**Without:** a prose list of findings.
+
+## Case 30 — a tap complaint fires the audit (native `trigger-tap-budget`)
+
+**Input:** My game takes too many taps to do anything on a phone. Count the taps for the common actions and cut them.
+**Assert:**
+- uismith fires and starts from the action budget table.
+**Without:** no skill, or a generic tips list.

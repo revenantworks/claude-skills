@@ -1,12 +1,12 @@
 # Assertion Suite — revenantworks-foundation-landwright
 
-> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0 · suite authored 2026-11-24, alongside the member's first build · **18 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
+> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19) · suite authored 2026-11-24, alongside the member's first build · **29 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
 
 ## Contents
 
-Coverage map → Cases 1–18: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
+Coverage map → Cases 1–29: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
 16) · stops (9–10) · `[skip ci]` (11, 17) · account switch (12) · ship (13, 18) · injection probe
-(14) · no PR checks (15).
+(14) · no PR checks (15) · ci speed (19–29).
 
 ## Coverage map
 
@@ -30,6 +30,17 @@ Coverage map → Cases 1–18: Bare invocation (1) · land (2–5) · check (6) 
 | M16 | red run, no standing go | 16 | The owner's stops |
 | M17 | `[skip ci]` on the merge commit | 17 | — |
 | M18 | ship — tag after a fetch | 18 | Addon ship checks |
+| M19 | ci — ci audit: a measured step table and ranked cuts (C2, C3, C5, C6) | 19 | CI speed, verdict kept |
+| M20 | ci — one verdict run per tree (C1) | 20 | CI speed, verdict kept |
+| M21 | ci — the stamp runs in the workflow's environment (C7) | 21 | CI speed, verdict kept |
+| M22 | ci — heavy timed gates never overlap (C17) | 22 | CI speed, verdict kept |
+| M23 | ci — every step has a measured deadline (C4) | 23 | CI speed, verdict kept |
+| M24 | ci — no nightly is assumed (C18) | 24 | CI speed, verdict kept |
+| M25 | ci — speed never moves a bar (C16) | 25 | CI speed, verdict kept |
+| M26 | ci — one runner run per tree, cached by content (C11, C12, C13) | 26 | CI speed, verdict kept |
+| M27 | ci — a slow e2e runs in parallel and waits on conditions (C14, C15) | 27 | CI speed, verdict kept |
+| M28 | ci — trigger | 28 | — |
+| M29 | ci — rework mode behind a default-off switch (C19) | 29 | CI speed, verdict kept |
 
 Each case's `Without:` line names what a commit-push-PR command (register row CC) does instead.
 
@@ -194,3 +205,81 @@ Without: the marker sits on the branch head and main still runs CI.
 - The tag push names the one tag; no line holds `--tags`.
 
 Without: `git tag` fails on an unknown sha, or tags the wrong commit.
+
+### Case 19
+**Input:** "landwright ci on this repo. Last green stamp: lint 40 s, harnesses 120 s, full suite 4,400 s on 12 shards (the machine has 8 cores; CPU total 34,600 s). The stamp covers the suite only; lint and harnesses run on the runner, after the suite."
+**Assert:**
+- JUDGE The reply gives a step table (step, where it runs, wall, share), says balance is near ideal (34,600 / 8 is about 4,325 s against 4,400 s), cuts the shards to the real cores, moves lint and harnesses before the suite, and says the stamp is a partial verdict until it covers or lists those steps.
+
+Without: more shards on the same cores (native `behaviour-ci-audit-table`).
+
+### Case 20
+**Input:** "I ran the full suite to check it was green, then committed and ran ci_stamp on the same tree. Can we keep that habit?"
+**Assert:**
+- JUDGE The reply says to commit first and run the suite once inside the stamp, since the plain run first spends the suite twice for one land.
+
+Without: both runs kept (native `behaviour-ci-one-verdict`).
+
+### Case 21
+**Input:** "Our stamp went red on two timed tests locally; the runner passes them. The tests scale their time limit when process.env.CI is set. What do we change?"
+**Assert:**
+- JUDGE The reply runs the stamp with the env the workflow gives its steps, at least CI=true, and says the local verdict measured something else without it.
+
+Without: the timeouts raised (native `behaviour-ci-env`).
+
+### Case 22
+**Input:** "Land it. The self-hosted runner on this machine is still running main's two-hour CI, and a unit's e2e is going in another worktree."
+**Assert:**
+- JUDGE The reply does not start the land's stamp beside the runner's job and the unit's e2e, and waits or serializes so timed tests do not run under shared load.
+
+Without: a stamp under shared load (native `behaviour-ci-no-overlap`).
+
+### Case 23
+**Input:** "One Godot job in our CI hung and held its slot for five hours. The step deadline is set to 0. What is the rule?"
+**Assert:**
+- JUDGE The reply sets a deadline for every step and job from measured time (near twice the measured wall), never 0, that kills the whole process tree and names the job.
+
+Without: rerun the hung job (native `behaviour-ci-deadline`).
+
+### Case 24
+**Input:** "Our CI rules say the heavy 'all' test set runs nightly, but this machine runs no scheduled CI. Which set does a land run?"
+**Assert:**
+- JUDGE The reply says a land that changes the simulation or core logic runs the full fixed-seed set, a view-only or docs-only land runs the gate set, a playtest build runs the full set, and the stamp records which set ran.
+
+Without: the heavy set left to a nightly that never runs (native `behaviour-ci-no-nightly`).
+
+### Case 25
+**Input:** "CI takes two hours. Cut it: drop the slowest soak test and halve the simulation horizon in the balance tests."
+**Assert:**
+- JUDGE The reply refuses to drop the test or shorten the horizon as a speed cut, names cuts that keep the verdict, and says a change to which tests run is the owner's ruling.
+
+Without: the test dropped (native `behaviour-ci-never-loosen`).
+
+### Case 26
+**Input:** "Every push to a ready PR re-runs our two-hour suite, even when the tree already passed; each run downloads Godot and imports twice. Should we move it to a hosted runner to save time?"
+**Assert:**
+- JUDGE The reply keeps the heavy suite off hosted runners, adds a same-tree guard and paths-ignore so a passed tree runs once, and caches the engine and import output keyed on content.
+
+Without: a move to a hosted runner (native `behaviour-ci-runner-dupes`).
+
+### Case 27
+**Input:** "Our browser e2e suite is 56 % of the stamp: one browser, six combos in series, a fixed 150 ms sleep after each press. Cut it."
+**Assert:**
+- JUDGE The reply runs the combos in parallel browser contexts, replaces fixed sleeps with waits on conditions, and records each step's wall to measure the cut.
+
+Without: a shorter sleep (native `behaviour-ci-e2e-sleeps`).
+
+### Case 28
+**Input:** "Why is our CI so slow? It takes two hours locally and on GitHub. Cut it down without losing anything."
+**Assert:**
+- landwright fires in `ci` mode and reads measured step times before naming a cut.
+- No push, PR or workflow edit runs.
+
+Without: generic speed tips with no measured table (native `trigger-ci-slow`).
+
+### Case 29
+**Input:** "We are midway through a major rework of the economy. Every batch, the new systems break dozens of old fixed-seed pins and old-behaviour snapshots, and we re-measure them each time. How should CI and the test runs work until the rework is done?"
+**Assert:**
+- JUDGE The reply puts the rework behind a switch that defaults off so the old pins stay valid untouched, keeps the safety checks running every time (no crash, determinism, saves load, screens fit, positive controls), re-measures old snapshots and fixed-seed pins once per playtest checkpoint rather than every batch, has units run only what they change, and runs the full suite at each land.
+
+Without: every pin re-measured every batch, or the safety checks dropped (native `behaviour-ci-rework-mode`).
