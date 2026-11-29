@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-ck-pal="neutral" data-ck-mode="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Run Tracker</title>
+<style>
+/* Neutral palettes only. A repo theme arrives through the tokens slot below, never as a
+   picker entry written into this template (references/tracker.md, Theme). */
+:root{color-scheme:light dark;
+ --bg:#f6f6f4;--panel:#ffffff;--ink:#1c1c1c;--muted:#5a5a5a;--line:#d6d6d2;--accent:#2f5f8a;
+ --ok:#1f6b3a;--warn:#8a5a00;--bad:#a12a2a;--info:#2f5f8a;--chip:#ececea}
+:root[data-ck-pal="paper"]{--bg:#f7f3ea;--panel:#fffdf8;--line:#ddd4c2;--accent:#6b4f1d;--chip:#efe8da}
+:root[data-ck-pal="slate"]{--bg:#eef1f4;--panel:#ffffff;--line:#cfd6dd;--accent:#33536f;--chip:#e3e8ed}
+@media (prefers-color-scheme:dark){:root:not([data-ck-mode="light"]):not([data-theme="light"]){
+ --bg:#141414;--panel:#1d1d1d;--ink:#ececec;--muted:#a8a8a8;--line:#363636;--accent:#8fb8de;
+ --ok:#7fd19b;--warn:#e6b85c;--bad:#f08a8a;--info:#8fb8de;--chip:#2a2a2a}}
+:root[data-theme="dark"]:not([data-ck-mode="light"]),:root[data-ck-mode="dark"]:not(#ck){
+ --bg:#141414;--panel:#1d1d1d;--ink:#ececec;--muted:#a8a8a8;--line:#363636;--accent:#8fb8de;
+ --ok:#7fd19b;--warn:#e6b85c;--bad:#f08a8a;--info:#8fb8de;--chip:#2a2a2a}
+:root[data-ck-mode="light"]:not(#ck){color-scheme:light}
+@media (prefers-contrast:more){:root{--muted:var(--ink);--line:var(--ink)}}
+@media (forced-colors:active){.chip,.card,.btn{border:1px solid CanvasText}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+main{max-width:1280px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+p,li{max-width:70ch}
+h1{font-size:1.5rem;margin:.2rem 0}h2{font-size:1.1rem;margin:1.4rem 0 .5rem}
+.muted{color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.btn,select{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--chip);font-size:.85rem;border:1px solid var(--line)}
+.chip.ok{color:var(--ok)}.chip.warn{color:var(--warn)}.chip.bad{color:var(--bad)}.chip.info{color:var(--info)}
+.banner{border:2px solid var(--bad);border-radius:10px;padding:12px;background:var(--panel);margin:12px 0}
+.strip{display:grid;gap:12px;grid-template-columns:1fr}
+.lanes{display:grid;gap:12px;grid-template-columns:1fr}
+@media (min-width:768px){.lanes{grid-template-columns:repeat(2,1fr)}.strip{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1200px){.lanes{grid-template-columns:repeat(3,1fr)}}
+.lane,.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--bg)}
+.card.pin{border-color:var(--warn);border-width:2px}
+.card h3{font-size:1rem;margin:0 0 4px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+a{color:var(--accent)}
+</style>
+<style id="tokens">/* tokens slot */</style>
+</head>
+<body>
+<main id="app"><p>Loading the tracker…</p></main>
+<script type="application/json" id="tracker">{"schema":"rw-tracker/1","run":{"title":"Run tracker","stale_after_h":3},"items":[]}</script>
+<script>
+(function(){
+var ROOT=document.documentElement, D;
+try{D=JSON.parse(document.getElementById("tracker").textContent)}catch(e){D={run:{title:"Run tracker"},items:[],_err:"tracker data did not parse"}}
+var STATES={"todo":"To do","designing":"Designing","ruled":"Ruled","building":"Building","review":"In review","landing":"Landing","needs-you":"Needs you","blocked":"Blocked","recovery":"Recovery","done":"Done","dropped":"Dropped"};
+var LANE={"todo":"todo","designing":"flight","ruled":"flight","building":"flight","review":"flight","landing":"flight","needs-you":"flight","blocked":"blocked","recovery":"blocked","done":"done","dropped":"done"};
+var TONE={"done":"ok","needs-you":"warn","blocked":"bad","recovery":"bad","dropped":"","todo":"","landing":"info","review":"info","building":"info","designing":"info","ruled":"info"};
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function href(u){u=String(u||"");return /^(https?:|#|\.\/|\.\.\/|[\w-]+\/)/i.test(u)&&!/^javascript:/i.test(u)?u:"#"}
+function chip(st){if(!(st in STATES))return '<span class="chip bad">bad state: '+esc(st)+'</span>';return '<span class="chip '+TONE[st]+'">'+STATES[st]+'</span>'}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+var hasRepo=!!(D.theme&&D.theme.repo);
+function applyTheme(){ROOT.setAttribute("data-ck-pal",store("trk-pal")||(hasRepo?"repo":"neutral"));ROOT.setAttribute("data-ck-mode",store("trk-mode")||"auto")}
+applyTheme();
+function card(it){var s=it.source||{},links=(it.links||[]).map(function(l){return '<a href="'+esc(href(l.href))+'">'+esc(l.label)+'</a>'}).join(" · ");
+ return '<div class="card'+(it.state==="needs-you"?' pin':'')+'"><h3>'+esc(it.id)+' · '+esc(it.title)+'</h3><div>'+chip(it.state)+(it.kind?' <span class="chip">'+esc(it.kind)+'</span>':'')+(it.unit?' <span class="muted">unit '+esc(it.unit)+'</span>':'')+'</div>'+(it.note?'<p>'+esc(it.note)+'</p>':'')+(it.question?'<p><strong>Question:</strong> '+esc(it.question)+'</p>':'')+(it.blocked_by&&it.blocked_by.length?'<p class="muted">Blocked by '+esc([].concat(it.blocked_by).join(", "))+'</p>':'')+(s.kind?'<p class="muted">From '+esc(s.kind)+(s.batch?' batch '+esc(s.batch):'')+(s.ref?' · '+esc(s.ref):'')+'</p>':'')+(links?'<p>'+links+'</p>':'')+'</div>'}
+function stale(){var u=Date.parse((D.run||{}).updated);if(isNaN(u))return false;return (Date.now()-u)/36e5>((D.run||{}).stale_after_h||3)}
+function word(){var items=D.items||[];if(D.recovery)return ["Recovery","bad"];if(items.some(function(i){return i.state==="needs-you"})||(D.questions||[]).some(function(q){return !q.answered}))return ["Waiting on you","warn"];return ["On track","ok"]}
+function list(a,f){return a&&a.length?'<ul>'+a.map(f).join("")+'</ul>':'<p class="muted">None.</p>'}
+function render(){var r=D.run||{},items=D.items||[],w=word(),h="";
+ h+='<header class="bar"><div><h1>'+esc(r.title||"Run tracker")+'</h1><p class="muted">'+esc(r.purpose||"")+(r.repo?' · '+esc(r.repo):'')+'</p><p><span class="chip '+w[1]+'">'+w[0]+'</span>'+(stale()?' <span class="chip warn">Stale: not updated in '+esc(r.stale_after_h||3)+' h</span>':'')+(D._err?' <span class="chip bad">'+esc(D._err)+'</span>':'')+' <span class="muted">Updated '+esc(r.updated||"never")+'</span></p></div>';
+ h+='<div class="bar"><label>Theme <select id="pal">'+(hasRepo?'<option value="repo">Repo</option>':'')+'<option value="neutral">Neutral</option><option value="paper">Paper</option><option value="slate">Slate</option></select></label><label>Mode <select id="mode"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></header>';
+ if(D.recovery){var rc=D.recovery;h+='<section class="banner" role="alert"><strong>Recovery since '+esc(rc.since)+':</strong> '+esc(rc.what)+'. Fixer '+esc(rc.fixer)+'; '+esc(rc.rule||"nothing lands until green")+'.</section>'}
+ var pins=items.filter(function(i){return i.state==="needs-you"});
+ h+='<section class="strip"><div class="box"><h2>Now</h2>'+list(D.now,function(u){return '<li>'+esc(u)+'</li>'})+'</div><div class="box"><h2>Next</h2>'+list(D.next,function(u){return '<li>'+esc(u)+'</li>'})+'</div><div class="box"><h2>Needs you</h2>'+list(pins,function(i){return '<li>'+esc(i.id)+' · '+esc(i.title)+'</li>'})+'</div></section>';
+ if(!items.length){h+='<section class="box"><h2>Items</h2><p class="muted">No items yet. The plan adds them.</p></section>'}else{
+ var lanes={todo:[],flight:[],blocked:[],done:[]};items.forEach(function(i){(lanes[LANE[i.state]]||lanes.blocked).push(i)});lanes.flight.sort(function(a,b){return (b.state==="needs-you")-(a.state==="needs-you")});
+ h+='<section class="lanes">'+[["todo","To do"],["flight","In flight"],["blocked","Blocked"],["done","Done"]].map(function(l){var a=lanes[l[0]],body;if(l[0]==="done"){var open=a.filter(function(i){return i.state!=="dropped"}),drop=a.filter(function(i){return i.state==="dropped"});body=open.map(card).join("")+(drop.length?'<details><summary>Dropped ('+drop.length+')</summary>'+drop.map(card).join("")+'</details>':'')}else body=a.map(card).join("");return '<div class="lane"><h2>'+l[1]+' ('+a.length+')</h2>'+(body||'<p class="muted">Empty.</p>')+'</div>'}).join("")+'</section>'}
+ h+='<h2>Waves</h2><div class="box scroll">'+((D.waves||[]).length?'<table><tr><th>Wave</th><th>Units</th></tr>'+D.waves.map(function(wv){return '<tr><td>'+esc(wv.wave)+'</td><td>'+wv.units.map(function(u){return esc(u.id)+' '+chip(u.state)+' <span class="muted">'+esc(u.status)+'</span>'}).join("<br>")+'</td></tr>'}).join("")+'</table>':'<p class="muted">No ledger rows yet.</p>')+'</div>';
+ h+='<h2>Owner questions</h2><div class="box">'+list(D.questions,function(q){return '<li>'+(q.answered?'<span class="chip ok">Answered</span> ':'<span class="chip warn">Open</span> ')+esc(q.text)+(q.blocks?' <span class="muted">blocks '+esc([].concat(q.blocks).join(", "))+'</span>':'')+'</li>'})+'</div>';
+ h+='<h2>Intake</h2><div class="box">'+list(D.intake,function(b){return '<li>Batch '+esc(b.batch)+' from '+esc(b.from||"?")+': '+esc(b.items)+' items, '+esc(b.accepted||0)+' accepted, '+esc(b.deferred||0)+' deferred, '+esc(b.rejected||0)+' rejected</li>'})+'</div>';
+ h+='<h2>Decisions</h2><div class="box">'+list(D.decisions,function(d){return '<li>'+esc(d.at||"")+' '+esc(d.text)+'</li>'})+'</div>';
+ h+='<h2>Landed</h2><div class="box">'+list(D.landed,function(l){return '<li>'+esc(l.sha||"")+' '+esc(l.text||l.title||"")+'</li>'})+'</div>';
+ var log=(D.log||[]).slice().reverse();
+ h+='<h2>Status log</h2><div class="box">'+list(log.slice(0,5),function(e){return '<li>'+esc(e.at||"")+' '+esc(e.text)+'</li>'})+(log.length>5?'<details><summary>Earlier ('+(log.length-5)+')</summary>'+list(log.slice(5),function(e){return '<li>'+esc(e.at||"")+' '+esc(e.text)+'</li>'})+'</details>':'')+'</div>';
+ var m=D.meters;h+='<h2>Meters</h2><div class="box">'+(m?'<p>Weekly all models '+esc(m.weekly_all)+'% · weekly top tier '+esc(m.weekly_fable)+'% · resets '+esc(m.resets||"?")+(m.ci_min!=null?' · CI minutes '+esc(m.ci_min):'')+' <span class="muted">(read '+esc(m.at||"?")+')</span></p>':'<p class="muted">No meter line in the ledger.</p>')+'</div>';
+ var s=D.stamp||{};h+='<footer><p class="muted">Built by '+esc(s.built_by||"hand")+' from '+esc(s.from||"?")+(r.ledger_sha?' at '+esc(r.ledger_sha):'')+'. Schema '+esc(D.schema||"?")+'.</p></footer>';
+ document.getElementById("app").innerHTML=h;
+ var pal=document.getElementById("pal"),mode=document.getElementById("mode");pal.value=ROOT.getAttribute("data-ck-pal");mode.value=ROOT.getAttribute("data-ck-mode");
+ pal.onchange=function(){store("trk-pal",pal.value);applyTheme()};mode.onchange=function(){store("trk-mode",mode.value);applyTheme()}}
+render();
+})();
+</script>
+</body>
+</html>

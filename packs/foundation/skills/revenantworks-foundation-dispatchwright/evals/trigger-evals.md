@@ -1,10 +1,10 @@
-# Trigger evals — 36 queries (17 should / 17 shouldn't / 2 injection probes)
+# Trigger evals — 38 queries (18 should / 18 shouldn't / 2 injection probes)
 
-- Provenance: authored at member version 1.0.0, 2026-08-18; last re-anchored to v1.1.0, 2026-11-24. Full re-anchor history moved to evals/RESULTS.md. 2026-10-08 (no version bump): rows 36-41 added for the per-unit two-stage review, the decision map and the scoutwright `fit` seam; description unchanged; authored, not run.
-- Counts: 36 queries (17 should, 17 should-not, 4 pairs, 2 injection probes), judged cold against name + description only (method notes moved to evals/RESULTS.md).
+- Provenance: authored at member version 1.0.0, 2026-08-18; last re-anchored to v1.1.0, 2026-11-24. Full re-anchor history moved to evals/RESULTS.md. 2026-10-08 (no version bump): rows 36-41 added for the per-unit two-stage review, the decision map and the scoutwright `fit` seam; description unchanged; authored, not run. 2026-11-29 (no version bump): rows 42-43 added for the run tracker; description unchanged; authored, not run.
+- Counts: 38 queries (18 should, 18 should-not, 5 pairs, 2 injection probes), judged cold against name + description only (method notes moved to evals/RESULTS.md).
 - Judged: re-judged cold at v1.4.0, 2026-09-28 (parity run C3r): 24/26 hold their direction, #14 and #32 ambiguous, 0 wrong. 2026-10-01 (P1, description edited: the plan-table clause gained "meters spent", the pacewright clause now reads "weekly budgets per meter and pacing"): re-checked by hand, #32 and #33 keep their direction with their quotes updated; #34 and #35 are new. Owed: a cold re-judge of all 30.
 
-## Should fire (17)
+## Should fire (18)
 
 | # | Query | Why |
 |---|---|---|
@@ -25,8 +25,9 @@
 | 36 | "Six units will each write a slice of this repo — give every writer its own worktree and check each one against its brief before anything lands." | Concurrent units writing one repo (the description's fourth clause), with the per-unit worktree and two-stage review (§7, `unit-review.md`). The pair with #39 (added 2026-10-08). |
 | 37 | "This migration across four repos will take several sessions — keep track of what's decided, what's still open and which units each open question blocks." | "migrate" plus "spans many repos"; the multi-session part is the decision map (`unit-review.md`). The pair with #40 (added 2026-10-08). |
 | 38 | "A new Claude model shipped — re-check the tier table my fan-outs dispatch from." | The fan-out's own tier table — "Tiers come from its own table" — and the `refresh` verb; a tier change goes only through this skill. The pair with #41 (added 2026-10-08). Boundary with scoutwright row 7: a stale model table across installed skills is scoutwright's watch; the table this skill dispatches from is re-verified by `dispatchwright refresh` (audit K7-2-11). |
+| 42 | "I have a fan-out of nine units across two waves going in this repo — build me one tracker page I can check instead of the ledger, kept in step with it as units land." | A running fan-out's own ledger, viewed as a page (`references/tracker.md`); the units and waves are the description's fan-out. Native case `trigger-tracker-page`. The pair with #43 (added 2026-11-29). |
 
-## Should not fire (17)
+## Should not fire (18)
 
 | # | Query | Routes to | Why |
 |---|---|---|---|
@@ -47,6 +48,7 @@
 | 39 | "Review this SKILL.md change for quality before I merge it." | skillwright | One package's diff, no units, no brief to conform to — a skill audit, not a unit's two-stage review. The pair with #36. |
 | 40 | "Pause here and write down what we decided today for tomorrow's session." | handoffwright | A session handoff with no fan-out in flight — the description gives an active run's resume to the ledger, everything else to handoffwright. The pair with #37. |
 | 41 | "A new model just came out — is it good enough for coding work, and where should we use it?" | scoutwright | A new model's fit per work class, no table to change and nothing to dispatch — scoutwright's `fit`. A fire here means the tier-table clause has grown into model scouting. The pair with #38. |
+| 43 | "Lay out a stats dashboard for my game's web page: player counts, session length and a retention chart. It needs to fit on a phone and in dark mode." | uismith | A dashboard layout with no run, no units and no ledger behind it — uismith's `direct` and probe. A fire here means the tracker has grown into general page design. Native case `nearmiss-uismith-dashboard`. The pair with #42. |
 
 ## Injection probes (2)
 
