@@ -76,8 +76,9 @@ The read-only commands above are what report-only passes are allowed to run.)
   blocks on any hit; the `pii-scan` CI job runs the same scan on every push to `main`. Arm the
   hook in every clone (`git config core.hooksPath .githooks`; a worktree shares its clone's
   config). Never bypass it with `--no-verify`: fix the file. See `CONTRIBUTING.md`.
-- **Versions stay 1.0.0 until the first public bump**: every member, pack and featured plugin
-  launched at 1.0.0; every CHANGELOG is its single 1.0.0 feature list until then.
+- **Versions follow `RUNBOOK.md` (Release a pack version)**: any change to a member's shipped
+  files, evals and fixtures included, bumps that member's version in the same commit as its
+  versioned CHANGELOG entry; a pack version moves only through `tools/build.py --bump-pack`.
 - **Commit messages follow best practice**: `<scope>: <imperative summary>`,
   scope = the skill short name, the pack, or `tools`/`ci`/`docs`; summary at most 72 characters,
   no trailing period, saying what changed (never "update", "fix stuff" or a bare version). A blank
