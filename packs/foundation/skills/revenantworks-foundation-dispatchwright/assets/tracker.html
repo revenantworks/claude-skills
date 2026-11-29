@@ -6,7 +6,8 @@
 <title>Run Tracker</title>
 <style>
 /* Neutral palettes only. A repo theme arrives through the tokens slot below, never as a
-   picker entry written into this template (references/tracker.md, Theme). */
+   picker entry written into this template (references/tracker.md, Theme). Paper and Slate carry
+   dark variants one step more specific than the neutral dark, so dark mode keeps them. */
 :root{color-scheme:light dark;
  --bg:#f6f6f4;--panel:#ffffff;--ink:#1c1c1c;--muted:#5a5a5a;--line:#d6d6d2;--accent:#2f5f8a;
  --ok:#1f6b3a;--warn:#8a5a00;--bad:#a12a2a;--info:#2f5f8a;--chip:#ececea}
@@ -18,6 +19,10 @@
 :root[data-theme="dark"]:not([data-ck-mode="light"]),:root[data-ck-mode="dark"]:not(#ck){
  --bg:#141414;--panel:#1d1d1d;--ink:#ececec;--muted:#a8a8a8;--line:#363636;--accent:#8fb8de;
  --ok:#7fd19b;--warn:#e6b85c;--bad:#f08a8a;--info:#8fb8de;--chip:#2a2a2a}
+@media (prefers-color-scheme:dark){:root[data-ck-pal="paper"]:not([data-ck-mode="light"]):not([data-theme="light"]){--bg:#1a1712;--panel:#221e17;--line:#3a3328;--accent:#d8b878;--chip:#2c271e}
+ :root[data-ck-pal="slate"]:not([data-ck-mode="light"]):not([data-theme="light"]){--bg:#12161a;--panel:#1a2026;--line:#313b45;--accent:#9cc0e0;--chip:#232b33}}
+:root[data-ck-pal="paper"][data-theme="dark"]:not([data-ck-mode="light"]),:root[data-ck-pal="paper"][data-ck-mode="dark"]:not(#ck){--bg:#1a1712;--panel:#221e17;--line:#3a3328;--accent:#d8b878;--chip:#2c271e}
+:root[data-ck-pal="slate"][data-theme="dark"]:not([data-ck-mode="light"]),:root[data-ck-pal="slate"][data-ck-mode="dark"]:not(#ck){--bg:#12161a;--panel:#1a2026;--line:#313b45;--accent:#9cc0e0;--chip:#232b33}
 :root[data-ck-mode="light"]:not(#ck){color-scheme:light}
 @media (prefers-contrast:more){:root{--muted:var(--ink);--line:var(--ink)}}
 @media (forced-colors:active){.chip,.card,.btn{border:1px solid CanvasText}}

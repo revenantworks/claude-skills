@@ -16,7 +16,8 @@ hand and runs the same drift rules by eye, and says so).
 One JSON object, embedded in the page as `<script type="application/json" id="tracker">`.
 
 - `run`: id, title, purpose, repo, ledger, ledger_sha, updated, stale_after_h (default 3),
-  item_pattern (optional regex for item ids in the ledger's `items` cell).
+  item_pattern (optional regex for item ids in the ledger's `items` cell, a
+  `ledger-schema.md` field like the `planned` status).
 - `recovery`: since, what, fixer, rule. `now`, `next`: unit ids. `waves`: [{wave, units}].
 - `items`: [{id, title, note, kind (bug, rework, review, design, skill), state, unit, where,
   at, links [{label, href}], blocked_by, question, updated, source {kind: playtest, owner,
@@ -63,7 +64,8 @@ open question exists, else On track. The page shows Stale once `updated` is olde
    ledger header so a resume finds the page.
 2. **Each ledger write point** (dispatch, a unit's report, a land, a recovery line, a ruling):
    ledger first, then the item states that moved, then `check`, then render and republish to the
-   same link. A republish with `check` red is refused; fix the pair it names first.
+   same link. `render` refuses while `check` is red (exit 2) unless `--force`, kept for showing a
+   recovery state; fix the pair it names first.
 3. **Close.** Every item is done or dropped, `check` is clean, the log's last line says the run
    closed, and the page is republished once more. A run that ends early says so in the log.
 
@@ -77,12 +79,18 @@ python scripts/tracker_sync.py render --ledger LEDGER.md --tracker LEDGER.tracke
 `check` exits 1 and names each pair:
 
 - an item whose unit is verified or done while the item is not done or dropped;
+- an item done or dropped while its unit is still dispatched, committed or checking;
 - a unit row naming an item id the tracker lacks;
 - a non-todo item whose unit is not in the ledger, or a building, review or landing item with no
   unit;
 - an intake batch whose accepted + deferred + rejected differs from its item count, or whose
   accepted + deferred differs from the tracker items carrying that batch;
 - a state outside section 2, or a schema other than `rw-tracker/1`.
+
+Both commands also print `WARN` lines that never fail the run: a row whose cell count differs
+from its header (the row is skipped), an escaped `\|` in a cell (read as text), and a unit id in
+two tables (the last row wins, so a unit that moves waves keeps one row). An intake `items` may
+be a count or the list of refs.
 
 The fix moves the tracker to the ledger, never the ledger to the tracker: a tracker that says
 done over a ledger that says dispatched is the tracker's error.
@@ -98,7 +106,7 @@ Receiver steps:
 
 1. Reject a malformed batch whole (missing batch id, items or severity), and reply with why.
 2. Triage each item: accept (a new tracker item with `source.batch`), defer (an item in todo
-   with the reason in its note), or reject (a log line with the reason). A P0 that touches a gate
+   that also carries `source.batch`, with the reason in its note), or reject (a log line with the reason). A P0 that touches a gate
    or main becomes an owner question, never a silent accept.
 3. Ledger first (a new unit row only when an accepted item needs one), then the tracker's
    `intake` entry with the four counts, then `check`, render, republish.
@@ -113,7 +121,11 @@ follows `prefers-contrast` and `forced-colors`; motion follows `prefers-reduced-
 
 A run on a repo with its own theme injects it at render time with `--tokens <file>`: CSS custom
 properties under `:root[data-ck-pal="repo"]`, written into the `/* tokens slot */`. The picker then
-offers Repo and starts on it. The tokens file lives in that repo and is never copied into this
+offers Repo and starts on it. The neutral dark outranks a plain `:root[data-ck-pal="repo"]`
+block, so the file carries its own dark variants, as Paper and Slate do in the template: one under
+`@media (prefers-color-scheme:dark)` on `:root[data-ck-pal="repo"]:not([data-ck-mode="light"]):not([data-theme="light"])`,
+and one on `:root[data-ck-pal="repo"][data-ck-mode="dark"]:not(#ck)`. `render` warns when either
+is missing. The tokens file lives in that repo and is never copied into this
 skill; a file holding markup is refused. The picker never offers a brand palette written into the
 template.
 

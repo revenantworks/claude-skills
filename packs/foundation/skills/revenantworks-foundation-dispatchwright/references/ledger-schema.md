@@ -2,7 +2,9 @@
 
 The run ledger is the one artifact Reconcile (SKILL.md §8) trusts over any agent's word. One row
 per dispatched unit, written at three points in its life — dispatch, commit, push — never
-reconstructed from memory after the fact.
+reconstructed from memory after the fact. A row may also be written earlier, at plan time, with
+status `planned` and its tracker `items`; it turns `dispatched` at launch, the first write the
+guard counts.
 
 ## Contents
 
@@ -96,6 +98,7 @@ carries anything but the bare word `done`.
 |---|---|
 | `unit_id` | Short, stable — `U1`, `U2`, `LAND31`, `FIX-SW`, … The id a unit's own brief and its ledger row share, written the same way in both (Writing the ledger, How a brief names its unit). |
 | `task` | One line: what the unit does. |
+| `items` *(tracked runs)* | The tracker item ids this unit carries, comma-separated (`B1, B2`), or `—`. `scripts/tracker_sync.py` reads it for `next` and the missing-item check (`references/tracker.md`). |
 | `class` | `mechanical` \| `structured` \| `judgment` — the three work classes one large rebuild's lesson names, and the input to Tier (§4). |
 | `model` | Read from this skill's own `references/tier-routing.md` — never invented, never rounded up "to be safe" (self-contained since 1.2.9, observation #0073). |
 | `effort` | From the same file, **written as it will bind** (observation 0179): the value in the agent definition the unit launches by, or `inherited (<session effort>)` where the surface has no definitions, with the effort word filled in: `inherited (session low)` passes the ledger guard, `inherited (session)` fails it (observation 0727). Never the intended value alone. |
@@ -128,7 +131,7 @@ carries anything but the bare word `done`.
 | `push_ts` | Timestamp the row was updated after a confirmed push. |
 | `remote_sha` | What `git rev-parse origin/main` (or the unit's branch) actually shows — the field Reconcile checks, not `commit_sha`. |
 | `reversal` | How this unit's change is undone: the exact command, or the path of the file holding the prior state — written with `commit_sha` by the unit that made the change (observation #0045). A row whose only surface is a git commit may read `—`; every other surface carries its own. Reconcile treats an empty `reversal` on a landed non-git row as unverified. |
-| `status` | `dispatched` \| `committed` \| `checking` \| `landed locally` \| `pushed` \| `verified` \| `done` \| `unverified` \| `stalled` \| `failed` \| `resumed`. Only `verified` means `commit_sha == remote_sha` was checked and matched; `done` is the closing state for a unit that produces no commit; `checking` is a unit that exited with its final check queued, until the verdict exists. The open states are `dispatched`, `committed` and `checking`: the guard counts them against the wave cap, binds a launch to its own open row, and logs each launch in `~/.claude/dispatch-launches.json`, so a second launch of a unit whose row was not rewritten since is refused (observation 0425). |
+| `status` | `planned` \| `dispatched` \| `committed` \| `checking` \| `landed locally` \| `pushed` \| `verified` \| `done` \| `unverified` \| `stalled` \| `failed` \| `resumed`. Only `verified` means `commit_sha == remote_sha` was checked and matched; `done` is the closing state for a unit that produces no commit; `checking` is a unit that exited with its final check queued, until the verdict exists. `planned` is a row written at plan time, before launch; it is not open, so the guard never counts it against the wave cap. The open states are `dispatched`, `committed` and `checking`: the guard counts them against the wave cap, binds a launch to its own open row, and logs each launch in `~/.claude/dispatch-launches.json`, so a second launch of a unit whose row was not rewritten since is refused (observation 0425). |
 
 The optional columns are optional: `dispatch_ledger_guard.py` tolerates a ledger without them —
 every ledger written before they existed — and a plan that omits them loses only their record.

@@ -1,7 +1,8 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
-## Unreleased
+## [1.2.0] — 2026-11-29
 
+- Tracker review fixes: `ledger-schema.md` gains the `items` field and the `planned` status (a row may be written at plan time), so `next` and the missing-item check work on a schema ledger; the test fixture follows the schema file and is tested against it. `check` also names an item closed while its unit is still open. `render` refuses while `check` is red unless `--force`; the data block escapes every `<`; an intake `items` list counts; a row with the wrong cell count, an escaped pipe or a unit id in two tables prints a warning; Paper, Slate and repo tokens keep their colours in dark mode; a deferred intake item carries `source.batch`.
 - Run tracker: `references/tracker.md` (schema `rw-tracker/1`, eleven states in four lanes,
   derived versus authored fields, per-run steps, the never-drift rules, `rw-intake/1` intake
   with accept, defer and reject counts), `assets/tracker.html` (one self-contained page, neutral
