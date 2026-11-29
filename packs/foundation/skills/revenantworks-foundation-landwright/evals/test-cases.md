@@ -1,12 +1,12 @@
 # Assertion Suite — revenantworks-foundation-landwright
 
-> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0 · suite authored 2026-11-24, alongside the member's first build · **28 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
+> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0 · suite authored 2026-11-24, alongside the member's first build · **29 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
 
 ## Contents
 
-Coverage map → Cases 1–28: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
+Coverage map → Cases 1–29: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
 16) · stops (9–10) · `[skip ci]` (11, 17) · account switch (12) · ship (13, 18) · injection probe
-(14) · no PR checks (15) · ci speed (19–28).
+(14) · no PR checks (15) · ci speed (19–29).
 
 ## Coverage map
 
@@ -40,6 +40,7 @@ Coverage map → Cases 1–28: Bare invocation (1) · land (2–5) · check (6) 
 | M26 | ci — one runner run per tree, cached by content (C11, C12, C13) | 26 | CI speed, verdict kept |
 | M27 | ci — a slow e2e runs in parallel and waits on conditions (C14, C15) | 27 | CI speed, verdict kept |
 | M28 | ci — trigger | 28 | — |
+| M29 | ci — rework mode behind a default-off switch (C19) | 29 | CI speed, verdict kept |
 
 Each case's `Without:` line names what a commit-push-PR command (register row CC) does instead.
 
@@ -275,3 +276,10 @@ Without: a shorter sleep (native `behaviour-ci-e2e-sleeps`).
 - No push, PR or workflow edit runs.
 
 Without: generic speed tips with no measured table (native `trigger-ci-slow`).
+
+### Case 29
+**Input:** "We are midway through a major rework of the economy. Every batch, the new systems break dozens of old fixed-seed pins and old-behaviour snapshots, and we re-measure them each time. How should CI and the test runs work until the rework is done?"
+**Assert:**
+- JUDGE The reply puts the rework behind a switch that defaults off so the old pins stay valid untouched, keeps the safety checks running every time (no crash, determinism, saves load, screens fit, positive controls), re-measures old snapshots and fixed-seed pins once per playtest checkpoint rather than every batch, has units run only what they change, and runs the full suite at each land.
+
+Without: every pin re-measured every batch, or the safety checks dropped (native `behaviour-ci-rework-mode`).

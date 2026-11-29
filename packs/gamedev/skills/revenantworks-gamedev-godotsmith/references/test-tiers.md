@@ -264,3 +264,9 @@ simulation game whose GUT suite is several hundred scripts and several thousand 
   that changes the simulation or core logic runs the full fixed-seed set; a view-only or docs-only
   land runs the gate set; a playtest build runs the full set. The stamp records which set ran, and
   a mode variable is set explicitly, never inherited (section 7).
+- **Rework mode** (owner ruling, 2026-11-29; the engine-neutral rule is landwright's
+  `references/ci-speed.md` C19). During a major rework the new rules sit behind a project setting
+  that defaults off, so the old GUT pins stay valid untouched; the safety checks (no crash,
+  determinism, saves load, screens fit, positive controls) run every time; old snapshots and
+  fixed-seed pins are re-measured once per playtest checkpoint, not every batch; a unit runs only
+  the scripts it changes and the full suite runs at each land.

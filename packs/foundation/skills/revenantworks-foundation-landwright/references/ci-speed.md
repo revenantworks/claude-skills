@@ -83,6 +83,13 @@ Report only; it writes nothing and pushes nothing.
   that runs no scheduled CI (owner ruling, 2026-11-29). Instead: a land that changes the simulation or core logic runs the
   full fixed-seed set; a view-only or docs-only land runs the gate set; a playtest build runs the
   full set. Which set a land ran is written in its stamp.
+- **C19.** **Rework mode (owner ruling, 2026-11-29).** During a major rework, checking new
+  systems against old pins every batch wastes time, so: new rules ship behind a switch that
+  defaults off, so the old pins stay valid untouched; the safety checks always run (no crash,
+  determinism, saves load, screens fit, positive controls); old-behaviour snapshots and fixed-seed
+  pins are re-measured once per playtest checkpoint, not every batch; a unit runs only what it
+  changes, and the full suite runs at each land. Leaving rework mode re-measures every pin once
+  with the switch on, and the stamp records the mode.
 - **C9.** **Keep the duration table fresh from green runs,** per script and per split row. A stale table
   (rows measured at 2.4 times their listed time) packs shards badly and sets wrong deadlines.
 

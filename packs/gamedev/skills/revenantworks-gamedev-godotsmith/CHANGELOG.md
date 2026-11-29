@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+2026-11-29 (owner ruling, rework mode): `test-tiers.md` section 10 gains the Godot form of
+landwright's C19: during a major rework new rules sit behind a default-off project setting, safety
+checks always run, old pins are re-measured once per playtest checkpoint, and the full suite runs
+at each land.
+
 2026-11-29 (a two-game CI review; owner ruling 2026-11-29 that no nightly is assumed): new
 `test-tiers.md` section 10, sharded CI. A heavy GUT suite runs on the self-hosted runner, which
 is also the Linux gate a Windows stamp does not replace; balance is measured before it is tuned
