@@ -5,6 +5,17 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.3.0] - 2026-11-30
+
+### New
+
+- **gatewarden**: The work guard hook refuses `git reset --hard` in every spelling of git's
+  global options, such as `git -C . reset --hard`, which the plain permission deny missed.
+- **gatewarden**: The work guard hook refuses `git checkout -- .`, `git restore .` and
+  `git clean -f` when they would throw away work. A one-file restore still passes.
+- **gatewarden**: Each refusal names the files the command would destroy, so the agent knows
+  what to save first.
+
 ## [gamedev-v1.4.0] - 2026-11-29
 
 ### New
