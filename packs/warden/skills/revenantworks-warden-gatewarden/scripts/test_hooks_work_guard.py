@@ -192,5 +192,59 @@ class HookProcessTests(Base):
         self.assertEqual(self.hook({"tool_name": "Read", "tool_input": {"file_path": "x"}})[0], 0)
 
 
+class ResetHardTests(Base):  # git's global options slipped the bare-text deny
+    def test_every_spelling_is_refused(self):
+        self.refused("work_guard.reset_hard", [
+            "git reset --hard", "git reset --har", "git -C . reset --hard", "git -C. reset --hard",
+            "git --git-dir=.git reset --hard", "git --work-tree . reset --hard HEAD~1",
+            "git -c core.pager=cat -C . reset --hard", "git --no-pager -C . reset -q --hard",
+            "git status && git -C . reset --hard"])
+        self.refused("work_guard.reset_hard", ["git -C . reset --hard"], tool="PowerShell")
+
+    def test_other_resets_and_data_pass(self):
+        self.passes(["git reset --soft HEAD", "git reset HEAD a.txt", "git reset --keep HEAD",
+                     "git reset -- --hard", 'git commit -m "never git reset --hard"', "echo git reset --hard"])
+
+    def test_note_lists_the_uncommitted_files(self):
+        Path(self.repo, "a.txt").write_text("changed\n")
+        rows = dict(wg.check(event("git reset --hard", self.repo)).rows)
+        self.assertIn("a.txt", rows["uncommitted"])
+        Path(self.repo, "a.txt").write_text("0\n")
+        self.assertNotIn("uncommitted", dict(wg.check(event("git reset --hard", self.repo)).rows))
+
+
+class DiscardTests(Base):  # whole-tree discards; the note names what would be lost
+    def dirty(self):
+        Path(self.repo, "a.txt").write_text("changed\n")
+        Path(self.repo, "scratch.tmp").write_text("new\n")
+
+    def test_whole_tree_discards_are_refused(self):
+        self.dirty()
+        self.refused("work_guard.discard", [
+            "git checkout -- .", "git checkout .", "git checkout HEAD -- .", "git restore .",
+            "git restore -- :/", "git restore --worktree .", "git restore -SW .", "git restore --source=HEAD .",
+            "git restore -s HEAD .", "git status && git checkout -- .",
+            "git clean -f", "git clean -fd", "git clean -xdf", "git clean --force -d", "git clean -d -f",
+            "git clean -f -- scratch.tmp", f'git -C "{self.repo}" clean -fd'])
+        self.refused("work_guard.discard", ["git checkout -- ."], tool="PowerShell")
+        self.refused("work_guard.discard", [f'git -C "{self.repo}" restore .'], cwd=self.tmp)
+
+    def test_notes_name_the_files(self):
+        self.dirty()
+        lose = dict(wg.check(event("git checkout -- .", self.repo)).rows)["would lose"]
+        self.assertTrue(lose.startswith("1 file:") and "a.txt" in lose, lose)
+        self.assertIn("scratch.tmp", dict(wg.check(event("git clean -fd", self.repo)).rows)["would delete"])
+
+    def test_safe_shapes_pass(self):
+        self.dirty()
+        self.passes(["git restore a.txt", "git checkout -- a.txt", "git restore --staged .", "git restore -S .",
+                     "git checkout main", "git checkout -b feature", "git clean -n -d", "git clean -fdn",
+                     "git clean --dry-run -f", "git clean -i", "git clean -d",
+                     'git commit -m "never git checkout -- ."', "echo git clean -fd"])
+
+    def test_nothing_to_lose_passes(self):
+        self.passes(["git checkout -- .", "git restore .", "git clean -fd", "git clean -xdf"])
+
+
 if __name__ == "__main__":
     unittest.main()

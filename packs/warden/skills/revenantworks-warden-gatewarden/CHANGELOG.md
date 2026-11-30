@@ -1,5 +1,11 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.5] — 2026-11-30
+
+- work_guard.reset_hard (new, hard): `git reset --hard` (or `--har`) before any `--`, in every spelling of git's global options (`-C <path>`, `-C<path>`, `--git-dir`, `--work-tree`, `-c k=v`, `--no-pager`). The text deny `Bash(git reset --hard:*)` matches only the bare spelling, so `git -C . reset --hard` passed. The note lists the uncommitted files it would throw away
+- work_guard.discard (new, hard): `git checkout [--] .`, `git restore .` (also `:/`, `*`, `--worktree`, `--source`; not `--staged` alone) when `git diff --name-only` shows changes there, and `git clean -f` in any spelling (not `-n`, not `-i`) when `git clean -n` lists something. The note names the files at stake (a count and the first four). A one-file `git restore <file>` and a tree with nothing to lose pass. Idea from a scoutwright bench of anthropics/claude-code-playground (blast-radius, Apache-2.0); reimplemented, nothing copied
+- Tests: `test_hooks_work_guard.ResetHardTests`, `DiscardTests` (7 tests, on a real repo). Docs: `references/hooks.md` work_guard table and rule list
+
 ## [1.1.4] — 2026-11-28
 
 - push_gate, golive_block, hyperv_lock: a check that crashes mid-way now refuses what its time budget would. The crash path looked for the plain guarded word in the raw event, so on a loaded machine a git call past its timeout raised and `git pu`sh origin main` passed with exit 0. The crash path now also asks `hooklib.budget_hit()`, the budget's own despliced check. Test: `test_hooks.PushGateBypassTests.test_a_check_that_crashes_still_refuses_a_spliced_push` (git hidden from PATH forces the crash)
