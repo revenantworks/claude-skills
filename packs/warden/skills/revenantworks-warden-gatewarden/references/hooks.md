@@ -36,7 +36,7 @@ inside subagents), never the owner's own terminal.
 | `heredoc_guard.py` | `Bash\|PowerShell` | a heredoc that feeds Python code holding a backslash escape; Python told to read its program from stdin (`python -`, `python /dev/stdin`) or started with no script and no input; `node`, a shell or `pwsh` left on stdin with nothing feeding it; a follow with no end (`tail -f`/`-F`/`--follow` without `--pid`, `Get-Content -Wait`) | open; the stdin rule fails closed | watch; the stdin and follow rules are hard |
 | `golive_block.py` | `Bash\|PowerShell\|Read\|Write\|Edit\|MultiEdit\|mcp__.*` | OBS go-live and stream-key requests from any tool call, and reading an OBS profile's `service.json` | closed for anything naming a blocked request or `service.json` | hard (guard) |
 | `outbound_text_guard.py` | `Bash\|PowerShell\|mcp__.*` | an entry of the private names list in a PR, issue, comment or release text sent through `gh`, or in a GitHub MCP tool that writes text or files | closed for a hit; open with a warning when the names list is missing | hard (guard) |
-| `work_guard.py` | `Bash\|PowerShell` | `git stash` in a checkout with more than one worktree; `sed -i`; a git hook skip (`--no-verify`, commit `-n`, `-c core.hooksPath=`) with no recorded owner word; a commit after another session switched the branch; `gh pr merge` on the line that read the checks | open | hard (guard) |
+| `work_guard.py` | `Bash\|PowerShell` | `git stash` in a checkout with more than one worktree; `sed -i`; a git hook skip (`--no-verify`, commit `-n`, `-c core.hooksPath=`) with no recorded owner word; a commit after another session switched the branch; `gh pr merge` on the line that read the checks; `git reset --hard` in any spelling; a whole-tree `git checkout -- .`, `git restore .` or `git clean -f` with something to lose | open | hard (guard) |
 | `compact_gate.py` | `Write\|Edit\|MultiEdit\|NotebookEdit` | a subagent's write to an existing file when its context was compacted after it last read that file | open | watch |
 
 Exit 2 blocks and the reason goes to Claude on stderr. A cleared push prints its range to Claude
@@ -83,7 +83,7 @@ clause with secret shapes masked. Never the command text, never a matched value.
 `push_gate.no_intent`, `push_gate.range`, `push_gate.head`, `push_gate.no_ci`, `push_gate.public_branch`, `push_gate.public_main`, `push_gate.public_leak` (hard), `push_gate.shape`,
 `hyperv_lock`, `golive_block`, `heredoc_guard`, `heredoc_guard.stdin`, `heredoc_guard.follow`, `call_cap`, `launch_throttle.ceiling`,
 `launch_throttle.stop`, `outbound_text_guard` (hard), `work_guard.stash`, `work_guard.sed_inplace`,
-`work_guard.no_verify`, `work_guard.branch_moved`, `work_guard.merge_chain` (all hard), `compact_gate`. A hook entry covers its soft rules; a rule entry wins over it.
+`work_guard.no_verify`, `work_guard.branch_moved`, `work_guard.merge_chain`, `work_guard.reset_hard`, `work_guard.discard` (all hard), `compact_gate`. A hook entry covers its soft rules; a rule entry wins over it.
 
 **Precedence:** hard (guard, always) › rule entry › hook entry › a live snooze (watch) ›
 `GATEWARDEN_MODE` › the file's `default` › watch. An entry is a mode string, or
@@ -881,8 +881,9 @@ the release-time whole-tree scan (shieldwarden) is the later layer.
 
 ## work_guard
 
-Five command shapes that each broke a written rule twice or more, so the rule became a barrier
-(observations 0563, 0632, 0671, 0711, 0691). Every rule is hard: guard in every mode.
+Seven command shapes that each broke a written rule twice or more, or would destroy work git keeps no
+copy of, so the rule became a barrier (observations 0563, 0632, 0671, 0711, 0691). Every rule is hard:
+guard in every mode.
 
 | Rule | Refuses | Fix it names |
 |---|---|---|
@@ -891,6 +892,8 @@ Five command shapes that each broke a written rule twice or more, so the rule be
 | `work_guard.no_verify` | `git commit --no-verify` or `-n` (in a cluster such as `-anm`), `--no-verify` on push, merge, rebase or am, and `git -c core.hooksPath=...` on those | fix what the hook refuses; or record the owner's words first |
 | `work_guard.branch_moved` | `git commit`, `merge` or `cherry-pick` when the checkout's branch differs from the one this session saw at its last commit there, and this session ran no checkout, switch, rebase, bisect or worktree call there since | commit from your own worktree, or `git switch <branch>` in its own call |
 | `work_guard.merge_chain` | `gh pr merge` after a checks read on the same line (`gh pr checks`, `gh run view/watch/list`, a `statusCheckRollup` view, a check-runs API read) | read the checks in one call, merge in the next |
+| `work_guard.reset_hard` | `git reset --hard` (or `--har`) before any `--`, in every spelling of git's global options (`-C <path>`, `-C<path>`, `--git-dir`, `--work-tree`, `-c k=v`, `--no-pager`); the note lists the uncommitted files | a WIP commit on your own branch, or `git restore <file>` for one file |
+| `work_guard.discard` | `git checkout [--] .` and `git restore .` (also `:/`, `*`, `--worktree`, `--source`; not `--staged` alone) when `git diff --name-only` shows changes there; `git clean -f` in any spelling (not `-n`, not `-i`) when `git clean -n` lists something. The note names the files (a count and the first four) | a WIP commit, or name the one file: `git restore <file>`; for clean, list with `git clean -n` and delete the named paths |
 
 **The owner's word for a hook skip** is recorded the way push intent is, before the call, and expires
 (900 s by default). It lives in `<git dir>/gatewarden/owner-ok.json`:

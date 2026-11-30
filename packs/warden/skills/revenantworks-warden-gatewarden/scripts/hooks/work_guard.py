@@ -21,6 +21,19 @@ Rules (every one hard: guard in every mode, since each was already a standing ru
   work_guard.merge_chain   `gh pr merge` on the same line as a checks read (`gh pr checks`,
                            `gh run view|watch|list`, a `statusCheckRollup` view, a check-runs API
                            read). The merge runs whatever the read printed (observation 0691).
+  work_guard.reset_hard    `git reset --hard` (also `--har`), in every spelling of git's global
+                           options: `git -C <path>`, `-C<path>`, `--git-dir[=]`, `--work-tree[=]`,
+                           `-c k=v`, `--no-pager` and any mix. The text deny `Bash(git reset --hard:*)`
+                           only matches the bare spelling; `git -C . reset --hard` slipped it (run
+                           2026-11-23-weekly-loop IN1, 2026-11-24). A path after `--` is a path.
+                           The note lists the uncommitted files it would throw away.
+  work_guard.discard       `git checkout [--] .`, `git restore .` (also `:/`, `*`; not `--staged`
+                           alone) when the tree under that pathspec has changes, and `git clean -f`
+                           (any spelling, not `-n` or `-i`) when it would remove something. The note
+                           names the files the command would destroy, measured first with
+                           `git diff --name-only` and `git clean -n` (scoutwright bench 2026-11-30,
+                           idea from anthropics/claude-code-playground blast-radius). A one-file
+                           `git restore <file>` passes: it is the fix the other notes name.
 
 Only words in program position count. Heredoc bodies are blanked unless a shell reads them, and a
 quoted string is one word, so `git commit -m "never git stash"` or a brief that names `sed -i` is
@@ -80,6 +93,21 @@ MOVED_FIX = ("Commit from your own worktree (`git worktree add`). If you moved i
 CHAIN_WHY = ("`gh pr merge` runs on the same line as the checks read, so it merges whatever the read "
              "printed, red included (observation 0691).")
 CHAIN_FIX = "Read the checks in one call, row by row; merge in the next call."
+HARD_FLAG = re.compile(r"^--ha(?:r|rd)?$")
+RESET_WHY = ("`git reset --hard` throws away uncommitted work and moves the branch; the standing rules "
+             "deny it, and git's global options (`-C`, `--git-dir`, `--work-tree`) do not change that.")
+RESET_FIX = ("Park the work with a WIP commit on your own branch, or use `git restore <file>` for one "
+             "file. If the owner asked for a hard reset, they run it themselves.")
+WHOLE_TREE = {".", "./", ":/", ":/.", ":(top)", "*"}
+RESTORE_VALUE = {"-s", "--source", "--pathspec-from-file"}
+DISCARD_WHY = ("`{what}` throws away every uncommitted change under that path, and git keeps no copy; "
+               "the standing rules park work, they never discard it.")
+DISCARD_FIX = ("Park the work with a WIP commit on your own branch, or name the one file: "
+               "`git restore <file>`. If the owner asked for the discard, they run it themselves.")
+CLEAN_WHY = "`{what}` deletes untracked files for good; git keeps no copy and they are not in the recycle bin."
+CLEAN_FIX = ("List them with `git clean -n` (add your -d/-x), then delete the named paths you mean, "
+             "or ask the owner to run it.")
+SHOW = 4
 
 
 class Hit(Exception):
@@ -251,6 +279,113 @@ def verify_skip(sub: str, args: list[str], configs: list[str]) -> str:
     return ""
 
 
+def reset_hard(args: list[str]) -> bool:
+    """True when `git reset` carries --hard (or an abbreviation git accepts) before any `--`."""
+    for a in args[1:]:
+        if a == "--":
+            return False
+        if HARD_FLAG.match(a):
+            return True
+    return False
+
+
+def lines_of(out: str | None) -> list[str] | None:
+    return None if out is None else [ln for ln in out.splitlines() if ln.strip()]
+
+
+def lost_row(label: str, paths: list[str] | None) -> tuple[str, str]:
+    """One note row naming what a command would destroy: a count and the first few paths."""
+    if paths is None:
+        return (label, "could not list it (git failed); treat it as everything")
+    shown = ", ".join(paths[:SHOW]) + (f" +{len(paths) - SHOW} more" if len(paths) > SHOW else "")
+    return (label, f"{len(paths)} file{'s' if len(paths) != 1 else ''}: {shown}")
+
+
+def uncommitted(cwd: str) -> list[str] | None:
+    out = lines_of(git_out(cwd, "status", "--porcelain"))
+    # run_git strips the output, so the first line may have lost its leading status space: split instead
+    return None if out is None else [ln.split(None, 1)[-1] for ln in out]
+
+
+def specs_of(args: list[str], value_opts: frozenset[str] | set[str] = frozenset())-> tuple[list[str], set[str]]:
+    """(pathspecs, flags) of a checkout or restore call; short flag groups split into letters."""
+    specs, flags, skip, after = [], set(), False, False
+    for a in args[1:]:
+        if skip:
+            skip = False
+        elif after or not a.startswith("-") or a == "-":
+            specs.append(a)
+        elif a == "--":
+            after = True
+        elif a.startswith("--"):
+            flags.add(a.split("=", 1)[0])
+            skip = a in value_opts
+        else:
+            flags.update("-" + ch for ch in a[1:])
+            skip = a in value_opts
+    return specs, flags
+
+
+def discard_specs(sub: str, args: list[str]) -> list[str]:
+    """The whole-tree pathspecs a checkout or restore would overwrite in the work tree, or []."""
+    if sub == "checkout":
+        specs, _ = specs_of(args, {"-b", "-B", "--orphan"})
+    else:
+        specs, flags = specs_of(args, RESTORE_VALUE)
+        if flags & {"-S", "--staged"} and not flags & {"-W", "--worktree"}:
+            return []  # the index only: nothing in the work tree is lost
+    return specs if any(s in WHOLE_TREE for s in specs) else []
+
+
+def clean_dry_run(args: list[str]) -> list[str] | None:
+    """`git clean` arguments that list instead of delete, or None when this call deletes nothing."""
+    out, force, after = [], False, False
+    for a in args[1:]:
+        if after or a == "--" or not a.startswith("-"):
+            after = after or a == "--"
+            out.append(a)
+            continue
+        if a in ("-n", "--dry-run", "-i", "--interactive") or (not a.startswith("--") and set(a[1:]) & set("ni")):
+            return None
+        if a == "--force":
+            force = True
+            continue
+        if not a.startswith("--") and "f" in a[1:]:
+            force = True
+            a = "-" + a[1:].replace("f", "")
+            if a == "-":
+                continue
+        out.append(a)
+    return ["-n"] + out if force else None
+
+
+def check_discard(sub: str, args: list[str], where: str) -> None:
+    if sub in ("checkout", "restore"):
+        specs = discard_specs(sub, args)
+        if not specs:
+            return
+        staged = sub == "restore" and ("--staged" in args or any(
+            a.startswith("-") and not a.startswith("--") and "S" in a for a in args[1:]))
+        base = ["diff", "--name-only"] + (["HEAD"] if staged else []) + ["--"] + specs
+        changed = lines_of(git_out(where, *base))
+        if not changed:
+            return  # nothing uncommitted there (or not a repo, where git refuses anyway)
+        what = f"git {sub} {' '.join(specs)}"
+        raise Hit("work_guard.discard", DISCARD_WHY.format(what=what), DISCARD_FIX,
+                  [("repo", where), lost_row("would lose", changed)])
+    if sub == "clean":
+        dry = clean_dry_run(args)
+        if dry is None:
+            return
+        listed = lines_of(git_out(where, "clean", *dry))
+        if listed == []:
+            return  # nothing to remove
+        paths = None if listed is None else [ln.removeprefix("Would remove ") for ln in listed]
+        what = "git clean " + " ".join(a for a in args[1:])
+        raise Hit("work_guard.discard", CLEAN_WHY.format(what=what.strip()), CLEAN_FIX,
+                  [("repo", where), lost_row("would delete", paths)])
+
+
 def owner_ok(cwd: str) -> str:
     """The owner's recorded words for a hook skip in this repo while live, else ''."""
     gd = git_out(cwd, "rev-parse", "--absolute-git-dir")
@@ -330,6 +465,12 @@ def check(ev: dict) -> Hit | None:
             if prog != "git" or not args:
                 continue
             sub = args[0]
+            if sub == "reset" and reset_hard(args):
+                lost = uncommitted(where)
+                raise Hit("work_guard.reset_hard", RESET_WHY, RESET_FIX,
+                          [("repo", where)] + ([lost_row("uncommitted", lost)] if lost else []))
+            if sub in ("checkout", "restore", "clean"):
+                check_discard(sub, args, where)
             if sub == "stash":
                 check_stash(args, where)
             if sub in VERIFY_SUBS:
