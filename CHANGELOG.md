@@ -5,6 +5,14 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [mods: shroud 1.0.2] - 2026-12-01
+
+### Fixed
+
+- **shroud**: The gitleaks rules file holds no key-shaped example strings, so GitHub secret
+  scanning stops flagging it. Every rule matches as before. This change had shipped at 1.0.1, so an
+  installed copy never picked it up.
+
 ## [mods: vigil 1.0.7] - 2026-11-30
 
 ### Fixed
