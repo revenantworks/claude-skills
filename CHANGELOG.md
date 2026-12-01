@@ -5,6 +5,13 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [mods: vigil 1.0.7] - 2026-11-30
+
+### Fixed
+
+- **vigil**: The `/rw-` short commands know landwright, and uismith's entry reads its current
+  description. These changes had shipped at 1.0.6, so an installed copy never picked them up.
+
 ## [warden-v1.3.0] - 2026-11-30
 
 ### New
