@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-landwright
 
+## [1.1.1] — 2026-12-02
+
+2026-12-02 (observation review; observations 0758, 0765, 0768): `land` step 3 derives the stamp's step list from the workflow file every time and prints what it leaves out, and a repo's local runner stands in only after that compare; each workflow step is its own `--step`, and the step timeout is about twice the last green wall; the platform CI runs on is read from the workflow and the runner's image, and covered when this machine is another one, else the stamp is partial; a changed per-platform fixture that is not retaken stops the land. `ci-speed.md` C4 and C6 carry the same rules, and C8 names the one end-to-end run a unit owes. Cases 30-31 (authored, not run).
+
 ## [1.1.0] — 2026-11-29
 
 2026-11-29 (a two-game CI review; observations 0747, 0752; owner ruling 2026-11-29 on the
