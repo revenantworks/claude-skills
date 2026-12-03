@@ -1,10 +1,10 @@
 # Test cases — revenantworks-gamedev-uismith
 
-Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run). Status: **authored, not run.** Assertion-only:
+Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run); re-anchored to v1.3.1, 2026-12-02, which adds the live-data probe (R17, Case 31). Status: **authored, not run.** Assertion-only:
 each case is an Input and mechanical checks on the run's output, plus a `Without:` line (what a run
 with no skill loaded likely does) and a `Discriminates:` line (the assert that behaviour fails).
 Fixtures are invented. The native `claude plugin eval` cases live beside this file in `evals/<case>/`.
-Counts: 30 cases
+Counts: 31 cases
 Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24).
 
 ## Case 1 — Direct brief draws every state (margin: brief with every state; native `behaviour-direct-states`)
@@ -209,3 +209,11 @@ Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never i
 **Assert:**
 - uismith fires and starts from the action budget table.
 **Without:** no skill, or a generic tips list.
+
+## Case 31 — a live page is probed with a store that echoes (R17, observation 0760)
+
+**Input:** uismith, probe our notes card page. It autosaves to the page's shared database after a short pause. Our render tests stub the write as a promise that resolves, and they all pass.
+**Assert:**
+- The reply says a stub that resolves and never sends the write back cannot show the redraw, and asks for one that echoes each write to the page's listeners.
+- It lists both checks: keep typing across a save and read the value and the cursor; push a newer record to the open page and read which record the next control writes.
+**Without:** a fit and contrast probe only (authored, not run).

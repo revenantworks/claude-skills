@@ -48,6 +48,7 @@ game and a Godot city-builder), plus the observations named.
 | R14 | Measure the playtest | a summary loses the friction moments | two-game review | behaviour-playtest-friction | Unreleased |
 | R15 | Mockups are probed; a contact sheet before install | visual work was installed before anyone saw it | a visual build | behaviour-mockup-contact-sheet | Unreleased |
 | R16 | Size UI slices to the check | a slice with no proving check cannot close | two-game review | behaviour-game-audit-intake | Unreleased |
+| R17 | A live page is tested with a store that echoes | input is lost on the redraw a write causes | a card page that lost typing | test-cases.md Case 31 | 1.3.1 |
 
 
 ## Retired
