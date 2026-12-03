@@ -33,7 +33,11 @@ shows no dialog at all. So a committed hook is code the repo ships. Review it as
 
 The copy under `~/.claude/hooks/` is the one that fires; a repo copy arms nothing. Diff the pair
 before trusting either (`gatewarden drift`, `reach.md`). gatewarden reviews what the hook does;
-it does not install or edit a live hook. The owner installs (`install-walkthrough.md`).
+it does not install or edit a live hook. The owner installs (`install-walkthrough.md`). **A live copy newer than the
+repo's is a fork, and a finding** (observation 0740): `install_hooks.py --check` prints it as `rig
+newer`. Report it with the diff and say which way each line moves the guard. Until it is resolved,
+a reinstall drops a protection that exists on one machine only, or the machine keeps a loosening
+nobody reviewed. Run the check in the periodic review, not only after an install.
 
 ## Changing a rule
 
@@ -42,6 +46,17 @@ it does not install or edit a live hook. The owner installs (`install-walkthroug
   and fail on any block-to-allow change the fix did not name. Keep indirection shapes (a variable,
   an alias, a call operator holding a program name) in that corpus: one false-positive fix let
   `$x='bash'; & $x -c ...` through with 189 tests green.
+- **Every narrowing ships with deny tests that abuse the narrowing itself** (observation 0739). An
+  old deny corpus cannot test an exemption that did not exist when it was written. For each new
+  allow case, write the same line carrying the guarded command through the exemption: the word split
+  across the derivation, the keyword outside command position, an unusual quoting form, extra
+  operands, an append. Then one fresh reviewer answers "how does this exemption let a push
+  through?" before the merge. Three narrowings with red-first allow tests and a green corpus were
+  each bypassed this way, and two were bypassed again after the first fixes.
+- **Blanking text before matching does not converge by patching** (observation 0739). A hand-written
+  lexer fails on every construct it does not model (a comment after `)`, a heredoc in `$( )`,
+  `${ <#}`, `--%`). Such a narrowing needs a real parser for that shell, or a rule that refuses every
+  construct outside a small modelled set. After a second bypass, withdraw it.
 - **A deny rule is measured on the traffic it sits in front of** (observation 0369). A deny-list
   change ships with a false-positive sweep over recent transcript commands, whole lines and each
   part of a compound line; it caught about 390 daily commands a short must-allow list missed. A
