@@ -239,7 +239,11 @@ simulation game whose GUT suite is several hundred scripts and several thousand 
 - **A heavy GUT suite runs on a self-hosted runner, never a hosted one.** A hosted two-vCPU run at
   that size was still in Tests after three hours and was cancelled. The self-hosted Linux runner is
   also the Linux gate: it caught a Linux-only rounding red that the Windows stamp missed, so a
-  green local stamp does not replace it.
+  green local stamp does not replace it. **A fixture kept per platform is
+  retaken for every platform CI runs, in the same commit** (observation 0768): Windows snapshot
+  dumps were retaken and stamped green, the Linux copies were noted "no Linux on the rig", and the
+  hosted Linux job failed on them. No engine for that platform on this machine is a blocker to
+  report, or a run in the CI image; it is not a skip.
 - **Measure balance before tuning it.** Compare the suite's wall against CPU seconds divided by
   slots. The review measured 34,615 CPU-s over 8 slots: 4,327 s ideal against 4,367 s run, 0.9 %
   off. Past that point only less work or more real cores cut time; slots equal real free cores,

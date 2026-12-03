@@ -298,6 +298,40 @@ class ParseAll(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("exit -11", out)
 
+    def crashing(self, *replies):
+        """A FakeParse whose a.gd gives each reply in turn."""
+        left, run = list(replies), FakeParse()
+        plain = run.__call__
+
+        def call(cmd, cwd=None, timeout=None):
+            got = plain(cmd, cwd=cwd, timeout=timeout)
+            return left.pop(0) if cmd[-1] == "res://a.gd" else got
+        return call, left
+
+    def test_one_engine_crash_is_retried_and_noted(self):
+        self.tree("project.godot", "a.gd")
+        for crash in (-11, 0xC06D007F):
+            run, left = self.crashing((crash, ""), (0, ""))
+            rc, out = self.go(run)
+            self.assertEqual((rc, left), (0, []), out)
+            self.assertIn("1 found · 1 parsed · 0 failed", out)
+            self.assertIn(f"note a.gd: Godot crashed (exit {crash}", out)
+
+    def test_a_second_crash_or_an_error_on_the_retry_fails(self):
+        self.tree("project.godot", "a.gd")
+        for second in ((0xC06D007F, ""), (1, PARSE_ERROR)):
+            run, left = self.crashing((0xC06D007F, ""), second)
+            rc, out = self.go(run)
+            self.assertEqual((rc, left), (1, []), out)
+            self.assertIn("FAIL a.gd", out)
+
+    def test_an_error_marker_a_plain_exit_a_timeout_and_a_stopped_run_are_never_retried(self):
+        self.tree("project.godot", "a.gd")
+        for first in ((-11, PARSE_ERROR), (1, ""), (124, "timed out"), (-2, ""), (-15, ""), (0xC000013A, "")):
+            run, left = self.crashing(first, (0, ""))
+            rc, out = self.go(run)
+            self.assertEqual((rc, len(left)), (1, 1), out)
+
     def test_a_control_that_parses_clean_is_not_run_and_no_file_is_parsed(self):
         self.tree("project.godot", "a.gd")
         run = FakeParse(broken_control=(0, ""))

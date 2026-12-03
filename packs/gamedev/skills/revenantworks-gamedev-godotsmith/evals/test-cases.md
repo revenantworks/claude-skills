@@ -6,7 +6,7 @@ batch was installed (doctrine and references only), and no case moved.
 **Re-anchored to v1.1.0, 2026-09-28** (parity run U14): A4's pass now requires a signature-asserting tolerated
 red, and group F adds three claims an incumbent approach fails, for 34 cases. The
 `description` is byte-identical. Traced on one model on 2026-09-28; Haiku and Sonnet runs are
-owed — see `RESULTS.md`. **Re-anchored to v1.0.2, 2026-11-24:** provenance only; one line added to `references/gdscript-invariants.md` section 3, and no case moved. **Re-anchored to v1.1.0, 2026-11-29:** sharded CI rules and the per-shard run proof (test-tiers.md section 10); the cases added that day are authored, not run.
+owed — see `RESULTS.md`. **Re-anchored to v1.0.2, 2026-11-24:** provenance only; one line added to `references/gdscript-invariants.md` section 3, and no case moved. **Re-anchored to v1.1.0, 2026-11-29:** sharded CI rules and the per-shard run proof (test-tiers.md section 10); the cases added that day are authored, not run. **Re-anchored to v1.1.1, 2026-12-02:** provenance only; three reference rules and one script change (proven by `test_godot_check.py`), and no case moved.
 **Re-judged 2026-10-01 (pack split P1d):** group G adds eight cases for the design-and-balance
 reference, asset intake and the new perf rules, for 42 cases; D6 stands (design authoring still declines).
 **Group G extended 2026-10-15** (observations 0432, 0422, 0373, 0379, 0409, 0423): G9-G14 add the
