@@ -278,6 +278,11 @@ not stop the launch, and the guard, which checks that *an* open row exists, pass
 row: twice in one run a unit ran with no row of its own. This rule is the interim; the structural
 fix is a guard that binds the launch to its own unit id.
 
+**A new row goes inside the unit-row table, never at the file's end** (observation 0766). A
+Markdown table ends at its first non-`|` line, so a row written below the notes block is in no
+table the guard reads: it is not counted, not checked, and a launch that names it is refused as
+"no row". Insert after the table's last row, and read the row back with the line above it.
+
 **How a brief names its unit** (review RV-SKILLS2-WF F1). The guard binds a launch to its row
 only when the brief names the unit with one of these phrases, read in this order:
 `Ledger row <id>` (with or without parentheses; the explicit id, so it wins over the prose),

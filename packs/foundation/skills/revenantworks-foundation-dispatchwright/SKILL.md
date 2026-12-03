@@ -4,7 +4,7 @@ description: Runs a session's fan-out — splits a large request into tiered, re
 license: Apache-2.0
 compatibility: Ships optional stdlib scripts/suite_slot.py (suite cap), scripts/rig_gate.py (rig gate) and scripts/tracker_sync.py (tracker). Writes a run ledger and unit briefs (files, or in chat). Units commit locally; pushes go to origin only, batched, behind the section 5 identity check. git turns Reconcile into evidence; without it a row reads unverified, never done. Without subagent tools a run ends at the tiered plan. pacewright's budget file is optional. Two forcing hooks are optional, owner-installed.
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -164,7 +164,7 @@ Tier every unit from `references/tier-routing.md` — no sibling call (#0073). R
 demands (reasoning depth, horizon, volume/latency, stakes), pick the tier, apply the role
 overrides, and write `tier · model · effort · surface` into the ledger. **Effort binds only
 through an agent definition launched by `subagent_type`** (#0179): the surface cell
-names the definition, or the row writes `effort: inherited (<session effort>)`. Under a usage
+names the definition, or the row writes `effort: inherited (<session effort>)`. Each named definition is in this session's agent list before the go (#0737). Under a usage
 cap, prefer the measured cheapest actual-per-landed-row, not list price (tier-routing.md). Never
 round up "to be safe"; never invent a tier. A unit added mid-run is tiered before it dispatches.
 
@@ -270,7 +270,7 @@ origin/<branch>` and report:
 
 - **Unclaimed commits**, **unpushed worktrees**, and **duplicated work**.
 - **Scope**: `git diff --name-status <base>..<sha>` per writer row; a path outside
-  `files_allowed` makes the row `unverified` (#0183).
+  `files_allowed` makes the row `unverified` (#0183). Remove worktrees by the brief template's close-out (#0742).
 - **Actual vs. estimate**: each closed row gets `actual` from the harness notice, its spend per
   meter, and a `rework` count; the header's actuals block gains a line. Self-reported figures are
   marked unverified.
