@@ -8,7 +8,8 @@ build.py --check, the tools suite, warden_suites.py, pii_scan.py --tree, name_le
 (local only), mods/sync_shared.py --check, the VS Code bridge's Python and node tests,
 `claude plugin validate --strict` for every pack and mod plugin, `claude plugin test` for each
 mod pack-ci's mods job tests (hooks, an MCP server, a registered tool or a *.test.ts), every other member's
-script suite (warden's run inside warden_suites). One line per step: name, exit code, tests
+script suite (warden's run inside warden_suites), each opt-in plugin's script suite
+(packs/*/plugins/*/scripts). One line per step: name, exit code, tests
 ran and failures where the step prints them. A failed step prints its last lines; every step
 runs and reports. A step whose tool is absent (`claude`, `node`, the name list) prints NOT-RUN,
 never a pass. No `bash -c`: each step is a plain process with no window, so it is the single
@@ -144,6 +145,11 @@ def plan(root: Path = ROOT, which: Callable[[str], str | None] = shutil.which,
         steps.append(Step(f"suite:{sdir.parent.name}",
                           [PY, "-m", "unittest", "discover", "-s", ".", "-p", "test_*.py"],
                           sdir, suite=True))
+    for sdir in sorted(root.glob("packs/*/plugins/*/scripts")):   # opt-in plugins beside a pack
+        if any(sdir.glob("test_*.py")):
+            steps.append(Step(f"suite:{sdir.parent.name}",
+                              [PY, "-m", "unittest", "discover", "-s", ".", "-p", "test_*.py"],
+                              sdir, suite=True))
     return steps
 
 
