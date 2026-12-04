@@ -1,5 +1,9 @@
 # Changelog — revenantworks-localops-lmstudiorunner
 
+## [1.0.1] — 2026-12-04
+
+- the eval files are `trigger-evals.md` and `test-cases.md`, like every other member's, with the fixed Counts line that `build.py --check` reads. No behaviour change.
+
 ## [1.0.0] — 2026-10-01
 
 First public release. Hands work to a local model served by LM Studio and verifies what comes back.

@@ -1,6 +1,6 @@
 # Results — revenantworks-localops-lmstudiorunner
 
-No run record existed for this member before today. `evals/SUITE.md` has read
+No run record existed for this member before today. `evals/test-cases.md` has read
 "Run by reading; no runtime dependency" since v1.0.0 (2026-09-09) with every
 case unexecuted, which the 2026-09-10 estate audit filed as a rubric-item-E
 gap: the RESULTS ledger names the run that last passed the probe, and with no

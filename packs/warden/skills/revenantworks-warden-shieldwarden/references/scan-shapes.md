@@ -10,6 +10,19 @@ Every hit carries: `class`, `rule`, `where` (file, `history <commit>:<file>`,
 rule `fp` (sha256 of salt + lower-cased value, first 12 hex), `len`, and `domain` for an
 email. The value itself never leaves the process, except into emit's filter-repo inputs.
 
+## Contents
+
+- Personal data
+- Commit identities
+- Secrets
+- Injection
+- Permission and hook posture
+- Exposure
+- Control bytes
+- Files the tree pass does not read
+- Config keys
+- Seam for a scheduled sweep
+
 ## Personal data (class `pii`)
 
 | Rule | Looks for | Quiet when |

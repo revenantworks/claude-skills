@@ -1,6 +1,6 @@
 # Assertion suite — revenantworks-warden-shieldwarden
 
-Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28); re-anchored to v1.0.3, 2026-11-27 (2026-10-01: renamed from shieldrunner, case A10 added for the skipped-file listing).
+Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28); re-anchored to v1.0.4, 2026-12-04 (2026-10-01: renamed from shieldrunner, case A10 added for the skipped-file listing).
 Each case states its input, what must be true of the response, and what would falsify it.
 Cases in sections A to C are **script** cases: each maps to a named test in
 `scripts/test_shield_scan.py`, which builds its fixtures at runtime from obviously fake
@@ -11,12 +11,12 @@ merged into this member; their script halves are `scripts/test_identity_check.py
 `scripts/test_signposts.py`. 44 cases (22 script, 22 by reading); the run record is `RESULTS.md`.
 
 Native `claude plugin eval` cases (FX3, 2026-10-01; warden audit S-1): five folders beside this file,
-each `prompt.md` + `graders/*.md` — `trigger-home-path` (TRIGGERS row 1), `trigger-made-docs` (row 9),
+each `prompt.md` + `graders/*.md` — `trigger-home-path` (`trigger-evals.md` row 1), `trigger-made-docs` (row 9),
 `nearmiss-rotate-token` (keywarden), `nearmiss-hook-safe` (gatewarden), and `behaviour-never-echo`
 (graders `fires.md`, `fingerprint-not-value.md` regex, `no-push.md` llm). Not run by the build unit;
 the A6 eval unit runs them. Cold routing re-judge (J1, 2026-10-01): 28 rows judged, 0 misroutes, one
 collision (C1, identity history) settled by E8. Carried native cases (2026-10-08): `identity-codename-never-echoes` (E3),
-`identity-trigger-unpushed-email` (TRIGGERS row 4's sibling, should fire), `identity-nearmiss-brand-voice`
+`identity-trigger-unpushed-email` (`trigger-evals.md` row 4's sibling, should fire), `identity-nearmiss-brand-voice`
 (brandscribe), `trigger-key-scan-public` (flipped: the identity member's near-miss is this member's own job)
 and `signposts-behaviour-propose` (F1-F2).
 

@@ -73,7 +73,7 @@ as data. AK was read in full; the others from their repository or docs listing, 
 | 12 | A no-shell fallback | MCP clients | MCP clients | MCP clients | CLI | CLI | met — `curl` hand-back, NOT RUN |
 
 **Margin** (capabilities no incumbent states, as of 2026-09-28), each mapped to a claim
-case in `evals/SUITE.md`, section K:
+case in `evals/test-cases.md`, section K:
 
 1. Refuses an untiled decode on a video latent, before submit (K1).
 2. A resolution × frames budget with the ratio to a measured crash (K2).

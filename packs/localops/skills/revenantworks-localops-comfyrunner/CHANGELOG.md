@@ -1,5 +1,9 @@
 # Changelog — revenantworks-localops-comfyrunner
 
+## [1.0.2] — 2026-12-04
+
+- the eval files are `trigger-evals.md` and `test-cases.md`, like every other member's, with the fixed Counts line that `build.py --check` reads. No behaviour change.
+
 ## [1.0.1] — 2026-11-13
 
 - `comfy_client.py nodes --all --save-info FILE` (observation 0579): the batch path saves the

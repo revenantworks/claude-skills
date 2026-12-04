@@ -4,7 +4,7 @@ description: Hands work to a local model served by LM Studio and verifies what c
 license: Apache-2.0
 compatibility: Requires a running LM Studio server reachable over HTTP on this machine (port discovered). Optional, declared - the lms CLI (ps, unload, load --estimate-only; without it the v1 REST calls, and the memory estimate reads unmeasured) and Python 3 to run scripts/gpu_preflight.py, a read-only GPU pre-flight (run, not read). Without a shell it hands back exact curl commands. No packages, no cloud network.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   profile: standard
   pack: localops
   brand: revenantworks

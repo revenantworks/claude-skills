@@ -1,12 +1,12 @@
 # Trigger evals — revenantworks-warden-shieldwarden
 
-Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28), by the build unit; re-anchored to v1.0.3, 2026-11-27 (2026-10-01: rows renamed from shieldrunner, no row changed meaning); P1 (2026-10-01): description routes permission and hook safety to gatewarden and rotation to keywarden, rows 7, 18, 23 and B1 re-judged. FX3 (2026-10-01): J1 E8 — the description now says "scan a repo, a branch or its history" (commit identities dropped: identitywarden owns identity policy); row 4 flipped to the identity member then. **Consolidation (2026-10-08, owner):** the identity and naming policy (from identitywarden) and the signposts scan (from filewarden) merged in; row 4 flips back to fire; rows 29-53 are carried from those members' suites with their origin marked, re-judged by hand against the merged description, not yet cold-judged.
+Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28), by the build unit; re-anchored to v1.0.4, 2026-12-04 (2026-10-01: rows renamed from shieldrunner, no row changed meaning); P1 (2026-10-01): description routes permission and hook safety to gatewarden and rotation to keywarden, rows 7, 18, 23 and B1 re-judged. FX3 (2026-10-01): J1 E8 — the description now says "scan a repo, a branch or its history" (commit identities dropped: identitywarden owns identity policy); row 4 flipped to the identity member then. **Consolidation (2026-10-08, owner):** the identity and naming policy (from identitywarden) and the signposts scan (from filewarden) merged in; row 4 flips back to fire; rows 29-53 are carried from those members' suites with their origin marked, re-judged by hand against the merged description, not yet cold-judged.
 Judged from **name + description only**, as a cold router would. The author wrote the
 description, so this is not a cold judge; a cold re-judge of every row is owed.
 
-Counts: 56 numbered rows (33 should, 23 should-not) and 10 boundary pairs of two, 76 in all
+Counts: 56 queries (33 should, 23 should-not, 10 pairs)
 
-Balance: 33 should-fire · 23 should-not · 10 boundary pairs. Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.env` rewrite) were already rows 3, 6 and 10 here, so they were not carried twice.
+Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries). Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.env` rewrite) were already rows 3, 6 and 10 here, so they were not carried twice.
 
 ## Should fire
 

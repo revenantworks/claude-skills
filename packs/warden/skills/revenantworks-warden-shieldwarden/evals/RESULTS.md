@@ -1,6 +1,6 @@
 # Results — revenantworks-warden-shieldwarden
 
-The run record for `SUITE.md` and `TRIGGERS.md`. Newest first.
+The run record for `test-cases.md` and `trigger-evals.md`. Newest first.
 
 ---
 
