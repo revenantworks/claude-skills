@@ -108,6 +108,7 @@ class RelayTest(unittest.TestCase):
             p.stdin.flush()
             self.assertEqual(read_frame(p.stdout)["result"], {"echo": "shutdown"})
             p.stdin.close()
+            p.stdin = None  # communicate() flushes a closed stdin on POSIX
             p.communicate(timeout=10)
             self.assertEqual(p.returncode, 0)
         finally:
@@ -126,6 +127,7 @@ class RelayTest(unittest.TestCase):
             p.stdin.flush()
             self.assertEqual(read_frame(p.stdout)["result"], {"echo": "textDocument/didOpen-big"})
             p.stdin.close()
+            p.stdin = None  # communicate() flushes a closed stdin on POSIX
             p.communicate(timeout=10)
         finally:
             if p.poll() is None:
@@ -142,6 +144,7 @@ class RelayTest(unittest.TestCase):
             read_frame(p.stdout)
             read_frame(p.stdout)
             p.stdin.close()
+            p.stdin = None  # communicate() flushes a closed stdin on POSIX
             out, _ = p.communicate(timeout=10)
         finally:
             if p.poll() is None:
