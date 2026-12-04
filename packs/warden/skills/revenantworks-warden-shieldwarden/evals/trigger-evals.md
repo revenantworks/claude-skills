@@ -6,6 +6,8 @@ description, so this is not a cold judge; a cold re-judge of every row is owed.
 
 Counts: 56 queries (33 should, 23 should-not, 10 pairs)
 
+Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries) — 76 in all. The Counts line counts the numbered rows; this line adds the two sides of each pair.
+
 Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries). Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.env` rewrite) were already rows 3, 6 and 10 here, so they were not carried twice.
 
 ## Should fire

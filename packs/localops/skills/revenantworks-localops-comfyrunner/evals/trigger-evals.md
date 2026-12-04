@@ -4,7 +4,7 @@ Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28), by the u
 
 Counts: 30 queries (16 should, 14 should-not, 7 pairs)
 
-Balance: 16 should-fire · 14 should-not · 7 boundary pairs (14 more queries) — 44 queries in all. Unit: one query = one numbered row, or one side of a boundary pair. The Counts line counts the numbered rows; this line adds the two sides of each pair.
+Balance: 16 should-fire · 14 should-not · 7 boundary pairs (14 more queries) — 44 in all. Unit: one query = one numbered row, or one side of a boundary pair. The Counts line counts the numbered rows; this line adds the two sides of each pair.
 
 **Re-anchored to the K6b description cut, 2026-10-08 (commit b338715):** every row re-read against the cut text; row wording only, no row added, removed or flipped; a row whose routing words left the description says so in its reason. A reader re-read, not a cold judge: the `tools/blind_queries.py` cold re-judge is still owed.
 

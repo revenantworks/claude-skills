@@ -5,7 +5,7 @@ Judged from **name + description only**, as a cold router would. **Re-anchored t
 
 Counts: 32 queries (20 should, 12 should-not, 7 pairs)
 
-Balance: 20 should-fire · 12 should-not · 7 boundary pairs (14 more queries) — 46 queries in all. Unit: one query = one numbered row, or one side of a boundary pair. The Counts line counts the numbered rows; this line adds the two sides of each pair.
+Balance: 20 should-fire · 12 should-not · 7 boundary pairs (14 more queries) — 46 in all. Unit: one query = one numbered row, or one side of a boundary pair. The Counts line counts the numbered rows; this line adds the two sides of each pair.
 
 **Extended at v1.2.0, 2026-09-28 (U13 P2-6):** the description gained "when LM Studio and an image tool share the GPU" and lost "so it never names a model that may not be installed" (now "never a remembered name"). Rows #31, #32 and pair B7 cover the new clause; the authoring unit re-read every row against the new description on 2026-09-28 (name + description only) and found none moved; #30 is the one row the new GPU word could pull, and B7 records that split. This was not a cold judge — the reader wrote the clause — so a cold re-judge of the 46 queries was owed. **Cold re-judge done 2026-10-01 (unit J1):** 32 rows judged, one tie (M8, row #31: the router named comfyrunner and this skill). **FX4, 2026-10-01:** the description gained "or to free LM Studio's hold before a render" and comfyrunner's lost "when ComfyUI and LM Studio share one GPU" and "unloads the local LLM" (J1 E9), so #31 now lands here alone; the closing surface clause now names LM Studio only (owner rule). Re-judged by hand from name + description: no other row moves.
 
