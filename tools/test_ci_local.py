@@ -84,6 +84,24 @@ class Steps(unittest.TestCase):
         self.assertTrue(files)
         self.assertEqual([f for f in files if f.parent not in cwds], [])
 
+    def test_stored_hooks_get_their_suite_and_a_selftest_each(self):
+        hooks = self.root / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        (hooks / "guard.py").write_text('if "--selftest" in sys.argv: ...')
+        (hooks / "plain.py").write_text("print(1)")
+        (hooks / "test_guard.py").write_text('run(["--selftest"])')
+        steps = {s.name: s for s in ci_local.plan(self.root, which=lambda n: n)}
+        self.assertTrue(steps["suite:hooks"].suite)
+        self.assertEqual(steps["selftest:guard"].cmd[1:], [str(hooks / "guard.py"), "--selftest"])
+        self.assertFalse(steps["selftest:guard"].suite)   # it prints no unittest count
+        self.assertNotIn("selftest:plain", steps)
+        self.assertNotIn("selftest:test_guard", steps)
+
+    def test_the_four_stored_hooks_have_a_selftest_step(self):
+        names = {s.name for s in ci_local.plan(which=lambda n: n)}
+        self.assertLessEqual({"suite:hooks", "selftest:dispatch_gate", "selftest:dispatch_ledger_guard",
+                              "selftest:dispatch_budget_write", "selftest:usage_windows"}, names)
+
     def test_missing_tools_are_not_run(self):
         steps = ci_local.plan(self.root, which=lambda n: None if n in ("claude", "node") else n)
         nr = {s.name for s in steps if s.not_run}
