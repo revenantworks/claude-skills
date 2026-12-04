@@ -48,7 +48,8 @@ portal.
 - **One line:** One brand definition, everywhere Claude builds.
 - **Description:** [`featured/brandscribe/README.md`](../../featured/brandscribe/README.md): keeps
   brand definitions in plain files and turns one into a Claude Design System, `DESIGN.md`,
-  `VOICE.md` or a guide, with a re-sync that keeps page edits and a 31-rule UI check.
+  `VOICE.md` or a guide, with a re-sync that keeps page edits and a check of any page or repo
+  against the brand.
 - **Example prompts (policy: at least three):** "Turn this style guide into a Claude Design
   System." · "The brand colours changed, re-sync the design system." · "Audit our docs for
   off-palette colours and old names."
