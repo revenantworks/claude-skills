@@ -23,15 +23,17 @@ Re-read these pages before each submission; they change.
 
 ## Submission order
 
+File counts are `git ls-files <folder> | wc -l`, counted 2026-12-04. Count again before you submit.
+
 | # | Plugin folder | Verdict | Why |
 |---|---|---|---|
-| 1 | `featured/brandscribe` | **Submit first** | Distinctive name, 220 files (limit 512), no hooks, servers or network code, text files only (scripts are plain text), discloses everything it reads and writes. Strongest fit with the policy. |
+| 1 | `featured/brandscribe` | **Submit first** | Distinctive name, 107 files (limit 512), no hooks, servers or network code, text files only (scripts are plain text), discloses everything it reads and writes. Strongest fit with the policy. |
 | 2 | `featured/pacewright` | **Submit after one decision** | Strong niche and no code at all, but `spend` mode reads local session transcripts. The policy says software must not access Claude's chat history. The README discloses it; expect a reviewer hold or a refusal. Safer: gate or drop `spend` in the next foundation pack bump, then submit. |
 | 3 | `featured/trustwarden` | Hold for the maintainer's call | Users may rely on it for install safety (liability), and it runs scanners. Ready on the file rules. |
 | 4 | `featured/pixelsmith` | Hold | Writes briefs for image generators; the policy generally bars generative image tools. Needs a clear "it directs, it does not generate" line first. |
 | 5 | `featured/whisperrunner` | Hold for the maintainer's call | Drives a local program (whisper.cpp) the user installs; local-tool liability. |
 | 6 | `featured/faretender` | Not now | Money and claim letters sit in the policy's high-risk areas (finance, legal), which need extra review. |
-| - | packs (`scribe`, `foundation`, others) | Not now | `scribe` (1,056 files) and `foundation` (650) exceed the 512-file limit, which holds them for a reviewer; generic names such as `scribe` and `foundation` risk "Name may be confused with an existing listing"; and a pack beside its featured plugin lists one skill twice. |
+| - | packs (`scribe`, `foundation`, others) | Not now | `scribe` (921 files) and `foundation` (811) exceed the 512-file limit, which holds them for a reviewer; generic names such as `scribe` and `foundation` risk "Name may be confused with an existing listing"; and a pack beside its featured plugin lists one skill twice. |
 
 ## Listings
 
@@ -42,7 +44,7 @@ portal.
 ### 1. brandscribe
 
 - **Name:** `brandscribe` · display name **Revenantworks Brandscribe** · author Revenantworks
-- **Version:** 1.0.1 · licence Apache-2.0 (`plugin.json` `license`; `LICENSE` in the skill folder)
+- **Version:** the one in `plugin.json` · licence Apache-2.0 (`plugin.json` `license`; `LICENSE` in the skill folder)
 - **One line:** One brand definition, everywhere Claude builds.
 - **Description:** [`featured/brandscribe/README.md`](../../featured/brandscribe/README.md): keeps
   brand definitions in plain files and turns one into a Claude Design System, `DESIGN.md`,
@@ -63,7 +65,7 @@ portal.
 ### 2. pacewright
 
 - **Name:** `pacewright` · display name **Revenantworks Pacewright** · author Revenantworks
-- **Version:** 1.0.1 · licence Apache-2.0
+- **Version:** the one in `plugin.json` · licence Apache-2.0
 - **One line:** Spend a Claude subscription on purpose.
 - **Description:** [`featured/pacewright/README.md`](../../featured/pacewright/README.md): turns
   the 5-hour, weekly and per-model meters into a spend mode and a fit check for planned work.
@@ -92,7 +94,7 @@ this pack and `claude plugin validate` (both plugins: "Validation passed", one w
 | `description`, `author`, `version` set (checklist) | pass | pass |
 | README of 40 words or more in the folder (checklist) | pass (over 500) | pass (over 500) |
 | Licence in `plugin.json` or a `LICENSE` file (checklist) | pass | pass |
-| 512 files or fewer; every non-image file under 256 KiB (checklist) | pass (220 files) | pass (36 files) |
+| 512 files or fewer; every non-image file under 256 KiB (checklist) | pass (107 files) | pass (36 files) |
 | Text files only; no `.zip`, `.pdf`, `.ico` or executables (checklist) | pass | pass |
 | No symlinks, submodules, LFS, `.DS_Store` or `Thumbs.db` (checklist) | pass | pass |
 | No hooks, MCP servers, package launchers or lockfiles (checklist) | pass: none | pass: none |
