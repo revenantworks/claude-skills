@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-researchscribe
 
+## [1.0.2] — 2026-12-04
+
+- `evals/test-cases.md` says which cases have run: the native ones, not the written suite. No behaviour change.
+
 ## [1.0.1] — 2026-11-24
 
 2026-11-20 (weekly observation review, slice b; observation 0698): `research-mode.md` section 5 (kept out of the every-run `verification.md`, which sits at its budget): workers grade by the act, told in the first brief; one topic per search query; an API read prints the name it resolved to.
