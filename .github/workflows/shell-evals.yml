@@ -36,8 +36,6 @@ jobs:
     # call dies in apply-seccomp, 2026-11-02). Move this only with a green run on the new image.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -46,8 +44,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         # No lockfile in this repo; caching off keeps a poisoned cache out of the run.
         with: { node-version: "22", package-manager-cache: false }
-      # The CLI the owner's rerun used (2.1.302): it has `plugin eval --scaffold`.
-      - run: npm install -g @anthropic-ai/claude-code@2.1.302
+      # The same pin as pack-ci.yml's mods job; move both together.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.323
       # The shell sandbox backend `--allow-tools Bash` needs on Linux. Without it the eval refuses
       # the grant (the 2026-10-15 cloud run). ubuntu-latest has passwordless sudo and apt.
       - name: Install the shell sandbox backend
@@ -71,7 +69,10 @@ jobs:
       # passes; the log and step summary mark it "passed on retry" so a flaky case stays
       # visible. A broken sandbox (grade exit 2) is never retried: it stops the job as before.
       # A retry spends up to one more case budget (--max-cost-usd 0.6).
+      # The key reaches the two steps that use it, never the actions or the apt install.
       - name: Run the eight shell cases
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           set +e -u  # every case runs and reports; the job fails at the end if any case did not pass
           if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
@@ -159,6 +160,8 @@ jobs:
       # file before upload, since GitHub masks secrets in logs but never in artifacts.
       - name: Collect and redact the eval reports
         if: always()
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           dest="$RUNNER_TEMP/shell-evals-reports"
           mkdir -p "$dest"

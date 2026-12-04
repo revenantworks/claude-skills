@@ -10,8 +10,10 @@ on:
 # Four jobs:
 #   check  — every push to main and every tag: registry↔manifest drift + per-skill validation, no writes
 #   release — on tag v*: sync + build dist zips, attach every member zip to the release
-#   mods   — every push to main and every tag: the mod-only plugins validate and pass their tests
+#   mods   — every push to main and every tag: every pack and mod-only plugin validates, and the
+#            mod-only plugins pass their tests
 #   member-suites — every push to main and every tag: the Linux-safe non-warden member suites
+#            and the two Godot plugins' suites
 #
 # check runs on tags too and release needs it. It used to skip itself on tags —
 # the one event that publishes — so every release since attached 11 member zips
@@ -39,7 +41,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
-      - run: pip install pyyaml
+      - run: pip install pyyaml==6.0.4
       - run: python3 -m unittest discover -s tools -p "test_*.py" -v
       - run: python3 tools/build.py --check
       # The name-leak check is local only: its list stays on the maintainer's
@@ -59,11 +61,13 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
-      - run: pip install pyyaml
+      - run: pip install pyyaml==6.0.4
       - name: Run the Linux-safe member suites
         run: |
           set -e
           for s in \
+            gamedev/plugins/gdscript-lsp \
+            gamedev/plugins/godot-mcp \
             gamedev/skills/revenantworks-gamedev-godotsmith \
             gamedev/skills/revenantworks-gamedev-pixelsmith \
             gamedev/skills/revenantworks-gamedev-soundsmith \
@@ -94,6 +98,13 @@ jobs:
       # The VS Code extension's own tests (no dependencies; mods/README.md "Testing").
       - run: node --test mods/vscode
       - run: python3 -m unittest discover -s mods/vscode -p "test_*.py"
+      # A release tag publishes the packs, so the host's validator reads them here too.
+      - name: Validate every pack
+        run: |
+          set -e
+          for p in packs/*/.claude-plugin/plugin.json; do
+            claude plugin validate --strict "${p%/.claude-plugin/plugin.json}"
+          done
       # A plugin is tested when it ships hooks, an MCP server (.mcp.json or mcpServers in its
       # manifest) or registers a tool: a tool the model calls is a boundary the host checks
       # (obs 0344), so a plugin with one never skips its tests. A plugin that ships a *.test.ts
@@ -114,7 +125,7 @@ jobs:
 
   release:
     if: contains(github.ref, '-v') || startsWith(github.ref, 'refs/tags/v')
-    needs: check
+    needs: [check, mods]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { contents: write }
@@ -123,7 +134,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
-      - run: pip install pyyaml
+      - run: pip install pyyaml==6.0.4
       - run: python3 tools/build.py
       - name: Attach member zips to the release
         env: { GH_TOKEN: "${{ github.token }}" }
