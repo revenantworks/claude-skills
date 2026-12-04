@@ -253,7 +253,9 @@ automatic fire flags that skill, once. A slash fire is you choosing, so it is ne
 
 A masked value becomes a placeholder such as `[REDACTED:GITHUB#d928c605]`. It is restored only
 into the gitignored file it came from, and only by the Read that produced it; a value it cannot
-restore stays a placeholder. `/rw-shroud` shows what was masked or marked this session, as counts
+restore stays a placeholder. The number counts secrets in the order they appeared, from a random
+start: the same secret keeps its number until shroud reloads, and the number says nothing about the
+value. `/rw-shroud` shows what was masked or marked this session, as counts
 only.
 
 **Which secrets.** shroud's own shapes, plus the gitleaks rule set: 212 of its 217 rules, ported

@@ -6,7 +6,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import {
   UNTRUSTED_TOOLS, contentShape, findSecrets, instructionShapedLines, isForeignOrigin, isObsCall, kindOf, maskBlocks, maskStream,
-  maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, resultText, rotateFingerprint, rotatePrompt, untrustedContext,
+  maskStrong, newNonce, parseRotateList, parseWords, receivedWrap, redact, restore, resultText, rotateFingerprint, rotatePrompt, standIns, untrustedContext,
   type FindOptions, type Vault,
 } from './shroud-logic'
 import { featuresOf } from './lib/catalog'
@@ -14,7 +14,7 @@ import { isFeatureOn, parseSwitches, type Switches } from './lib/switches'
 import { fnv1a, isWindowsEnv, mapStrings, mergeHeartbeat, normPath } from './lib/util'
 
 const PLUGIN = 'shroud'
-const VERSION = '1.0.2'
+const VERSION = '1.0.3'
 
 // Module state. A hot reload starts it over; switches come back from disk.
 let pvSw: Switches = parseSwitches(null)
@@ -23,14 +23,14 @@ let pvHome = ''
 let pvCwd = ''
 let pvRoot = ''
 let pvSession = ''
-let pvSalt = ''
 // W3b compares against keywarden's rotate.txt, so it needs the salt keywarden used (SHIELD_SALT).
 let pvShieldSalt = ''
-let pvNonce = ''
+const pvNonce = newNonce()
 let pvCaught = 0
 let pvRotate = new Set<string>()
 let pvNotes: string[] = []
 const pvVault: Vault = {}
+const pvIds = standIns()
 const pvReadPaths = new Map<string, string>()
 const pvObsCalls = new Set<string>()
 const pvCounts = { masked: 0, stream: 0, untrusted: 0, received: 0, rotate: 0 }
@@ -123,8 +123,6 @@ async function pvSetup($: EngineInterface): Promise<void> {
   pvSession = await $.session.id()
   pvCwd = (await $.session.cwd()).replace(/\\/g, '/')
   pvRoot = (await $.session.repo())?.root.replace(/\\/g, '/') ?? ''
-  pvSalt = fnv1a(`${pvSession}:${await $.clock.now()}:${Math.random()}`)
-  pvNonce = fnv1a(`${pvSession}:${await $.clock.now()}`)
   pvShieldSalt = (await $.env.get('SHIELD_SALT')) ?? ''
   await pvLoad($)
   try {
@@ -161,7 +159,7 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     await pvEnsure($)
     if ((e.origin.kind === 'composer' || e.origin.kind === 'bridge') && pvOn('W3')) {
-      const r = redact(e.text, pvSalt, pvVault, null, pvFind(), pvByClass)
+      const r = redact(e.text, pvIds, pvVault, null, pvFind(), pvByClass)
       if (r.count > 0) {
         pvCounts.masked += r.count
         await pvTally($, r.count)
@@ -252,7 +250,7 @@ export const register: Register = on => {
     }
     let masked = 0
     if (w3) {
-      const r = maskBlocks(blocks, pvReadPaths, pvSalt, pvVault, pvFind(), pvByClass)
+      const r = maskBlocks(blocks, pvReadPaths, pvIds, pvVault, pvFind(), pvByClass)
       blocks = r.blocks
       masked = r.count
       pvCounts.masked += r.count

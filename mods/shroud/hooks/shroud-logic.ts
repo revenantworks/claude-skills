@@ -3,7 +3,7 @@
 // count or a fingerprint, never a secret. Owner 2026-10-08: kept apart from vigil, so safety never
 // depends on the dashboard.
 import { GITLEAKS_ALLOW, GITLEAKS_RULES, type LeakRule } from './gitleaks-rules'
-import { fnv1a, mapStrings, normPath } from './lib/util'
+import { mapStrings, normPath } from './lib/util'
 
 // ---------- W3: secrets ----------
 
@@ -223,15 +223,39 @@ export const kindOf = (cls: string): string => {
 
 export type Vault = Record<string, { value: string; path: string | null; cls: SecretClass }>
 
-/** Replace each secret with `[REDACTED:CLASS#hash]`; the vault (memory only) maps it back. */
-export const redact = (text: string, salt: string, vault: Vault, path: string | null, opts: FindOptions = {}, byClass?: Record<string, number>): { text: string; count: number } => {
+const hex8 = (n: number): string => (n >>> 0).toString(16).padStart(8, '0')
+const random32 = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!
+
+/** The session's mark on outside content, from the system's random source, so no page can know it. */
+export const newNonce = (): string => hex8(random32())
+
+/** Gives each distinct secret its number for the session, as eight hex digits. */
+export type StandIns = (value: string) => string
+
+/** A counter, never a hash: a stand-in says in which order a secret was first seen and nothing about the
+ * secret, so it can neither be computed back nor used to test a guess. The same secret keeps its number.
+ * The system's random source picks the start, so after a reload an old stand-in does not name a new secret. */
+export const standIns = (start: number = random32()): StandIns => {
+  const seen = new Map<string, string>()
+  return value => {
+    let id = seen.get(value)
+    if (id === undefined) {
+      id = hex8(start + seen.size)
+      seen.set(value, id)
+    }
+    return id
+  }
+}
+
+/** Replace each secret with `[REDACTED:CLASS#number]`; the vault (memory only) maps it back. */
+export const redact = (text: string, ids: StandIns, vault: Vault, path: string | null, opts: FindOptions = {}, byClass?: Record<string, number>): { text: string; count: number } => {
   const hits = findSecrets(text, opts)
   if (hits.length === 0) return { text, count: 0 }
   let out = ''
   let at = 0
   for (const h of hits) {
     if (h.index < at) continue
-    const ph = `[REDACTED:${h.cls.toUpperCase()}#${fnv1a(`${salt}:${h.value}`).slice(0, 8)}]`
+    const ph = `[REDACTED:${h.cls.toUpperCase()}#${ids(h.value)}]`
     if (byClass) byClass[kindOf(h.cls)] = (byClass[kindOf(h.cls)] ?? 0) + 1
     if (!vault[ph]) vault[ph] = { value: h.value, path, cls: h.cls }
     out += text.slice(at, h.index) + ph
@@ -259,12 +283,12 @@ export const restore = (text: string, vault: Vault, path: string, gitignored: bo
 /** W3 at the transcript door: mask each content block with the path of the Read that produced it
  * (null for anything else), so a placeholder can only go back into the file its value came from. */
 export const maskBlocks = <B extends { tool_use_id?: string }>(
-  blocks: readonly B[], readPaths: ReadonlyMap<string, string>, salt: string, vault: Vault, opts: FindOptions = {}, byClass?: Record<string, number>,
+  blocks: readonly B[], readPaths: ReadonlyMap<string, string>, ids: StandIns, vault: Vault, opts: FindOptions = {}, byClass?: Record<string, number>,
 ): { blocks: B[]; count: number } => {
   let count = 0
   const out = blocks.map(b => mapStrings(b, (s, key) => {
     if (key === 'signature' || key === 'thinking') return s
-    const r = redact(s, salt, vault, b.tool_use_id ? readPaths.get(b.tool_use_id) ?? null : null, opts, byClass)
+    const r = redact(s, ids, vault, b.tool_use_id ? readPaths.get(b.tool_use_id) ?? null : null, opts, byClass)
     count += r.count
     return r.text
   }) as B)

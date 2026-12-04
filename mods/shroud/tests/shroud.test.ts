@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 
 import {
   LEAK_WINDOW, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, kindOf, luhn,
-  maskBlocks, maskStream, maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, rotateFingerprint, rotatePrompt,
+  maskBlocks, maskStream, maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, rotateFingerprint, rotatePrompt, standIns,
   type Vault,
 } from '../hooks/shroud-logic'
 import { CATALOG, featuresOf } from '../hooks/lib/catalog'
@@ -25,7 +25,7 @@ describe('W3 redactor and restore', () => {
   })
   test('placeholders go back only into the gitignored file they came from', () => {
     const vault: Vault = {}
-    const r = redact(`GITHUB_TOKEN=${GH}`, 's', vault, '/r/config/local.ini')
+    const r = redact(`GITHUB_TOKEN=${GH}`, standIns(1), vault, '/r/config/local.ini')
     expect(r.count).toBe(1)
     expect(r.text).not.toContain(GH)
     const ph = Object.keys(vault)[0]!
@@ -33,15 +33,23 @@ describe('W3 redactor and restore', () => {
     expect(restore(`x ${ph}`, vault, '/r/src/a.ts', true).refused).toEqual([ph])
     expect(restore(`x ${ph}`, vault, '/r/config/local.ini', false).refused).toEqual([ph])
     const v2: Vault = {}
-    redact(GH, 's', v2, '/r/.env')
+    redact(GH, standIns(1), v2, '/r/.env')
     expect(restore(Object.keys(v2)[0]!, v2, '/r/.env', true).refused.length).toBe(1)
+  })
+  test('a stand-in is a number by order, the same for the same secret, and says nothing about the value', () => {
+    const tok2 = 'gh' + 'p_' + 'Z1x2C3v4'.repeat(5)
+    const mask = (a: string, b: string) => redact(`${a} ${b} ${a}`, standIns(0xffffffff), {}, null).text
+    expect(mask(GH, tok2)).toBe('[REDACTED:GITHUB#ffffffff] [REDACTED:GITHUB#00000000] [REDACTED:GITHUB#ffffffff]')
+    expect(mask(tok2, GH)).toBe(mask(GH, tok2))
+    // Two sessions start at different places, each from the system's random source.
+    expect(new Set([1, 2, 3, 4].map(() => standIns()('x'))).size).toBeGreaterThan(1)
   })
   test('a placeholder binds only to the Read that produced it', () => {
     const tok = 'gh' + 'p_' + 'Q9w8E7r6'.repeat(5)
     const tok2 = 'gh' + 'p_' + 'Z1x2C3v4'.repeat(5)
     const vault: Vault = {}
     const reads = new Map([['r1', '/r/config/local.ini']])
-    const { blocks, count } = maskBlocks([{ type: 'tool_result', tool_use_id: 'r1', content: `TOKEN=${tok}` }, { type: 'text', text: `pasted ${tok2}` }], reads, 's', vault)
+    const { blocks, count } = maskBlocks([{ type: 'tool_result', tool_use_id: 'r1', content: `TOKEN=${tok}` }, { type: 'text', text: `pasted ${tok2}` }], reads, standIns(1), vault)
     expect(count).toBe(2)
     const [fromRead, fromPrompt] = blocks.map(b => JSON.stringify(b).match(/\[REDACTED:[A-Z-]+#[0-9a-f]{8}\]/)![0])
     expect(restore(fromRead!, vault, '/r/config/local.ini', true).refused).toEqual([])
@@ -49,14 +57,14 @@ describe('W3 redactor and restore', () => {
   })
   test('an image block passes through unmasked', () => {
     const data = 'iVBORw0KGgoAAAANSUhEUgAA' + 'Qm9va3M'.repeat(40)
-    const { count } = maskBlocks([{ type: 'image', source: { type: 'base64', media_type: 'image/png', data } }] as unknown as Array<{ tool_use_id?: string }>, new Map(), 's', {})
+    const { count } = maskBlocks([{ type: 'image', source: { type: 'base64', media_type: 'image/png', data } }] as unknown as Array<{ tool_use_id?: string }>, new Map(), standIns(1), {})
     expect(count).toBe(0)
   })
   test('message content: a string is one text block, masked; another shape is named, never thrown on', () => {
     // Unit level, so the shape is covered whatever the host hands the hook (older hosts such as 2.1.290, K8f).
     const s = contentShape(`pasted ${GH}`)
     expect(s.kind).toBe('text')
-    const { blocks, count } = maskBlocks(s.kind === 'text' ? s.blocks : [], new Map(), 's', {})
+    const { blocks, count } = maskBlocks(s.kind === 'text' ? s.blocks : [], new Map(), standIns(1), {})
     expect(count).toBe(1)
     expect(Array.isArray(blocks)).toBe(true)
     expect(JSON.stringify(blocks)).not.toContain(GH)
@@ -95,7 +103,7 @@ describe('the gitleaks rule set', () => {
     const hits = findSecrets(`a ${GL} b ${NPM} c ${HF} d`)
     expect(hits.map(h => h.cls)).toEqual(['gitlab-pat', 'npm-access-token', 'huggingface-access-token'])
     const v: Vault = {}
-    const r = redact(`token ${GL}`, 'salt', v, null)
+    const r = redact(`token ${GL}`, standIns(1), v, null)
     expect(r.text).toMatch(/\[REDACTED:GITLAB-PAT#[0-9a-f]{8}\]/)
   })
   test('shroud\'s own shapes keep their names; gitleaks never doubles a hit', () => {
@@ -162,11 +170,11 @@ describe('W4 personal data and W5 your own words (opt-in)', () => {
     expect(words).toEqual(['northwind', 'acme corp'])
     expect(findWords('Northwind and ACME CORP, not northwinds', words).map(h => h.value)).toEqual(['Northwind', 'ACME CORP'])
     const v: Vault = {}
-    expect(redact('for Northwind', 's', v, null, { words }).text).toMatch(/^for \[REDACTED:WORD#[0-9a-f]{8}\]$/)
+    expect(redact('for Northwind', standIns(1), v, null, { words }).text).toMatch(/^for \[REDACTED:WORD#[0-9a-f]{8}\]$/)
   })
   test('Rotate it drafts a keywarden rotation by placeholder only, and never for personal data', () => {
     const v: Vault = {}
-    redact(`use ${GH}, mail a.person@mail.test`, 's', v, null, { pii: true })
+    redact(`use ${GH}, mail a.person@mail.test`, standIns(1), v, null, { pii: true })
     const p = rotatePrompt(v, 0)!
     expect(p).toMatch(/keywarden rotate/)
     expect(p).toMatch(/\[REDACTED:GITHUB#[0-9a-f]{8}\] \(github/)
@@ -174,7 +182,7 @@ describe('W4 personal data and W5 your own words (opt-in)', () => {
     expect(p).not.toMatch(/EMAIL/)
     expect(p).toMatch(/Write nothing until I say yes\.$/)
     const pii: Vault = {}
-    redact('mail a.person@mail.test', 's', pii, null, { pii: true })
+    redact('mail a.person@mail.test', standIns(1), pii, null, { pii: true })
     expect(rotatePrompt(pii, 0)).toBeNull()
   })
 })
@@ -283,6 +291,21 @@ const append = async ($: { session: { append: (e: never) => Promise<unknown> } }
   }
 }
 
+const standInIds = (text: string): string[] => [...text.matchAll(/\[REDACTED:[A-Z0-9-]+#([0-9a-f]{8})\]/g)].map(m => m[1]!)
+
+// Up to 1.0.2 a stand-in was FNV-1a over `salt:secret`. Each FNV step can be undone, so one known secret
+// gives the state right after the salt, and from there every guess for every other secret can be tested.
+const FNV_PRIME = 0x01000193
+const FNV_INVERSE = 0x359c449b
+const fnvFrom = (state: number, text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), FNV_PRIME) >>> 0, state)
+const fnvBack = (state: number, text: string): number => [...text].reverse().reduce((h, c) => (Math.imul(h, FNV_INVERSE) ^ c.charCodeAt(0)) >>> 0, state)
+const fnvId = (text: string): string => fnvFrom(0x811c9dc5, text).toString(16).padStart(8, '0')
+/** The guesses that fit the second stand-in, given the secret behind the first. */
+const fnvGuess = (ids: string[], known: string, guesses: string[]): string[] => {
+  const afterSalt = fnvBack(parseInt(ids[0]!, 16), known)
+  return guesses.filter(g => fnvFrom(afterSalt, g) === parseInt(ids[1]!, 16))
+}
+
 describe('hooks', () => {
   test('a secret typed into a message is replaced before Claude reads it', async ($, on) => {
     world(on, {})
@@ -294,6 +317,27 @@ describe('hooks', () => {
     await $.prompt.submit(submit({ text: `use ${GH} please`, origin: { kind: 'composer' } }))
     expect(seen).not.toContain(GH)
     expect(seen).toMatch(/\[REDACTED:GITHUB#[0-9a-f]{8}\]/)
+  })
+  test('one known secret does not let anyone test guesses for another', async ($, on) => {
+    world(on, {})
+    const seen: string[] = []
+    on('prompt.submit', async ($, e) => {
+      seen.push(e.text)
+      return { text: e.text }
+    })
+    const other = 'gh' + 'p_' + 'Q9w8E7r6'.repeat(5)
+    const guesses = ['Z1x2C3v4', 'Q9w8E7r6', 'M5n6B7v8'].map(x => 'gh' + 'p_' + x.repeat(5))
+    await $.prompt.submit(submit({ text: `use ${GH} then ${other}`, origin: { kind: 'composer' } }))
+    await $.prompt.submit(submit({ text: `again ${GH}`, origin: { kind: 'composer' } }))
+    const ids = standInIds(seen[0]!)
+    expect(ids.length).toBe(2)
+    expect(ids[0]).not.toBe(ids[1])
+    // The feature: the same secret shows the same stand-in all session.
+    expect(standInIds(seen[1]!)).toEqual([ids[0]!])
+    // The attack works on the old stand-in, whatever its salt was, and finds nothing on this one.
+    const old = [GH, other].map(v => fnvId(`9e3c01ab:${v}`))
+    expect(fnvGuess(old, GH, guesses)).toEqual([other])
+    expect(fnvGuess(ids, GH, guesses)).toEqual([])
   })
   test('the kill switch leaves the message alone', async ($, on) => {
     world(on, { [SW]: serializeSwitches({ ...defaultSwitches(), off: true }) })
@@ -324,7 +368,10 @@ describe('hooks', () => {
     }))
     const ran = await $.tool.call({ tool: 'WebFetch', url: 'https://example.com', prompt: 'x' })
     expect(ran.deny).toBe(undefined)
-    expect(JSON.stringify((ran as { context?: string[] }).context)).toMatch(/\[untrusted [0-9a-f]+\].*1 instruction-shaped/)
+    const context = JSON.stringify((ran as { context?: string[] }).context)
+    expect(context).toMatch(/\[untrusted [0-9a-f]{8}\].*1 instruction-shaped/)
+    // The mark comes from the random source, not from the session id and the clock (as up to 1.0.2).
+    expect(context).not.toContain(fnvId(`s1:${Date.UTC(2026, 9, 8, 12)}`))
   })
   test('an MCP fetch tool\'s bare-string result gets the untrusted marker too', async ($, on) => {
     world(on, {})
