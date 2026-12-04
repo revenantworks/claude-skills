@@ -495,7 +495,10 @@ Claude Code plugin marketplace.
   `/rw-vigil overview`.
 - **Mods renamed (2026-10-23).** `dash` is `vigil` (`/rw-vigil`) and `privacy` is `shroud`
   (`/rw-shroud`); the old commands answer, hidden, for one release, and vigil carries the old
-  records over.
+  records over. If you installed one under its old name, install the new name once:
+  `/plugin install vigil@revenantworks` or `/plugin install shroud@revenantworks`. The
+  marketplace's `renames` map (added 2026-12-04) moves your settings to the new name, but Claude
+  Code reports the plugin as "not cached" until you do.
 - **Mods (optional; on by default once installed).** `mods/` adds two Claude Code function-hook
   plugins, separate from the packs and each with its own marketplace entry: `vigil`, one dashboard
   (skill fires by slash or automatic, failures, likely misroutes, tokens and cost by skill; the
