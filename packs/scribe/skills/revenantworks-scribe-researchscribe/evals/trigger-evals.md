@@ -2,12 +2,12 @@
 
 Counts: 31 queries (15 should, 16 should-not, 6 pairs)
 
-- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (pack-split build B14). **Re-anchored to v1.0.2, 2026-12-04:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (pack-split build B14). **Re-anchored to v1.0.2, 2026-12-04:** provenance only, nothing executed here; no row moved.
 - Method: read each query cold against name + description only; compare with the Expected column.
 - State: cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged on the
   worker tier against all 30 pack descriptions: 24/24 agreed. Tiers checked: worker only; the fast
-  and top tiers are unchecked. The native suite in the case folders is run by `claude plugin eval`
-  in the pack's eval pass (A6); rows marked `native:` mirror a case folder.
+  and top tiers are unchecked. The native suite in the case folders is for `claude plugin eval`;
+  `test-cases.md` says which runs are recorded. Rows marked `native:` mirror a case folder.
 - Re-read by hand 2026-10-01 after the description gained "defining a brand or its voice file is
   brandscribe's" (998 chars, A2 PK-1): 1-12 still fire; row 17 now routes out on that named
   clause instead of on absence; no row changed verdict.

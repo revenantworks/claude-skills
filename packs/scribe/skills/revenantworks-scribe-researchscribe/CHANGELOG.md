@@ -2,7 +2,9 @@
 
 ## [1.0.2] — 2026-12-04
 
-- `evals/test-cases.md` says which cases have run: the native ones, not the written suite. No behaviour change.
+- `evals/test-cases.md` and `evals/trigger-evals.md` name only the eval runs this file records
+  (2026-10-16 and 2026-10-17, below). An earlier "A6" pass they cited has no record here. No behaviour
+  change.
 
 ## [1.0.1] — 2026-11-24
 
