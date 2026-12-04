@@ -244,5 +244,9 @@
       ],
       "repository": "https://github.com/revenantworks/claude-skills"
     }
-  ]
+  ],
+  "renames": {
+    "dash": "vigil",
+    "privacy": "shroud"
+  }
 }
