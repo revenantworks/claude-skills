@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.7] — 2026-12-04
+
+- `loads.md` gains a Contents list. No behaviour change.
+
 ## [1.1.6] — 2026-12-02
 
 2026-12-02 (observation review; observations 0739, 0740), references only, no hook changed: `hook-review.md` says every narrowing ships with deny tests that abuse the narrowing itself and gets a fresh adversarial read, and that a text-blanking lexer is withdrawn after a second bypass; a live hook newer than the repo's (`rig newer`) is a finding with its diff.

@@ -4,7 +4,7 @@ description: Writes handoffs — a committed session state verified against git,
 license: Apache-2.0
 compatibility: 'Ships no code. git runs the verify, stash-check and commit steps; without it the handoff still writes, unverified claims are marked, and the commit is reported skipped. Commits in the same call and never pushes; the push is the landing step''s job (landwright when installed). Optional: a background-agent tool for `now` (else a paste prompt); promptwright (absent, a Model line reads "unassigned"); dispatchwright (no ledger read). No packages, no network.'
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -26,15 +26,16 @@ starter prompt** for the next chat
 
 ## Load budget
 
-Every write reads `references/handoff-template.md` for the section shape. Nothing else — no
-second reference file to open, no doctrine file, no lookup. A resume reads the committed file
+Every write reads `references/handoff-template.md` for the section shape, and nothing else.
+A resume reads the committed file
 back directly; it does not re-open the template. `now` adds `references/now.md`.
 
 Dependencies (standalone profile): as the `compatibility` field states — `git` for verify, stash
 check and commit (absent: claims marked unverified, commit reported skipped); native file tools
 (absent: in-chat content the user saves, said so); promptwright and dispatchwright optional.
 
-Optional mods: `references/mods.md`, only when their data is present.
+Optional mods: `references/mods.md`, only when their data is present. `references/pack.md`: only
+on boundary doubt about a sibling.
 
 ## Entry points
 

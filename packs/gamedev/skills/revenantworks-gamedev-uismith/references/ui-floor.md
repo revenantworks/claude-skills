@@ -8,6 +8,16 @@ Each line names the `scripts/ui_check.py` rule that covers it, or **judgment** w
 decide. The checker runs on **built** output (the folder a browser would load), once, after the edits;
 never per edit. Its P3 rows are questions and never block.
 
+## Contents
+
+1. State the system before changing anything
+2. The verify floor
+3. Browser-default surfaces (P3)
+4. Motion
+5. Generic-UI patterns: questions, never bans (P3)
+6. With a brand selected
+7. Out of scope
+
 ## 1. State the system before changing anything
 
 Write these down from the page (or the brand definition) before proposing a fix, so every fix lands

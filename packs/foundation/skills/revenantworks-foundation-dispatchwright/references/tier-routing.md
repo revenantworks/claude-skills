@@ -27,6 +27,16 @@ Read this file at plan time (Tier, SKILL.md §4) and again for any unit added mi
 
 ---
 
+## Contents
+
+- The four tiers
+- How effort actually binds
+- Raise effort before tier
+- Role-based overrides
+- Reading this table into a ledger row
+- Sources
+- Refresh
+
 ## The four tiers
 
 | Tier | Claude model | When |

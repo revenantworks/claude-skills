@@ -5,7 +5,7 @@ each case is an Input and mechanical checks on the run's output, plus a `Without
 with no skill loaded likely does) and a `Discriminates:` line (the assert that behaviour fails).
 Fixtures are invented. The native `claude plugin eval` cases live beside this file in `evals/<case>/`.
 Counts: 31 cases
-Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24).
+Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24). **Re-anchored to v1.3.2, 2026-12-04:** provenance only, nothing executed here; no case moved.
 
 ## Case 1 — Direct brief draws every state (margin: brief with every state; native `behaviour-direct-states`)
 **Input:** "Design the order-history screen for our web shop's account area: past orders with date, items and total, a receipt link. No brand tokens yet. Just write it."

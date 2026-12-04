@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.2] — 2026-12-04
+
+- SKILL.md names `references/mods.md` and when it opens; `tier-routing.md` gains a Contents list. No behaviour change.
+
 ## [1.2.1] — 2026-12-02
 
 2026-12-02 (observation review; observations 0737, 0741, 0742, 0745, 0747, 0748, 0749, 0753, 0754, 0755, 0756, 0757, 0762, 0763, 0766, 0767, 0769):
