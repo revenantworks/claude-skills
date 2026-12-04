@@ -5,6 +5,18 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [mods: shroud 1.0.3] - 2026-12-04
+
+### Fixed
+
+- **shroud**: The number in a placeholder such as `[REDACTED:GITHUB#...]` is now a counter with a
+  random start. Up to 1.0.2 it was a fast hash of the secret: someone with a transcript who knew
+  one masked value could test guesses for the others. Long random keys stayed safe; a short
+  password, an email address or a listed word did not. A transcript saved earlier keeps its old
+  placeholders, so change a short password that was masked in a transcript you shared.
+- **shroud**: The mark on outside content comes from the system's random source, no longer from
+  the session id and the clock.
+
 ## [mods: shroud 1.0.2] - 2026-12-01
 
 ### Fixed
