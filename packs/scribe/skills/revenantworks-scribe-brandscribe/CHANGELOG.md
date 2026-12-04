@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-brandscribe
 
+## [1.1.1] — 2026-12-02
+
+2026-12-02 (observation review; observations 0750, 0751): `audit.md` section 8, decorative output. Colours come from the brand's look, primary, secondary, ground and marks, never from interface state accents unless the user names them; one contact sheet and the palette table go to the user before anything is installed or committed, and a yes given before a frame existed does not count (the one exception to rule 3). Case T17 (authored, not run).
+
 ## [1.1.0] — 2026-11-24
 
 2026-11-24 (owner pick, SK1r item 1): the `ui` mode moves to uismith `critique`, with

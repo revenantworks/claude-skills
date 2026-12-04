@@ -6,7 +6,23 @@ brief that lives only in a launch prompt is lost at the first reset (observation
 units in one evening). **The launch prompt's first words are `Ledger row <id>.`** — the anchor
 the ledger guard reads first (`ledger-schema.md`, How a brief names its unit); a prompt that
 opens `Unit <id> (read-only…)` bound no row, was gated as a heavy writer, and was refused behind
-a land flag a read-only lane may pass (observation 0627). It carries the durability contract verbatim
+a land flag a read-only lane may pass (observation 0627). **The launch prompt also says
+`Call cap <N>.`** (observation 0745): gatewarden's call-cap hook reads the cap from the launch
+message, never from the brief file it points at. A cap written only in the brief is counted by
+nobody: units ran 186 calls against 140 and 191 against 150, and no warning reached them.
+
+**A compaction can drop the launch prompt too** (observations 0757, 0767): units woke with one
+stray line of test output in view, said "no brief arrived" and stopped, one of them although its
+prompt said to re-read the brief. So the path also lives outside the conversation: the controller
+writes the brief's absolute path into the worktree's `.unit-out/BRIEF` before launch (first check
+that `git check-ignore .unit-out/BRIEF` prints it; where it does not, add `.unit-out/` to the file
+`git rev-parse --git-path info/exclude` names, never to the repo's own `.gitignore`, or every
+worktree reads dirty at close-out), and the
+agent definition's own body says "no task in view: read `.unit-out/BRIEF`, then your wave report"
+(untested; a hook that re-injects the path is the stronger form). What the controller does with a
+"no work" hand-back is in Process and git isolation, controller side.
+
+The brief carries the durability contract verbatim
 (SKILL.md §5) so a unit that never saw this doctrine still behaves the way the doctrine requires.
 Fill the bracketed fields; do not paraphrase the contract itself.
 
@@ -129,7 +145,10 @@ the live ledger through the launch-root pointer (ledger-schema.md, Lookup order,
 
 **Files allowed:** [the exact paths or globs you may change — the ledger row's `files_allowed`.
 Reconcile diffs `<base>..<your sha>` by name; any other path makes the row unverified (observation
-0183). A needed file outside this list is a question to the controller, not an edit.]
+0183). A needed file outside this list is a question to the controller, not an edit. **A registry
+brings its coupled file** (observation 0756): where a test checks a registry against another file
+(every switch has a menu row, every enum value a table row), a row that adds an entry lists that
+file too. A unit's own tests passed, and the join's 76-minute run went red on the missing menu row.]
 
 **Never read:** [mandatory, read-only units included — read-only is not a licence to look
 everywhere. The protected paths of the estate (frozen backups, credential files, the private
@@ -227,7 +246,17 @@ assertion that prints its container.]
 the file's path — derived by reading that file now, never from memory (observation #0087).
 **Generate the local stand-in, never hand-list it** (observation 0367): a script reads the CI file
 and runs each `run:` step, printing every step it skips; a hand-picked list certifies the subset,
-and a stamp tool records whatever command it was given. A stand-in that replaces one step with
+and a stamp tool records whatever command it was given. **Every suite named for a unit is
+resolved against the tree first** (observation 0754): list the check folder, reject a name that
+matches no file, and grep it for each control, string or default the unit changes, adding every
+hit. A runner that filters by name runs nothing for an unknown one, and units reported green on
+suites that never ran; so the report gives each suite's check count, and a suite with no count did
+not run. A unit that changes rules, defaults or a visible control runs the full end-to-end suite
+once, at its end and in its turn (Heavy timed gates take turns), and reports its TOTAL line,
+because hand-picked lists missed the affected suites twice. This is the one exception to the
+build tier; the full unit-test gate stays with the join or the land. In rework mode (landwright
+`ci-speed.md` C19) it does not apply: the land runs that suite. A fix
+brief lists every `FAIL` line of the whole log, never a `head` of it (3 briefed, 8 red). A stand-in that replaces one step with
 its own run (a sharded test run for the Tests step) still runs that step's other command lines
 and reports each (observation 0565): a tool test on the same step never ran, local read green,
 and the branch failed four minutes in (godotsmith `ci-guards.md` section 5). **A host version the CI file pins** is part
@@ -285,7 +314,9 @@ a rename that retires many asserts more. A sum past about 70% of the cap (about 
 split at a natural seam into sequential units, or run at a tier with the larger cap. Reserve the
 proof runs' calls up front ("stop fixing at cap less proofs") and order the pieces so the one
 most likely to be cut goes last and is named as the cut. A one-writer rule on a hub file bounds
-who writes it, not how much one unit can do.]
+who writes it, not how much one unit can do. **After a compaction each file still being
+edited is read again before Edit takes a change** (observation 0749): allow one call per such file,
+or cut the unit so it does not compact.]
 
 **Return shape:** [short facts only — shas, counts, booleans, one-line verdicts, and a path.
 Anything longer goes in the commit body or in `waves/[unit_id]-<stage>.md`, and the field carries
@@ -316,6 +347,7 @@ path.]
 - **Gate every commit on the suite's own exit code** — `<suite> && git commit`, never a pipe or
   `;` between them — and run the tracked-file tests again after your final commit: a leak or path
   test that reads tracked files only cannot see an edit until it is committed (observation 0285).
+  The one exception is a `WIP:` checkpoint before a long wait.
 - Before your first write, run `git pull --ff-only` (if a remote is in scope) and `git log
   --oneline -3`.
 - Update your ledger row at `[ledger path]` at dispatch (already written for you), after your first
@@ -376,7 +408,11 @@ path.]
   build committed. Write the report after each finished piece (sha, what it does, tests), so the
   file holds what the context lost.
 - **Commit each green piece at once**, by path. A green fix left uncommitted while anything
-  waits is lost at a reset. Write the message with the Write tool and run `git commit -F <file>`;
+  waits is lost at a reset. **Before a wait on a long run, commit what
+  exists as `WIP: <piece>`** on your own branch, finished or not (observation 0767): a unit
+  compacted while its tests ran left 488 uncommitted lines and reported "I did no work". This is
+  the one commit that needs no green suite: it is never pushed, never reported as the row's sha,
+  and is followed by the green commit. Write the message with the Write tool and run `git commit -F <file>`;
   never `-F -` from a PowerShell here-string, which git reads as pathspecs (observation 0703).
 - **A copy step names its population and counts against it** (observation 0704): list the source
   with `git ls-tree -r <ref>` and check the copy's count against that list, never against the
@@ -458,7 +494,15 @@ path.]
 - **A worktree isolates the tree, not state outside it** (observation 0438). Before parallel units
   run checks in one project, list every out-of-tree store they share — an engine's user-data folder
   keyed by the project's name (Godot's `user://`), caches, fixed temp names, ports — and give each
-  unit its own root, or serialise the full runs. Two worktrees of one Godot project once failed a
+  unit its own root, or serialise the full runs. The list is every path and key the harness
+  writes, not only the port (observations 0747, 0753): the end-to-end output and state folder (by
+  its environment variable), temp names and lock files, each written into the brief. Units with
+  their own ports still wiped each other's default output folder. **Log names come from the unit
+  id** (`<unit_id>-<gate>.log`, observation 0741), never a phase word: a unit briefed to name
+  its logs after a phase word overwrote the log of an earlier unit with that word as its id. **Heavy timed gates take turns**
+  (observation 0747): a full end-to-end run or long soak never runs beside another unit's, the
+  controller's land stamp or the local CI runner's job, and a unit builds, runs unit tests, then
+  end-to-end, never side by side. Under shared load a timed assertion measures the load. Two worktrees of one Godot project once failed a
   test by writing the same `user://` file at the same time.
 - **Two copies of one tool on one tree only after reading where it writes** (observation 0551). A
   tool that only reads the tree can still write per-tree logs, job files and caches; two runs on
@@ -581,7 +625,10 @@ path.]
 - **A lane runs the repo's fast guards before its last commit** (observation 0707): the brief
   names every step of CI's checks job that takes under about 10 s (input-site and isolation guard
   scripts, for example), not only lint and the touched tests. A new Godot script is imported and
-  its `.uid` staged with it. Two lanes once reported green and failed a guard script at the join.
+  its `.uid` staged with it. Two lanes once reported green and failed a guard script at the join. **Tests that scan the whole
+  source are fast guards too** (observation 0769): banned or retired words, registries, counts. The
+  controller lists them once in the run's common rules and every unit runs them, whatever it
+  touched; four units in one run brought in a banned or retired word that only the join saw.
 - **Code that talks to the operating system lands on every CI platform's proof** (observation
   0447): a row whose diff touches processes or pids, file locks, paths, line endings or exit
   cleanup runs its tests on each platform the CI file runs before the land (the repo's local
@@ -642,10 +689,24 @@ Add the block that matches the unit's job; leave the others out.
   of the unit, or once at the join of a stack. **Where the repo has test tiers** (godotsmith
   `test-tiers.md`), the unit ends on the build tier (its tool and command named here), the join
   runs the join tier on the merged head, and the full gate belongs to the checkpoint or the land,
-  never to a build unit. The brief names what the build tier leaves to the later tiers. The unit never edits the files that hold suite
+  never to a build unit (one exception: the end-to-end run in Verification list). The brief names what the build tier leaves to the later tiers. The unit never edits the files that hold suite
   counts or status (the CI script's count literals, a status doc, a suite history): it reports
   count deltas and the controller sets them at the land. Two units that both edit those lines
   conflict at every join.
+- **Default flip or state-shape change brief** (observations 0755, 0762). Two lines. (1) *Pins:* a
+  hash or golden file that covers the changed state moves from shape alone, so "pins may move"
+  proves nothing. The unit normalises the base state to the new shape (strips the removed field,
+  adds the new default), hashes it, and shows it equals the new pins; a move that compare does not
+  explain is a play change and needs its own ruling. (2) *Teardowns:* before the flip, grep every
+  `after_each` and teardown for a literal write of the flipped switch and restore it from the
+  registry's default instead (godotsmith `gut-traps.md` section 3). Run each touched file alone and
+  in suite order: about 20 files reset a switch to its old default, so every test after the first
+  ran with the new rule off.
+- **Failure-sort brief** (observation 0763; a unit that sorts failing tests into re-pin, hold at
+  the old value, re-measure, or bug). Bug is the default; each cheaper bucket needs a written
+  reason. A hold names why the test's subject exists only under the old rule, and is never used for
+  an assert labelled control or a shipped output that reads empty. The return lists every hold with
+  its reason. Units took the cheap bucket for two possible bugs, and only the join review saw it.
 - **A perf line names its window** (observation 0379): a brief that says a cost runs "only at
   night" or "only after day N" names the tick window the perf run must cover, and asks for the
   base and tree end-of-window state hashes. Equal hashes mean the changed path never ran in that
@@ -830,3 +891,21 @@ Moved from SKILL.md §6 on 2026-11-24 (body budget); the rules are unchanged. Ki
 image name; if unsure, leave it. Never combine `git -C` with `--work-tree`; never discard stderr on
 a writing git command. A brief that assumes an idle machine carries a load probe in the same call;
 if the user reports other work, ask before any heavy local launch (#0193).
+
+- **Link a shared dependency folder on Windows with a junction, and read it back** (observation
+  0748): `New-Item -ItemType Junction -Path <wt>/node_modules -Target <main>/node_modules`, then
+  `(Get-Item <wt>/node_modules -Force).LinkType` reads `Junction`. Git Bash `ln -s` exits 0 and
+  copies the whole folder.
+- **Believe no "I did no work" hand-back before `git status` and `git log` in its worktree**
+  (observations 0757, 0767). Save what is there as a WIP commit, then launch the finishing unit on
+  that head.
+- **A unit that handed back has nothing running** (observation 0747): stop what it left before
+  another unit uses that worktree.
+- **Removing worktrees at close-out** (observation 0742). List first, remove second. Per worktree:
+  its HEAD is an ancestor of the integration branch and `git status --porcelain` is empty, else
+  keep it and say why. Then find every junction inside it with `Get-ChildItem <wt> -Recurse -Force
+  -Attributes ReparsePoint` (PowerShell 7, which does not walk into links), unlink each with a call
+  that cannot recurse (`(Get-Item <link> -Force).Delete()`), and run the search again until it
+  prints nothing. Then `git worktree remove`, then `git branch -d`. Ignored
+  content does not make a tree dirty, so a remove that followed a `node_modules` junction would
+  empty the shared folder for every tree. End by checking that the shared folder still resolves.

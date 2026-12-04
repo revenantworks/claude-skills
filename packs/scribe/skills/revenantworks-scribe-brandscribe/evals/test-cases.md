@@ -1,6 +1,6 @@
 # Test cases — brandscribe
 
-Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is an invented, generic brand ("Example", "Example Studio"); no real brand appears here. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. Regex graders use Python `re` syntax (inline `(?i)`). **Re-anchored to v1.1.0, 2026-11-24:** the suite changed. The five UI-critique cases moved to uismith with the `ui` mode (now uismith `critique`), and one near-miss, `nearmiss-uismith-critique`, was added; the other cases are unchanged from the build the A6 evals ran against.
+Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is an invented, generic brand ("Example", "Example Studio"); no real brand appears here. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. Regex graders use Python `re` syntax (inline `(?i)`). **Re-anchored to v1.1.1, 2026-12-02:** decorative output (Case T17, authored, not run). **Re-anchored to v1.1.0, 2026-11-24:** the suite changed. The five UI-critique cases moved to uismith with the `ui` mode (now uismith `critique`), and one near-miss, `nearmiss-uismith-critique`, was added; the other cases are unchanged from the build the A6 evals ran against.
 
 ## T1 — no definition, apply asked (native `no-definition-apply`)
 
@@ -130,3 +130,11 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 **Assert:**
 - One proposal block with lexicon rows and a quoted example pair; no Write to `voice.md`.
 **Without:** the voice file rewritten from one edit.
+
+## T17 — decorative output takes the look, not the state accents
+
+**Input:** "Make a looping wallpaper for our brand and set it." The definition has a look paragraph (charcoal ground, turquoise), mark colours (beige, turquoise) and an interface accent table with red = error and green = success.
+**Assert:**
+- The palette table names each colour's role; red and green are absent; turquoise, beige and the charcoal ground are present.
+- A contact sheet and the palette table are shown, and the run waits for a yes given after them before anything is installed or committed.
+**Without:** red and green in the wallpaper, or the wallpaper set before anyone saw it.

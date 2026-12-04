@@ -1,5 +1,20 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.2] — 2026-12-04
+
+- SKILL.md names `references/mods.md` and when it opens; `tier-routing.md` gains a Contents list. No behaviour change.
+
+## [1.2.1] — 2026-12-02
+
+2026-12-02 (observation review; observations 0737, 0741, 0742, 0745, 0747, 0748, 0749, 0753, 0754, 0755, 0756, 0757, 0762, 0763, 0766, 0767, 0769):
+
+- Plan: each named agent definition is checked against the session's own agent list before the go (`tier-routing.md`).
+- Launch: the prompt itself carries `Call cap <N>`, since the call-cap hook never reads the brief file; the brief's path also goes into the worktree's `.unit-out/BRIEF` (kept out of git status), because a compaction can drop the prompt.
+- Brief: named suites are resolved against the tree; a rules or visible-control change runs the full end-to-end suite once at the unit's end, the one exception to the build tier, and not in rework mode; whole-source guards run in every unit; a registry's coupled file is in `files_allowed`; a WIP commit precedes a long wait, the one commit that needs no green suite and is never pushed or reported; a re-read allowance follows a compaction; output folders and log names are per unit, and heavy timed gates take turns.
+- New brief variants: default flip or state-shape change (strip and compare, teardown literals) and failure sort (bug is the default bucket).
+- Controller side: junctions made and read back on Windows, a "no work" hand-back checked in git, and a worktree close-out that finds and unlinks junctions first.
+- Ledger: a new row goes inside the unit-row table. Case 42.
+
 ## [1.2.0] — 2026-11-29
 
 - Tracker review fixes: `ledger-schema.md` gains the `items` field and the `planned` status (a row may be written at plan time), so `next` and the missing-item check work on a schema ledger; the test fixture follows the schema file and is tested against it. `check` also names an item closed while its unit is still open. `render` refuses while `check` is red unless `--force`; the data block escapes every `<`; an intake `items` list counts; a row with the wrong cell count, an escaped pipe or a unit id in two tables prints a warning; Paper, Slate and repo tokens keep their colours in dark mode; a deferred intake item carries `source.batch`.

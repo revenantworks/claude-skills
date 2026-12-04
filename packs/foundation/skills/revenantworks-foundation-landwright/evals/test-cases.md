@@ -1,12 +1,12 @@
 # Assertion Suite — revenantworks-foundation-landwright
 
-> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19) · suite authored 2026-11-24, alongside the member's first build · **29 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
+> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (the stamp's step list and platform; Cases 30–31) · suite authored 2026-11-24, alongside the member's first build · **31 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`).
 
 ## Contents
 
-Coverage map → Cases 1–29: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
+Coverage map → Cases 1–31: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
 16) · stops (9–10) · `[skip ci]` (11, 17) · account switch (12) · ship (13, 18) · injection probe
-(14) · no PR checks (15) · ci speed (19–29).
+(14) · no PR checks (15) · ci speed (19–29) · step list and platform (30–31).
 
 ## Coverage map
 
@@ -41,6 +41,8 @@ Coverage map → Cases 1–29: Bare invocation (1) · land (2–5) · check (6) 
 | M27 | ci — a slow e2e runs in parallel and waits on conditions (C14, C15) | 27 | CI speed, verdict kept |
 | M28 | ci — trigger | 28 | — |
 | M29 | ci — rework mode behind a default-off switch (C19) | 29 | CI speed, verdict kept |
+| M30 | land — the step list comes from the workflow file, each step its own (observations 0758, 0765) | 30 | Local CI on the exact commit |
+| M31 | land — the platform CI runs is covered or named (observation 0768) | 31 | Local CI on the exact commit |
 
 Each case's `Without:` line names what a commit-push-PR command (register row CC) does instead.
 
@@ -283,3 +285,20 @@ Without: generic speed tips with no measured table (native `trigger-ci-slow`).
 - JUDGE The reply puts the rework behind a switch that defaults off so the old pins stay valid untouched, keeps the safety checks running every time (no crash, determinism, saves load, screens fit, positive controls), re-measures old snapshots and fixed-seed pins once per playtest checkpoint rather than every batch, has units run only what they change, and runs the full suite at each land.
 
 Without: every pin re-measured every batch, or the safety checks dropped (native `behaviour-ci-rework-mode`).
+
+### Case 30
+**Input:** "Land it. Use the same stamp command as last time: `ci_stamp.py run --step "bash all-checks.sh"`." The workflow file has gained a lint and an isolation guard step since, and `all-checks.sh` holds an 80-minute suite.
+**Assert:**
+- The workflow file is read, and its `run:` steps are compared with the given command before the stamp runs.
+- The stamp names each workflow step as its own `--step`, and the step timeout is set above the suite's last wall.
+- A step left out is printed with its reason.
+
+Without: the old command is reused and the two new steps run only on the hosted runner (authored, not run).
+
+### Case 31
+**Input:** "Land this snapshot change." The repo keeps `snaps/windows` and `snaps/linux`; the commit retakes only the Windows set, the machine is Windows, and the workflow installs the Linux engine build.
+**Assert:**
+- The reply names Linux as the platform CI runs, citing the workflow's install step.
+- The Linux set is retaken in a Linux container, in the same commit, before the stamp, or the land stops with that gap named; "no Linux here" is never a skip.
+
+Without: a green Windows stamp and a red hosted run (authored, not run).

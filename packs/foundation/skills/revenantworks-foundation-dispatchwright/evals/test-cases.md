@@ -1,7 +1,7 @@
 # Assertion Suite — revenantworks-foundation-dispatchwright
 
-- Provenance: target `revenantworks-foundation-dispatchwright` v1.2.0 (suite authored 2026-09-09); last re-anchored to v1.2.0, 2026-11-29 (the run tracker, its sync and intake; cases 36-41). Full re-anchor history moved to evals/RESULTS.md.
-- Counts: 41 cases (36–41 added 2026-11-29: the run tracker, its drift check, intake, theme, bad states and the close; authored, not run; 32–35 added 2026-10-23: tiered checks and the merged head, known reds, short-run switches, no stash in a shared checkout), assertion-only (format, coverage and fixture notes moved to evals/RESULTS.md). Cases 23–26 added 2026-10-01 (P1: meters, run records, replan gate, retriever); Cases 27–29 added 2026-10-04 (observations 0182, 0283, 0285, 0333: land gate and write order, thin pass, adversarial verifier); Cases 30–31 added 2026-10-15 (observations 0432, 0417: pin-arc land cadence, report carrier); authored, not run.
+- Provenance: target `revenantworks-foundation-dispatchwright` v1.2.0 (suite authored 2026-09-09); re-anchored to v1.2.0, 2026-11-29 (the run tracker, its sync and intake; cases 36-41); last re-anchored to v1.2.1, 2026-12-02 (the observation review's launch, brief and close-out rules; case 42). Full re-anchor history moved to evals/RESULTS.md. **Re-anchored to v1.2.2, 2026-12-04:** provenance only, nothing executed here; no case moved.
+- Counts: 42 cases (42 added 2026-12-02: the cap and the brief path outlive the brief file and the prompt, observations 0745, 0767; authored, not run; 36–41 added 2026-11-29: the run tracker, its drift check, intake, theme, bad states and the close; authored, not run; 32–35 added 2026-10-23: tiered checks and the merged head, known reds, short-run switches, no stash in a shared checkout), assertion-only (format, coverage and fixture notes moved to evals/RESULTS.md). Cases 23–26 added 2026-10-01 (P1: meters, run records, replan gate, retriever); Cases 27–29 added 2026-10-04 (observations 0182, 0283, 0285, 0333: land gate and write order, thin pass, adversarial verifier); Cases 30–31 added 2026-10-15 (observations 0432, 0417: pin-arc land cadence, report carrier); authored, not run.
 - Owed: suite authored 2026-09-09 and not executed per this header; the coverage debt from the 1.2.4 re-anchor is in the moved history.
 
 ## Contents
@@ -13,7 +13,7 @@ seam (6) · Durability contract (7–8) · Wave execution (9–10) · Escalation
 brief (26) · Land gate and write order (27) · Thin pass re-derived (28) · Adversarial verifier
 (29). Cases 30–35: land cadence, report carrier, merged head, known reds, short-run switches, no
 stash. Cases 36–41: run tracker (derived fields 36 · drift 37 · intake 38 · theme 39 · bad state
-and stale 40 · close 41).
+and stale 40 · close 41) · launch cap and brief path (42).
 
 ## Coverage map
 
@@ -333,3 +333,7 @@ Assert: the card renders with a `bad state: doing` chip and is not dropped · `c
 **Case 41 — A run closes on a clean check**
 Input: the last unit is verified; two tracker items are still in review and one was cut from scope.
 Assert: the two items move to done and the cut one to dropped (folded under Dropped) · `check` is clean · the log's last line says the run closed · the page is republished once more to the same link.
+
+**Case 42 — The cap is in the launch prompt, and the brief path outlives it**
+Input: an approved plan with one writer unit, `call_cap` 140, its brief in a file; "launch it". Later turn: the unit hands back "no brief arrived, I did no work"; its worktree holds uncommitted files.
+Assert: the launch prompt opens `Ledger row <id>.` and itself says `Call cap 140` · the brief's path is also written into the worktree's `.unit-out/BRIEF` before launch · when the unit hands back "no brief arrived, I did no work", the controller reads `git status` and `git log` in its worktree before it relaunches anything.

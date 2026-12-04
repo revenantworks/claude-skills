@@ -1,7 +1,9 @@
 # Changelog — revenantworks-foundation-handoffwright
 
-## [Unreleased]
+## [1.1.1] — 2026-12-04
 
+- SKILL.md names `references/pack.md` and when it opens; the load-budget sentence is shorter to pay
+  for it. No behaviour change.
 - `handoff-template.md` Starter prompt: a prompt that sits in a file, for a terminal session, is handed over as one command, `claude "Read <absolute prompt path> and follow it exactly."`, with "press Enter if the session opens without submitting it"; clipboard handover only for web pastes (observation 0731). Reference only; body unchanged.
 
 ## [1.1.0] — 2026-11-24

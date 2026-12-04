@@ -1,7 +1,7 @@
 # brandscribe
 
 **One brand definition, everywhere Claude builds.** A one-skill plugin:
-`revenantworks-scribe-brandscribe` from the scribe pack, version 1.0.1.
+`revenantworks-scribe-brandscribe` from the scribe pack.
 
 ```
 /plugin marketplace add revenantworks/claude-skills
@@ -26,17 +26,22 @@ guide. It ships with no brand: nothing exists until you build one or hand one in
   definition changed. Edits made on the system's pages stay.
 - **The voice travels with the look.** The brand book carries the voice profile, with before and
   after pairs and banned phrases, so slides and agents that read the system also get the voice.
-- **A UI check for any built page,** with or without a brand: 31 rules for contrast, labels, focus,
-  missing fonts and generic-looking UI, then a scored review.
+- **Two ways to check work against the brand.** `audit` scores a repo, docs set or site in seven
+  categories and lists the drift, such as off-palette colours and old names. `gate` takes one page
+  and answers `GATE: PASS` or `GATE: FAIL`, with the findings that block it.
 
 ## Try it
 
 - *"Turn this style guide into a Claude Design System."*
 - *"The brand colours changed, re-sync the design system."*
-- *"Check this built page before it ships."*
+- *"Audit our docs for off-palette colours and old names."*
+- *"Does this page pass our brand?"*
+
+It judges a page against your brand only. A general UI critique (layout, focus, states) is the job
+of uismith, a skill in the gamedev pack.
 
 **Needs:** nothing to work. The Artifact tool's Design System type makes the live system; without
-it every deliverable comes back as files. Two optional Python checkers use only Python's built-in
+it every deliverable comes back as files. One optional Python checker uses only Python's built-in
 library, so there is nothing to install.
 
 ## What it runs, reads and sends
@@ -47,8 +52,8 @@ library, so there is nothing to install.
 - **Writes** brand definition files, `DESIGN.md`, `VOICE.md` and guides in the folder you name,
   and, when you ask and the surface has it, a Design System artifact in your own claude.ai account
   through the Artifact tool.
-- **Runs** two optional checkers, `scripts/tokens_check.py` and `scripts/ui_check.py`, with
-  Python's built-in library only. They read local files and open no network connection.
+- **Runs** one optional checker, `scripts/tokens_check.py`, with Python's built-in library only. It
+  reads local files and opens no network connection.
 - **Sends** nothing anywhere else. It collects no personal data, keeps no logs, and does not read
   Claude's memory or chat history.
 

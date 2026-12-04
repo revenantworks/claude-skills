@@ -2,9 +2,9 @@
 
 Counts: 31 queries (18 should, 13 should-not, 3 pairs)
 
-Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run). Status: **authored, not run** — a cold judge
+Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run); re-anchored to v1.3.2, 2026-12-04 (provenance only; the description is unchanged). Status: **authored, not run** — a cold judge
 reading only name + description has not scored this table yet. Read each query against the name and
-description alone and compare with the Expected column. 17 should fire, 10 should not.
+description alone and compare with the Expected column.
 
 Pairs (same surface, different owner): rows 5 and 15 (a game menu: what it should do versus a scene
 review, godotsmith), rows 6 and 16 (a HUD: its layout versus the icons inside it, pixelsmith). Since

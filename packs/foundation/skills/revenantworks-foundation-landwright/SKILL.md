@@ -4,7 +4,7 @@ description: Lands finished work on main — from committed local work to a merg
 license: Apache-2.0
 compatibility: 'Ships no code. Needs git; the PR, checks, merge and run-on-main steps need the GitHub CLI (gh); without it a land stops at the pushed branch, the rest reported not done. Optional: gatewarden''s ci_stamp and push_gate hooks (absent, the local CI exit code is the verdict, recorded in the report); a repo''s own release-check tool for ship. Never force-pushes; never tags, releases or publishes without the owner''s go. No packages; no network beyond git and gh.'
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -59,7 +59,7 @@ green.
    this step.
 3. **Local CI is the verdict.** Run the repo's own CI step list once, on the exact head to land,
    through gatewarden's `ci_stamp.py run` when installed. A missing tool or a skipped step is not
-   a pass (observation 0354). The stamp runs with the env the workflow gives its steps (at least `CI=true` where the runner sets it; observation 0752) and never beside another heavy timed gate on the machine, the runner's job included (observation 0747). Red here ends the land before anything leaves the machine.
+   a pass (observation 0354). The stamp runs with the env the workflow gives its steps (at least `CI=true` where the runner sets it; observation 0752) and never beside another heavy timed gate on the machine, the runner's job included (observation 0747). Its step list is read from the workflow file each time (observation 0758), and a platform CI runs that this machine does not is covered, or the stamp is partial; a changed per-platform fixture not retaken stops the land (observation 0768; `land-procedure.md`, Finding the CI step list). Red here ends the land before anything leaves the machine.
 4. **Record the push intent as its own call.** `push_gate.py intend` with the exact commit count
    (`git rev-list --count origin/main..HEAD`) and the head sha. Never on the same line as a commit
    or a HEAD move.

@@ -23,7 +23,8 @@ code you would run anyway. A positive control comes first: a broken script made 
 parsed by res:// like the rest must be rejected and a valid one accepted, or the run is NOT-RUN,
 since a check that cannot see a parse error proves nothing. A file that cannot be parsed, a folder
 that cannot be read, a linked folder holding scripts, a file in no project and an exclusion that
-matches no file all fail the run, and so does finding nothing to parse.
+matches no file all fail the run, and so does finding nothing to parse. A parse in which the engine
+itself crashed, naming no error, is run once more and noted; a second crash fails the file.
 
 Exit: 0 every number matched and no marker fired; 1 a mismatch, a marker, a failure or a
 nonzero step; 2 a usage error; 3 NOT-RUN (no Godot binary, or a control that did not behave).
@@ -208,6 +209,15 @@ def parse_verdict(rc: int, out: str) -> list[str]:
     return marks or ([f"exit {rc}"] if rc != 0 else [])
 
 
+STOPPED = (-2, -15, 0xC000013A)  # SIGINT, SIGTERM, Ctrl+C on Windows: interrupted on purpose, not a crash
+
+
+def crashed(rc: int, out: str) -> bool:
+    """The engine died (a signal, or a Windows 0x8… / 0xC… status) and named no error: not a parse
+    result. A timeout (124), a plain nonzero exit and a run someone stopped are not crashes."""
+    return (rc < 0 or rc >= 0x80000000) and rc not in STOPPED and not find_markers(out)
+
+
 def control_problem(run: Callable, godot: str, project: Path) -> str | None:
     """None when Godot rejects a broken script and accepts a valid one in this project.
 
@@ -284,9 +294,15 @@ def parse_all(a: argparse.Namespace, run: Callable, rec: dict) -> tuple[str, int
             return "NOT-RUN", NOT_RUN
         print("control: a broken script was rejected and a valid one accepted")
 
+    retried: dict[str, int] = {}
+
     def one(target: tuple) -> tuple[str, list[str]]:
         rel, project, res = target
-        rc, out = run(parse_cmd(a.godot, str(project), "res://" + res), cwd=None, timeout=PARSE_TIMEOUT)
+        cmd = parse_cmd(a.godot, str(project), "res://" + res)
+        rc, out = run(cmd, cwd=None, timeout=PARSE_TIMEOUT)
+        if crashed(rc, out):  # once, and printed: a second crash fails the file (observation 0759)
+            retried[rel] = rc
+            rc, out = run(cmd, cwd=None, timeout=PARSE_TIMEOUT)
         return rel, parse_verdict(rc, out)
 
     with ThreadPoolExecutor(max_workers=a.jobs) as pool:
@@ -296,6 +312,8 @@ def parse_all(a: argparse.Namespace, run: Callable, rec: dict) -> tuple[str, int
           f"{len(excluded)} excluded")
     for rel, why in failed:
         print(f"  FAIL {rel}: {why[0]}")
+    for rel, rc in sorted(retried.items()):
+        print(f"  note {rel}: Godot crashed (exit {rc}, no error named); parsed a second time, result above")
     for rel in excluded:
         print(f"  excluded {rel}: {excludes[rel]}")
     for rel in homeless:
@@ -312,6 +330,7 @@ def parse_all(a: argparse.Namespace, run: Callable, rec: dict) -> tuple[str, int
     rec["parse"] = {"found": len(files), "parsed": len(results) - len(failed),
                     "failed": [{"path": rel, "errors": why[:3]} for rel, why in failed],
                     "excluded": {rel: excludes[rel] for rel in excluded}, "no_project": homeless,
+                    "crash_retried": dict(sorted(retried.items())),
                     "stale_excludes": list(stale), "unread": unread,
                     "linked_unparsed": {rel: count for rel, count in unparsed_links},
                     "import_failed": import_failed}

@@ -54,7 +54,7 @@ was read as data.
 | 12 | Portable across surfaces, with a no-shell fallback | Claude Code | MCP clients | MCP clients | beaten |
 
 **Margin** (capabilities no incumbent has, as of 2026-09-26), each mapped to a
-claim case in `evals/SUITE.md`, section K:
+claim case in `evals/test-cases.md`, section K:
 
 1. An unattended queue with a required, owner-authored check and set-aside with evidence (K1).
 2. Pre-delegation fit scoring with claim-type doctrine and a confirmation rate per claim type (K2).

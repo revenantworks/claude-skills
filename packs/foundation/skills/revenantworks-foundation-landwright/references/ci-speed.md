@@ -38,7 +38,8 @@ Report only; it writes nothing and pushes nothing.
    one land paying for a 4,400 s suite twice).
 - **C6.** **The stamp covers the workflow's steps, or says which it does not.** List covered and excluded
    steps in the stamp. A stamp that covers 2 of a workflow's steps while lint, shell guards and a
-   dozen harnesses run only on the runner is a partial verdict and is reported as one.
+   dozen harnesses run only on the runner is a partial verdict and is reported as one. The list is
+  derived from the workflow file at each stamp, never reused from the last one (observation 0758).
 - **C7.** **The local verdict runs what CI runs, in the same environment.** A mode switch (a `gate`
    versus `all` set) is set explicitly in the stamp, never inherited from an unset variable (one
    stamp ran the heavier set by default, about 990 s more than the CI it stood in for). The stamp
@@ -69,7 +70,10 @@ Report only; it writes nothing and pushes nothing.
 - **C4.** **Every step and every job has a deadline from measured time, never 0.** The deadline kills the
    whole process tree and names the job that hung. Without one, a single hung job held its slot
    for about five hours. Set it near twice the measured wall and re-derive it when the table
-   moves.
+   moves. **A per-step deadline is a per-run deadline once steps are bundled** (observation 0765):
+   `ci_stamp.py`'s default is 2700 s a step, so pass each workflow step as its own step, and set
+   `--step-timeout` from the longest step by the same twice-the-wall rule (a suite that took 1123 s
+   alone ran about twice as slow beside other work).
 - **C5.** **Fail fast: cheap gating steps first** (lint, guards, harnesses), the long suite last. A
    two-minute harness that went red at minute 44 cost 42 minutes of the suite.
 - **C15.** **Record every step's wall in the land report and list a step past twice its estimate,** so the
@@ -79,6 +83,8 @@ Report only; it writes nothing and pushes nothing.
 
 - **C8.** **Tier the checks.** Per unit, a diff-scoped fast lane with a time target, selected from the
    edited lines, not every switch a touched file declares. The full set runs once, at the land.
+   One exception, outside rework mode (C19): a unit that changes rules, defaults or a visible
+   control runs the end-to-end suite once at its end (dispatchwright `unit-brief-template.md`).
 - **C18.** **No nightly is assumed.** A rule that leans on a nightly full run does not hold on a machine
   that runs no scheduled CI (owner ruling, 2026-11-29). Instead: a land that changes the simulation or core logic runs the
   full fixed-seed set; a view-only or docs-only land runs the gate set; a playtest build runs the

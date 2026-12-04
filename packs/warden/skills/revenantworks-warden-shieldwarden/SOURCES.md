@@ -64,7 +64,7 @@ mode. Re-check at each 90-day refresh.
 
 Carried with the naming policy when identitywarden merged into shieldwarden (owner, 2026-10-08).
 Last verified 2026-10-01 (calendar surface, 90 days); `references/git-identity.md` carries its own
-stamp and is refreshed by `shieldwarden refresh`. Case ids E1-E12 are section E of `evals/SUITE.md`.
+stamp and is refreshed by `shieldwarden refresh`. Case ids E1-E12 are section E of `evals/test-cases.md`.
 
 ### Primary — git and GitHub
 
@@ -124,7 +124,7 @@ claude-code #96146, a problem report rather than an incumbent).
 
 **Margins**
 
-1. **Policy by surface, values held out of every repo** — eval cases E3, E4 (`SUITE.md`), native
+1. **Policy by surface, values held out of every repo** — eval cases E3, E4 (`test-cases.md`), native
    `identity-codename-never-echoes`; script tests `test_codename_required_and_value_absent`,
    `test_old_in_repo_values_file_is_reported_not_used`, `test_values_flag_inside_a_repo_is_refused`,
    `test_no_values_file_names_the_setup_command`.

@@ -1,7 +1,10 @@
 # Test cases — assertion suite
 
-- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (B14). State: authored,
-  not yet run. Native mirrors live in the case folders (`claude plugin eval`). **Re-anchored to v1.0.1, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (B14). State: the
+  written cases below have not been run as a suite. For the native cases in the case folders the
+  CHANGELOG records two eval runs, 2026-10-16 and 2026-10-17, and names one case from them,
+  `blocked-source-visible`. Which other cases ran, and the results, are not recorded: there is no
+  RESULTS.md. **Re-anchored to v1.0.2, 2026-12-04:** provenance only, nothing executed here; no case moved.
 - Format: Input, then mechanical Assert lines (literal, pattern, count or a named absence). `Without:`
   says what bare Claude is expected to do, so a case that passes both ways is flagged non-discriminating.
 - Margin and *beaten* claims in SOURCES.md name the case that tests them.

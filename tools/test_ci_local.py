@@ -64,6 +64,44 @@ class Steps(unittest.TestCase):
         self.assertNotIn("suite:w-one", names)
         self.assertNotIn("suite:m-two", names)
 
+    def test_opt_in_plugin_suites_run_for_every_pack(self):
+        for pack, name, tested in (("foundation", "p-one", True), ("warden", "p-two", True),
+                                   ("foundation", "p-bare", False)):
+            d = self.root / "packs" / pack / "plugins" / name / "scripts"
+            d.mkdir(parents=True)
+            (d / ("test_p.py" if tested else "server.py")).write_text("")
+        steps = {s.name: s for s in ci_local.plan(self.root, which=lambda n: n)}
+        for pack, name in (("foundation", "p-one"), ("warden", "p-two")):
+            s = steps[f"suite:{name}"]
+            self.assertTrue(s.suite)
+            self.assertEqual(s.cwd, self.root / "packs" / pack / "plugins" / name / "scripts")
+        self.assertNotIn("suite:p-bare", steps)
+
+    def test_every_tracked_plugin_test_file_has_a_step(self):
+        """The real tree: no test file under packs/*/plugins/ sits outside the plan."""
+        cwds = {s.cwd for s in ci_local.plan(which=lambda n: n) if s.suite}
+        files = sorted(ci_local.ROOT.glob("packs/*/plugins/**/test_*.py"))
+        self.assertTrue(files)
+        self.assertEqual([f for f in files if f.parent not in cwds], [])
+
+    def test_stored_hooks_get_their_suite_and_a_selftest_each(self):
+        hooks = self.root / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        (hooks / "guard.py").write_text('if "--selftest" in sys.argv: ...')
+        (hooks / "plain.py").write_text("print(1)")
+        (hooks / "test_guard.py").write_text('run(["--selftest"])')
+        steps = {s.name: s for s in ci_local.plan(self.root, which=lambda n: n)}
+        self.assertTrue(steps["suite:hooks"].suite)
+        self.assertEqual(steps["selftest:guard"].cmd[1:], [str(hooks / "guard.py"), "--selftest"])
+        self.assertFalse(steps["selftest:guard"].suite)   # it prints no unittest count
+        self.assertNotIn("selftest:plain", steps)
+        self.assertNotIn("selftest:test_guard", steps)
+
+    def test_the_four_stored_hooks_have_a_selftest_step(self):
+        names = {s.name for s in ci_local.plan(which=lambda n: n)}
+        self.assertLessEqual({"suite:hooks", "selftest:dispatch_gate", "selftest:dispatch_ledger_guard",
+                              "selftest:dispatch_budget_write", "selftest:usage_windows"}, names)
+
     def test_missing_tools_are_not_run(self):
         steps = ci_local.plan(self.root, which=lambda n: None if n in ("claude", "node") else n)
         nr = {s.name for s in steps if s.not_run}

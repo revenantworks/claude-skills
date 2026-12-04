@@ -1,5 +1,13 @@
 # Changelog — revenantworks-gamedev-uismith
 
+## [1.3.2] — 2026-12-04
+
+- `ui-floor.md` gains a Contents list; the trigger suite states one total (the stale 17 and 10 are gone). No behaviour change.
+
+## [1.3.1] — 2026-12-02
+
+2026-12-02 (observation review; observations 0760, 0764): `artifact-pages.md` probes a live-data page with a store that echoes each write (typing across a save; a newer record pushed to an open page), rule R17 with Case 31 (authored, not run); a republish of a page with large embedded data, its live diff included, goes to a small fresh-context agent.
+
 ## [1.3.0] — 2026-11-29
 
 - The lessons loop names its fallback: without a task observer, the Candidate observations block is report-only, and `compatibility` names the task observer as optional.

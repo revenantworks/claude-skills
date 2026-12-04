@@ -1,5 +1,13 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.7] — 2026-12-04
+
+- `loads.md` gains a Contents list. No behaviour change.
+
+## [1.1.6] — 2026-12-02
+
+2026-12-02 (observation review; observations 0739, 0740), references only, no hook changed: `hook-review.md` says every narrowing ships with deny tests that abuse the narrowing itself and gets a fresh adversarial read, and that a text-blanking lexer is withdrawn after a second bypass; a live hook newer than the repo's (`rig newer`) is a finding with its diff.
+
 ## [1.1.5] — 2026-11-30
 
 - work_guard.reset_hard (new, hard): `git reset --hard` (or `--har`) before any `--`, in every spelling of git's global options (`-C <path>`, `-C<path>`, `--git-dir`, `--work-tree`, `-c k=v`, `--no-pager`). The text deny `Bash(git reset --hard:*)` matches only the bare spelling, so `git -C . reset --hard` passed. The note lists the uncommitted files it would throw away

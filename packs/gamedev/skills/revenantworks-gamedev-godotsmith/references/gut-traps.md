@@ -187,6 +187,14 @@ function names per file and stop on a repeat
 (`grep -oE '^(static )?func [A-Za-z0-9_]+' <file>.gd | sort | uniq -d` prints nothing on a
 clean file), then run that script alone and read `Scripts 1`.
 
+**A teardown restores a switch from the registry's default, never from a literal** (observation
+0762). `after_each` that writes `SWITCH = true` encodes the default of the day it was written; when
+the shipped default flips, every test after the first runs with the old rule, and pass or fail
+depends on test order. After one flip of about 13 switches, about 20 files did this, four units
+re-ran their files green, and one test run alone failed all 11 of its control asserts. Use one
+helper that reads the switch registry's default column, and after any flip run each touched file
+alone and in suite order: a difference between the two is the finding.
+
 ## 4. What GUT does not tell you at all
 
 - **Whether another run shared the project's `user://` folder.** Godot keys `user://` by the

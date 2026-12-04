@@ -1,2 +1,5 @@
 # Files in this folder that are tracked here and deliberately not armed on a rig.
+# A rig's installed-hooks check reads this list and proves nothing about a name on it, so a
+# hook that a user arms (dispatch_gate.py, dispatch_ledger_guard.py) stays off it.
+# One file name a line; a line that starts with # is a comment.
 test_dispatch_ledger_guard.py

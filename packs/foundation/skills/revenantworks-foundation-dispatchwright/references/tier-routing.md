@@ -27,6 +27,16 @@ Read this file at plan time (Tier, SKILL.md §4) and again for any unit added mi
 
 ---
 
+## Contents
+
+- The four tiers
+- How effort actually binds
+- Raise effort before tier
+- Role-based overrides
+- Reading this table into a ledger row
+- Sources
+- Refresh
+
 ## The four tiers
 
 | Tier | Claude model | When |
@@ -86,6 +96,13 @@ the controller session's effort whatever its ledger row says. To make a row's ef
 - Keep one agent definition per tier (`.claude/agents/<tier>.md`, frontmatter `model:` +
   `effort:`), and launch the unit by `subagent_type: <definition name>`.
 - The row's `surface` cell names the definition — `subagent (background) · def: opus-medium`.
+- **Check at plan time that each definition resolves** (observation 0737): every `def:` the plan
+  names appears in this session's own list of agent types. A project's definitions load only in a
+  session started under that project, so a controller started inside another repo's clone has none
+  of them: a plan of six rows passed the guard, then all six launches failed with "agent type not
+  found" and ran at the session's low effort. On a miss, say so before the go; start the controller
+  at the launch root, keep the definitions at user scope (`~/.claude/agents/`), or write the rows
+  as `inherited (<session effort>)`.
 - Reconcile (SKILL.md §8) checks the resolved effort, not the intended one: the definition's
   frontmatter, or the harness's own record of the run.
 - Where the surface has no agent definitions, the row writes `effort: inherited (<session

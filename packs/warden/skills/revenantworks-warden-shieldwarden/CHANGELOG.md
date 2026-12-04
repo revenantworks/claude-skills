@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-shieldwarden
 
+## [1.0.4] — 2026-12-04
+
+- `scan-shapes.md` gains a Contents list; the eval files are `trigger-evals.md` and `test-cases.md`, like every other member's, with the fixed Counts line. No behaviour change.
+
 ## [1.0.3] — 2026-11-27
 
 - references: the two binding paragraphs the Contents-index rebuild dropped are restored (R1

@@ -274,7 +274,10 @@ python scripts/godot_check.py --project <repo root> --parse-all [--exclude "<pat
   included, then `godot --headless --path <project> --check-only -s res://<file>`, per file. Godot's
   own parser sees what a lint cannot, such as a private helper whose name matches a virtual of the
   engine class it extends (a signature mismatch, and the whole script fails to load). A failure is a
-  nonzero exit or an error marker.
+  nonzero exit or an error marker. One exception: an engine crash that names no error (a signal, or
+  a Windows 0x8… / 0xC… status) is run once more and printed as a `note` line; a second crash fails.
+  A note that names the same file in two runs is a finding, not load: its static initialiser may be
+  the crash.
 - **It runs some of the code.** `--check-only` runs no `_init` and no `_ready`, but static
   initialisers do run: a `static var x = _boom()` and a `static func _static_init()` both ran and
   exited 0 (Godot 4.7.2). So this is not a sandbox. Do not point it at code you would not run: in CI,

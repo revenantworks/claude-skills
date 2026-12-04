@@ -13,6 +13,7 @@ anything else).
 5. Repeat audits — new, fixed, recurring
 6. Gate mode
 7. Neutral hygiene audit (no definition)
+8. Decorative output: colours, and a look before install
 
 ## 1. Scope and selection
 
@@ -100,3 +101,23 @@ reshape; the gate only scores.
 With no definition stored or handed in, offer this or `build`. It checks internal consistency only:
 the same name spelled two ways, near-duplicate colours (Delta E 2000 under 2, computed), more than one body
 face, mixed date or casing styles. It makes no brand judgment and never proposes brand values.
+
+## 8. Decorative output: colours, and a look before install
+
+For a surface that is seen, not used: wallpaper, a mural, lighting, a video loop, a card back.
+
+- **Pick from the look, not the interface accents** (observation 0750). An interface accent table
+  says what a colour means on a screen (error, success, scheduled), not what the brand looks like.
+  Read the definition's look paragraph and mark colours, and any decorative build the brand already
+  has: that build is the precedent. Name each colour's role (primary, secondary, ground, mark,
+  state).
+- **Default:** primary and secondary over the ground; mark colours allowed; a state accent only when
+  the user names it. A colour that is both a state accent and a primary, secondary or mark colour
+  stays: dropping every state-named colour was rejected too.
+- **Show before installing** (observation 0751). Colour and look are the user's taste, which no
+  self-check can verify. Send one contact sheet (frames per variant, device positions marked) with
+  the palette table, and wait for the yes before anything goes on a live surface or into a commit.
+  A yes given in the request, before a frame existed, does not count here (the one exception to
+  SKILL.md rule 3).
+  Format, loop seam, file mapping and bindings stay self-checked. Five videos were once rendered,
+  installed and committed before the user saw a frame, and were rendered three more times.

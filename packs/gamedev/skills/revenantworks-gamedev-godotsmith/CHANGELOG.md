@@ -1,5 +1,13 @@
 # Changelog — revenantworks-gamedev-godotsmith
 
+## [1.1.1] — 2026-12-02
+
+2026-12-02 (observation review; observations 0759, 0762, 0768):
+
+- `scripts/godot_check.py --parse-all`: a parse in which Godot itself crashed (a signal or a Windows 0x8… / 0xC… status, with no error marker) runs once more and prints a note; a second crash, an error marker, a plain nonzero exit, a timeout and a run someone stopped still fail the file. `ci-guards.md` says the same, and that a note on the same file twice is a finding. A crash under machine load had turned an unrelated land red. Three new tests.
+- `gut-traps.md` section 3: a teardown restores a switch from the registry's default, never a literal.
+- `test-tiers.md` section 10: a fixture kept per platform is retaken for every platform CI runs, in the same commit.
+
 ## [1.1.0] — 2026-11-29
 
 2026-11-29 (owner ruling, rework mode): `test-tiers.md` section 10 gains the Godot form of

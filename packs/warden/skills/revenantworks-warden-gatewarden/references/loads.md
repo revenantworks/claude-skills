@@ -2,6 +2,18 @@
 
 One skill name can reach a Claude Code session from several sources. Each copy pays its listing cost, and each can answer with a different body. `scripts/loads.py` reads every source once and reports one row per name. Verified against Claude Code's docs and a live rig, 2026-11-04.
 
+## Contents
+
+- Sources it reads
+- Kinds and fixes
+- Plugin ids
+- MCP twins (kind 8)
+- Status per row
+- Listing cost
+- The settings block
+- Without a shell
+- Proving which copy ran
+
 ## Sources it reads
 
 Each is optional; a missing one is listed under `not_checked`, never guessed.

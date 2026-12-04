@@ -51,11 +51,29 @@ one run, on the head that is pushed.
 
 ## Finding the CI step list
 
-The repo's own CI is the list: its local runner if it has one (a `ci_local` script, a
-`ci-local` make target, a documented "Commands" block in its CLAUDE.md or CONTRIBUTING), else the
-`run:` steps of its push workflow under `.github/workflows/`, in order. A step that needs a
+The list is the `run:` steps of the workflow jobs under `.github/workflows/` that gate the merge, in
+order. A repo's own local runner (a `ci_local` script, a `ci-local` make target, a documented
+"Commands" block in its CLAUDE.md or CONTRIBUTING) may stand in for them only after its steps are
+compared with the workflow file at this stamp: any step it lacks is added as its own `--step`, or
+excluded by name. A step that needs a
 service the machine lacks is excluded by name with a reason (`ci_stamp.py --excluded "NAME:
-REASON"`), and the report says the local verdict is partial. A repo with no CI at all is stamped
+REASON"`), and the report says the local verdict is partial. **Derive the
+list from the workflow file before every stamp** (observation 0758): every `run:` line of each job
+that gates the merge, in order, and print any step left out with its reason. A list kept in a note
+or copied from the last land is a cache. One such list lacked the isolation guard and lint steps;
+it stamped green, and hosted CI went red on the guard within a minute. Pass each workflow step as
+its own `--step`: one wrapper script that ran them all was killed by the per-step deadline 57
+minutes in (observation 0765). A local runner stamped as one step gets a `--step-timeout` sized for
+its whole run. Where a step's last green wall is over half of `ci_stamp.py`'s 2700 s default, pass
+`--step-timeout` at about twice that wall.
+
+**Read the platform CI runs on from the workflow's install step and the runner's image**
+(observation 0768), never from where the runner's machine sits: a self-hosted runner on a Windows
+machine can be a Linux container. Where it differs from this machine, run the platform-specific
+checks in a container of that platform before the stamp. A repo that keeps one fixture per platform
+needs each one retaken in the same commit: a per-platform fixture this commit changes and this
+machine cannot retake stops the land. Any other check that cannot run on that platform is excluded
+by name, and the report says the local verdict is partial. A repo with no CI at all is stamped
 with `--no-ci` and the report says so.
 
 ## Merge method
