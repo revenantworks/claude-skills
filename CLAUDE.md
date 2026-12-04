@@ -107,6 +107,14 @@ The read-only commands above are what report-only passes are allowed to run.)
   deliberately **not** wired in this repo's `settings.json`. A user installs
   them into `~/.claude/hooks/`, and that installed copy is the one that fires.
   Wiring them here as well would double-fire against an already-armed install.
+  Two pacewright scripts are stored the same way. `usage_windows.py` is the
+  `statusLine` command of the user's settings. `dispatch_budget_write.py` is a
+  command, not a hook: it writes the budget decision file the gate reads. Each of
+  the four has a `<name>.controls.json` beside it (the cases that prove it works)
+  and cases under `fixtures/`; `tools/ci_local.py` runs their tests and selftests.
+  `unarmed.txt` is **not** the list of what this repo leaves unwired: a rig's
+  installed-hooks check reads it and skips every name on it, so an armed hook never
+  goes there.
   Register `dispatch_ledger_guard.py` (PreToolUse, matcher `Task|Agent|Workflow`) with
   `"timeout": 10` or more: a hook the harness kills does not block, so the guard ends its
   own run within 8 s, giving dispatchwright's `scripts/rig_gate.py` (installed beside it)
