@@ -29,6 +29,11 @@ Two jobs, in order:
        <model display name> | ctx <n>% | 5h <n>% (resets HH:MM) | 7d <n>% (resets Day HH:MM)
      Absent fields print nothing rather than a placeholder — a session before
      its first response shows only the model name. Reset times are local.
+     When pacewright's CI meter file (`~/.dispatch/ci-meter.json`, written by a
+     CI reader on this machine) is present, the line ends with its tightest
+     account when it needs action: `| CI pace 900m`, `| CI fill 1690m`,
+     `| CI hold (1 not read)`, `stale` past 26 h; a normal month shows nothing.
+     The file is only read; a status refresh never calls GitHub.
 
 NEVER CRASHES, and that is the one property this script must keep: a
 traceback here blanks the owner's status bar. Every step is wrapped; on any
@@ -38,6 +43,7 @@ never the line.
 
 Overrides, for tests and for a rig that keeps the file elsewhere:
   CLAUDE_USAGE_WINDOWS   path of the file to write (default ~/.claude/usage-windows.json)
+  CI_METER_FILE          path of the CI meter file to read (default ~/.dispatch/ci-meter.json)
   --out PATH             same, on argv; argv wins over the environment. A relative
                          PATH whose parent directory does not exist under the cwd
                          but does exist beside this script resolves there, so a
@@ -60,6 +66,57 @@ from pathlib import Path
 DEFAULT_PATH = Path.home() / ".claude" / "usage-windows.json"
 HOOKS_DIR = Path(__file__).resolve().parent
 WINDOW_KEYS = ("five_hour", "seven_day", "spend_limit")
+
+# pacewright's CI meter file (references/accounting.md - CI minutes). Read only; a status
+# refresh never calls GitHub. Override with CI_METER_FILE.
+CI_DEFAULT_PATH = Path.home() / ".dispatch" / "ci-meter.json"
+CI_STALE_S = 26 * 3600
+# Tightest first: a hold outranks everything, turbo is the loosest.
+CI_RANK = {"hold": 0, "pace": 1, "normal": 2, "reset-eve": 3, "fill": 4, "turbo": 5}
+
+
+def ci_path() -> Path:
+    override = os.environ.get("CI_METER_FILE")
+    return Path(override) if override else CI_DEFAULT_PATH
+
+
+def ci_segment(path: Path, now: float | None = None) -> str:
+    """The tightest account as 'CI fill 1690m left' or 'CI hold (1 not read)'; '' when absent."""
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        accts = d.get("accounts") if isinstance(d, dict) else None
+        if not isinstance(accts, dict):
+            return ""
+        rows = []
+        for a in accts.values():
+            if not isinstance(a, dict):
+                continue
+            ok = a.get("read") == "ok"
+            mode = a.get("mode") if a.get("mode") in CI_RANK else "hold"
+            left = a.get("left_linux_minutes")
+            left = left if ok and isinstance(left, (int, float)) and not isinstance(left, bool) else None
+            rows.append((CI_RANK[mode if ok else "hold"], ok, -1 if left is None else left, mode if ok else "hold"))
+        if not rows:
+            return ""
+        failed = sum(1 for r in rows if not r[1])
+        rows.sort()
+        _, ok, left, mode = rows[0]
+        stale = ""
+        try:
+            from datetime import datetime
+            read = datetime.fromisoformat(str(d.get("read_at")).replace("Z", "+00:00")).timestamp()
+            if (time.time() if now is None else now) - read > CI_STALE_S:
+                stale = " stale"
+        except Exception:
+            stale = " stale"
+        if not ok:
+            return f"CI hold ({failed} not read){stale}"
+        # At a glance only what needs action: a normal month on a fresh reading shows nothing.
+        if mode == "normal" and not stale:
+            return ""
+        return f"CI {mode}" + (f" {round(left)}m" if left >= 0 else "") + stale
+    except Exception:
+        return ""
 
 
 def out_path(argv: list[str] | None = None) -> Path:
@@ -203,6 +260,8 @@ def _run(payload, out: Path, env_extra: dict | None = None) -> tuple[int, str]:
     """The real script in a subprocess: exit code and stdout are the contract."""
     env = dict(os.environ)
     env.pop("CLAUDE_USAGE_WINDOWS", None)
+    # Never the user's real CI meter file: a missing path unless a case names one.
+    env["CI_METER_FILE"] = str(out.parent / "no-ci-meter.json")
     env.update(env_extra or {})
     proc = subprocess.run(
         [sys.executable, str(Path(__file__).resolve()), "--out", str(out)],
@@ -323,6 +382,30 @@ def selftest() -> int:
                 if beside.exists():
                     beside.unlink()
 
+        # --- pacewright's CI meter file adds one segment; absent adds nothing ---
+        with tempfile.TemporaryDirectory() as td2:
+            ci = Path(td2) / "ci-meter.json"
+            fresh = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            ok_acct = {"read": "ok", "mode": "fill", "left_linux_minutes": 1690, "hosted_ok": True}
+            cases_ci = [
+                ({"read_at": fresh, "accounts": {"a": ok_acct, "b": {**ok_acct, "mode": "pace", "left_linux_minutes": 900}}}, "| CI pace 900m"),
+                ({"read_at": fresh, "accounts": {"a": ok_acct, "b": {"read": "failed", "error": "404", "mode": "hold"}}}, "| CI hold (1 not read)"),
+                ({"read_at": "2020-01-01T00:00:00Z", "accounts": {"a": ok_acct}}, "| CI fill 1690m stale"),
+                ({"read_at": fresh, "accounts": {"a": ok_acct, "b": {**ok_acct, "mode": "normal"}}}, None),
+            ]
+            for body, want in cases_ci:
+                ci.write_text(json.dumps(body), encoding="utf-8")
+                code, line = _run(DOCUMENTED_PAYLOAD, Path(td2) / "uw.json", {"CI_METER_FILE": str(ci)})
+                if want is None:
+                    if code != 0 or "CI " in line:
+                        problems.append(f"a normal month on a fresh reading should add no CI segment: {line!r}")
+                elif code != 0 or not line.rstrip().endswith(want):
+                    problems.append(f"the CI segment should end the line with {want!r}: {line!r}")
+            ci.write_text("{broken", encoding="utf-8")
+            code, line = _run(DOCUMENTED_PAYLOAD, Path(td2) / "uw.json", {"CI_METER_FILE": str(ci)})
+            if code != 0 or "CI " in line or "5h 23.5%" not in line:
+                problems.append(f"a broken CI meter file must add nothing and cost nothing: {line!r}")
+
     if problems:
         for p in problems:
             print(f"USAGE_WINDOWS SELFTEST FAIL: {p}")
@@ -331,7 +414,8 @@ def selftest() -> int:
         "usage_windows selftest: OK (the documented statusline shape writes the file atomically "
         "and prints model | ctx | 5h | 7d; a windowless refresh leaves the file alone; absent "
         "fields print nothing; exits 0 on 6 broken-input cases; env override honoured; a "
-        "relative --out resolves beside the hook)"
+        "relative --out resolves beside the hook; the CI meter file adds its tightest account, "
+        "a broken one adds nothing)"
     )
     return 0
 
@@ -346,6 +430,9 @@ def main() -> int:
             return 0
         record = extract(data)
         line = status_line(record)
+        ci = ci_segment(ci_path())
+        if ci:
+            line = f"{line} | {ci}" if line else ci
         if has_window(record):
             write_atomic(out_path(), record)
     except Exception:

@@ -1,5 +1,21 @@
 # Changelog — revenantworks-foundation-pacewright
 
+## [1.1.0] — 2026-12-05
+
+- CI minutes are a first-class meter. `accounting.md` — CI minutes: the read is the enhanced
+  billing usage report (`/users/<account>/settings/billing/usage`, classic `user` scope; the
+  closed product-specific endpoint is named as stale), gross dollars paced as Linux-equivalent
+  minutes, a monthly CI PACE and gap, a failed read is `hold`, and the optional CI meter file
+  `~/.dispatch/ci-meter.json` a statusline reads instead of calling GitHub.
+- `modes.md` — CI minutes: hold, pace, normal, fill, turbo (the user's word, its own file
+  `~/.dispatch/ci-turbo.json`) and reset-eve, self-hosted first in every mode, hosted as
+  overflow so unused minutes are not lost; the precedence line; a mode never changes a workflow.
+- `plan-profiles.md` — CI plans re-verified 2026-12-05: the pool is money ($12 free, $18 pro
+  and team), with its Linux-minute equivalent, the per-minute rates and a 25% floor.
+- SKILL.md: `check` prints one CI line per account; §2 names the CI meter file; §3 names the CI
+  modes; the budget file's example entry is per account with its mode. Case 8 names `hold`;
+  Case 23 added (CI modes per account).
+
 ## [1.0.2] — 2026-11-24
 
 - Description neighbour list cut to the nearest siblings for the listing budget (SK1a trim list, run 2026-11-23-weekly-loop); no behaviour change.

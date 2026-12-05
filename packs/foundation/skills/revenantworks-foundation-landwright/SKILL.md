@@ -4,7 +4,7 @@ description: Lands finished work on main — from committed local work to a merg
 license: Apache-2.0
 compatibility: 'Ships no code. Needs git; the PR, checks, merge and run-on-main steps need the GitHub CLI (gh); without it a land stops at the pushed branch, the rest reported not done. Optional: gatewarden''s ci_stamp and push_gate hooks (absent, the local CI exit code is the verdict, recorded in the report); a repo''s own release-check tool for ship. Never force-pushes; never tags, releases or publishes without the owner''s go. No packages; no network beyond git and gh.'
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -95,7 +95,7 @@ verbatim and never worked around.
   commits and the controller lands them here. A cloud routine lands once, at the end of its run.
 - **Push in batches, when logical**: end of a task or work block, before a handoff, when another
   machine or a reviewer needs the commits, when only CI can verify. Every push starts CI, and CI
-  minutes are a budget.
+  minutes are a budget: pacewright's CI meter says whether a hosted run may spend them now.
 - **`[skip ci]`** ends the merge commit's message (`gh pr merge --merge --body "... [skip ci]"`),
   since that commit is the push main receives; never only the branch head. Only on a verified
   land (local run green) in a repo whose CI has no secret or name guard job. Never on a release

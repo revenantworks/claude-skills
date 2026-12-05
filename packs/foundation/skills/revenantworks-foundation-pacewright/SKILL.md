@@ -2,9 +2,9 @@
 name: revenantworks-foundation-pacewright
 description: Paces a Claude subscription's usage — how fast to spend this week, what can still run at N% weekly, whether planned work fits before a reset. Reads the 5-hour, weekly, per-model and CI-minutes meters, sets a spend mode (normal, pace, turbo, overnight, work-day, owner-away, reset-eve) and re-cuts waves that don't fit. Use when deciding how fast to spend or what still fits, and when something ate usage overnight, CI minutes run low, context runs high (compact or clear?), a new model needs a measured baseline, or which skill or subagent used tokens; or say /rw-pacewright (check, mode, fit, context, uba, baseline, spend, refresh). The plan table is dispatchwright's; the handoff, handoffwright's; the meter statusline, rigwright's.
 license: Apache-2.0
-compatibility: Ships no code. Reads ~/.claude/usage-windows.json when a statusline writes it; otherwise asks for the reading in one line. Writes three files only — ~/.dispatch/budget-decision.json, ~/.dispatch/usage-calibration.json and the overlay .dispatch/local.yaml; run notes are the controller's; check --dry writes nothing; without file tools it prints the fields. A dispatchwright ledger and rig gate are optional (without the gate, turbo bounds by hand). Web search only for refresh. No packages.
+compatibility: Ships no code. Reads ~/.claude/usage-windows.json and ~/.dispatch/ci-meter.json when present; else asks for the reading in one line. Writes three files only — ~/.dispatch/budget-decision.json, ~/.dispatch/usage-calibration.json and the overlay .dispatch/local.yaml; run notes are the controller's; check --dry writes nothing; without file tools it prints the fields. A dispatchwright ledger and rig gate are optional (without the gate, turbo bounds by hand). Web search only for refresh. No packages.
 metadata:
-  version: "1.0.2"
+  version: "1.1.0"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -57,7 +57,7 @@ What do you want paced?"* — and stop.
 **`pacewright check`** (or `usage [5h|24h|week|model]`, or "I'm at N%, what can still run?"):
 read the meters (§2), run the UBA (§4) if it is on, compute PACE and the gap, apply the mode's
 throttle (§3), write the budget decision file (§5), and answer in one block: the reading, PACE,
-the gap, the mode, what may launch now, and when to check next. **`check --dry`** gives the same
+the gap, the mode, what may launch now, a CI line per account, when to check next. **`check --dry`** gives the same
 answer and writes nothing — the score-only path.
 
 **`pacewright mode <name>`**: switch mode. Turbo starts only on the user's word (§3). Say the
@@ -101,8 +101,8 @@ projects alike. Four seams bound it:
 
 - **Windows:** 5-hour (`five_hour`) and weekly (`seven_day`), in **percent used**, from the
   meter file when its `written_at` is under 15 minutes old. Per-model meters (a top-model weekly
-  allowance) and CI minutes are **not** in that file: they come from the user, `/usage`, or the
-  CI billing read (`references/accounting.md`).
+  allowance) and CI minutes are **not** in that file: they come from the user, `/usage`, or the CI
+  meter (`references/accounting.md`).
 - **No fresh reading:** ask the user one line for percent used and reset time per window. Never
   guess a percent, never reuse a stale reading as current, never read one off a remembered
   screenshot.
@@ -131,7 +131,7 @@ The bands are contiguous, one inclusive edge each (observation 0236).
 
 Weekly 80–94%: one unit. Weekly 95%: stop.
 
-**The other modes** — full rules in `references/modes.md`; one switched off in `spend-modes.json` waits for the user:
+**The other modes** — full rules (CI's too) in `references/modes.md`; one switched off in `spend-modes.json` waits for the user:
 
 - **Pace** (above PACE + 3): a burn budget, %/h = 0.565 − gap ÷ hours to the weekly reset; one
   builder plus an optional small read-only unit; a running budget; a log line per check.
@@ -150,7 +150,6 @@ Weekly 80–94%: one unit. Weekly 95%: stop.
   target 93% or the user's; stop at 95%; under pace is a deficit, and each check prints the lane
   count from measured lane rates; the top model only in the last 12 hours; the last 3 hours aim at
   100%, the last check at reset − 1 min. Every fill lane serves a planned row.
-
 **Every mode shares one base:** one tier table (the fan-out's, not this skill's), no rework, a
 small controller, a design lead cap, small briefs, and one scoreboard (`references/accounting.md`).
 
@@ -201,7 +200,7 @@ writer: this skill. Any fan-out may read it; none writes it.
   "stop_bands": {"slow": 80, "stop": 95},
   "meter_budgets": {
     "top_model_weekly_pct": {"reading": 40, "budget_now": 52, "floor": 10},
-    "ci_minutes:<repo>": {"reading": 1210, "budget_now": 1400, "floor": 500, "period": "month"},
+    "ci_minutes:<account>": {"reading": 1210, "budget_now": 1400, "floor": 500, "period": "month"},
     "gh_api": {"remaining": 4800, "floor": 500, "resets_at": "2026-09-28T15:00:00Z"}
   }
 }

@@ -38,17 +38,27 @@ ci_plan: free         # free | pro | team
 
 ## CI plans
 
+CI figures verified 2026-12-05 against GitHub's Actions billing page
+(`https://docs.github.com/en/billing/concepts/product-billing/github-actions`).
+
 | Field | free | pro | team |
 |---|---|---|---|
-| Hosted minutes a month (private repos) | 2,000 | 3,000 | 3,000 per organisation |
-| Hosted floor kept back | about 500 | about 500 | about 500 |
+| Included compute a month (private repos) | $12 per account | $18 per account | $18 per organisation |
+| The same in Linux 2-core minutes | 2,000 | 3,000 | 3,000 |
+| Hosted floor kept back (25% of the pool) | 500 min | 750 min | 750 min |
 | Default runner | self-hosted | self-hosted | self-hosted |
 
-- Public repositories on standard hosted runners do not draw on the monthly pool.
-- A larger or non-Linux hosted runner draws minutes at a multiple; read the provider's billing
-  page before counting one.
+Per-minute rates (the same page, "Baseline minute costs"): Linux 2-core $0.006, Windows 2-core
+$0.010, macOS $0.062. A free organisation gets the free account's $12.
+
+- **The pool is money, not minutes**: the provider states it "as a monetary amount, not a fixed
+  number of minutes". The meter paces dollars and shows Linux-equivalent minutes; a Windows
+  minute draws 1.67 Linux minutes, a macOS minute about 10.
+- It resets at the start of each billing cycle.
+- Public repositories on standard hosted runners and every self-hosted runner do not draw on it.
+  Larger runners are billed even on public repositories.
 - The floor is policy, not a provider figure: it keeps hosted minutes for runs only hosted CI can
-  prove.
+  prove, and covers the usage report's lag (`modes.md` — CI minutes).
 
 ## Shipped defaults
 

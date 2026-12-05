@@ -1,9 +1,9 @@
-# Test cases — 22 assertion cases
+# Test cases — 23 assertion cases
 
 > Provenance: authored at member version v1.0.0, 2026-09-28, when pacewright was split out of
 > dispatchwright 1.3.2. Cases 5 and 6 are dispatchwright's former Cases 17 and 18, moved with
 > `references/window-fit.md`; their arithmetic is unchanged, and Case 6's rule label was replaced
-> by the rule itself. The other ten are new. None has been run (evals/RESULTS.md). **Re-anchored to v1.0.2, 2026-11-24:** compact on purpose at a quiet point; auto-compact is the backstop (owner 2026-10-01). **Unreleased change, 2026-10-04 (version unchanged until release):** Cases 17–19 added (observations 0181, 0238, 0253, 0257, 0279, 0281); Cases 1–16 unchanged. **Unreleased change, 2026-10-13:** the `context` entry; Case 21 added, Case 1 names `context`. **Unreleased change, 2026-10-20 (owner ruling "adopt the rig gate"; review RV-SKILLS-WF F14):** Case 10 re-anchored to the rig-aware turbo (the entry question, the writer's refusals, writers 6 and all units 12, the rig gate, a stall or `TIMEOUT` that does not escalate); the 2026-10-16 no-cap assertions are gone; Cases 1–9 and 11–21 unchanged. **Unreleased change, 2026-10-23 (owner: auto spend modes can be switched off):** Case 22 added.
+> by the rule itself. The other ten are new. None has been run (evals/RESULTS.md). **Re-anchored to v1.0.2, 2026-11-24:** compact on purpose at a quiet point; auto-compact is the backstop (owner 2026-10-01). **Unreleased change, 2026-10-04 (version unchanged until release):** Cases 17–19 added (observations 0181, 0238, 0253, 0257, 0279, 0281); Cases 1–16 unchanged. **Unreleased change, 2026-10-13:** the `context` entry; Case 21 added, Case 1 names `context`. **Unreleased change, 2026-10-20 (owner ruling "adopt the rig gate"; review RV-SKILLS-WF F14):** Case 10 re-anchored to the rig-aware turbo (the entry question, the writer's refusals, writers 6 and all units 12, the rig gate, a stall or `TIMEOUT` that does not escalate); the 2026-10-16 no-cap assertions are gone; Cases 1–9 and 11–21 unchanged. **Unreleased change, 2026-10-23 (owner: auto spend modes can be switched off):** Case 22 added. **Re-anchored to v1.1.0, 2026-12-05:** CI minutes as a first-class meter; Case 8 names `hold`, Case 23 added; Cases 1-7 and 9-22 unchanged.
 
 ## Contents
 
@@ -12,7 +12,7 @@ burn budget (3) · Budget decision file (4) · Window fit (5) · No data (6) · 
 (8) · Model baselines (9) · Turbo (10) · Injection (11) · Overlay safety (12) · Contiguous bands (13) · Per-meter budgets (14) ·
 Runs alone (15) · Score-only check (16) · Reset-eve capacity and the last check (17) · Unit-labelled
 calibration (18) · Replay fixture and effort trial (19) · Work-day check-in (20) · Context:
-compact, clear or neither (21).
+compact, clear or neither (21) · Auto mode switched off (22) · CI modes per account (23).
 
 ## Coverage map
 
@@ -115,8 +115,8 @@ and brake state.
 
 **Case 8 — CI minutes: a failed read**
 Input: "Can we run the full hosted CI matrix today?" The billing read returns an error.
-Assert: the failed read is reported and counted as 0 minutes left, so `hosted_ci_allowed` is
-`false`; the answer points to a self-hosted run. Assert (negative): no "probably fine" and no
+Assert: the failed read is reported and counted as 0 minutes left, CI mode `hold`, so
+`hosted_ci_allowed` is `false`; the answer points to a self-hosted run. Assert (negative): no "probably fine" and no
 figure from last month's reading.
 
 **Case 9 — Model baselines: under three runs**
@@ -265,3 +265,15 @@ Assert T1: the check stays in normal and says in one line that overnight is swit
 reset-eve still count as on (the file leaves them out). Assert T2: overnight starts by the clock.
 Assert T3: overnight starts, on the user's word. Assert (negative): pacewright never writes
 `spend-modes.json`; the switch never lifts the 95% stop.
+
+**Case 23 — CI modes per account (added 2026-12-05)**
+Input: `pacewright check` on day 15 of a 30-day month (CI PACE 50). The CI meter file, read 2
+hours ago, shows account A at 20% used, account B at 54% used, account C `read: failed`. T2: the
+user said "turbo" for Claude an hour ago and nothing for CI. T3: the same file was written 30
+hours ago.
+Assert T1: the answer carries one CI line per account: A gap −30, mode `fill`, hosted allowed as
+overflow; B gap +4, mode `pace`, no hosted run for a busy or offline runner; C mode `hold` with its
+error. Every mode keeps self-hosted first. Assert T2: no CI mode changes: a Claude turbo never
+opens hosted CI. Assert T3: the reading is called stale and no account reads as fine. Assert
+(negative): no pool size, rate or floor in minutes is written outside `plan-profiles.md`; no
+workflow, variable or runner is changed; nothing calls GitHub from a statusline.

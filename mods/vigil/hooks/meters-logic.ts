@@ -65,9 +65,50 @@ export const liveFromMeterFile = (text: string | null): Live | null => {
   return { at: fileMs(o.written_at) ?? 0, five, week, weekResetMs: fileMs(w.resets_at), ctx, cacheHit: null, costUsd: null, fromFile: true }
 }
 
-/** "5h 23% · W 41% · PACE 38 +3 · ctx 38% · cache 92%"; "meters ?" leads when stale. */
-export const statusText = (live: Live | null, now: number, sep = ' · '): string => {
-  if (!live) return 'vigil: no meter reading yet'
+/** pacewright's CI meter file is read once a day; older than this it says "stale". */
+export const CI_STALE_MS = 26 * 3_600_000
+
+// Tightest first: a hold outranks everything, turbo is the loosest.
+const CI_RANK: Record<string, number> = { hold: 0, pace: 1, normal: 2, 'reset-eve': 3, fill: 4, turbo: 5 }
+
+/**
+ * pacewright's CI meter file (~/.dispatch/ci-meter.json, or CI_METER_FILE) as one status segment:
+ * the tightest account, "CI pace 1600m" or "CI hold (1 not read)". Null when the file is absent or
+ * unreadable, and when the tightest account is normal on a fresh reading (nothing to act on; the
+ * per-account detail stays in the file). It only reads the file; nothing here calls GitHub.
+ */
+export const ciSegment = (text: string | null, now: number): string | null => {
+  if (!text) return null
+  let o: Record<string, unknown>
+  try {
+    const raw = JSON.parse(text) as unknown
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+    o = raw as Record<string, unknown>
+  } catch {
+    return null
+  }
+  const accts = o.accounts && typeof o.accounts === 'object' && !Array.isArray(o.accounts) ? Object.values(o.accounts as Record<string, unknown>) : []
+  const rows = accts.filter((a): a is Record<string, unknown> => !!a && typeof a === 'object').map(a => {
+    const ok = a.read === 'ok'
+    const mode = typeof a.mode === 'string' && a.mode in CI_RANK ? a.mode : 'hold'
+    const left = ok && typeof a.left_linux_minutes === 'number' && Number.isFinite(a.left_linux_minutes) ? a.left_linux_minutes : null
+    return { ok, mode: ok ? mode : 'hold', left }
+  })
+  if (rows.length === 0) return null
+  const failed = rows.filter(r => !r.ok).length
+  rows.sort((a, b) => CI_RANK[a.mode] - CI_RANK[b.mode] || Number(a.ok) - Number(b.ok) || (a.left ?? -1) - (b.left ?? -1))
+  const t = rows[0]
+  const read = fileMs(o.read_at)
+  const stale = read === null || now - read > CI_STALE_MS ? ' stale' : ''
+  if (!t.ok) return `CI hold (${failed} not read)${stale}`
+  // At a glance only what needs action: a normal month on a fresh reading shows nothing.
+  if (t.mode === 'normal' && !stale) return null
+  return `CI ${t.mode}${t.left !== null ? ` ${Math.round(t.left)}m` : ''}${stale}`
+}
+
+/** "5h 23% · W 41% · PACE 38 +3 · ctx 38% · cache 92%"; "meters ?" leads when stale; the CI segment last. */
+export const statusText = (live: Live | null, now: number, sep = ' · ', ci: string | null = null): string => {
+  if (!live) return ci ? `vigil: no meter reading yet${sep}${ci}` : 'vigil: no meter reading yet'
   const parts: string[] = []
   if (now - live.at > STALE_MS) parts.push('meters stale')
   if (live.five !== null) parts.push(`5h ${Math.round(live.five)}%`)
@@ -79,6 +120,7 @@ export const statusText = (live: Live | null, now: number, sep = ' · '): string
   if (live.ctx !== null) parts.push(`ctx ${Math.round(live.ctx)}%`)
   if (live.cacheHit !== null) parts.push(`cache ${Math.round(live.cacheHit * 100)}%`)
   if (live.fromFile) parts.push('from meter file')
+  if (ci) parts.push(ci)
   return parts.join(sep) || 'vigil: no meter reading yet'
 }
 

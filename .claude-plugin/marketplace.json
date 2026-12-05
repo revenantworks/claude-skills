@@ -111,7 +111,7 @@
       "name": "pacewright",
       "source": "./featured/pacewright",
       "description": "Paces a Claude subscription's usage — how fast to spend this week, what can still run at N% weekly, whether planned work fits before a reset. Reads the 5-hour, weekly, per-model and CI-minutes meters, sets a spend mode (normal, pace, turbo, overnight, work-day, owner-away, reset-eve) and re-cuts waves that don't fit. Use when deciding how fast to spend or what still fits, and when something ate usage overnight, CI minutes run low, context runs high (compact or clear?), a new model needs a measured baseline, or which skill or subagent used tokens; or say /rw-pacewright (check, mode, fit, context, uba, baseline, spend, refresh). The plan table is dispatchwright's; the handoff, handoffwright's; the meter statusline, rigwright's.",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -202,7 +202,7 @@
       "name": "vigil",
       "source": "./mods/vigil",
       "description": "Revenantworks dashboard mod for Claude Code 2.1.287+: which skills are enabled and how each fires (slash or automatic), failures, likely misroutes, tokens and cost by skill; the 5-hour, weekly, context and cache meters on the status line; health (mods loaded, hook drift, gatewarden's event counts); background tasks; optional research, GPU-lease, Godot and PR panels; and a suggestion queue that proposes, never builds. /rw-vigil opens it; Claude reads it only through vigil_read. Counts only, never text; counts stay in this session until /rw-vigil records on.",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
