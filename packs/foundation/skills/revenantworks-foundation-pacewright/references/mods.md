@@ -9,7 +9,7 @@ no mod blocks a launch: the live gate's hard stops live in hooks and permissions
 
 | Feature (vigil) | What it does for this skill | Where | Shape |
 |---|---|---|---|
-| status-line (D2) | 5-hour, weekly, PACE, context and cache meters | the status line; `/rw-vigil meters` | PACE = 95 x fraction of week elapsed; stale after 15 min |
+| status-line (D2) | 5-hour, weekly, PACE, context and cache meters, and the CI minutes segment (the tightest account's CI mode and minutes left) | the status line; `/rw-vigil meters` | PACE = 95 x fraction of week elapsed; stale after 15 min. CI: read from `~/.dispatch/ci-meter.json` (or `CI_METER_FILE`) at most every 5 min, stale after 26 h, never from GitHub |
 | meter-writer (D6) | writes the meter file only when no other writer kept it fresh | `~/.claude/usage-windows.json` (or `CLAUDE_USAGE_WINDOWS`), opt-in record | `written_at`, `five_hour`, `seven_day` with `used_percentage` |
 | collector (D1) | tokens and cost by skill, for the UBA's known-usage side | `vigil/feed.json`, opt-in record | counts and hashes, never text |
 | read-tool (D4) | Claude reads the feed when asked | `vigil_read` | the feed's counts |

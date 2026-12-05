@@ -5,6 +5,16 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [mods: vigil 1.0.8] - 2026-12-05
+
+### Added
+
+- **vigil**: The status line ends with a CI minutes segment when pacewright's CI meter file
+  (`~/.dispatch/ci-meter.json`, or `CI_METER_FILE`) is present: the tightest account's CI mode
+  and minutes left, such as `CI fill 1690m left` or `CI hold (1 not read)`, and `stale` past
+  26 hours. The file is read at most every 5 minutes; vigil never calls GitHub for it.
+- The pacewright statusline command (`.claude/hooks/usage_windows.py`) adds the same segment.
+
 ## [mods: shroud 1.0.3] - 2026-12-04
 
 ### Fixed

@@ -185,7 +185,8 @@ margin, **default 15%**, stated in the table's caption.
    wording above, so the guard and a resuming session read the same word the table showed.
 6. **CI minutes are fitted too** (observations 0169, 0185). A unit whose proof needs hosted CI
    carries an estimate in minutes; sum them in plan order against the month's hosted minutes left
-   less the hosted floor (`references/accounting.md` — CI minutes). A unit past that line reads
+   less the hosted floor, and only while the account's CI mode allows hosted
+   (`references/accounting.md` and `modes.md` — CI minutes). A unit past that line reads
    `waits for CI minutes` in the window cell, and the budget decision file's `hosted_ci_allowed`
    is `false`. A local or self-hosted run spends none, so it is the default proof; batched pushes
    (one per wave, not one per piece) are what keep the hosted total small.

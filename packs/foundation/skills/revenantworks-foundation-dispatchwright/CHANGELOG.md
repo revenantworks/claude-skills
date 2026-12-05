@@ -1,5 +1,11 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.3] — 2026-12-05
+
+- `meters.md`: the CI-minutes read points at pacewright's CI meter (its budget file, else its CI
+  meter file or billing read) instead of restating the endpoint; Landing reads it before a push
+  that can start a hosted run. The modes stay pacewright's.
+
 ## [1.2.2] — 2026-12-04
 
 - SKILL.md names `references/mods.md` and when it opens; `tier-routing.md` gains a Contents list. No behaviour change.

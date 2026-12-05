@@ -17,7 +17,7 @@ import { applySwitchCommand } from './lib/commands'
 import { parseShell, writeTargets } from './lib/shell'
 import { isFeatureOn, isRecordingOn, parseSwitches, serializeSwitches, type Switches } from './lib/switches'
 import { fnv1a, formatAge, heartbeatAlive, isWindowsEnv, mergeHeartbeat, normPath } from './lib/util'
-import { cacheHit, liveFromMeasure, liveFromMeterFile, meterFile, shouldWriteMeterFile, statusText, versionAtLeast, STALE_MS, type Live, type Usage } from './meters-logic'
+import { cacheHit, ciSegment, liveFromMeasure, liveFromMeterFile, meterFile, shouldWriteMeterFile, statusText, versionAtLeast, STALE_MS, type Live, type Usage } from './meters-logic'
 import { actOn, candidates, mergeSuggestions, neverAgain, parseSuggestions, pickNote, serializeSuggestions, type Suggestion } from './suggest-logic'
 import {
   addTask, endAgent, estimateFor, isRunActive, runOwnedBy, lastLineOf, matchLedgerRow, newestLedger, parseEstWall, parseLedger,
@@ -46,7 +46,7 @@ import {
 } from './tiles-logic'
 
 const PLUGIN = 'vigil'
-const VERSION = '1.0.7'
+const VERSION = '1.0.8'
 const MIN_CLAUDE = '2.1.287'
 const FLUSH_MS = 5 * 60_000
 
@@ -75,6 +75,9 @@ let dsTurnSkill: string | null = null
 let dsLastCost: number | null = null
 let dsLastHit: number | null = null
 let dsLive: Live | null = null
+// pacewright's CI meter segment, re-read from its file at most every 5 minutes (never from GitHub).
+let dsCi: string | null = null
+let dsCiAt = 0
 let dsLastMeterAt = 0
 let dsCtxHigh = false
 let dsListed = false
@@ -547,6 +550,15 @@ const BAND_HIDDEN_NOTE = 'vigil is hidden. /rw-vigil show brings the strip back;
 /** pacewright's live decision and the auto-mode switches it reads, both under ~/.dispatch/. */
 function dsDispatch(name: string): string {
   return `${dsHome}/.dispatch/${name}`
+}
+
+/** The CI minutes segment from pacewright's CI meter file; a missing file shows nothing. */
+async function dsCiSeg($: EngineInterface, now: number): Promise<string | null> {
+  if (dsCiAt !== 0 && now - dsCiAt < 5 * 60_000) return dsCi
+  dsCiAt = now
+  const path = ((await $.env.get('CI_METER_FILE')) ?? dsDispatch('ci-meter.json')).replace(/\\/g, '/')
+  dsCi = ciSegment(await dsRead($, path), now)
+  return dsCi
 }
 
 async function dsLoadSpend($: EngineInterface): Promise<void> {
@@ -1280,7 +1292,7 @@ export const register: Register = on => {
         $.ui.toast(`${label} meter passed ${hit}%.`)
       }
     }
-    if (dsOn('D2') && (await dsCanDraw($))) $.ui.status(statusText(dsLive, now))
+    if (dsOn('D2') && (await dsCanDraw($))) $.ui.status(statusText(dsLive, now, ' · ', await dsCiSeg($, now)))
     const ctx = e.context.percent ?? null
     if (ctx !== null) {
       if (ctx >= 80 && !dsCtxHigh) dsPush({ t: now, s: dsSKey, k: 'ctx80' })

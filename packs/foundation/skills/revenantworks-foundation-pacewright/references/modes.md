@@ -2,8 +2,8 @@
 
 Loaded when a mode other than normal is on or about to start (SKILL.md — Load budget). SKILL.md
 §3 carries PACE, the normal throttle, the unit-fit rule and the live gate; this file carries the
-rest of each mode. Every figure here is a percentage or a ratio. A figure in tokens, units or CI
-minutes comes from `plan-profiles.md`, never from this file.
+rest of each mode, and the CI-minutes modes. Every figure here is a percentage or a ratio. A
+figure in tokens, units or CI minutes comes from `plan-profiles.md`, never from this file.
 
 ## Contents
 
@@ -17,6 +17,7 @@ minutes comes from `plan-profiles.md`, never from this file.
 - Work day
 - Owner-away
 - Reset-eve
+- CI minutes
 - Switches (reset-eve and turbo)
 - Modes not yet defined
 - Testing a mode
@@ -378,6 +379,39 @@ the final window opening, and every check inside the final window — compute:
 Facts behind it (observation 0180, from the provider's documentation): nothing rolls over; the
 top model's usage counts toward the all-models meter too; at a weekly limit, background and
 headless runs stop with no model fallback; credits are opt-in.
+
+## CI minutes
+
+Hosted CI minutes run their own modes, from the CI gap (`accounting.md` — CI minutes), one per
+account. **Self-hosted first in every mode**: a CI mode only says whether a **hosted** run may be
+used, and only for one of three reasons — the self-hosted runner is busy (a job waited over 20
+minutes), it is offline (its heartbeat is over 15 minutes old, or the machine is off), or a check
+needs a clean hosted machine. The opposite failure counts too: minutes left unused at the reset
+are lost, so a month well under PACE spends them as overflow instead of queueing behind one
+machine. A public repo is never counted; a hosted Linux runner is the default hosted choice.
+
+| CI mode | On when | Hosted runs |
+|---|---|---|
+| **hold** | the read failed; or used % is at the hosted floor (100 − floor) before reset-eve; or 98% is used | none. A run that truly needs hosted goes to the user with repo, minutes and reason |
+| **pace** | CI gap above +3 | none for busy or offline: the run waits for the self-hosted runner. A clean-machine need asks the user |
+| **normal** | CI gap within ±3 | as overflow: runner busy or offline |
+| **fill** | CI gap −10 or lower | as overflow, and a run that waited 20 minutes moves to hosted instead of waiting longer |
+| **turbo** | only on the user's word, for a stated period | up to CI PACE + 15, for any of the three reasons |
+| **reset-eve** | the last 3 days of the billing month | the floor is released: queued work may use hosted up to 98%, since the rest expires at the reset |
+
+- **Precedence:** hold (failed read, 98%) > reset-eve > turbo > hold at the floor > pace > fill >
+  normal. Turbo never lifts a hold; reset-eve never runs past 98%.
+- **CI turbo is its own word**, kept in `~/.dispatch/ci-turbo.json`
+  (`{"until": "<ISO time>", "word": "<the user's words>"}`; no word or a past `until` is off),
+  written by the session that heard it. It is separate from the Claude turbo on purpose: a Claude
+  turbo never opens hosted CI by itself, and a CI turbo never lifts a Claude throttle.
+- **The floor** is a percent of the pool (`plan-profiles.md` — CI plans turns it into minutes):
+  kept back for runs only a hosted machine can prove, and as the margin for the report's lag.
+- **`hosted_ci_allowed`** in the budget decision file is true only when every account the plan
+  pushes to reads a mode that allows hosted for the plan's reason; a failed or stale reading is
+  false.
+- **A mode never changes a workflow, a variable or a runner by itself.** A repo opts in to a
+  hosted path on the user's word; until then its runs stay self-hosted and the mode is advice.
 
 ## Switches (reset-eve and turbo)
 
