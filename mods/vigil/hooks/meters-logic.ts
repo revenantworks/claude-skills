@@ -96,7 +96,7 @@ export const ciSegment = (text: string | null, now: number): string | null => {
   })
   if (rows.length === 0) return null
   const failed = rows.filter(r => !r.ok).length
-  rows.sort((a, b) => CI_RANK[a.mode] - CI_RANK[b.mode] || Number(a.ok) - Number(b.ok) || (a.left ?? -1) - (b.left ?? -1))
+  rows.sort((a, b) => (CI_RANK[a.mode] ?? 99) - (CI_RANK[b.mode] ?? 99) || Number(a.ok) - Number(b.ok) || (a.left ?? -1) - (b.left ?? -1))
   const t = rows[0]
   if (!t) return null
   const read = fileMs(o.read_at)
