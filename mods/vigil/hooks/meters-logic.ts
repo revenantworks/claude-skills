@@ -98,6 +98,7 @@ export const ciSegment = (text: string | null, now: number): string | null => {
   const failed = rows.filter(r => !r.ok).length
   rows.sort((a, b) => CI_RANK[a.mode] - CI_RANK[b.mode] || Number(a.ok) - Number(b.ok) || (a.left ?? -1) - (b.left ?? -1))
   const t = rows[0]
+  if (!t) return null
   const read = fileMs(o.read_at)
   const stale = read === null || now - read > CI_STALE_MS ? ' stale' : ''
   if (!t.ok) return `CI hold (${failed} not read)${stale}`
