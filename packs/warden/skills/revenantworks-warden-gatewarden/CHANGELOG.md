@@ -1,5 +1,12 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.8] — 2026-12-05
+
+- The call-cap hook's call digests use HMAC-SHA-256 under its per-install salt instead of a
+  salted SHA-256, through one door in `hooklib.keyed`, and its stats name the method in a new
+  `digest` field. A new salt is 32 bytes. Loop detection resets once after the update, since
+  old digests no longer match.
+
 ## [1.1.7] — 2026-12-04
 
 - `loads.md` gains a Contents list. No behaviour change.

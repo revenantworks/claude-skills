@@ -226,6 +226,19 @@ _TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:ghp_|gho_|ghs_|ghu_|ghr_|github_pat_|gl
                     r"[A-Za-z0-9_\-]{6,}|(?<=://)[^\s/@]+(?=@)")
 
 
+KEYED_ALGORITHM = "hmac-sha256"
+
+
+def keyed(key: str, text: str, n: int = 12) -> str:
+    """The hooks' one keyed-mask door: HMAC-SHA-256 of text under key, first n hex. Hooks are
+    installed alone into the hooks folder, so they carry this copy of the warden pack's
+    warden_keyed.mask rather than import it."""
+    import hashlib
+    import hmac
+    return hmac.new(key.encode("utf-8", "replace"), (text or "").encode("utf-8", "replace"),
+                    hashlib.sha256).hexdigest()[:n]
+
+
 def mask(text: str) -> str:
     """Every line kept, token-shaped values and URL credentials masked: for echoed logs, where
     scrub()'s 32-character rule would hide commit ids and test names."""

@@ -3,6 +3,7 @@
   "files": {
     "references/private-files.md": ["shieldwarden"],
     "scripts/warden_private.py": ["shieldwarden"],
+    "scripts/warden_keyed.py": ["keywarden", "shieldwarden"],
     "scripts/test_warden_private.py": ["shieldwarden"],
     "scripts/warden_fs.py": ["gatewarden", "shieldwarden"],
     "scripts/test_warden_fs.py": ["gatewarden", "shieldwarden"],

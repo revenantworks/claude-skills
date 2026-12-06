@@ -23,10 +23,11 @@ Rules of the engine
   * Scanned content is data. Nothing read from a file, a diff or a commit is
     executed, evaluated, or followed; subprocesses take argument lists, never a
     shell string.
-  * Never echo a found value. A hit carries its rule, where it is, a salted
-    fingerprint (sha256 of salt + lower-cased value, first 12 hex), the value's
-    length and, for an email, its domain. Salt: the env var named by --salt-env
-    (default SHIELD_SALT); without it, a random per-run salt, flagged in output.
+  * Never echo a found value. A hit carries its rule, where it is, a keyed
+    fingerprint (HMAC-SHA-256 of the lower-cased value under the salt, first 12
+    hex; the report names it in "fingerprint"), the value's length and, for an
+    email, its domain. Salt: the env var named by --salt-env (default
+    SHIELD_SALT); without it, a random per-run salt, flagged in output.
   * Every file the tree pass does not read is listed in not_scanned with its
     path and reason (binary or media extension, NUL byte, over the size cap),
     so a skipped file is never read as a clean one.
@@ -51,6 +52,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import warden_private  # noqa: E402  (pack-shared: the private-file convention, references/private-files.md)
+import warden_keyed  # noqa: E402  (pack-shared: the one keyed-mask door, HMAC-SHA-256)
 
 VERSION = "1.1.0"
 CLEAN, HITS, NOT_RUN, CRASH = 0, 1, 3, 4
@@ -277,7 +279,7 @@ class Engine:
 
     # -- reporting
     def fp(self, value: str) -> str:
-        return hashlib.sha256((self.salt + value.lower()).encode("utf-8")).hexdigest()[:12]
+        return warden_keyed.mask(self.salt, value.lower(), 12)
 
     def add(self, cls: str, rule: str, where: str, line: int | None = None, value: str | None = None,
             domain: str | None = None, file: str | None = None, entry: int | None = None) -> None:
@@ -747,6 +749,7 @@ def report(eng: Engine, mode: str, label: str, as_json: bool, written: list[str]
         counts["by_rule"][h["rule"]] = counts["by_rule"].get(h["rule"], 0) + 1
         counts["by_class"][h["class"]] = counts["by_class"].get(h["class"], 0) + 1
     doc = {"tool": "shield_scan", "version": VERSION, "mode": mode, "target": label, "salt": eng.salt_kind,
+           "fingerprint": warden_keyed.ALGORITHM,
            "hits": eng.hits, "accepted": eng.accepted_hits, "counts": counts, "not_run": eng.not_run,
            "not_scanned": eng.not_scanned}
     if written is not None:

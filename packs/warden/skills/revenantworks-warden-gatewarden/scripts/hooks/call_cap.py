@@ -36,7 +36,6 @@ counter must not freeze every subagent). Counts live in <state>/count-<session>-
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -72,7 +71,7 @@ def salt(state: str) -> str:
             return s
     except OSError:
         pass
-    s = os.urandom(16).hex()
+    s = os.urandom(32).hex()
     try:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(s)
@@ -83,7 +82,7 @@ def salt(state: str) -> str:
 
 def digest(salt_: str, *parts, n: int = 10) -> str:
     raw = json.dumps(parts, sort_keys=True, default=str, ensure_ascii=False)
-    return hashlib.sha256((salt_ + raw).encode("utf-8", "replace")).hexdigest()[:n]
+    return hl.keyed(salt_, raw, n)
 
 
 def signature(salt_: str, tool: str, tool_input) -> str:
@@ -255,6 +254,7 @@ def transcript_stats(path: str, salt_: str, limit: int | None = None) -> dict | 
     a, b = _epoch(first_ts), _epoch(last_ts)
     return {"calls": len(calls), "errors": errors, "max_error_run": max_run, "tail_error_run": run,
             "hook_blocks": hook_blocks, "writes": writes, "calls_since_write": since_write,
+            "digest": hl.KEYED_ALGORITHM,
             "recent": [signature(salt_, n, ti) for _, n, ti in calls[-RING:]],
             "skills": list(dict.fromkeys(skills)),
             "duration_s": round(b - a) if a is not None and b is not None else None,

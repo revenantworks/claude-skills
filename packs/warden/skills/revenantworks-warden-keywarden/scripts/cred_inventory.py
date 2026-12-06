@@ -427,6 +427,7 @@ def main(argv=None) -> int:
     risky = sum(1 for r in inv.rows if r["plaintext_risk"])
     ran = [s for s, st in inv.stores.items() if st == "RUN"]
     doc = {"tool": "cred_inventory", "version": kw_common.VERSION, "salt": salt_kind,
+           "fingerprint": kw_common.FINGERPRINT,
            "stores": inv.stores, "rows": inv.rows, "not_read": inv.not_read,
            "summary": {"rows": len(inv.rows), "plaintext_risk": risky, "stores_run": len(ran),
                        "stores_not_run": [s for s in inv.stores if s not in ran]}}

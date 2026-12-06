@@ -15,6 +15,15 @@ member's version.
   26 hours. The file is read at most every 5 minutes; vigil never calls GitHub for it.
 - The pacewright statusline command (`.claude/hooks/usage_windows.py`) adds the same segment.
 
+## [mods: shroud 1.0.4] - 2026-12-05
+
+### Changed
+
+- **shroud**: You add a key to keywarden's rotate list, then paste that key into a chat. Shroud
+  still catches it, but the fingerprint it compares is now HMAC-SHA-256 under `SHIELD_SALT`, the
+  same one keywarden and shieldwarden write. Rows written before this change still match, so
+  nothing you listed earlier goes quiet.
+
 ## [mods: shroud 1.0.3] - 2026-12-04
 
 ### Fixed

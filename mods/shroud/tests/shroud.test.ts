@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 
 import {
   LEAK_WINDOW, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, kindOf, luhn,
-  maskBlocks, maskStream, maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, rotateFingerprint, rotatePrompt, standIns,
+  maskBlocks, maskStream, maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, hmacSha256, rotateFingerprint, rotateFingerprintOld, rotatePrompt, standIns,
   type Vault,
 } from '../hooks/shroud-logic'
 import { CATALOG, featuresOf } from '../hooks/lib/catalog'
@@ -81,10 +81,21 @@ describe('W3 redactor and restore', () => {
   })
   test('W3b: a value fingerprints exactly as keywarden writes it to rotate.txt', async () => {
     // Expected values come from keywarden's kw_common.fingerprint(value, 'fixture-salt'):
-    // sha256(salt + value.lower()), first 12 hex. If keywarden's scheme changes, this fails.
-    expect(await rotateFingerprint('fixture-salt', GH)).toBe('e42725146b68')
-    expect(await rotateFingerprint('fixture-salt', 'MixedCase-Value-9')).toBe('54c422168b2e')
-    expect(await rotateFingerprint('fixture-salt', 'mixedcase-value-9')).toBe('54c422168b2e')
+    // HMAC-SHA-256 of value.lower() under the salt, first 12 hex. If keywarden's scheme changes, this fails.
+    expect(await rotateFingerprint('fixture-salt', 'MixedCase-Value-9')).toBe('7e2b79f21098')
+    expect(await rotateFingerprint('fixture-salt', 'mixedcase-value-9')).toBe('7e2b79f21098')
+    expect(await rotateFingerprint('other-salt', 'mixedcase-value-9')).not.toBe('7e2b79f21098')
+    // Read only: rows written before the move (sha256 of salt + value) still match.
+    expect(await rotateFingerprintOld('fixture-salt', GH)).toBe('e42725146b68')
+    expect(await rotateFingerprintOld('fixture-salt', 'MixedCase-Value-9')).toBe('54c422168b2e')
+    expect(await rotateFingerprint('fixture-salt', GH)).not.toBe('e42725146b68')
+  })
+  test('the keyed door gives RFC 4231 HMAC-SHA-256, short and long keys', async () => {
+    const enc = new TextEncoder()
+    expect(await hmacSha256(enc.encode('Jefe'), enc.encode('what do ya want for nothing?')))
+      .toBe('5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843')
+    expect(await hmacSha256(new Uint8Array(131).fill(0xaa), enc.encode('Test Using Larger Than Block-Size Key - Hash Key First')))
+      .toBe('60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54')
   })
 })
 

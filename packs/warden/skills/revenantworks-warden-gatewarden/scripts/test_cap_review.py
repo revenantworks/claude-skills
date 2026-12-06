@@ -174,6 +174,18 @@ class EventLogTests(Base):
         self.assertEqual(cc.unit_of("You are unit A3 of run x"), "A3")
         self.assertIsNone(cc.unit_of("no id here"))
 
+    def test_digest_is_keyed_hmac(self):
+        import hashlib
+        import hmac
+        import json as _json
+        import call_cap as cc
+        raw = _json.dumps(["Read", "x"], sort_keys=True, ensure_ascii=False)
+        want = hmac.new(b"k" * 64, raw.encode("utf-8"), hashlib.sha256).hexdigest()[:10]
+        self.assertEqual(cc.digest("k" * 64, "Read", "x"), want)
+        self.assertNotEqual(cc.digest("k" * 64, "Read", "x"), cc.digest("j" * 64, "Read", "x"))
+        self.assertNotEqual(cc.digest("k" * 64, "Read", "x"),
+                            hashlib.sha256(("k" * 64 + raw).encode("utf-8")).hexdigest()[:10])
+
     def test_stop_without_a_transcript_still_logs_totals(self):
         for i in range(2):
             self.call("e2", "Read", {"file_path": f"r{i}"})

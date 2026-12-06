@@ -1,5 +1,12 @@
 # Changelog — revenantworks-warden-keywarden
 
+## [1.0.2] — 2026-12-05
+
+- Fingerprints use HMAC-SHA-256 of the value under the salt (first 12 hex) instead of a salted
+  SHA-256, through the pack's shared `warden_keyed.py`. The inventory report says so in a new
+  `fingerprint` field. A fingerprint from an older report won't match a new one, so re-run the
+  inventory before you compare. A random per-run salt is now 32 bytes.
+
 ## [1.0.1] — 2026-11-24
 
 - scope-recipes: a permission named in an owner step is checked against GitHub's fine-grained

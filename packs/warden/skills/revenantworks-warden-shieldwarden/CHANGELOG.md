@@ -1,5 +1,15 @@
 # Changelog — revenantworks-warden-shieldwarden
 
+## [1.0.5] — 2026-12-05
+
+- A suggested rename like `file-1a2b3c.txt` no longer gives the old name away. Before, the six
+  characters were a plain SHA-1 of the old name, so anyone with a guess could hash it and compare.
+  Now they come from HMAC-SHA-256 with a key made once on your machine (`~/.warden/keyed.key`).
+  Same name on your machine every run; useless to anyone else. Files you already renamed keep
+  their names.
+- Scan fingerprints use HMAC-SHA-256 under the salt instead of a salted SHA-256, and the report
+  says so in a new `fingerprint` field. Fingerprints from older reports won't match new ones.
+
 ## [1.0.4] — 2026-12-04
 
 - `scan-shapes.md` gains a Contents list; the eval files are `trigger-evals.md` and `test-cases.md`, like every other member's, with the fixed Counts line. No behaviour change.

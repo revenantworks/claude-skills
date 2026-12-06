@@ -22,7 +22,6 @@ Exit codes: 0 no hits, 1 hits or a partial scan, 2 input error.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import re
 import stat
@@ -33,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from warden_fs import USERS, header, link_kind, norm, redact, write_json  # noqa: E402
+import warden_keyed  # noqa: E402
 
 ENV_WORDS = "WARDEN_SIGNPOST_WORDS"
 DEFAULT_WORDS_FILE = Path.home() / ".warden" / "glossary.txt"
@@ -399,7 +399,20 @@ class Access:
 
 # ---------- suggestions ----------
 
-def neutral_name(name: str, hit_words: list[dict], is_dir: bool, words: list[dict]) -> str:
+_KEY: bytes | None = None
+
+
+def _install_key() -> bytes:
+    global _KEY
+    if _KEY is None:
+        _KEY = warden_keyed.install_key()
+    return _KEY
+
+
+def neutral_name(name: str, hit_words: list[dict], is_dir: bool, words: list[dict],
+                 key: bytes | None = None) -> str:
+    """The rename suggestion. A fallback name is a keyed mask of the old name: stable on this
+    install, and nobody without the key can hash a guess at the old name and compare."""
     stem, ext = (name, "") if is_dir else os.path.splitext(name)
     new = stem
     for w in hit_words:
@@ -409,7 +422,7 @@ def neutral_name(name: str, hit_words: list[dict], is_dir: bool, words: list[dic
             new = re.sub(rf"(?i)(?<![^\W_]){re.escape(t)}(?![^\W_])", "", new)
     new = re.sub(r"([ _.\-])[ _.\-]+", r"\1", new).strip(" _.-")
     if not new or match_name(new + ext, words) or new.casefold() == stem.casefold():
-        new = ("folder-" if is_dir else "file-") + hashlib.sha1(name.encode("utf-8")).hexdigest()[:6]
+        new = ("folder-" if is_dir else "file-") + warden_keyed.mask(key or _install_key(), name, 6)
     return new + ext
 
 
