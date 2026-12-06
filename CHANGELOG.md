@@ -23,6 +23,12 @@ member's version.
   still catches it, but the fingerprint it compares is now HMAC-SHA-256 under `SHIELD_SALT`, the
   same one keywarden and shieldwarden write. Rows written before this change still match, so
   nothing you listed earlier goes quiet.
+- **shroud**: The mod engine has no WebCrypto HMAC yet, so shroud used to build HMAC-SHA-256 by
+  hand there. It now uses the HMAC from @noble/hashes 2.4.0, vendored with only a type-check line
+  added under
+  `mods/shroud/hooks/vendor/noble-hashes/` and pinned by its npm integrity (see
+  `mods/shroud/SOURCES.md` and `NOTICE`). Where the engine does offer WebCrypto's HMAC, shroud
+  still uses that. The RFC 4231 test vectors check both, and a test fails if a vendored file changes.
 
 ## [mods: shroud 1.0.3] - 2026-12-04
 

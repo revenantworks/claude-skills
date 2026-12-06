@@ -4,6 +4,8 @@
 // depends on the dashboard.
 import { GITLEAKS_ALLOW, GITLEAKS_RULES, type LeakRule } from './gitleaks-rules'
 import { mapStrings, normPath } from './lib/util'
+import { hmac as nobleHmac } from './vendor/noble-hashes/hmac'
+import { sha256 as nobleSha256 } from './vendor/noble-hashes/sha2'
 
 // ---------- W3: secrets ----------
 
@@ -331,15 +333,16 @@ const hex12 = (buf: ArrayBuffer): string => hexOf(buf).slice(0, 12)
 /** The fingerprint's algorithm, as keywarden's and shieldwarden's reports name it. */
 export const ROTATE_FINGERPRINT = 'hmac-sha256'
 
-const sha256 = async (data: Uint8Array): Promise<Uint8Array> =>
-  new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+/** HMAC-SHA-256 from the vendored @noble/hashes 2.4.0 (hooks/vendor/noble-hashes, pinned in
+ * SOURCES.md and by a hash test). Exported so the tests run this path on its own. */
+export const hmacSha256Noble = (key: Uint8Array, msg: Uint8Array): string =>
+  hexOf(nobleHmac(nobleSha256, key, msg).slice().buffer as ArrayBuffer)
 
-/** The mod's one keyed door: HMAC-SHA-256 (RFC 2104). It calls WebCrypto's HMAC where the
- * engine has importKey; the mod engine today offers only crypto.subtle.digest, so there it
- * composes the same HMAC from the platform's SHA-256. The RFC 4231 vectors in shroud.test.ts
- * pin the result. */
+/** The mod's one keyed door: HMAC-SHA-256. It calls WebCrypto's HMAC where the engine has
+ * importKey and sign; the mod engine today offers only crypto.subtle.digest, so there it uses
+ * the vendored @noble/hashes HMAC instead. The RFC 4231 vectors in shroud.test.ts pin both. */
 export const hmacSha256 = async (key: Uint8Array, msg: Uint8Array): Promise<string> => {
-  const subtle = crypto.subtle as unknown as {
+  const subtle = (globalThis.crypto?.subtle ?? {}) as unknown as {
     importKey?: (...a: unknown[]) => Promise<unknown>
     sign?: (...a: unknown[]) => Promise<ArrayBuffer>
   }
@@ -347,18 +350,7 @@ export const hmacSha256 = async (key: Uint8Array, msg: Uint8Array): Promise<stri
     const k = await subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
     return hexOf(await subtle.sign('HMAC', k, msg))
   }
-  const block = 64
-  const k = new Uint8Array(block)
-  k.set(key.length > block ? await sha256(key) : key)
-  const pad = (b: number): Uint8Array => k.map(x => x ^ b)
-  const join = (a: Uint8Array, b: Uint8Array): Uint8Array => {
-    const out = new Uint8Array(a.length + b.length)
-    out.set(a)
-    out.set(b, a.length)
-    return out
-  }
-  const inner = await sha256(join(pad(0x36), msg))
-  return hexOf((await sha256(join(pad(0x5c), inner))).buffer as ArrayBuffer)
+  return hmacSha256Noble(key, msg)
 }
 
 /** W3b: keywarden's and shieldwarden's fingerprint, so a rotate.txt row can match:

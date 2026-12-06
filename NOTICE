@@ -3,9 +3,16 @@ Copyright 2026 Revenantworks
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-This product includes one piece of third-party work: the gitleaks rule set
-(https://github.com/gitleaks/gitleaks, Copyright (c) 2019 Zachary Rice, MIT licence),
-ported as data into mods/shroud/hooks/gitleaks-rules.ts, which carries the licence in full.
+This product includes two pieces of third-party work:
+
+- The gitleaks rule set (https://github.com/gitleaks/gitleaks, Copyright (c) 2019 Zachary Rice,
+  MIT licence), ported as data into mods/shroud/hooks/gitleaks-rules.ts, which carries the
+  licence in full.
+- @noble/hashes 2.4.0 (https://github.com/paulmillr/noble-hashes, Copyright (c) 2022 Paul Miller,
+  MIT licence): five source files (hmac.ts, sha2.ts, _md.ts, _u64.ts, utils.ts), each changed
+  only by a first `// @ts-nocheck` line, in mods/shroud/hooks/vendor/noble-hashes/ with its LICENSE. Pinned by the npm tarball integrity
+  sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==;
+  each file's sha256 is listed in mods/shroud/SOURCES.md and checked by tools/test_vendor_pins.py.
 
 Beyond that, third-party projects named in a skill's SOURCES.md were read as idea sources,
 or are driven as separate tools; none of their code or text is redistributed here. Their own
