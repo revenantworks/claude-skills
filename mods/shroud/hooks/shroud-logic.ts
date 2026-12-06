@@ -339,7 +339,10 @@ const sha256 = async (data: Uint8Array): Promise<Uint8Array> =>
  * composes the same HMAC from the platform's SHA-256. The RFC 4231 vectors in shroud.test.ts
  * pin the result. */
 export const hmacSha256 = async (key: Uint8Array, msg: Uint8Array): Promise<string> => {
-  const subtle = crypto.subtle as SubtleCrypto & { importKey?: unknown }
+  const subtle = crypto.subtle as unknown as {
+    importKey?: (...a: unknown[]) => Promise<unknown>
+    sign?: (...a: unknown[]) => Promise<ArrayBuffer>
+  }
   if (typeof subtle.importKey === 'function' && typeof subtle.sign === 'function') {
     const k = await subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
     return hexOf(await subtle.sign('HMAC', k, msg))
