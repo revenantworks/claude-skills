@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import signposts  # noqa: E402
+import warden_keyed  # noqa: E402
 from _scratch import force_rmtree  # noqa: E402  (pack-shared: clears git's read-only objects)
 from warden_fs import USERS, redact  # noqa: E402
 
@@ -48,6 +49,12 @@ class Base(unittest.TestCase):
         self._base = Path(tempfile.mkdtemp(prefix="sw-sign-"))
         self.tmp = self._base / "tmp"
         self.tmp.mkdir()
+        # the keyed door's key file goes in the fixture folder, never the user's home
+        self._env = mock.patch.dict(os.environ, {warden_keyed.ENV_KEY_FILE: str(self._base / "keyed.key")})
+        self._env.start()
+        self.addCleanup(self._env.stop)
+        signposts._KEY = None
+        self.addCleanup(setattr, signposts, "_KEY", None)
 
     def tearDown(self):
         # remove links first so rmtree never walks through one
@@ -252,6 +259,44 @@ class SignpostTests(Base):
         code, _, out, _ = self.scan(["--template"])
         self.assertEqual(code, 0)
         self.assertTrue(all(ln.startswith("#") for ln in out.splitlines() if ln.strip()))
+
+
+class KeyedNameTests(Base):
+    """The fallback rename is a keyed mask: nobody without this install's key can test a guess."""
+
+    def fallback(self, name: str, key: bytes | None = None) -> str:
+        words = signposts.shipped_words()
+        return signposts.neutral_name(name, signposts.match_name(name, words), False, words, key=key)
+
+    def test_stable_on_one_install(self):
+        a = self.fallback("passwords.txt")
+        signposts._KEY = None  # a new run reads the same key file
+        self.assertEqual(self.fallback("passwords.txt"), a)
+        self.assertRegex(a, r"^file-[0-9a-f]{6}\.txt$")
+        self.assertTrue((self._base / "keyed.key").is_file())
+
+    def test_another_key_gives_another_name(self):
+        a = self.fallback("passwords.txt", key=b"\x01" * 32)
+        b = self.fallback("passwords.txt", key=b"\x02" * 32)
+        self.assertNotEqual(a, b)
+
+    def test_an_unkeyed_hash_of_the_old_name_does_not_match(self):
+        import hashlib
+        new = self.fallback("passwords.txt")[len("file-"):-len(".txt")]
+        for alg in ("sha1", "sha256", "md5"):
+            self.assertNotEqual(new, hashlib.new(alg, b"passwords.txt").hexdigest()[:6])
+
+    def test_no_sha1_or_unkeyed_hash_of_a_name_left_in_the_source(self):
+        src = (Path(signposts.__file__)).read_text(encoding="utf-8")
+        self.assertNotIn("hashlib", src)
+        self.assertNotIn("sha1", src)
+
+    def test_key_file_unwritable_still_masks(self):
+        bad = self._base / "missing-dir" / "x" / "keyed.key"
+        with mock.patch.object(Path, "mkdir", side_effect=OSError("read-only")):
+            key = warden_keyed.install_key(bad)
+        self.assertEqual(len(key), warden_keyed.KEY_BYTES)
+        self.assertFalse(bad.exists())
 
 
 if __name__ == "__main__":

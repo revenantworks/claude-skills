@@ -4,6 +4,8 @@
 // depends on the dashboard.
 import { GITLEAKS_ALLOW, GITLEAKS_RULES, type LeakRule } from './gitleaks-rules'
 import { mapStrings, normPath } from './lib/util'
+import { hmac as nobleHmac } from './vendor/noble-hashes/hmac'
+import { sha256 as nobleSha256 } from './vendor/noble-hashes/sha2'
 
 // ---------- W3: secrets ----------
 
@@ -324,12 +326,45 @@ export const rotatePrompt = (vault: Vault, pending: number): string | null => {
   ].join('\n')
 }
 
-/** W3b: keywarden's and shieldwarden's fingerprint, so a rotate.txt row can match:
- * sha256(salt + value.lower()), first 12 hex. The salt is the shared SHIELD_SALT. */
-export const rotateFingerprint = async (salt: string, value: string): Promise<string> => {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + value.toLowerCase()))
-  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12)
+const hexOf = (buf: ArrayBuffer): string =>
+  [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
+const hex12 = (buf: ArrayBuffer): string => hexOf(buf).slice(0, 12)
+
+/** The fingerprint's algorithm, as keywarden's and shieldwarden's reports name it. */
+export const ROTATE_FINGERPRINT = 'hmac-sha256'
+
+/** HMAC-SHA-256 from the vendored @noble/hashes 2.4.0 (hooks/vendor/noble-hashes, pinned in
+ * SOURCES.md and by a hash test). Exported so the tests run this path on its own. */
+export const hmacSha256Noble = (key: Uint8Array, msg: Uint8Array): string =>
+  hexOf(nobleHmac(nobleSha256, key, msg).slice().buffer as ArrayBuffer)
+
+/** The mod's one keyed door: HMAC-SHA-256. It calls WebCrypto's HMAC where the engine has
+ * importKey and sign; the mod engine today offers only crypto.subtle.digest, so there it uses
+ * the vendored @noble/hashes HMAC instead. The RFC 4231 vectors in shroud.test.ts pin both. */
+export const hmacSha256 = async (key: Uint8Array, msg: Uint8Array): Promise<string> => {
+  const subtle = (globalThis.crypto?.subtle ?? {}) as unknown as {
+    importKey?: (...a: unknown[]) => Promise<unknown>
+    sign?: (...a: unknown[]) => Promise<ArrayBuffer>
+  }
+  if (typeof subtle.importKey === 'function' && typeof subtle.sign === 'function') {
+    const k = await subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    return hexOf(await subtle.sign('HMAC', k, msg))
+  }
+  return hmacSha256Noble(key, msg)
 }
+
+/** W3b: keywarden's and shieldwarden's fingerprint, so a rotate.txt row can match:
+ * HMAC-SHA-256 of value.lower() under the shared SHIELD_SALT, first 12 hex. It mirrors the
+ * warden pack's warden_keyed.mask. */
+export const rotateFingerprint = async (salt: string, value: string): Promise<string> => {
+  const enc = new TextEncoder()
+  return (await hmacSha256(enc.encode(salt), enc.encode(value.toLowerCase()))).slice(0, 12)
+}
+
+/** Read only: the fingerprint keywarden wrote before it moved to HMAC, so a rotate.txt row
+ * written then still fires. Nothing writes this form any more. */
+export const rotateFingerprintOld = async (salt: string, value: string): Promise<string> =>
+  hex12(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + value.toLowerCase())))
 
 export const parseRotateList = (text: string | null): Set<string> =>
   new Set((text ?? '').split('\n').map(l => l.trim().toLowerCase()).filter(l => /^[0-9a-f]{12}$/.test(l)))

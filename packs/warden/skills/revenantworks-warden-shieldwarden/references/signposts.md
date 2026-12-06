@@ -82,7 +82,7 @@ Score: broad grant to everyone or the world +4 (group only +2), synced or networ
 | rename | not app-owned | `Rename-Item -LiteralPath "<p>" -NewName "<neutral>" -Confirm` | `mv -i -- "<p>" "<dir>/<neutral>"` |
 | encrypt | a strong word | `manage-bde -status <drive>` (administrator shell; read-only) | `fdesetup status` (macOS) or `lsblk -o NAME,TYPE,FSTYPE,MOUNTPOINTS` (Linux) |
 
-The neutral name drops the signpost words (`Bank Statements` → `Statements`); when nothing neutral is left it becomes `file-<6 hex>` or `folder-<6 hex>`, keeping the extension. Real secrets belong in a password manager: say so with the encrypt row. A command whose path holds a `<user>` or `<redacted>` placeholder carries `edit_needed`; tell the user to put the real path in on their own machine.
+The neutral name drops the signpost words (`Bank Statements` → `Statements`); when nothing neutral is left it becomes `file-<6 hex>` or `folder-<6 hex>`, keeping the extension. The six characters are an HMAC-SHA-256 of the old name under this machine's own key (`~/.warden/keyed.key`, made once from the system's random source; `WARDEN_KEYED_KEY` names another file), so the name stays the same here and nobody without the key can hash a guess at the old name and compare. Names suggested before this change keep working. Real secrets belong in a password manager: say so with the encrypt row. A command whose path holds a `<user>` or `<redacted>` placeholder carries `edit_needed`; tell the user to put the real path in on their own machine.
 
 ## The report
 

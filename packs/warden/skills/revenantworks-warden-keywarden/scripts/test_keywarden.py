@@ -64,8 +64,13 @@ class CanaryMixin:
 class CommonTests(unittest.TestCase):
     def test_fingerprint_matches_shieldwarden_method(self):
         import hashlib
-        expect = hashlib.sha256(("salt" + GH.lower()).encode()).hexdigest()[:12]
+        import hmac
+        expect = hmac.new(b"salt", GH.lower().encode(), hashlib.sha256).hexdigest()[:12]
         self.assertEqual(kw_common.fingerprint(GH, "salt"), expect)
+        self.assertEqual(kw_common.FINGERPRINT, "hmac-sha256")
+        # the old unkeyed form no longer matches
+        self.assertNotEqual(kw_common.fingerprint(GH, "salt"),
+                            hashlib.sha256(("salt" + GH.lower()).encode()).hexdigest()[:12])
 
     def test_prefix_classes(self):
         self.assertEqual(kw_common.prefix_class(GH), "github-classic-pat")

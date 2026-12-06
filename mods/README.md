@@ -263,6 +263,13 @@ as data by `mods/shroud/scripts/port_gitleaks.py` (MIT; the five it skips need a
 rule runs only near one of its keywords, so a long result costs its keyword hits, not its
 length. A placeholder or a low-entropy value is never masked.
 
+**The rotate tripwire's fingerprint.** keywarden lists a key in `rotate.txt` by fingerprint, never
+by value. shroud computes the same one: HMAC-SHA-256 of the lower-cased value under `SHIELD_SALT`,
+first 12 hex. It uses WebCrypto's HMAC where the engine has it; the mod engine today does not, so
+there it uses the HMAC from @noble/hashes 2.4.0, vendored with only a `// @ts-nocheck` line added in
+`mods/shroud/hooks/vendor/noble-hashes/` and pinned file by file in `mods/shroud/SOURCES.md`.
+Rows keywarden wrote before it moved to HMAC still match.
+
 **Personal data and your own words (opt-in).** `pii-mask` masks email addresses (not
 `noreply` or `example` ones), phone numbers, card numbers that pass the Luhn check and US SSNs.
 `word-list` masks each entry of `~/.claude/revenantworks/shroud/words.txt` (one a line, `#`

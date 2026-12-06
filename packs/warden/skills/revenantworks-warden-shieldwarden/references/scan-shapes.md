@@ -7,8 +7,8 @@ script in the same change, never in its own copy.
 
 Every hit carries: `class`, `rule`, `where` (file, `history <commit>:<file>`,
 `message <commit>` or `identity first seen <commit>`), `line` when known, and for a value
-rule `fp` (sha256 of salt + lower-cased value, first 12 hex), `len`, and `domain` for an
-email. The value itself never leaves the process, except into emit's filter-repo inputs.
+rule `fp` (HMAC-SHA-256 of the lower-cased value under the salt, first 12 hex; the report's
+`fingerprint` field names it), `len`, and `domain` for an email. The value itself never leaves the process, except into emit's filter-repo inputs.
 
 ## Contents
 

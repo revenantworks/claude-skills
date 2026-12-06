@@ -72,7 +72,8 @@ inventory, not a rival skill). The exact skill name has no hit. Verdict SOFT; na
 
 - Fingerprint: the spec sketched HMAC-SHA256, 8 hex. Built as shieldwarden's method
   (`sha256(salt + value.lower())`, 12 hex) so the two skills' fingerprints compare, which the
-  spec also required. The comparison requirement won.
+  spec also required. The comparison requirement won. Since 1.0.2 both skills use
+  HMAC-SHA-256 under the salt, 12 hex, so the spec's method and the comparison now agree.
 - Added `preflight.py` (check and masked run) to carry margin 1 in code, and a `preflight`
   entry; the spec named the rule but no script.
 - Added gh account switching to `scope`, because the identity member's description (merged into shieldwarden 2026-10-08) routed "tokens and

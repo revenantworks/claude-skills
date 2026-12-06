@@ -4,20 +4,25 @@ The rule every helper serves: a credential value is held in memory only as
 long as it takes to fingerprint or mask it, and it is never printed, logged,
 written or placed in an exception message.
 
-Fingerprint: sha256(salt + value.lower()), first 12 hex. This is the same
-method shieldwarden's shield_scan.py uses, so a keywarden row and a
-shieldwarden hit for the same value carry the same fingerprint when both runs
-read the same salt variable (default SHIELD_SALT).
+Fingerprint: HMAC-SHA-256 of value.lower() under the salt, first 12 hex, through
+the pack's one keyed door (warden_keyed.py). Reports name it in "fingerprint".
+This is the same method shieldwarden's shield_scan.py uses, so a keywarden row
+and a shieldwarden hit for the same value carry the same fingerprint when both
+runs read the same salt variable (default SHIELD_SALT).
 """
 from __future__ import annotations
 
 import base64
-import hashlib
 import os
 import re
 import secrets as _rand
 import sys
 import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import warden_keyed  # noqa: E402  (pack-shared: the one keyed-mask door, HMAC-SHA-256)
+
+FINGERPRINT = warden_keyed.ALGORITHM
 
 VERSION = "0.1.0"
 
@@ -81,11 +86,11 @@ def get_salt(salt_env: str) -> tuple[str, str]:
     salt = os.environ.get(salt_env, "")
     if salt:
         return salt, "env"
-    return _rand.token_hex(16), "random-per-run (fingerprints not comparable across runs)"
+    return _rand.token_hex(32), "random-per-run (fingerprints not comparable across runs)"
 
 
 def fingerprint(value: str, salt: str) -> str:
-    return hashlib.sha256((salt + value.lower()).encode("utf-8")).hexdigest()[:12]
+    return warden_keyed.mask(salt, value.lower(), 12)
 
 
 def prefix_class(value: str) -> str:
