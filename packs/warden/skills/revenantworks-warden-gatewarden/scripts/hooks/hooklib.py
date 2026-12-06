@@ -239,6 +239,52 @@ def keyed(key: str, text: str, n: int = 12) -> str:
                     hashlib.sha256).hexdigest()[:n]
 
 
+_MEMORY_KEYS: dict = {}
+
+
+def hooks_key_path() -> str:
+    return os.path.join(state_dir(), "hooks.key")
+
+
+def hooks_key() -> str:
+    """The hooks' per-install key: 256 random bits in the state folder, made on first use with
+    O_EXCL and mode 0600. If the file can't be written, a key held in memory for this run."""
+    path = hooks_key_path()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            k = fh.read().strip()
+        if k:
+            return k
+    except OSError:
+        pass
+    import secrets
+    k = secrets.token_hex(32)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(k)
+        return k
+    except FileExistsError:  # another hook made it first: use theirs
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return fh.read().strip() or _MEMORY_KEYS.setdefault(path, k)
+        except OSError:
+            return _MEMORY_KEYS.setdefault(path, k)
+    except OSError:
+        return _MEMORY_KEYS.setdefault(path, k)
+
+
+def command_fingerprint(cmd: str) -> str:
+    """A command's fingerprint for the event log: keyed, so a guessed command can't be checked."""
+    return keyed(hooks_key(), cmd) if cmd else ""
+
+
+def _legacy_fingerprint(cmd: str) -> str:
+    """Read only: the unkeyed form rows carried before the keyed one (no fingerprint_alg field)."""
+    import hashlib
+    return hashlib.sha256(cmd.encode("utf-8", "replace")).hexdigest()[:12] if cmd else ""
+
+
 def mask(text: str) -> str:
     """Every line kept, token-shaped values and URL credentials masked: for echoed logs, where
     scrub()'s 32-character rule would hide commit ids and test names."""
@@ -256,8 +302,7 @@ def scrub(text: str) -> str:
 
 
 def log_event(rule: str, mode: str, outcome: str, reason: str, hard: bool) -> None:
-    """Append one line to the event log. Never the command text: a fingerprint only."""
-    import hashlib
+    """Append one line to the event log. Never the command text: a keyed fingerprint only."""
     import time
     try:
         path = events_path()
@@ -269,7 +314,7 @@ def log_event(rule: str, mode: str, outcome: str, reason: str, hard: bool) -> No
             "at": time.time(), "hook": rule.split(".", 1)[0], "rule": rule, "mode": mode,
             "outcome": outcome, "hard": hard, "tool": str(_EVENT.get("tool_name") or ""),
             "where": os.path.basename(str(_EVENT.get("cwd") or "").rstrip("/\\")),
-            "fingerprint": hashlib.sha256(cmd.encode("utf-8", "replace")).hexdigest()[:12] if cmd else "",
+            "fingerprint": command_fingerprint(cmd), "fingerprint_alg": KEYED_ALGORITHM,
             "session": str(_EVENT.get("session_id") or "")[:12], "reason": scrub(reason),
         }
         with open(path, "a", encoding="utf-8") as fh:
@@ -280,9 +325,9 @@ def log_event(rule: str, mode: str, outcome: str, reason: str, hard: bool) -> No
 
 def _nudged_before(rule: str) -> bool:
     """One nudge per rule, command and session: a repeated warning stops being read."""
-    import hashlib
     cmd = command_of(_EVENT) if _EVENT else ""
-    fp = hashlib.sha256(cmd.encode("utf-8", "replace")).hexdigest()[:12] if cmd else ""
+    fp = command_fingerprint(cmd)
+    old_fp = _legacy_fingerprint(cmd)  # rows written before the keyed fingerprint are still read
     sess = str(_EVENT.get("session_id") or "")[:12]
     try:
         with open(events_path(), encoding="utf-8") as fh:
@@ -294,8 +339,10 @@ def _nudged_before(rule: str) -> bool:
             r = json.loads(line)
         except ValueError:
             continue
-        if r.get("outcome") == "nudged" and r.get("rule") == rule and r.get("session") == sess \
-                and r.get("fingerprint") == fp:
+        if r.get("outcome") != "nudged" or r.get("rule") != rule or r.get("session") != sess:
+            continue
+        want = fp if r.get("fingerprint_alg") == KEYED_ALGORITHM else old_fp
+        if r.get("fingerprint") == want:
             return True
     return False
 

@@ -77,7 +77,10 @@ ones, and a date that is not a finite number (`Infinity`) never counts as live (
 **The log.** Every watch, nudge and guard event appends one line to
 `~/.claude/gatewarden/events.jsonl` (rotated at 1 MB): time, hook, rule, mode, outcome, tool, the
 folder name, a 12-character fingerprint of the command, the session id prefix and the reason's first
-clause with secret shapes masked. Never the command text, never a matched value.
+clause with secret shapes masked. Never the command text, never a matched value. The fingerprint is
+HMAC-SHA-256 under the hooks' per-install key (`~/.claude/gatewarden/hooks.key`, made on first use),
+and the line names it in `fingerprint_alg`, so nobody can hash a guessed command and compare. Lines
+written before that field existed hold an unkeyed sha256 and are still read for the one-nudge rule.
 
 **Rules** are `<hook>` or `<hook>.<rule>`: `push_gate.irreversible`, `push_gate.unreadable`,
 `push_gate.no_intent`, `push_gate.range`, `push_gate.head`, `push_gate.no_ci`, `push_gate.public_branch`, `push_gate.public_main`, `push_gate.public_leak` (hard), `push_gate.shape`,
