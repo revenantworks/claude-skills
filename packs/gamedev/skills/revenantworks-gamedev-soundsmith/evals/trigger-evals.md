@@ -31,7 +31,7 @@ request reads as DSP, and the description named no normalize trigger. The descri
 | 11 | Run this ComfyUI audio workflow JSON on my GPU and save the output. | not fire | comfyrunner (running a workflow) |
 | 12 | Write the GDScript for an AudioStreamPlayer pool and the bus layout with a ducking compressor. | not fire | godotsmith (engine code) |
 | 13 | Transcribe this voice memo to text and make subtitles. | not fire | whisperrunner |
-| 14 | How do I call the SoundSmith time-stretch module in the Redot engine? | not fire | no skill; engine docs (direction, not DSP) |
+| 14 | How do I call the SoundSmith time-stretch module in the Godot engine? | not fire | no skill; engine docs (direction, not DSP) |
 | 15 | Pitch-shift these samples up a semitone and time-stretch them to 120 BPM. | not fire | an audio editor; DSP is out of scope |
 | 16 | Write the in-world history of the river faction and how their names are pronounced. | not fire | lorescribe |
 | 17 | My sprites vanish against the forest when I zoom out. | not fire | pixelsmith |
