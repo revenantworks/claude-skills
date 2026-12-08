@@ -1,5 +1,9 @@
 # Changelog — revenantworks-gamedev-godotsmith
 
+## [1.1.2] — 2026-12-08
+
+- references/ci-guards.md: new section 7, "What a green guard proves", from the 2026-12-06 weekly review: each new guard is seen to fail once, guard values come from the real source, timing figures carry their baseline, and input checks start from the player's own input. Observations 0777, 0778, 0783, 0784.
+
 ## [1.1.1] — 2026-12-02
 
 2026-12-02 (observation review; observations 0759, 0762, 0768):

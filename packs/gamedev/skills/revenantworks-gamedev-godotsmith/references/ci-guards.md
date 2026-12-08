@@ -11,6 +11,7 @@ shapes are runner-agnostic, the commands are not.
 4. Guard smells
 5. What "green" means
 6. Every script parses
+7. What a green guard proves
 
 ---
 
@@ -324,3 +325,21 @@ about static initialisers and a pull request's code:
           done < <(find . -name '*.gd' -not -path './.*')
           exit "$fail"
 ```
+
+## 7. What a green guard proves (weekly review 2026-12-06)
+
+- **Each new guard is seen to fail.** After the tests are final, take each new guard out once (on
+  a copy, or with a restore at the start) and name the failing test. The first mutant is a
+  control. Match the guard's own message, not any error. (0777)
+- **Values come from the real source.** A guard reads the switch registry, the engine or a real
+  trace, or a second test compares its stand-in with that source. Prove a guard is wired by
+  running the real caller with the guard removed. (0778)
+- **Timing figures carry their baseline.** Compare against a known piece of work in the same run,
+  or measure the thread's CPU time. Take builds in turns, one run each, never as two separate
+  blocks. Write the baseline and the machine load beside any millisecond figure. Time a self-test
+  before putting a limit on it. A unit uses the reduced horizon; the full run belongs to the
+  sharded gate. Measure speed again after a detection change. (0783)
+- **Input checks start from the player's input.** Start each screen check with the player's own
+  input alone, before any click or focus call. Prove a click or key landed before trusting
+  "nothing happened". Test Tab under a Control main scene and under a CanvasLayer. Tap a different
+  answer and check that the value changed. Test text with very short and very long words. (0784)
