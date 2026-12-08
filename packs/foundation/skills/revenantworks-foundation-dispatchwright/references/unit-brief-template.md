@@ -909,3 +909,66 @@ if the user reports other work, ask before any heavy local launch (#0193).
   prints nothing. Then `git worktree remove`, then `git branch -d`. Ignored
   content does not make a tree dirty, so a remove that followed a `node_modules` junction would
   empty the shared folder for every tree. End by checking that the shared folder still resolves.
+
+### Field rules from a seven-day fan-out (weekly review 2026-12-06)
+
+Each line is one line the brief carries, or one check the controller runs before the go.
+
+- **Command form.** Each command is its own call, with literal paths. A unit tries a new form of
+  command once before it sends a batch of them. Commit, stamp and search each get a call of their
+  own. After a refusal, the unit goes back to the form the brief gives and reports the refusal; it
+  never guesses the refused part and rewrites the command. A follow-up brief copies a cleared
+  command word for word. (0772)
+- **Refused forms.** A brief for a unit under the command hooks says that inline `python -c` or
+  `python -`, heredocs and deeply nested commands are refused, and names the form that passes: a
+  script file written first with the Write tool, then run on its own. (0789)
+- **Budget order.** The stamped run starts by two thirds of the cap and with at least 25 calls
+  left, enough for one red round as well as the report. Get the checks green on a first version,
+  commit, then polish. Run each finished point's checks before starting the next point, and commit
+  each piece as soon as its check is green. Put the widest check in the middle of the budget. A
+  unit that adds a public token, label or name runs the repo's contract tests before its first
+  commit. (0773)
+- **Sizing.** One step per unit when the step runs over 90 seconds or looks at pictures. A new
+  screen part is one commit in its own unit; review findings get their own row. Every correction
+  goes into the spec before dispatch. A mid-run addition gets a new cap computed from its work. A
+  unit that must deliver a data file names "first file by call 45". A visual pass adds its picture
+  calls to the cap. (0774)
+- **Preflight.** Before dispatch the controller runs once each command the brief names (the test
+  command, the stamp, any docker or network call) and resolves once each path (the worktree, the
+  folder to write). The brief says which are known to pass. A review whose job is to break guards
+  gets a clone with its packages installed and permitted. (0775)
+- **Readers.** Before a unit changes a field, list, wording, seed or helper, it searches for every
+  reader (grep the name and the shape) and runs those readers' checks, chosen by who imports or
+  calls the file, not by its name. A map-pin change runs every suite that stages on a fixed seed.
+  (0779)
+- **One writer per file.** Each file has one writer, or the plan names the merge order. Say who
+  may write in a "read-only" tree. Name the files that may close under a parallel review. Parallel
+  designs share one contract page written first. The run folder is committed before a unit cites
+  it. A unit writes its evidence to disk after every five reads. Before a worktree is removed, ask
+  what its branch would lose. (0786)
+- **Join.** The join copies each unit's CALL lines into the ledger, so the next plan sizes from
+  measured counts. (0786)
+- **One job per agent.** A second job gets a fresh agent, or the caps of both jobs added. After any
+  reset, read the call count from the transcript, not from memory. Never put the writer of a file
+  and its runner in one parallel batch; chain an edit and its build in one command. A unit ending a
+  first job writes a handover file for the second. (0788)
+- **Long runs.** A command over 3 minutes starts in the background from the start, with its own
+  log folder. Before a restart, look for leftover processes by command line, and kill by pid. Use
+  `python -u` so the log fills as it runs; give a launcher script its own log. Search a large file
+  with a short script, never by reading it whole. (0790)
+- **Review of a tool that redacts or cleans.** The review brief carries these seven cases (0799):
+  1. Plant a value in every part of the file format and search the finished copy, not only the
+     visible text.
+  2. Name the programs that open a forbidden file by default, and the setting that stops them.
+  3. A script that renames gets a resume table (state after each step, what a second run does)
+     before review.
+  4. Time tests use many ordinary findings, not only long hostile lines.
+  5. A "nothing found" branch asks for the number of findings, and the review asks what is
+     returned when the writer refuses.
+  6. A repair that adds a separator before matching is tested with every pattern that allows that
+     separator inside a value.
+  7. A probe plants two of everything, and covers the case where the only occurrence is the hard
+     one.
+
+  Plant test data through a path the guard does not watch; going past a hook to plant it switches
+  the guard off for the rehearsal.

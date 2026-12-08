@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.4] — 2026-12-08
+
+- references/unit-brief-template.md: new "Field rules from a seven-day fan-out" section from the 2026-12-06 weekly review: command form and refused forms, budget order, sizing, preflight, readers, one writer per file, join, one job per agent, long runs, and seven cases for reviewing a tool that redacts or cleans. Observations 0772, 0773, 0774, 0775, 0779, 0786, 0788, 0790, 0799 and the brief part of 0789.
+
 ## [1.2.3] — 2026-12-05
 
 - `meters.md`: the CI-minutes read points at pacewright's CI meter (its budget file, else its CI
