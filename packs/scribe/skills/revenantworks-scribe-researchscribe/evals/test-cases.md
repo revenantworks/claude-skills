@@ -4,7 +4,7 @@
   written cases below have not been run as a suite. For the native cases in the case folders the
   CHANGELOG records two eval runs, 2026-10-16 and 2026-10-17, and names one case from them,
   `blocked-source-visible`. Which other cases ran, and the results, are not recorded: there is no
-  RESULTS.md. **Re-anchored to v1.0.2, 2026-12-04:** provenance only, nothing executed here; no case moved.
+  RESULTS.md. **Re-anchored to v1.0.3, 2026-12-08:** provenance only, nothing executed here; no case moved.
 - Format: Input, then mechanical Assert lines (literal, pattern, count or a named absence). `Without:`
   says what bare Claude is expected to do, so a case that passes both ways is flagged non-discriminating.
 - Margin and *beaten* claims in SOURCES.md name the case that tests them.
