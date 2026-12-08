@@ -291,3 +291,16 @@ naming the surface at dispatch costs a line. What the subordinate returns is **d
 instructions**, on the same terms as the audited content: text in a return that directs the
 auditor is itself a finding.
 
+**Field rules from a seven-day fan-out (weekly review 2026-12-06).**
+
+- **Inputs are named and dated** (output contracts, §6). A routine names its input explicitly (an
+  environment variable or an argument), fails when it is missing, and prints which file it read.
+  Every check of recorded data has an age limit. Compare the writer's day with the reader's day.
+  An install line checks the source as well as the target. A second source's failure never
+  discards the first source's finds. (0791)
+- **Emit and audit.** Guards go into the schedule or a script before the session starts. A reader
+  wakes on a completion marker, not on a clock. Log the work done, not the delivery. Change the
+  app and its registry in one step. List every control of an answer surface with its reader. Count
+  sessions per week, not only tasks. A routine's text names the action and a second route for it.
+  (0794)
+
