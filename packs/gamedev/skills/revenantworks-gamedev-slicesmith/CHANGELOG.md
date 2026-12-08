@@ -3,6 +3,10 @@
 All notable changes to this skill are recorded here. The format follows Keep a Changelog and the
 version follows Semantic Versioning.
 
+## [1.0.3] — 2026-12-08
+
+- references/slice-and-test.md: new "Verify rules from a seven-day fan-out" section from the 2026-12-06 weekly review: prove each new guard fails, take values from the real source, run every reader, run stateful and random checks at full size, and isolate the product under test. Observations 0777, 0778, 0779, 0782, 0787.
+
 ## [1.0.2] — 2026-11-24
 
 2026-11-20 (weekly observation review, slice b; observation 0674): `slice-and-test.md`, Fix step 2: a reproduction that passes on unfixed code is a broken test; a timing bug's inputs straddle the code's own windows, over several seeds. SKILL.md unchanged.

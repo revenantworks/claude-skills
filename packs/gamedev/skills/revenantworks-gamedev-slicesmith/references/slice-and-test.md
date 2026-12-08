@@ -253,3 +253,28 @@ not a commit: it stays out of the fix commit unless the repo keeps such notes.
    total, and the row stays `checking` until then).
 7. **Revert** the fix once and watch the test fail again; restore the fix.
 8. **Commit** with the reproduction and the cause named in the body.
+
+## Verify rules from a seven-day fan-out (weekly review 2026-12-06)
+
+- **Prove each new guard fails.** After the tests are final, take each new guard out once, on a
+  copy or with a restore at the start, and name the test that fails. Each seeded fault names the
+  finding it must produce. The first mutant is a control (a syntax check of the broken file, or a
+  known-good run). Match the check's own message, not any error. Run the broken-guard step before
+  the long fuzz, in one script, and run the seeds of a touched file before the full CI. (0777)
+- **Take values from the real source.** A test takes its value from the real source (the registry,
+  the engine, a trace, the real file list), or a second test compares the stand-in with it. Write a
+  rule's numbers into its test. Break the line that sets a flag, not only the reader. Prove each
+  guard is wired by running the real caller with the guard removed. A fake takes its rules from a
+  real trace. (0778)
+- **Run every reader.** Before changing a field, list, wording, seed or helper, grep every reader
+  of it and run their checks in the slice. In a UI slice, run the whole local suite before each
+  commit. (0779)
+- **Stateful and random checks.** Run the random check at full size early, and again on the final
+  code. Count how often each step is taken and keep going until each one is taken. Include
+  malformed and unreadable input, every actor, and failures between passes. Compare base against
+  head over many seeds. Run a red seed once without the printer. A data-loss probe keeps every
+  parent and is run on broken copies to show it can fail. Compare a three-answer guard with
+  `is False`, never with a falsy test. (0782)
+- **Isolate the product under test.** Before a probe imports or runs a product, clear the
+  environment (keep only PATH, SYSTEMROOT and a temporary home) or use the repo's test helper, and
+  assert that every write target lies inside the probe's own temporary folder. (0787)
