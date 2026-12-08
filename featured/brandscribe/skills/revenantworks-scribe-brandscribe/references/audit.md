@@ -14,6 +14,7 @@ anything else).
 6. Gate mode
 7. Neutral hygiene audit (no definition)
 8. Decorative output: colours, and a look before install
+9. Audit and sync rules from a seven-day fan-out
 
 ## 1. Scope and selection
 
@@ -121,3 +122,13 @@ For a surface that is seen, not used: wallpaper, a mural, lighting, a video loop
   SKILL.md rule 3).
   Format, loop seam, file mapping and bindings stay self-checked. Five videos were once rendered,
   installed and committed before the user saw a frame, and were rendered three more times.
+
+## 9. Audit and sync rules from a seven-day fan-out (weekly review 2026-12-06)
+
+1. Split current names and colours from retired ones, and fail a retired one on a live page.
+2. Require a token for the control edge (borders and focus rings), not only fills and text.
+3. Name the role classes, and fail an unknown role rather than passing it.
+4. List every recolour map together with the copies it produced.
+5. After a rule changes, search the live definition for the old rule's words.
+6. A sync compares rendered pictures or parsed files, never only file names.
+7. Run the gate on the brief before the build, not only on the build. (0797)
