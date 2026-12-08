@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-shieldwarden
 
+## [1.0.6] — 2026-12-08
+
+- New references/probe-hygiene.md from the 2026-12-06 weekly review: before a probe runs a product (clear the environment, keep every write inside the probe's temporary folder, stop native events, look for fixed paths into the owner's folders), and seven cases for reviewing a tool that redacts or cleans. SKILL.md load budget names when to read it. Observations 0787, 0799.
+
 ## [1.0.5] — 2026-12-05
 
 - A suggested rename like `file-1a2b3c.txt` no longer gives the old name away. Before, the six

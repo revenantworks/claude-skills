@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-researchscribe
 
+## [1.0.3] — 2026-12-08
+
+- references/source-routes.md section 3: two route rows from the 2026-12-06 weekly review, app store search (the iTunes search API with a small limit) and domain registry (the registry's own RDAP, with rdap.org and the .org servers listed as refused), plus the rule that a refused bulk fetch goes one page at a time and is never routed around. The rows join route-health.json at the next refresh. Observation 0801.
+
 ## [1.0.2] — 2026-12-04
 
 - `evals/test-cases.md` and `evals/trigger-evals.md` name only the eval runs this file records

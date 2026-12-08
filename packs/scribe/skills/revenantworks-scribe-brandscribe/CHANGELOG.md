@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-brandscribe
 
+## [1.1.2] — 2026-12-08
+
+- references/audit.md: new section 9, "Audit and sync rules from a seven-day fan-out", from the 2026-12-06 weekly review, and its line in the file's Contents list: fail a retired name or colour on a live page, require a token for the control edge, fail an unknown role class, list every recolour map with its copies, search for an old rule's words after a change, sync by rendered pictures or parsed files, and gate the brief before the build. Observation 0797.
+
 ## [1.1.1] — 2026-12-02
 
 2026-12-02 (observation review; observations 0750, 0751): `audit.md` section 8, decorative output. Colours come from the brand's look, primary, secondary, ground and marks, never from interface state accents unless the user names them; one contact sheet and the palette table go to the user before anything is installed or committed, and a yes given before a frame existed does not count (the one exception to rule 3). Case T17 (authored, not run).

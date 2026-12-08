@@ -2,7 +2,7 @@
 
 Counts: 31 queries (15 should, 16 should-not, 6 pairs)
 
-- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (pack-split build B14). **Re-anchored to v1.0.2, 2026-12-04:** provenance only, nothing executed here; no row moved.
+- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (pack-split build B14). **Re-anchored to v1.0.3, 2026-12-08:** provenance only, nothing executed here; no row moved.
 - Method: read each query cold against name + description only; compare with the Expected column.
 - State: cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged on the
   worker tier against all 30 pack descriptions: 24/24 agreed. Tiers checked: worker only; the fast

@@ -139,3 +139,19 @@ the owner's go, and never mark a check as not required to get past it.
   report before the push instead.
 - **No `gh`:** the land ends after step 5. Report the pushed branch and the PR, merge and
   run-on-main steps as not done, with the url to open the PR by hand.
+
+## Field rules from a seven-day fan-out (weekly review 2026-12-06)
+
+- **The verdict line says what ran.** The stamp's verdict names the steps that ran and the steps
+  skipped, and `--covers` is computed from the run's own record. Gate on the tool's own exit code
+  or result line (`^OK`, and no `^FAILED`), never on a pipe or the last line of output. A runner
+  move gets a list of allowed skip reasons, not a count. Run cheap steps first, or use one
+  keep-going run to see every failure at once. (0780)
+- **Timing claims carry a baseline.** Compare against a known piece of work in the same run. Take
+  builds in turns, one run each. Write the baseline and the load beside any millisecond figure.
+  Time a self-test before putting a limit on it. (0783)
+- **Deploy checklist.** Before an agent deploys a site: read the DNS and the domains of the target
+  account, attach and prove the domain, then deploy the forward. Ask what lives in the browser's
+  storage on the old address, since a new address starts empty. The publish command calls the gate
+  itself and clears the output folder when a build fails. While a dashboard setting leads the
+  config file, state "no deploy" rather than deploy over it. (0796)

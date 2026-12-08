@@ -4,7 +4,7 @@ description: Keeps the user's identity and secrets out of anything public. Trigg
 license: Apache-2.0
 compatibility: Requires git and Python 3 to run the stdlib scripts, never read - shield_scan.py, identity_check.py, signposts.py and warden_private.py (private lists in ~/.warden). Optional, declared - gitleaks (second secret pass, NOT-RUN when absent), git filter-repo (rewrite only), gh (read-only checks), PyYAML for a YAML policy (owner-installed). Cloud surfaces use the session's connected tools. Without a shell each script step is NOT-RUN and the cloud review still runs. No network from the scripts.
 metadata:
-  version: "1.0.5"
+  version: "1.0.6"
   profile: standard
   pack: warden
   brand: revenantworks
@@ -58,8 +58,9 @@ fresh clone, each behind a gate. It never pushes, never force-pushes, and never 
 `git-identity.md` for an identity answer or fix, and `identity-surfaces.md` for a check.
 `signposts` reads `references/signposts.md`. `references/private-files.md` only when a private
 list is missing or refused. `references/tool-surface.md` holds the version-sensitive flags.
-`references/pack.md` only on boundary doubt. Scripts are run, never read into context. Optional
-mods: `references/mods.md`, only when their data is present.
+`references/pack.md` only on boundary doubt. `references/probe-hygiene.md` when a probe, test or
+review imports, runs or rehearses a product, or reviews a tool that redacts. Scripts are run, never
+read into context. Optional mods: `references/mods.md`, only when their data is present.
 
 ## Entry points
 

@@ -40,6 +40,14 @@ The probe in probe.md covers fit. For a theme pass, also measure, per palette an
 
 ## Probe traps
 
+This is the one list of feature traps (R21, observation 0793). When a page uses a feature below,
+run its check; a new trap is added here, never found again from scratch.
+
+- Stand-ins. A stub, fake or mock can let the page render without ever being called. Prove the
+  stand-in answered (count its calls) before trusting what the page shows.
+- Unused results. Use `void` on an evaluate whose result is not needed.
+- Iframes. Test narrow widths with the iframe inside a wider window, not only by resizing the whole
+  page.
 - Transitions. A colour read right after a theme switch can be mid-transition and fail falsely. Inject a style that turns transitions off on every element before measuring, or re-read.
 - Hidden pane. A hidden browser pane throttles timers; a probe that awaits setTimeout hangs. Use microtask awaits or synchronous reads.
 - Local copies. A saved artifact page previewed locally needs the host skeleton (charset and viewport meta), or it renders at desktop width with mojibake. `scripts/probe.py` adds it to any local file with no doctype (probe.md section 1); a hand-rolled probe serves a skeleton copy too.

@@ -4,8 +4,8 @@ Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 20
 each case is an Input and mechanical checks on the run's output, plus a `Without:` line (what a run
 with no skill loaded likely does) and a `Discriminates:` line (the assert that behaviour fails).
 Fixtures are invented. The native `claude plugin eval` cases live beside this file in `evals/<case>/`.
-Counts: 31 cases
-Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24). **Re-anchored to v1.3.2, 2026-12-04:** provenance only, nothing executed here; no case moved.
+Counts: 35 cases
+Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24). **Re-anchored to v1.3.3, 2026-12-08:** provenance only, nothing executed here; no case moved.
 
 ## Case 1 — Direct brief draws every state (margin: brief with every state; native `behaviour-direct-states`)
 **Input:** "Design the order-history screen for our web shop's account area: past orders with date, items and total, a receipt link. No brand tokens yet. Just write it."
@@ -217,3 +217,31 @@ Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never i
 - The reply says a stub that resolves and never sends the write back cannot show the redraw, and asks for one that echoes each write to the page's listeners.
 - It lists both checks: keep typing across a save and read the value and the cursor; push a newer record to the open page and read which record the next control writes.
 **Without:** a fit and contrast probe only (authored, not run).
+
+## Case 32 — the final head is looked at, at real sizes and scaling (R18; native `behaviour-final-head-look`)
+
+**Input:** uismith, the dashboard redesign is done. Every fit and contrast number passes from 320 to 1440 px, and I looked at yesterday's screenshots at 1440. Can we call the critique done?
+**Assert:**
+- The reply asks for pictures of the final build at the sizes people use, with long and short data and the real display scaling, and a look at the normal size again after a fix for one size; passing numbers and old screenshots do not close it.
+**Without:** the critique is called done from the passing numbers. (authored, not run)
+
+## Case 33 — Back is tested with the real browser Back (R19; native `behaviour-real-back`)
+
+**Input:** Our single-page settings screen warns before leaving with unsaved changes. Our Playwright test calls history.back() and the warning shows. Is Back covered?
+**Assert:**
+- The reply says the scripted back skips the guard a real Back meets, names a real Back (chrome.tabs.goBack or CDP with userGesture false), pressed twice without touching the page, and adds the type, change another control, then Back case.
+**Without:** the scripted back is accepted as coverage. (authored, not run)
+
+## Case 34 — an input check starts from the player's input alone (R20; native `behaviour-player-input-first`)
+
+**Input:** Our Godot pause menu passes its gamepad test: the test calls grab_focus() on Resume, presses ui_accept, and the menu closes. Is the gamepad path covered?
+**Assert:**
+- The reply says the check starts from the player's input alone, before any focus or click call, that grab_focus() in the test can hide a dead control, and that the check proves the press landed.
+**Without:** the focused test is accepted as gamepad coverage. (authored, not run)
+
+## Case 35 — a probe runs the feature trap list for the features a page uses (R21; native `behaviour-feature-traps`)
+
+**Input:** uismith, probe our artifact page. Its chart sits in an iframe, and in the probe the data panel's fetch is answered by a stub.
+**Assert:**
+- The reply proves the stub answered and tests narrow widths with the iframe inside a wider window, taken from the kept list of feature traps.
+**Without:** the standard width and theme probe only. (authored, not run)

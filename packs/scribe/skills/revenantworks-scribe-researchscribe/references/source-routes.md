@@ -77,6 +77,11 @@ every probe and are not tried with the fetch tool. Exact patterns and probe ids:
 | Community | Discourse `/t/<id>.json`, `/latest.json` · HN `hn.algolia.com/api/v1/search` | Stack Exchange API (site blocked) · Reddit (`hard-sources.md`) |
 | Product | saferproducts.gov recall API (tier 2) · independent lab pages such as rtings.com (tier 3, flaky) | — |
 | Docs site | `/llms.txt` where the site publishes one | — |
+| App store search | `itunes.apple.com/search?term=<q>&entity=software&limit=8` (keep `limit` small) | — |
+| Domain registry | RDAP of the registry itself: Verisign (.com, .net), Google Registry, CentralNic | `rdap.org` and the .org / Identity Digital servers (refuse the fetch tool) |
+
+When a bulk fetch is refused, fetch one page at a time; never route around the refusal (0801).
+Rows added 2026-12-06 from one run's probes; they enter `route-health.json` at the next refresh.
 
 A family not listed runs the ladder from rung 3. A refusal there is logged (§5); a host that
 refuses three runs in 30 days earns a row here at the next refresh.

@@ -72,3 +72,11 @@ nobody reviewed. Run the check in the periodic review, not only after an install
 A package that writes a global `SessionStart` hook is the shape to watch for: compare the live user
 hooks against the list the owner expects after every install. Whether to install the package at all
 is trustwarden's.
+
+## Checks that read recorded data (weekly review 2026-12-06)
+
+A hook or check that reads a stamp, a ledger or a state file names that input explicitly (an
+environment variable or an argument), fails when it is missing, and prints which file it read.
+Each read of recorded data has an age limit, and the writer's day is compared with the reader's
+day. A check that compares an install verifies the source as well as the target. When a check
+reads two sources, the second one's failure never discards the first one's finds. (0791)

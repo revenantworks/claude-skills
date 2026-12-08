@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-agentwright
 
+## [1.0.3] — 2026-12-08
+
+- references/design-checklist.md: new "Field rules" paragraph from the 2026-12-06 weekly review. Inputs are named and dated (a routine names its input, fails when it is missing, prints the file it read; every read of recorded data has an age limit; a second source's failure never discards the first one's finds), and emit and audit guards (guards set before the session starts, readers wake on a completion marker, log the work done, count sessions per week). Observations 0791, 0794.
+
 ## [1.0.2] — 2026-11-24
 
 - Description neighbour list cut to the nearest siblings for the listing budget (SK1a trim list, run 2026-11-23-weekly-loop); no behaviour change.
