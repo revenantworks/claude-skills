@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.10] — 2026-12-08
+
+- references/hook-review.md: new "Checks that read recorded data" section from the 2026-12-06 weekly review: a hook or check that reads a stamp, ledger or state file names that input explicitly, fails when it is missing, prints the file it read, puts an age limit on the read and compares the writer's day with the reader's; an install comparison checks the source as well as the target; a second source's failure never discards the first one's finds. Observation 0791.
+
 ## [1.1.9] — 2026-12-08
 
 - tests: the script suites tolerate a loaded machine; the shipped gate is unchanged (`hooklib.BUDGET` stays 20 s). Two failures showed only beside other work and passed alone: a temp `git clone` in `PushGateBypassTests.setUp` exited 128, and a push-gate case ran past the 20 s budget in a parallel shard and failed closed. New `_load.py`: `run_git` retries a clone that exits 128 (4 tries, 0.5/1/2 s backoff, half-made target cleared; a clone that keeps failing still raises), and `budget_env` gives each hook spawned as a process a 50 s budget unless the case sets `GATEWARDEN_BUDGET` (under the 60 s spawn kill; the in-process runner already gives an hour). `test_time_budget_fails_closed_on_a_push_line` still tests the budget with its own 0.05 s. Wired into the `git` helper and the process spawn of `test_hooks`, `test_hooks_shapes` and `test_hooks_public_branch`. Tests: `test_load` (shipped budget pinned at 20 s, a case budget wins, a failing clone stays red, a transient 128 is retried, other commands are not)
