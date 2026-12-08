@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-landwright
 
+## [1.1.3] — 2026-12-08
+
+- references/land-procedure.md: new "Field rules from a seven-day fan-out" section from the 2026-12-06 weekly review: the stamp's verdict line says which steps ran and which were skipped, gates read the tool's own exit code or result line, timing claims carry a baseline, and a deploy checklist (DNS and domains first, browser storage on the old address, the publish command calls the gate). Observations 0783, 0796 and the wording part of 0780.
+
 ## [1.1.2] — 2026-12-05
 
 - The push-batching rule points at pacewright's CI meter for whether a hosted run may spend

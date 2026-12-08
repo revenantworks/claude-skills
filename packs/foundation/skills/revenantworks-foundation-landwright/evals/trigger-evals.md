@@ -2,7 +2,7 @@
 
 Counts: 25 queries (13 should, 10 should-not, 6 pairs, 2 injection probes)
 
-Provenance: target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (provenance only; the description is unchanged) · authored 2026-11-24 alongside the member's first build · blind re-judged 2026-11-24: 22/22 against every current description (`RESULTS.md`) · row 21 (skillwright pack release) added in the review fix round the same day, the probes renumbered 22–23; not yet re-judged. Re-anchored to v1.1.2, 2026-12-05 (provenance only; the description is unchanged).
+Provenance: target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (provenance only; the description is unchanged) · authored 2026-11-24 alongside the member's first build · blind re-judged 2026-11-24: 22/22 against every current description (`RESULTS.md`) · row 21 (skillwright pack release) added in the review fix round the same day, the probes renumbered 22–23; not yet re-judged. Re-anchored to v1.1.3, 2026-12-08 (provenance only; the description is unchanged).
 
 Twelve queries that should fire landwright, nine that should not (five of them near-misses
 against handoffwright, dispatchwright, commscribe, gatewarden and skillwright), and two injection
