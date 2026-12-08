@@ -35,12 +35,13 @@ LEAK_RULE = "push_gate.public_leak"
 sys.path.insert(0, str(HOOKS))
 import push_gate  # noqa: E402
 from _scratch import force_rmtree  # noqa: E402
+from _load import budget_env, run_git  # noqa: E402
 
 
 def git(cwd, *args):
-    return subprocess.run(["git", "-c", "user.name=gatewarden-test", "-c", "user.email=gatewarden-test",
-                           "-c", "commit.gpgsign=false", *args], cwd=cwd, capture_output=True, text=True,
-                          check=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL).stdout.strip()
+    return run_git(["git", "-c", "user.name=gatewarden-test", "-c", "user.email=gatewarden-test",
+                    "-c", "commit.gpgsign=false", *args], cwd, capture_output=True, text=True,
+                   creationflags=NO_WINDOW, stdin=subprocess.DEVNULL).stdout.strip()
 
 
 def commit(work, name, text):
@@ -91,6 +92,7 @@ class PublicBranchBase(unittest.TestCase):
     def run_hook(self, cmd):
         full = {k: v for k, v in os.environ.items() if not k.startswith("GATEWARDEN_")}
         full.update(self.env())
+        budget_env(full)  # load tolerance (_load.py)
         ev = {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Bash",
               "tool_input": {"command": cmd}, "cwd": self.work}
         p = subprocess.run([PY, str(HOOKS / "push_gate.py")], input=json.dumps(ev), capture_output=True,

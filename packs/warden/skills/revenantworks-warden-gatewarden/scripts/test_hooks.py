@@ -21,6 +21,7 @@ import time
 import unittest
 from pathlib import Path
 from _scratch import force_rmtree
+from _load import budget_env, run_git
 
 HERE = Path(__file__).resolve().parent
 HOOKS = HERE / "hooks"
@@ -40,6 +41,7 @@ def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = 
     # The block tests below assert guard behaviour; mode tests pass their own GATEWARDEN_*.
     full_env.update({"GATEWARDEN_MODE": "guard", "GATEWARDEN_STATE": _STATE})
     full_env.update(env or {})
+    budget_env(full_env)  # load tolerance: the gate's own budget is tested where a case sets it (_load.py)
     for k in [k for k, v in full_env.items() if k.startswith("GATEWARDEN_") and v is None]:
         del full_env[k]
     data = raw if raw is not None else json.dumps(event)
@@ -66,9 +68,9 @@ def bash(cmd: str, cwd: str = ".", tool: str = "Bash", **extra) -> dict:
 
 
 def git(cwd, *args):
-    return subprocess.run(["git", "-c", "user.name=gatewarden-test", "-c", "user.email=gatewarden-test",
-                           "-c", "commit.gpgsign=false", *args], cwd=cwd, capture_output=True,
-                          text=True, check=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL).stdout.strip()
+    return run_git(["git", "-c", "user.name=gatewarden-test", "-c", "user.email=gatewarden-test",
+                    "-c", "commit.gpgsign=false", *args], cwd, capture_output=True,
+                   text=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL).stdout.strip()
 
 
 # ---------------------------------------------------------------- push gate
