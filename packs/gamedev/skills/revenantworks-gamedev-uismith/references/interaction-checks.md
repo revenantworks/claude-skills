@@ -13,6 +13,7 @@ this file covers what a page does once someone touches it, and how a check prove
 5. Every invariant check carries a positive control (R6)
 6. A redesign keeps every bar (R12)
 7. Layout reads are deterministic (R13)
+8. Back is the real browser Back (R19)
 
 ## 1. Each input method is its own code path (R4)
 
@@ -34,6 +35,12 @@ and input" row names gets its own driven check.
   `ui_accept` press on the focused Control are separate paths from `InputEventMouseButton`; a menu
   that works with the mouse can trap the gamepad focus or ignore a tap. godotsmith proves the run;
   uismith names the path each control must pass.
+- **Start from the player's input alone** (R20, observation 0784). Each check begins with the
+  player's own input, before any click, `focus()` or `grab_focus()` call: a focus call in the test
+  hides a control that never takes focus by itself. Prove a click or key landed before trusting
+  "nothing happened". Use real drags in a full browser (`channel: 'chromium'`) with an empty page as
+  the control. Tap a different answer and check that the value changed. Test text in any language
+  with very short and very long words.
 
 ## 2. Tap through every overlay (R5)
 
@@ -108,3 +115,16 @@ A fit or position read is only evidence when it reads the same twice.
 - Read twice; a difference between the reads is a flaky check.
 - **A flaky layout check is a P1.** It is fixed (hold the clock, wait on a condition) or marked
   NOT-RUN; it is never retried until green.
+
+## 8. Back is the real browser Back (R19)
+
+A scripted `history.back()` skips the page's own history guard, so it proves nothing about Back
+(observation 0781).
+
+- Test Back with the real browser Back: an extension calling `chrome.tabs.goBack`, or CDP with
+  `userGesture: false`. Press it twice in a row without touching the page.
+- Press Escape several times before looking.
+- Seed a lost entry, not an untouched one. In WebKit, begin a fresh visit after a refused leave.
+  Reload during the page's own history move.
+- Unsaved input: type, change another control, then Back. Test every field once after its own
+  save.

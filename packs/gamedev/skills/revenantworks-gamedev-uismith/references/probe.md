@@ -161,6 +161,9 @@ folds; `folds_open` also counts toward the row's `status`.
 
 ## 6. Limits
 
+- **Feature traps.** When the page uses a stand-in (stub, fake or mock), an iframe or an evaluate
+  whose result is unused, run the matching check from the one trap list in `artifact-pages.md`
+  ("Probe traps", R21).
 - **Interaction states are not reached, beyond folds.** The probe measures the page as it loads and
   with its `details` open. Any other state reached only by clicking (an open menu, an inactive tab,
   an error after submit) is listed from the brief as not probed, for the user's own capture. A

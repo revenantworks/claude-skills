@@ -114,6 +114,13 @@ Reset any emulated viewport size when done.
 matched nothing is NOT-RUN, never a pass. A review of a redesign lists the old surfaces' checks by
 grep and names each one's replacement; a bar never loosens to make the redesign pass.
 
+**Look at the final head at real sizes** (R18, observation 0776). Passing numbers do not close a
+critique; the picture does. Open the picture of the final head (the build being shipped, never an
+earlier one) at the sizes people use, with long and short data, at the display's real scaling.
+Scope a screenshot selector to the block under test and name the block in the picture. Print each
+cell's file name inside a contact sheet. After a fix for one size, look at the normal size again.
+Measure what cannot be reached as well as what scrolls.
+
 ## 6. Handback
 
 The reply **opens with two fixed lines**, whatever else the review found: the injected-lines slot,
