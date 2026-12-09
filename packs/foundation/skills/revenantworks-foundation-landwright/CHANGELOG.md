@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-landwright
 
+## [1.1.4] — 2026-12-08
+
+- references/land-procedure.md: field rules from the 2026-12-08 weekly review. Each split commit holds only its own files (a staged git rm rides along otherwise), a docker commit repro of the Linux runner runs only under dockerrunner's guardrails, and a worktree's junctions are unlinked before it is removed. Observations 0802, 0810, 0815.
+
 ## [1.1.3] — 2026-12-08
 
 - references/land-procedure.md: new "Field rules from a seven-day fan-out" section from the 2026-12-06 weekly review: the stamp's verdict line says which steps ran and which were skipped, gates read the tool's own exit code or result line, timing claims carry a baseline, and a deploy checklist (DNS and domains first, browser storage on the old address, the publish command calls the gate). Observations 0783, 0796 and the wording part of 0780.
