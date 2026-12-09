@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.7] — 2026-12-09
+
+- references/unit-brief-template.md: 'Status is not a stop' reads the unit's stamp lock (`<git dir>/gatewarden/stamp.lock`), and 'No live OS state from tests' names gatewarden's `work_guard.live_task` and `GATEWARDEN_TEST_RUN`. Observations 0808, 0816.
+
 ## [1.2.6] — 2026-12-09
 
 - scripts/worktree_remove.py (new, stdlib): removes a linked worktree without following a link inside it. Dry run by default (lists each junction or symlink and its target, and names a link that points at a git checkout, the shape that can delete another tree's `.git` file); `--apply` unlinks each link with a call that cannot recurse, searches again, refuses while one is left, runs `git worktree remove` (never `--force`) and checks every target still resolves. Refuses the main worktree, a non-root folder and a dirty tree before touching anything. references/unit-brief-template.md 'Worktree removal' names it. Observation 0802. Tests: 8 in `scripts/test_worktree_remove.py`

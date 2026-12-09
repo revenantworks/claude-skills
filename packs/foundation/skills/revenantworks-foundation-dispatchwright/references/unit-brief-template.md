@@ -985,7 +985,9 @@ Each line is one line the brief carries, or one check the controller runs before
   running stamp's log), never from an empty background output file. A status question to a unit
   says "status only, keep working", and every brief carries the line "If asked for status mid-run,
   reply and keep working." Before the controller stamps a unit's tree, it confirms the unit's own
-  stamp is not running: two stamps in one tree share one log. (0804, 0816)
+  stamp is not running: two stamps in one tree share one log. The answer is the stamp lock,
+  `<git dir>/gatewarden/stamp.lock`: while its pid lives the unit's stamp runs, and gatewarden's
+  ci_stamp refuses a second run there anyway. (0804, 0816)
 - **Live steps.** A row whose output includes a live change (a scheduled task, a deploy, a setting
   outside the repo) lists `live_steps` in its notes, each with its read-back. The row never closes
   done or verified before every read-back is in, and the regular status pass lists such rows. No
@@ -993,7 +995,9 @@ Each line is one line the brief carries, or one check the controller runs before
 - **No live OS state from tests.** A test that would register, change or delete a scheduled task
   (or any other machine state) uses a dry run or a fake registrar. Before the land, the controller
   searches the unit's diff for `Register-ScheduledTask`, `Set-ScheduledTask` and `schtasks`
-  `/create`, `/change` or `/delete`, and holds the land on a hit outside a fake. (0808)
+  `/create`, `/change` or `/delete`, and holds the land on a hit outside a fake. Where gatewarden's
+  hooks are installed, `work_guard.live_task` refuses those calls from a worktree, and a register
+  script refuses while `GATEWARDEN_TEST_RUN` is set (ci_stamp sets it for every step). (0808)
 - **Call cap.** Keep the last 5 calls for the stamp-log read and the report. Size a UI unit with
   three or more parts plus docs at about 150 calls, or split it into one unit per part. Count the
   re-reads after a compaction into the cap. (0809)
