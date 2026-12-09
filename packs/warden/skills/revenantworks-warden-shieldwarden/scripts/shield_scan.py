@@ -251,6 +251,24 @@ def work_tree_of(path: Path) -> Path | None:
     return Path(r.stdout.decode("utf-8", errors="replace").strip()).resolve()
 
 
+CAP_WORD = re.compile(r"[A-Z][A-Za-z'’.-]*")
+PLACE_HINT = ("possible place or product name: the entry sits inside a capitalised phrase. Still a hit "
+              "until the user rules; the fix is to allow the whole phrase in the private allow file "
+              "(the user's step), never to drop the entry (observation 0814)")
+
+
+def in_capitalised_phrase(text: str, m: "re.Match[str]") -> bool:
+    """True when the matched entry starts with a capital and a capitalised word sits right beside it
+    ("The <entry> Valley", "<entry> Ridge"), the shape of a place or product name. Reads text only."""
+    if not m.group(0)[:1].isupper():
+        return False
+    before = text[:m.start()].rstrip(" -")
+    after = text[m.end():].lstrip(" -")
+    prev = re.search(r"([A-Za-z'’.-]+)$", before) if before != text[:m.start()] else None
+    nxt = CAP_WORD.match(after) if after != text[m.end():] else None
+    return bool(nxt) or bool(prev and prev.group(1)[:1].isupper())
+
+
 class Engine:
     def __init__(self, cfg: dict, names: list[tuple[str, str]], salt_env: str):
         salt = os.environ.get(salt_env, "")
@@ -282,12 +300,17 @@ class Engine:
         return warden_keyed.mask(self.salt, value.lower(), 12)
 
     def add(self, cls: str, rule: str, where: str, line: int | None = None, value: str | None = None,
-            domain: str | None = None, file: str | None = None, entry: int | None = None) -> None:
+            domain: str | None = None, file: str | None = None, entry: int | None = None,
+            col: int | None = None, hint: str | None = None) -> None:
         hit = {"class": cls, "rule": rule, "where": where}
         if entry is not None:
             hit["entry"] = entry  # a names-file line number; its value and length never leave the list
         if line is not None:
             hit["line"] = line
+        if col is not None:
+            hit["col"] = col
+        if hint:
+            hit["hint"] = hint
         if value is not None:
             hit["fp"] = self.fp(value)
             hit["len"] = len(value)
@@ -319,9 +342,11 @@ class Engine:
             self.raw["email"].add(val)
             self.add(cls, "email-address", where, line, val, domain=val.partition("@")[2].lower(), file=file)
         for entry, (name, _repl, rx) in enumerate(self.names, 1):
-            if rx.search(text):
+            m = rx.search(text)
+            if m:
                 self.raw["name"].add(name)
-                self.add(cls, "owner-name", where, line, file=file, entry=entry)
+                self.add(cls, "owner-name", where, line, file=file, entry=entry, col=m.start() + 1,
+                         hint="possible-place-name" if in_capitalised_phrase(text, m) else None)
         for rule, rx in self.secret_shapes.items():
             for m in rx.finditer(text):
                 val = m.group(0)
@@ -761,8 +786,10 @@ def report(eng: Engine, mode: str, label: str, as_json: bool, written: list[str]
     print(f"shield_scan {VERSION} {mode} {label}: {counts['hits']} hit(s), {counts['accepted']} accepted, "
           f"{eng.files_scanned} file(s), {len(eng.not_scanned)} skipped; salt {eng.salt_kind}")
     for h in eng.hits:
-        extra = "".join(f" {k}={h[k]}" for k in ("line", "entry", "fp", "len", "domain") if k in h)
+        extra = "".join(f" {k}={h[k]}" for k in ("line", "col", "entry", "fp", "len", "domain") if k in h)
         print(f"  [{h['class']}] {h['rule']} @ {h['where']}{extra}")
+        if h.get("hint") == "possible-place-name":
+            print(f"    {PLACE_HINT}")
     for n in eng.not_run:
         print(f"  {n}")
     for d in eng.not_scanned:

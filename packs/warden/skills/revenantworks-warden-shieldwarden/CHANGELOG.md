@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-shieldwarden
 
+## [1.0.8] — 2026-12-09
+
+- shield_scan: every names hit carries its column (`col`), and a hit whose entry starts with a capital beside another capitalised word ("The <entry> Valley") carries `hint: possible-place-name`; the text report prints the allow-file fix under it. Still a hit until the user rules; the word itself never prints. The repo's `tools/pii_scan.py` shows `file:line:col` and the same hint. Observation 0814. Tests: 2 in `test_shield_scan`
+
 ## [1.0.7] — 2026-12-08
 
 - references/private-files.md: new section on a names hit inside a public phrase. Report file:line:col with a masked token, flag a capitalised multi-word phrase as a possible place or product name, and fix it with the whole phrase in a private allow file through a user command that reads the flagged column. Observation 0814.

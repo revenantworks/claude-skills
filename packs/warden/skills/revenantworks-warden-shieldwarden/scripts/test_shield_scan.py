@@ -148,6 +148,30 @@ class TestTree(Fixture):
         code, doc = self.scan("--names-file", str(names))
         self.assertIn("owner-name", self.rules(doc))
 
+    def test_names_hit_gives_column_and_no_place_hint_for_a_person(self):  # observation 0814
+        names = self.outside / "names.txt"
+        names.write_text(NAME + "\n", encoding="utf-8")
+        self.write("bio.md", "Written by " + NAME + ".\n")
+        code, doc = self.scan("--names-file", str(names))
+        hit = [h for h in doc["hits"] if h["rule"] == "owner-name"][0]
+        self.assertEqual(hit["col"], len("Written by ") + 1)
+        self.assertNotIn("hint", hit)
+
+    def test_names_hit_inside_a_capitalised_phrase_is_a_possible_place(self):  # observation 0814
+        word = "Quix" + "vorran"
+        names = self.outside / "names.txt"
+        names.write_text(word + "\n", encoding="utf-8")
+        self.write("wines.json", '{"region": "The ' + word + ' Valley", "grape": "x"}\n')
+        code, doc = self.scan("--names-file", str(names))
+        self.assertNotIn(word, json.dumps(doc))
+        hit = [h for h in doc["hits"] if h["rule"] == "owner-name"][0]
+        self.assertEqual(hit["hint"], "possible-place-name")
+        self.assertEqual(code, 1)  # still a hit until the user rules
+        code, out = run("scan", str(self.repo), "--names-file", str(names), "--gitleaks", "off")
+        self.assertNotIn(word, out)
+        self.assertIn("possible place or product name", out)
+        self.assertIn("col=", out)
+
     def test_names_file_inside_repo_refused(self):
         self.write("names.txt", NAME + "\n")
         code, out = run("scan", str(self.repo), "--names-file", str(self.repo / "names.txt"), "--gitleaks", "off")

@@ -197,8 +197,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         for h in eng.hits:
             where = f"{h['where']}:{h['line']}" if "line" in h else h["where"]
+            where += f":{h['col']}" if "col" in h else ""
             tag = f"fp={h['fp']}" if "fp" in h else f"entry #{h.get('entry', '?')}"
             print(f"{where}  {h['rule']}  {tag}")
+            if h.get("hint") == "possible-place-name":
+                print(f"    {ss.PLACE_HINT}")
         scope = "staged diff" if args.staged else f"{eng.files_scanned} tracked files"
         print(f"pii_scan: {len(eng.hits)} hit(s), {len(eng.accepted_hits)} accepted, {scope}; "
               f"names list: {len(names)} term(s){' (' + note + ')' if note else ''}; "
