@@ -128,3 +128,6 @@ A scripted `history.back()` skips the page's own history guard, so it proves not
   Reload during the page's own history move.
 - Unsaved input: type, change another control, then Back. Test every field once after its own
   save.
+- Back to a page whose address has a `#fragment`: test it on Linux WebKit at a phone width, for
+  several rounds, because the failure is a race. A probe run only in Chromium or only on Windows
+  misses it (observation 0817).

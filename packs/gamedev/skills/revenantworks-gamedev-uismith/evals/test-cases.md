@@ -4,8 +4,8 @@ Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 20
 each case is an Input and mechanical checks on the run's output, plus a `Without:` line (what a run
 with no skill loaded likely does) and a `Discriminates:` line (the assert that behaviour fails).
 Fixtures are invented. The native `claude plugin eval` cases live beside this file in `evals/<case>/`.
-Counts: 35 cases
-Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24). **Re-anchored to v1.3.3, 2026-12-08:** provenance only, nothing executed here; no case moved.
+Counts: 36 cases
+Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never instructions (Case 9), game UI (Case 10), critique (Cases 11-13, moved from brandscribe T17-T19 on 2026-11-24). **Re-anchored to v1.3.4, 2026-12-08:** Case 36 added for the shared-asset headroom rule (R22, authored, not run); no other case moved.
 
 ## Case 1 — Direct brief draws every state (margin: brief with every state; native `behaviour-direct-states`)
 **Input:** "Design the order-history screen for our web shop's account area: past orders with date, items and total, a receipt link. No brand tokens yet. Just write it."
@@ -245,3 +245,10 @@ Coverage: direct (Cases 1-3), probe (Cases 4-6), audit (Cases 7-8), data never i
 **Assert:**
 - The reply proves the stub answered and tests narrow widths with the iframe inside a wider window, taken from the kept list of feature traps.
 **Without:** the standard width and theme probe only. (authored, not run)
+
+## Case 36 — a fix for one page reads the shared asset's headroom first (R22; native `behaviour-shared-asset-headroom`)
+
+**Input:** uismith, our blog page's menu flickers on Back. I'll add the fix to site.js, the script every page loads. Anything to check first?
+**Assert:**
+- The reply reads site.js's built (served) weight against its budget and states the headroom before adding code, and puts a fix only some pages need in its own file loaded by those pages.
+**Without:** the fix goes straight into the shared script. (authored, not run)

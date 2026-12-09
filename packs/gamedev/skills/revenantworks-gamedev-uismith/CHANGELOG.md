@@ -1,5 +1,9 @@
 # Changelog — revenantworks-gamedev-uismith
 
+## [1.3.4] — 2026-12-08
+
+- Rule R22 from the 2026-12-08 weekly review: read a shared asset's built weight headroom before adding to it, and put a fix only some pages need in its own file (references/artifact-pages.md new Shared assets section; behaviour-shared-asset-headroom, test case 36; lessons.md register row). R19 in references/interaction-checks.md section 8 adds Back to a #fragment page on Linux WebKit at a phone width, over several rounds. Observation 0817.
+
 ## [1.3.3] — 2026-12-08
 
 - Rules R18-R21 from the 2026-12-06 weekly review, each with an eval case first: R18 look at the final head at real sizes and scaling (references/ui-review.md section 5; behaviour-final-head-look, test case 32), R19 test Back with the real browser Back (references/interaction-checks.md new section 8; behaviour-real-back, case 33), R20 start each input check from the player's input alone (interaction-checks.md section 1; behaviour-player-input-first, case 34), R21 one list of feature traps run per feature (references/artifact-pages.md Probe traps, pointed to from probe.md section 6; behaviour-feature-traps, case 35). references/lessons.md registers the four rows with their evals and homes. Observations 0776, 0781, 0784, 0793.
