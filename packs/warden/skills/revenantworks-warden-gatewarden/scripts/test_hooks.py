@@ -447,6 +447,7 @@ class CiStampTests(unittest.TestCase):
                   "data = sys.stdin.read()\n"
                   "assert data == '', repr(data)\n"
                   "assert os.environ.get('PYTHONUTF8') == '1'\n"
+                  "assert os.environ.get('GATEWARDEN_TEST_RUN') == '1'\n"
                   "assert sys.flags.utf8_mode == 1\n")
         p = subprocess.run([PY, str(HOOKS / "ci_stamp.py"), "run", "--repo", self.tmp, "--",
                             PY, "-c", script], input="leaked stdin\n", capture_output=True,

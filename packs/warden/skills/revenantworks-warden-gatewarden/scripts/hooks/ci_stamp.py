@@ -429,7 +429,9 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
     # A no-window child that inherits an invalid stdin handle dies with WinError 6 in any
     # grandchild it spawns, so stdin is always the null device. PYTHONUTF8=1 stops Windows'
     # cp1252 default from failing a UTF-8 read that passes on a Linux runner.
-    env = dict(os.environ, PYTHONUTF8="1")
+    # GATEWARDEN_TEST_RUN=1 tells a step's scripts they run under a stamp: a script that changes live
+    # OS state (a scheduled task) refuses while it is set (observation 0808).
+    env = dict(os.environ, PYTHONUTF8="1", GATEWARDEN_TEST_RUN="1")
     runs = max(1, a.runs)
     returncode = 0
     with open(log, "wb") as out:

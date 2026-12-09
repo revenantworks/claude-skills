@@ -246,5 +246,63 @@ class DiscardTests(Base):  # whole-tree discards; the note names what would be l
         self.passes(["git checkout -- .", "git restore .", "git clean -fd", "git clean -xdf"])
 
 
+class LiveTaskTests(Base):  # observation 0808: a unit's test re-registered three live Windows tasks
+    CHANGES = ["Register-ScheduledTask -TaskName 'Rig Daily' -Xml $x",
+               "$t | Set-ScheduledTask", "Unregister-ScheduledTask -TaskName x -Confirm:$false",
+               "schtasks /create /tn x /tr y /sc daily", "schtasks.exe /Change /TN x /ENABLE",
+               "SCHTASKS /delete /tn x /f", "schtasks -create -tn x"]
+    READS = ["Get-ScheduledTask -TaskName x", "Get-ScheduledTaskInfo -TaskName x",
+             "schtasks /query /tn x /v", "Start-ScheduledTask -TaskName x",
+             'echo "Register-ScheduledTask"', 'git commit -m "never Register-ScheduledTask from a test"']
+
+    def setUp(self):
+        super().setUp()
+        self._scratch = os.environ.pop("GATEWARDEN_SCRATCH", None)
+
+    def tearDown(self):
+        if self._scratch is not None:
+            os.environ["GATEWARDEN_SCRATCH"] = self._scratch
+        super().tearDown()
+
+    def test_worktree_changes_are_refused(self):
+        self.add_worktree()
+        wt = os.path.join(self.tmp, "wt")
+        self.refused("work_guard.live_task", self.CHANGES, tool="PowerShell", cwd=wt)
+        self.refused("work_guard.live_task", ["schtasks /create /tn x /tr y /sc daily"], cwd=wt)
+        self.refused("work_guard.live_task", [f'cd "{wt}" && schtasks /change /tn x /disable'], cwd=self.tmp)
+
+    def test_reads_in_a_worktree_pass(self):
+        self.add_worktree()
+        self.passes(self.READS, tool="PowerShell", cwd=os.path.join(self.tmp, "wt"))
+
+    def test_main_checkout_and_plain_folder_pass(self):  # the owner's own setup runs from the main clone
+        self.add_worktree()
+        self.passes(self.CHANGES, tool="PowerShell")
+        plain = os.path.join(self.tmp, "plain")
+        os.makedirs(plain)
+        self.passes(["schtasks /create /tn x /tr y /sc daily"], cwd=plain)
+
+    def test_scratch_root_counts_as_a_test_run(self):
+        scratch = os.path.join(self.tmp, "scratch")
+        os.makedirs(os.path.join(scratch, "t"))
+        old = os.environ.get("GATEWARDEN_SCRATCH")
+        os.environ["GATEWARDEN_SCRATCH"] = scratch
+        try:
+            self.refused("work_guard.live_task", ["Register-ScheduledTask -TaskName x"], tool="PowerShell",
+                         cwd=os.path.join(scratch, "t"))
+        finally:
+            if old is None:
+                os.environ.pop("GATEWARDEN_SCRATCH", None)
+            else:
+                os.environ["GATEWARDEN_SCRATCH"] = old
+
+    def test_note_names_the_folder(self):
+        self.add_worktree()
+        wt = os.path.join(self.tmp, "wt")
+        hit = wg.check(event("schtasks /create /tn x", wt))
+        self.assertIn("worktree", hit.why)
+        self.assertIn("dry run", hit.fix)
+
+
 if __name__ == "__main__":
     unittest.main()
