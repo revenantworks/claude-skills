@@ -3,6 +3,10 @@
 All notable changes to this skill are recorded here. The format follows Keep a Changelog and the
 version follows Semantic Versioning.
 
+## [1.0.2] — 2026-12-09
+
+- references/grill.md: a question about which of two sources is right first searches the retired list and the primary file, quotes both texts with dates (never a file name alone), and a copy-over step compares both sides by date and hash. Observation 0800.
+
 ## [1.0.1] — 2026-11-24
 
 - Description neighbour list cut to the nearest siblings for the listing budget (SK1a trim list, run 2026-11-23-weekly-loop); no behaviour change.
