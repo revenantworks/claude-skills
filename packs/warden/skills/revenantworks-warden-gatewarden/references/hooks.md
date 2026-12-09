@@ -799,6 +799,13 @@ hard stop here while the guard held it). A band that is NaN, a word or not posit
 default (stop 95, slow 80): a NaN stop once compared false against every reading and switched the
 hard stop off.
 
+**A rig setting may lift the clamp's top.** `launch_throttle.local.json` in the installed hooks
+folder, `{"stop_max": N}`, lets a budget file set a stop band up to N (clamped to 95-100); the
+default stop stays 95. Only the owner writes that folder, so only the owner can raise it, and
+`install_hooks.py` reports the file as a `config` line and never touches it, so it survives a
+reinstall. A user who wants a stop above 95 sets it there instead of editing the hook, which would
+read as a rig-newer edit and block the next install. Override for tests: `GATEWARDEN_THROTTLE_LOCAL`.
+
 ## heredoc_guard
 
 A heredoc passes through the shell before Python reads it, and escapes can change on the way (a regex

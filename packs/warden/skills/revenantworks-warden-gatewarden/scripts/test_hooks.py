@@ -33,7 +33,7 @@ _STATE = tempfile.mkdtemp(prefix="gw-state-")
 atexit.register(force_rmtree, _STATE)  # one shared state folder per run, removed at exit
 
 
-def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = None):
+def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = None, timeout: float = 60):
     full_env = dict(os.environ)
     for k in list(full_env):
         if k.startswith("GATEWARDEN_"):
@@ -46,7 +46,7 @@ def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = 
         del full_env[k]
     data = raw if raw is not None else json.dumps(event)
     p = subprocess.run([PY, str(HOOKS / name)], input=data, capture_output=True, text=True,
-                       encoding="utf-8", env=full_env, timeout=60, creationflags=NO_WINDOW)
+                       encoding="utf-8", env=full_env, timeout=timeout, creationflags=NO_WINDOW)
     return p.returncode, p.stdout, p.stderr
 
 
@@ -1191,6 +1191,45 @@ class ThrottleTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("not enforced", out)
 
+    def budget_stop(self, stop):
+        Path(self.budget).write_text(json.dumps({
+            "schema": 1, "expires_at": "2999-01-01T00:00:00Z", "mode": "pace",
+            "parallel_ceiling": 2, "stop_bands": {"slow": 80, "stop": stop}}))
+
+    def local(self, body):
+        path = os.path.join(self.tmp, "launch_throttle.local.json")
+        Path(path).write_text(body if isinstance(body, str) else json.dumps(body))
+        self.env["GATEWARDEN_THROTTLE_LOCAL"] = path
+
+    def test_budget_stop_above_95_is_clamped_without_a_rig_setting(self):
+        self.reading(97)
+        self.budget_stop(99)
+        self.assertEqual(self.launch()[0], 2)
+
+    def test_rig_setting_lets_a_budget_raise_the_stop(self):  # owner 2026-11-25, kept rig-only 2026-12-09
+        self.reading(97)
+        self.budget_stop(99)
+        self.local({"stop_max": 100})
+        self.assertEqual(self.launch()[0], 0)
+        self.reading(99.5)
+        self.assertEqual(self.launch()[0], 2)
+
+    def test_rig_setting_alone_does_not_move_the_default_stop(self):
+        self.reading(96)
+        self.local({"stop_max": 100})
+        self.assertEqual(self.launch()[0], 2)
+
+    def test_rig_setting_is_clamped_and_a_bad_file_keeps_95(self):
+        self.reading(97)
+        self.budget_stop(99)
+        for body in ({"stop_max": 250}, {"stop_max": "lots"}, {"stop_max": float("nan")}, "not json", {"stop_max": 10}):
+            self.local(body)
+            code = self.launch()[0]
+            self.assertEqual(code, 0 if body == {"stop_max": 250} else 2, body)
+
+    def test_repo_ships_no_rig_setting(self):
+        self.assertFalse((HOOKS / "launch_throttle.local.json").exists())
+
     def test_fresh_budget_decision_bands_win(self):
         self.reading(91)
         Path(self.budget).write_text(json.dumps({
@@ -1826,8 +1865,8 @@ class InstallDefaultBase(unittest.TestCase):
         with open(os.path.join(self.state, "modes.json"), "w", encoding="utf-8") as fh:
             json.dump(data, fh)
 
-    def hook(self, name, cmd, cwd=None, tool="Bash"):
-        return run_hook(name, bash(cmd, cwd or self.tmp, tool=tool), env=self.env)
+    def hook(self, name, cmd, cwd=None, tool="Bash", timeout=60):
+        return run_hook(name, bash(cmd, cwd or self.tmp, tool=tool), env=self.env, timeout=timeout)
 
     def review(self, *args):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GATEWARDEN_")}
@@ -2039,17 +2078,19 @@ class VerifierPushTests(InstallDefaultBase):
         # under ci_local's parallel shards (13.7 s) with no change. What F5 guards is that the hook reads
         # the line and refuses it for the force push, not that it runs out of its time budget and fails
         # closed. So the reason is asserted, and the wall bar only catches a hang. The default 20 s budget
-        # still went red under the shards (over 20 s loaded, 8.6 s unloaded), so the test sets 50 s, under
-        # run_hook's 60 s kill; test_time_budget_fails_closed_on_a_push_line covers the budget itself.
+        # still went red under the shards (over 20 s loaded, 8.6 s unloaded), so the test set 50 s; that
+        # went red in 4 of 6 stamps on 2026-12-09 with 16 suite processes on the rig (15 s alone). It now
+        # sets 110 s under a 120 s kill: the reason asserts are unchanged, the wall bar still catches a
+        # hang, and test_time_budget_fails_closed_on_a_push_line covers the budget itself.
         body = PROSE * (100 * 1024 // len(PROSE))
-        self.env["GATEWARDEN_BUDGET"] = "50"
+        self.env["GATEWARDEN_BUDGET"] = "110"
         start = time.time()
         code, _, err = self.hook("push_gate.py", "cat > notes.md <<'EOF'\n" + body + f"EOF\n{G} {U} --force origin main",
-                                 cwd=self.work)
+                                 cwd=self.work, timeout=120)
         self.assertEqual(code, 2, err)
         self.assertNotIn("time budget", err)
         self.assertNotIn("in time", err)
-        self.assertLess(time.time() - start, 60)
+        self.assertLess(time.time() - start, 120)
 
     def test_time_budget_fails_closed_on_a_push_line(self):  # F5
         body = PROSE * (200 * 1024 // len(PROSE))

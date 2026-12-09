@@ -21,7 +21,10 @@ version is written in, the live file is read back and its hash verified, and one
 prints. It refuses to run from a checkout that is dirty or not on `main` unless
 --allow-branch is given, and refuses outside a git checkout. It never writes settings.json:
 it only reads it to say which documented hooks the settings do not register. Files in the
-hooks folder that the repo does not ship (pin files, other hooks) are left alone.
+hooks folder that the repo does not ship (pin files, other hooks) are left alone. A rig setting,
+`<hook>.local.json` (for example `launch_throttle.local.json`), is the owner's configuration: both
+modes print what it holds as a `config` line and never write, copy or compare it, so a setting
+survives every reinstall and never reads as a rig-newer edit.
 
 --hooks defaults to `~/.claude/hooks/gatewarden`. Hashes ignore CRLF against LF, as drift.py
 does, so a Windows checkout with autocrlf reads `same`.
@@ -181,10 +184,27 @@ def settings_note(settings: Path, shipped: set[str]) -> list[str]:
     return out
 
 
+def config_lines(hooks: Path) -> list[str]:
+    """One line per rig setting (`<hook>.local.json`) in the live folder. A setting is the owner's
+    configuration, never a hook edit: the installer reads it to say what it holds and never writes,
+    copies or compares it (owner 2026-12-09, LTFOLD)."""
+    out = []
+    for p in sorted(hooks.glob("*.local.json")) if hooks.is_dir() else []:
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            shown = ", ".join(f"{k}={v}" for k, v in data.items()) if isinstance(data, dict) else "not an object"
+        except (OSError, ValueError):
+            shown = "unreadable: its hook keeps its default"
+        out.append(f"config   {p.name}  {shown}  (rig setting, kept)")
+    return out
+
+
 def run_check(source: Path, hooks: Path) -> int:
     rows = compare(source, hooks)
     for name, have, want, status in rows:
         print(f"{status:8} {name}  live={have[:12]}  repo={want[:12]}")
+    for line in config_lines(hooks):
+        print(line)
     extra = sorted(p.name for p in hooks.glob("*.py")) if hooks.is_dir() else []
     extra = [n for n in extra if n not in {r[0] for r in rows}]
     if extra:
@@ -227,6 +247,8 @@ def run_install(source: Path, hooks: Path, stamp: str, force_older: bool = False
         else:
             print(f"FAILED    {name}: hash after copy does not match the repo")
             failed += 1
+    for line in config_lines(hooks):
+        print(line)
     if refused:
         print(f"{refused} file(s) refused as newer on the rig; nothing was done to them.")
     return 1 if failed else (2 if refused else 0)

@@ -85,6 +85,27 @@ class CheckTests(Base):
         self.assertEqual(rc, 0)
         self.assertIn("old_hook.py", out)
 
+    def test_rig_setting_is_configuration_kept_on_check_and_install(self) -> None:
+        # owner 2026-12-09: the higher stop stays rig-only, in a setting the installer never touches
+        self.copy_all()
+        body = '{"stop_max": 100}'
+        (self.live / "a_hook.local.json").write_text(body, encoding="utf-8")
+        rc, out, _ = run("--check", *self.args())
+        self.assertEqual(rc, 0)
+        self.assertIn("config   a_hook.local.json", out)
+        self.assertIn("rig setting, kept", out)
+        rc, out, _ = run(*self.args("--allow-branch"))
+        self.assertEqual(rc, 0)
+        self.assertIn("config   a_hook.local.json", out)
+        self.assertEqual((self.live / "a_hook.local.json").read_text(encoding="utf-8"), body)
+
+    def test_unreadable_rig_setting_is_named(self) -> None:
+        self.copy_all()
+        (self.live / "a_hook.local.json").write_text("not json", encoding="utf-8")
+        rc, out, _ = run("--check", *self.args())
+        self.assertEqual(rc, 0)
+        self.assertIn("unreadable", out)
+
     def test_empty_source_is_an_input_error(self) -> None:
         empty = self.root / "none"
         empty.mkdir()
