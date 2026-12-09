@@ -3,6 +3,10 @@
 All notable changes to this skill are recorded here. The format follows Keep a Changelog and the
 version follows Semantic Versioning.
 
+## [1.0.4] — 2026-12-08
+
+- references/slice-and-test.md: each commit holds only the slice's files (check the staged list, stage a deletion by path in its own commit), and a new test file's name is never one letter away from an existing one. Observation 0810.
+
 ## [1.0.3] — 2026-12-08
 
 - references/slice-and-test.md: new "Verify rules from a seven-day fan-out" section from the 2026-12-06 weekly review: prove each new guard fails, take values from the real source, run every reader, run stateful and random checks at full size, and isolate the product under test. Observations 0777, 0778, 0779, 0782, 0787.
