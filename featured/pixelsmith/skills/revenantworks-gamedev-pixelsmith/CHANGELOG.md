@@ -1,5 +1,9 @@
 # Changelog — revenantworks-gamedev-pixelsmith
 
+## [1.0.2] — 2026-12-08
+
+- references/briefing.md: diffusion briefs name colours with plain colour words, never food names, and leave marked objects out of the scene rather than relying on a no-text negative. Observation 0805.
+
 ## [1.0.1] — 2026-11-24
 
 - pack routing table updated

@@ -243,6 +243,11 @@ least-allowed command. Before the user leaves:
 - Liveness is watched from something that prompt cannot block: a scheduled cloud check, or a
   monitor on each unit's journal or worktree modification time that reports a unit silent for one
   interval. A session cron that needs an idle prompt logged nothing for that whole night.
+- Setup steps count as command forms (observation 0803): a dependency install or a toolchain step
+  that the permission layer refuses is the user's step, done before they leave. Each brief says no
+  prompt will be answered: a refused unit changes approach once, or stops and reports.
+- A "waiting for permission" note from a unit while nobody is there means that unit is dead. Stop
+  it and dispatch it again at once, not at the next tick.
 
 - The throttle is picked from the gap, **never turbo** — unless the user explicitly orders turbo
   for the night (the writer records their words: `--night-order "<quote>"`). Turbo then runs
