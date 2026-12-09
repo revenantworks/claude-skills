@@ -82,6 +82,10 @@ interactive mode. Never `docker exec` into a container the user did not name. Th
   skill's, as one owner command (`docker login <registry>`): the user types the password
   or token at the prompt, so it never passes through Claude. Storing, listing and rotating
   the token are keywarden's. Name the sibling; never handle a token here.
+- A `docker commit` of a CI runner's container (to reproduce a red that shows only on Linux)
+  carries the runner's credentials. Run the copy with `--network none`, a read-only mount and a
+  temporary tag; never push or save it. Remove it with `docker rmi` and read back `docker image
+  ls` in the same session. This skill hands those commands over; it never runs them. (0815)
 
 ## 5. Docker's MCP Toolkit — route, never drive
 

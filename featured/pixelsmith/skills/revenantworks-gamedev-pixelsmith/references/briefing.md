@@ -116,6 +116,8 @@ anti-aliased, text, background scene, drop shadow, cast shadow
 
 Never in a diffusion prompt: "transparent background", "exactly <n> colors", a hex value, a pixel size, or a colour word for the background. Each is asked of a model that cannot deliver it, and each belongs to the contract below. A named background colour leaks into the subject (in one live pilot "magenta" made a pink sword and "bright green" made green blades, while the ground still rendered grey), so the ground is a neutral light grey and the key colour is made by the contract, never by the prompt. Shadows survive the key, so they are negatives.
 
+Name colours with plain colour words, never food names: a distilled model draws the food the word names. Leave marked objects (dials, rulers, axes, keys) out of the scene rather than adding a "no text" negative: with guidance off the negative does nothing, and those objects come with numerals. (observation 0805)
+
 **Post-process contract** — the runner does these, in this order, on every candidate:
 
 1. **Native grid.** Generation size = native size × one integer factor (the model's own), inside the model's single-pass limit. A subject that does not fill the frame is cropped, never resampled.

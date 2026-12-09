@@ -55,6 +55,13 @@ run its check; a new trap is added here, never found again from scratch.
 - Shell traps. PowerShell variable names are case-insensitive ($S overwrites $s); stray __pycache__ folders from compileall can break manifest tests.
 - Load-sensitive tests. A timing test that fails while another suite loads the machine is re-run on an idle machine; a second failure there is red.
 
+## Shared assets (R22)
+
+A fix for one page that goes into a script or stylesheet every page loads can push the shared file
+over its weight budget (observation 0817). Before adding code to a shared asset, read its built
+(served) weight against the budget and state the headroom. Put a fix that only some pages need in
+its own file, loaded only by those pages.
+
 ## Researched adds and rejects (2026-11-11)
 
 Vetted against MDN, web.dev, WAI-ARIA APG, GOV.UK and Nielsen Norman Group for tiny, phone-first, single-file pages.

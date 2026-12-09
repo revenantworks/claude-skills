@@ -1,5 +1,9 @@
 # Changelog — revenantworks-localops-comfyrunner
 
+## [1.0.3] — 2026-12-08
+
+- references/recipes.md: new Prompt nouns section for distilled models at cfg 1 (plain colour words, marked objects left out, seamless tiles checked 2x2). references/repair.md: the torch pin is temporary with a removal condition, and the No solution found signature it causes points to uv.toml first. Observations 0770, 0805.
+
 ## [1.0.2] — 2026-12-04
 
 - the eval files are `trigger-evals.md` and `test-cases.md`, like every other member's, with the fixed Counts line that `build.py --check` reads. No behaviour change.

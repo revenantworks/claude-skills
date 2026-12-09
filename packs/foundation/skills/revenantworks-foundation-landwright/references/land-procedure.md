@@ -155,3 +155,16 @@ the owner's go, and never mark a check as not required to get past it.
   storage on the old address, since a new address starts empty. The publish command calls the gate
   itself and clears the output folder when a build fails. While a dashboard setting leads the
   config file, state "no deploy" rather than deploy over it. (0796)
+
+## Field rules from the reset-week run (weekly review 2026-12-08)
+
+- **One commit, its own files.** Before each commit of a split, `git diff --cached --stat` lists
+  only that commit's files. Stage a deletion by path in the commit it belongs to: an earlier
+  `git rm` stays staged through later `git add <paths>` and rides into the wrong commit. (0810)
+- **Red only on the Linux runner.** A repro built by `docker commit` of the runner's container
+  carries the runner's credentials. Run it only under dockerrunner's guardrails: no network, a
+  read-only mount, a temporary tag, never pushed or saved, removed and read back in the same
+  session. (0815)
+- **Worktree cleanup after a land.** List and unlink the worktree's junctions before
+  `git worktree remove`, and refuse the removal when one will not unlink. Remove only the
+  worktrees the cleanup names. (0802)

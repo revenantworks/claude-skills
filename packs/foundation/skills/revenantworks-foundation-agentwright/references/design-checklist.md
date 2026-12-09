@@ -303,4 +303,8 @@ auditor is itself a finding.
   app and its registry in one step. List every control of an answer surface with its reader. Count
   sessions per week, not only tasks. A routine's text names the action and a second route for it.
   (0794)
+- **A routine that pushes reads its own CI** (weekly review 2026-12-08). It reads the run its push
+  started, or runs the suite locally before the push, and writes a red result to the surface the
+  owner reads in the morning. A routine that changes an output format runs the consumer's parser
+  on its fresh output before it ships. (0813)
 

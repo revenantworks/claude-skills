@@ -972,3 +972,31 @@ Each line is one line the brief carries, or one check the controller runs before
 
   Plant test data through a path the guard does not watch; going past a hook to plant it switches
   the guard off for the rehearsal.
+
+### Field rules from the reset-week run (weekly review 2026-12-08)
+
+- **Nobody to answer.** An owner-away or overnight brief says that no prompt will be answered: on
+  a refusal the unit changes its approach once, or stops and reports; it never waits. A "waiting
+  for permission" note from a unit while nobody is there means that unit is dead: stop it and
+  dispatch it again now, not at the next tick. The plan checks setup steps (a dependency install,
+  a toolchain) against the permission layer as well as the commands, and puts the owner's install
+  step on the plan before launch. (0803)
+- **Status is not a stop.** Read a unit's liveness from its worktree first (files touched, logs, a
+  running stamp's log), never from an empty background output file. A status question to a unit
+  says "status only, keep working", and every brief carries the line "If asked for status mid-run,
+  reply and keep working." Before the controller stamps a unit's tree, it confirms the unit's own
+  stamp is not running: two stamps in one tree share one log. (0804, 0816)
+- **Live steps.** A row whose output includes a live change (a scheduled task, a deploy, a setting
+  outside the repo) lists `live_steps` in its notes, each with its read-back. The row never closes
+  done or verified before every read-back is in, and the regular status pass lists such rows. No
+  new status value is needed. (0807)
+- **No live OS state from tests.** A test that would register, change or delete a scheduled task
+  (or any other machine state) uses a dry run or a fake registrar. Before the land, the controller
+  searches the unit's diff for `Register-ScheduledTask`, `Set-ScheduledTask` and `schtasks`
+  `/create`, `/change` or `/delete`, and holds the land on a hit outside a fake. (0808)
+- **Call cap.** Keep the last 5 calls for the stamp-log read and the report. Size a UI unit with
+  three or more parts plus docs at about 150 calls, or split it into one unit per part. Count the
+  re-reads after a compaction into the cap. (0809)
+- **Worktree removal.** Before `git worktree remove`, list the worktree's junctions and unlink each
+  one with a call that cannot recurse (the removal steps above). Refuse the removal when a junction will
+  not unlink. Touch only the worktrees the cleanup list names. (0802)

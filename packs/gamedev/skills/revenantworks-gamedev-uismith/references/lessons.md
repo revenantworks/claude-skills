@@ -53,10 +53,12 @@ game and a Godot city-builder), plus the observations named.
 | R19 | Test Back with the real browser Back | a scripted back skips the page's own history guard | navigation units in the same fan-out (0781) | behaviour-real-back | 1.3.3 |
 | R20 | Start from the player's input alone | a focus call hides a dead control | screen checks in the same fan-out (0784) | behaviour-player-input-first | 1.3.3 |
 | R21 | One list of feature traps, checked per feature | each trap was found again from scratch | probes in the same fan-out (0793) | behaviour-feature-traps | 1.3.3 |
+| R22 | Read a shared asset's built weight headroom before adding to it | a one-page fix pushed a shared file over its budget | a site build in the reset-week run (0817) | behaviour-shared-asset-headroom | 1.3.4 |
 
 R18-R21 were folded at the 2026-12-06 weekly review. Their homes: R18 `ui-review.md` §5, R19
 `interaction-checks.md` §8, R20 `interaction-checks.md` §1, R21 `artifact-pages.md` "Probe traps"
-(pointed to from `probe.md` §6).
+(pointed to from `probe.md` §6). R22 was folded at the 2026-12-08 weekly review; its home is
+`artifact-pages.md` "Shared assets", and the same review widened R19 with the fragment-Back case.
 
 
 ## Retired

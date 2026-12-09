@@ -111,7 +111,7 @@
       "name": "pacewright",
       "source": "./featured/pacewright",
       "description": "Paces a Claude subscription's usage — how fast to spend this week, what can still run at N% weekly, whether planned work fits before a reset. Reads the 5-hour, weekly, per-model and CI-minutes meters, sets a spend mode (normal, pace, turbo, overnight, work-day, owner-away, reset-eve) and re-cuts waves that don't fit. Use when deciding how fast to spend or what still fits, and when something ate usage overnight, CI minutes run low, context runs high (compact or clear?), a new model needs a measured baseline, or which skill or subagent used tokens; or say /rw-pacewright (check, mode, fit, context, uba, baseline, spend, refresh). The plan table is dispatchwright's; the handoff, handoffwright's; the meter statusline, rigwright's.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -156,7 +156,7 @@
       "name": "brandscribe",
       "source": "./featured/brandscribe",
       "description": "Keeps brand definitions, several side by side, and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit for brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say /rw-brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique, layout and fit uismith's; no logos.",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -171,7 +171,7 @@
       "name": "pixelsmith",
       "source": "./featured/pixelsmith",
       "description": "Directs pixel art that must read at several zoom scales at once — per-scale palette and silhouette rules, terrain-versus-unit contrast, a one-scene look test, and briefs for an artist or image generator. Trigger when a game renders one world through zoom bands or levels of detail, a pixelated 3D or 2.5D band with billboards included; when a sprite, unit or icon vanishes against terrain zoomed out; for a cross-band look test or pixel-art style guide; or say /rw-pixelsmith (test, brief, audit, 3d). Works from a described scene. Drawing is an art tool's job; rendering and LOD code the game's engineering; a brand palette brandscribe's; game audio soundsmith's.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [

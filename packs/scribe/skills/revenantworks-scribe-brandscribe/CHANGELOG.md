@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-brandscribe
 
+## [1.1.3] — 2026-12-08
+
+- references/audit.md section 9: tests read colours from the definition, never literal hex; a figure check covers every figure the definition and tokens state; one parser for the definition's tables, shared by the checker and the builders. Observation 0812.
+
 ## [1.1.2] — 2026-12-08
 
 - references/audit.md: new section 9, "Audit and sync rules from a seven-day fan-out", from the 2026-12-06 weekly review, and its line in the file's Contents list: fail a retired name or colour on a live page, require a token for the control edge, fail an unknown role class, list every recolour map with its copies, search for an old rule's words after a change, sync by rendered pictures or parsed files, and gate the brief before the build. Observation 0797.

@@ -132,3 +132,8 @@ For a surface that is seen, not used: wallpaper, a mural, lighting, a video loop
 5. After a rule changes, search the live definition for the old rule's words.
 6. A sync compares rendered pictures or parsed files, never only file names.
 7. Run the gate on the brief before the build, not only on the build. (0797)
+8. Tests and self-tests read colours from the definition, never from literal hex, so a palette
+   change cannot leave a stale test green.
+9. A figure check covers every figure the definition and the tokens file state (contrast pairs,
+   ΔE limits), not a sample of them.
+10. One parser reads the definition's tables, shared by the checker and every builder. (0812)

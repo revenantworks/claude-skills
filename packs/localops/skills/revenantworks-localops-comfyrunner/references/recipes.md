@@ -13,6 +13,7 @@ for another card.
 - Batching by model
 - Reference edits (FLUX.2 Klein)
 - Prompt budget by family
+- Prompt nouns (distilled models, guidance off)
 - Background removal
 - 3. Measured times
 - 4. Thumbnail brief
@@ -117,6 +118,18 @@ One prompt across families is not one test: budget it to the encoder that reads 
 and adds a note, never a refusal, when an SDXL or SD1.5 positive prompt is likely over 77 tokens.
 The count is an estimate from words and punctuation; CLIP splits rare words further, so the true
 count is usually higher.
+
+### Prompt nouns (distilled models, guidance off)
+
+A distilled model run at cfg 1 (FLUX.2 Klein, Z-Image) ignores the negative prompt, so every noun
+in the positive is drawn (observation 0805):
+
+- Name colours with plain colour words. A colour named after a food draws the food.
+- Leave marked objects (dials, rulers, axes, keys) out of the scene: they arrive with numerals and
+  letters, and a "no text" negative does nothing at cfg 1.
+- For fine-line or flat tiles, render the tile seamless (circular padding on the model's
+  convolutions) rather than cross-fading the edges afterwards; a cross-fade tiler smears thin
+  lines. Check every tile as a 2x2 repeat before it is kept.
 
 ### Background removal
 

@@ -278,3 +278,6 @@ not a commit: it stays out of the fix commit unless the repo keeps such notes.
 - **Isolate the product under test.** Before a probe imports or runs a product, clear the
   environment (keep only PATH, SYSTEMROOT and a temporary home) or use the repo's test helper, and
   assert that every write target lies inside the probe's own temporary folder. (0787)
+- **Each commit holds its own files.** Before each commit, `git diff --cached --stat` lists only
+  the slice's files; stage a deletion by path in the commit it belongs to. A new test file's name
+  is never one letter away from an existing one, so a review can tell them apart. (0810)
