@@ -2,7 +2,7 @@
 
 Counts: 59 queries (32 should, 27 should-not, 13 pairs)
 
-Provenance: authored against SKILL.md v0.1.0 (2026-10-01), by the unit that wrote the **Re-anchored to v1.1.14, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
+Provenance: authored against SKILL.md v0.1.0 (2026-10-01), by the unit that wrote the **Re-anchored to v1.1.14, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.1.15, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
 description. Judged from **name + description only**, as a cold router would. Not a cold judge —
 the reader wrote the clauses — so a cold re-judge is owed. **Re-anchored to v1.1.4, 2026-11-28:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.1.5, 2026-11-30, and to v1.1.6, 2026-12-02 — provenance only, nothing executed here:** the `description` is byte-identical, so no row moved. **Re-anchored to v1.1.8, 2026-12-05:** provenance only, nothing executed here; no row moved. **Re-anchored to v1.1.10, 2026-12-08:** script-suite load tolerance only; suite content unchanged. **Re-anchored to v1.1.13, 2026-12-09:** provenance only, nothing executed here; the `description` is byte-identical, so no row moved.
 

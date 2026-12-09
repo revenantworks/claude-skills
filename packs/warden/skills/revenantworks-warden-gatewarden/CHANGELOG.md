@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.15] — 2026-12-09
+
+- tests: test_long_prose_heredoc_then_force_push_refuses_fast gives the hook a 110 s budget under a 120 s kill (was 50 s under 60 s): it went red in 4 of 6 local stamps on 2026-12-09 with 16 suite processes on the rig. Its reason asserts are unchanged and the wall bar still catches a hang; `run_hook` takes a timeout. No hook changed.
+
 ## [1.1.14] — 2026-12-09
 
 - launch_throttle reads a rig setting, `launch_throttle.local.json` beside the installed hook (`{"stop_max": N}`, 95-100), that lifts the top of the budget file's stop clamp; the default stop stays 95 and the repo ships no setting. install_hooks.py prints each `<hook>.local.json` as a `config` line and never writes, copies or compares it, so the owner's setting survives a reinstall instead of reading as a rig-newer edit. references/hooks.md documents it. Owner call 2026-12-09 (keep the higher stop rig-only). Tests: 5 in `ThrottleTests`, 2 in `test_install_hooks`
