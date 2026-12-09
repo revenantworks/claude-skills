@@ -229,8 +229,14 @@ class TestEditorLink(Base):
         fake = self.editor()
         self.server = srv.Server([other, self.tmp], False)
         r = self.call("godot_status")
-        self.assertEqual(r["structuredContent"]["project_dir"], str(self.tmp))
+        # The reply names the home folder as ~ (scrub_home), so a temp folder under home reads
+        # ~\...; compare with the scrubbed form, as the server writes it.
+        self.assertEqual(r["structuredContent"]["project_dir"], srv.scrub_home(str(self.tmp)))
         self.assertEqual(len(fake.requests), 1)
+
+    def test_project_dir_under_home_is_scrubbed(self):
+        home_tmp = Path(srv.scrub_home(str(Path.home() / "proj")))
+        self.assertEqual(str(home_tmp).replace("\\", "/"), "~/proj")
 
     def test_raw_control_character_in_reply_is_tolerated(self):
         self.editor(handler=lambda req: {"ok": True, "result": {"text": "a\x1bb"}})

@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.8] — 2026-12-09
+
+- references/desktop-lanes.md (new): a fan-out of desktop sessions. The flat shape by default (controller plus at most 4 live project lanes, each building its own units; subagents for parallel pieces), the app rules that shape a lane tree (start_session only in a first or user-typed turn, never a cwd, archive and stop limits), ledger-line reports instead of messages, a preflight list for unattended nights (bypass mode, denies beat bypass, per-command tokens, step deadlines, at most 2 stamps, final denials), stamps and takeovers (cut is not red), local versus cloud (cloud only for read-only research, with a source-opening check), and landing steps. SKILL.md's load budget names it. Observations 0818, 0819.
+
 ## [1.2.7] — 2026-12-09
 
 - references/unit-brief-template.md: 'Status is not a stop' reads the unit's stamp lock (`<git dir>/gatewarden/stamp.lock`), and 'No live OS state from tests' names gatewarden's `work_guard.live_task` and `GATEWARDEN_TEST_RUN`. Observations 0808, 0816.
