@@ -447,6 +447,7 @@ class CiStampTests(unittest.TestCase):
                   "data = sys.stdin.read()\n"
                   "assert data == '', repr(data)\n"
                   "assert os.environ.get('PYTHONUTF8') == '1'\n"
+                  "assert os.environ.get('GATEWARDEN_TEST_RUN') == '1'\n"
                   "assert sys.flags.utf8_mode == 1\n")
         p = subprocess.run([PY, str(HOOKS / "ci_stamp.py"), "run", "--repo", self.tmp, "--",
                             PY, "-c", script], input="leaked stdin\n", capture_output=True,
@@ -498,6 +499,54 @@ class CiStampTests(unittest.TestCase):
     def stamp_path(self):
         gd = git(self.tmp, "rev-parse", "--absolute-git-dir")
         return Path(gd, "gatewarden", "ci-pass.json")
+
+    def lock_path(self):
+        return self.stamp_path().with_name("stamp.lock")
+
+    def test_second_run_refused_while_the_first_lives(self):
+        # observation 0816: two stamps in one worktree shared ci-last.log and one went red
+        lock = self.lock_path()
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        holder = subprocess.Popen([PY, "-c", "import time; time.sleep(60)"], creationflags=NO_WINDOW,
+                                  stdin=subprocess.DEVNULL)
+        try:
+            lock.write_text(json.dumps({"pid": holder.pid, "started": time.time()}))
+            log = lock.with_name("ci-last.log")
+            log.write_text("the first run's log\n")
+            p = self.run_stamp(0)
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn("already running", p.stderr)
+            self.assertIn(str(holder.pid), p.stderr)
+            self.assertFalse(self.stamp_path().exists())
+            self.assertEqual(log.read_text(), "the first run's log\n")
+        finally:
+            holder.kill()
+            holder.wait()
+
+    def test_stale_lock_is_taken_over_and_released(self):
+        lock = self.lock_path()
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        dead = subprocess.Popen([PY, "-c", "pass"], creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        dead.wait()
+        lock.write_text(json.dumps({"pid": dead.pid, "started": 0}))
+        p = self.run_stamp(0)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertTrue(self.stamp_path().exists())
+        self.assertFalse(lock.exists())
+
+    def test_lock_released_after_a_failed_run(self):
+        p = self.run_stamp(3)
+        self.assertEqual(p.returncode, 3)
+        self.assertFalse(self.lock_path().exists())
+
+    def test_lock_holds_the_running_pid(self):
+        script = ("import json, os, subprocess, sys\n"
+                  "gd = subprocess.run(['git', 'rev-parse', '--absolute-git-dir'], capture_output=True,"
+                  " text=True).stdout.strip()\n"
+                  "d = json.load(open(os.path.join(gd, 'gatewarden', 'stamp.lock')))\n"
+                  "assert d['pid'] == os.getppid(), (d, os.getppid())\n")
+        p = self.run_stamp(None, script=script)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     def test_passing_run_writes_stamp_for_head(self):
         p = self.run_stamp(0)

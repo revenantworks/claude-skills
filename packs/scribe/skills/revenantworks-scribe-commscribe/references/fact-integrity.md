@@ -26,6 +26,10 @@ A diff for a new actor and a lost adverbial catches moves 1 and 2. Moves 3 to 7 
 
 Keep the source's wording and raise the gap as a question to the requester. A passive that stays because the source names no actor is a pass, not a shortfall. A ceiling that cannot hold every fact is a question about what to cut, never a silent drop.
 
+## A public claim needs a proof
+
+A wording check passes an untrue sentence. For a public page, keep a sentence-to-proof table both ways: every claim names the file, test or page that proves it, and every retired feature is searched for in the text. It finds an unproved sentence and a retired claim, not a weak proof, so a fresh reader still samples the proofs. A gate that bans a word also reads the pages the text links to. A "reviewed by" line waits until the review's checklist is closed. (observation 0792)
+
 ## Cutting a long source down
 
 Quote, don't paraphrase. When a summary, release note or cutdown keeps a claim from a longer source, it keeps the source's words for that claim (trimmed, never reworded into a new claim). Paraphrase is where moves 3 to 6 slip in.

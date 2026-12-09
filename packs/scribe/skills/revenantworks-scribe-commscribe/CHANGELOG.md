@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-commscribe
 
+## [1.0.2] — 2026-12-09
+
+- references/fact-integrity.md: new 'A public claim needs a proof' section: a sentence-to-proof table both ways, a fresh reader samples the proofs, a word ban reads linked pages too, no 'reviewed by' before the checklist closes. Observation 0792.
+
 ## [1.0.1] — 2026-11-24
 
 - Description: layout no longer routes to brandscribe (the UI floor moved to uismith on 2026-11-24); brand voice stays brandscribe's

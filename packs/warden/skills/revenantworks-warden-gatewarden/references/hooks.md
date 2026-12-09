@@ -86,7 +86,7 @@ written before that field existed hold an unkeyed sha256 and are still read for 
 `push_gate.no_intent`, `push_gate.range`, `push_gate.head`, `push_gate.no_ci`, `push_gate.public_branch`, `push_gate.public_main`, `push_gate.public_leak` (hard), `push_gate.shape`,
 `hyperv_lock`, `golive_block`, `heredoc_guard`, `heredoc_guard.stdin`, `heredoc_guard.follow`, `call_cap`, `launch_throttle.ceiling`,
 `launch_throttle.stop`, `outbound_text_guard` (hard), `work_guard.stash`, `work_guard.sed_inplace`,
-`work_guard.no_verify`, `work_guard.branch_moved`, `work_guard.merge_chain`, `work_guard.reset_hard`, `work_guard.discard` (all hard), `compact_gate`. A hook entry covers its soft rules; a rule entry wins over it.
+`work_guard.no_verify`, `work_guard.branch_moved`, `work_guard.merge_chain`, `work_guard.reset_hard`, `work_guard.discard`, `work_guard.live_task` (all hard), `compact_gate`. A hook entry covers its soft rules; a rule entry wins over it.
 
 **Precedence:** hard (guard, always) › rule entry › hook entry › a live snooze (watch) ›
 `GATEWARDEN_MODE` › the file's `default` › watch. An entry is a mode string, or
@@ -570,6 +570,13 @@ own printed output, not a tool the run needed, is a false match: report it with 
 `failed (exit N)` or `refused: <why>`. A refusal once reached only the caller's console, so a later
 session read a clean log with no stamp (observation 0695).
 
+**One stamp per worktree.** `run` holds `<git dir>/gatewarden/stamp.lock` (pid and start time) while
+it runs. A second run while that pid lives is refused with exit 2 and touches neither the log nor the
+stamp; a dead holder's lock is taken over. A controller that wants to know whether a unit's stamp is
+still running reads that lock, not the unit's empty output file (observation 0816). Every step also
+gets `GATEWARDEN_TEST_RUN=1`, so a script that would change live OS state can refuse under a stamp
+(observation 0808).
+
 **A dirty tree that is not dirty.** `run` refuses uncommitted changes. When every listed file still
 hashes to its committed blob, only git's stat cache is stale (a build tool that rewrites every asset
 leaves this); the refusal says so and gives the no-op fix, `git add -- <paths>`, which stages no
@@ -884,8 +891,8 @@ the release-time whole-tree scan (shieldwarden) is the later layer.
 
 ## work_guard
 
-Seven command shapes that each broke a written rule twice or more, or would destroy work git keeps no
-copy of, so the rule became a barrier (observations 0563, 0632, 0671, 0711, 0691). Every rule is hard:
+Eight command shapes that each broke a written rule twice or more, or would destroy work git keeps no
+copy of, so the rule became a barrier (observations 0563, 0632, 0671, 0711, 0691, 0808). Every rule is hard:
 guard in every mode.
 
 | Rule | Refuses | Fix it names |
@@ -897,6 +904,7 @@ guard in every mode.
 | `work_guard.merge_chain` | `gh pr merge` after a checks read on the same line (`gh pr checks`, `gh run view/watch/list`, a `statusCheckRollup` view, a check-runs API read) | read the checks in one call, merge in the next |
 | `work_guard.reset_hard` | `git reset --hard` (or `--har`) before any `--`, in every spelling of git's global options (`-C <path>`, `-C<path>`, `--git-dir`, `--work-tree`, `-c k=v`, `--no-pager`); the note lists the uncommitted files | a WIP commit on your own branch, or `git restore <file>` for one file |
 | `work_guard.discard` | `git checkout [--] .` and `git restore .` (also `:/`, `*`, `--worktree`, `--source`; not `--staged` alone) when `git diff --name-only` shows changes there; `git clean -f` in any spelling (not `-n`, not `-i`) when `git clean -n` lists something. The note names the files (a count and the first four) | a WIP commit, or name the one file: `git restore <file>`; for clean, list with `git clean -n` and delete the named paths |
+| `work_guard.live_task` | `Register-ScheduledTask`, `Set-ScheduledTask`, `Unregister-ScheduledTask`, `schtasks /create`, `/change` or `/delete`, run from a linked git worktree or a folder under `GATEWARDEN_SCRATCH` (where units and tests run). Reads, `schtasks /query` and `Start-ScheduledTask` pass; the main clone passes | a dry run or a fake registrar in the test; the real change is the owner's step from the main clone, with a read-back. A test's child process is not on the command line: `ci_stamp` sets `GATEWARDEN_TEST_RUN=1` for its steps, and a register script refuses while it is set |
 
 **The owner's word for a hook skip** is recorded the way push intent is, before the call, and expires
 (900 s by default). It lives in `<git dir>/gatewarden/owner-ok.json`:

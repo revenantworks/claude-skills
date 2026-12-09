@@ -77,6 +77,12 @@ Each question carries:
 - `➡` on the recommendation, always — it may be the same option as `⚑`.
 - `SKIP GRILLING` as the last option.
 
+**Which of two sources is right** (observation 0800). Before asking, search the retired list and
+the primary file; a ruling once made two pages wrong because the question left out the record that
+settled it. Quote each side's text with its date in the question, never only its file name: a
+ruling read from a file name was recorded against the wrong job. A "copy A over B" step compares
+both sides per file by date and hash first; the side a plan called the source was the older one.
+
 **Interactive surface:** one tappable single-select per HIGH question; a MEDIUM/LOW batch may be
 one multi-question call.
 

@@ -1,6 +1,6 @@
 # Test cases: commscribe
 
-Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is invented and generic. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. **Re-anchored to v1.0.1, 2026-11-24:** the description dropped "layout" from its brandscribe boundary (it now reads "brand voice brandscribe's"), so the routing surface moved; the suite's content is unchanged. A blind re-check of the brandscribe-boundary rows is owed: judge them cold against the new description.
+Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is invented and generic. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. **Re-anchored to v1.0.1, 2026-11-24:** the description dropped "layout" from its brandscribe boundary (it now reads "brand voice brandscribe's"), so the routing surface moved; the suite's content is unchanged. A blind re-check of the brandscribe-boundary rows is owed: judge them cold against the new description. **Re-anchored to v1.0.2, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
 
 ## T1: Slack draft under defaults
 

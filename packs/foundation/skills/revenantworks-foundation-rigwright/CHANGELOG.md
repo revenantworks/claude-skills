@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-rigwright
 
+## [1.0.3] — 2026-12-09
+
+- references/artifact-templates.md: a handed-over command is run once against planted data first; validate in memory then write, never a write chained before its check; patch helpers test for the old text; CRLF-safe replaces; commit messages by `-F`; subprocess output names its encoding. Observation 0798.
+
 ## [1.0.2] — 2026-11-24
 
 - Description neighbour list cut to the nearest siblings for the listing budget (SK1a trim list, run 2026-11-23-weekly-loop); no behaviour change.

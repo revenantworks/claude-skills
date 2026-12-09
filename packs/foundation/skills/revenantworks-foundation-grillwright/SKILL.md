@@ -4,7 +4,7 @@ description: Interviews a request until no essential choice is left to guess, th
 license: Apache-2.0
 compatibility: Ships no code. Uses file tools to read what a question can be answered from and to write the record; without them the record is delivered in chat. A tappable question tool is used where the surface has one. Optional siblings, each degrading to a hand-back of the record when absent — promptwright, skillwright, agentwright (foundation), slicesmith (gamedev). No packages, no network.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
   profile: standalone
   pack: foundation
   brand: revenantworks

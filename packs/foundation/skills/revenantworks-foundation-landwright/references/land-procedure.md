@@ -166,5 +166,6 @@ the owner's go, and never mark a check as not required to get past it.
   read-only mount, a temporary tag, never pushed or saved, removed and read back in the same
   session. (0815)
 - **Worktree cleanup after a land.** List and unlink the worktree's junctions before
-  `git worktree remove`, and refuse the removal when one will not unlink. Remove only the
+  `git worktree remove`, and refuse the removal when one will not unlink. Where dispatchwright is
+  installed, its `scripts/worktree_remove.py <worktree> --apply` does all of it. Remove only the
   worktrees the cleanup names. (0802)

@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-landwright
 
+## [1.1.5] — 2026-12-09
+
+- references/land-procedure.md: the post-land worktree cleanup points at dispatchwright's `scripts/worktree_remove.py`, which unlinks every junction, refuses while one is left, then removes the worktree. Observation 0802.
+
 ## [1.1.4] — 2026-12-08
 
 - references/land-procedure.md: field rules from the 2026-12-08 weekly review. Each split commit holds only its own files (a staged git rm rides along otherwise), a docker commit repro of the Linux runner runs only under dockerrunner's guardrails, and a worktree's junctions are unlinked before it is removed. Observations 0802, 0810, 0815.

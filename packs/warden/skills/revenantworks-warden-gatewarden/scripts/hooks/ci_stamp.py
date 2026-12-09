@@ -58,6 +58,13 @@ turns it off). A step past it is killed with its whole process tree, the run fai
 with exit 124, no stamp is written, and the log and the refusal name the step. A
 hung test child once held a run silent for 15 minutes with no verdict (observation
 0560).
+
+One stamp per worktree: `run` takes `<git dir>/gatewarden/stamp.lock` (the pid and start
+time) and removes it when it ends. A second run while that pid lives is refused with
+exit 2 and touches neither the log nor the stamp; a lock left by a dead process is taken
+over. A controller once stamped a unit's tree while the unit's own stamp still ran; both
+wrote ci-last.log and the unit's run went red (observation 0816). The lock is also the
+liveness answer: a unit whose report says "stamp pending" is alive while its lock's pid is.
 Stdlib only; no window opens.
 """
 from __future__ import annotations
@@ -259,6 +266,61 @@ def wsl_shim(argv0: str) -> str:
     return found if ("\\system32\\" in low or "\\windowsapps\\" in low) else ""
 
 
+def pid_alive(pid: int) -> bool:
+    """True when a process with this pid runs. Never signals it: on Windows os.kill(pid, 0)
+    would terminate the process, so Windows asks OpenProcess and GetExitCodeProcess."""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.GetLastError() == 5  # access denied: it exists
+        try:
+            code = ctypes.c_ulong()
+            return bool(k32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def take_lock(d: str) -> tuple[bool, str]:
+    """One stamp per worktree (observation 0816): `<git dir>/gatewarden/stamp.lock` holds the
+    running stamp's pid. A live holder refuses the second run; a dead holder's lock is taken over."""
+    lock = os.path.join(d, "stamp.lock")
+    mine = json.dumps({"pid": os.getpid(), "started": time.time()})
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                held = json.load(open(lock, encoding="utf-8"))
+                pid = int(held.get("pid", 0))
+            except (OSError, ValueError, AttributeError):
+                held, pid = {}, 0
+            if pid and pid_alive(pid):
+                since = time.strftime("%H:%M:%S", time.localtime(float(held.get("started") or 0)))
+                return False, (f"ci_stamp: a stamp is already running in this worktree (pid {pid}, since "
+                               f"{since}); a second run would share ci-last.log and spoil both. Wait for "
+                               f"it to end, or read its log: {os.path.join(d, 'ci-last.log')}")
+            try:
+                os.remove(lock)  # the holder died: take over
+            except OSError:
+                pass
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(mine)
+        return True, lock
+    return False, f"ci_stamp: could not take the stamp lock {lock}"
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="ci_stamp.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -346,14 +408,30 @@ def main(argv: list[str]) -> int:
         print("ci_stamp: the tree has uncommitted changes; commit first so the stamp names a commit",
               file=sys.stderr)
         return 2
+    os.makedirs(d, exist_ok=True)
+    ok, lock = take_lock(d)
+    if not ok:
+        print(lock, file=sys.stderr)
+        return 2
+    try:
+        return _run(a, d, path, steps, workflow)
+    finally:
+        try:
+            os.remove(lock)
+        except OSError:
+            pass
+
+
+def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
     head = hl.run_git(a.repo, "rev-parse", "HEAD")
     started = time.time()
-    os.makedirs(d, exist_ok=True)
     log = os.path.join(d, "ci-last.log")
     # A no-window child that inherits an invalid stdin handle dies with WinError 6 in any
     # grandchild it spawns, so stdin is always the null device. PYTHONUTF8=1 stops Windows'
     # cp1252 default from failing a UTF-8 read that passes on a Linux runner.
-    env = dict(os.environ, PYTHONUTF8="1")
+    # GATEWARDEN_TEST_RUN=1 tells a step's scripts they run under a stamp: a script that changes live
+    # OS state (a scheduled task) refuses while it is set (observation 0808).
+    env = dict(os.environ, PYTHONUTF8="1", GATEWARDEN_TEST_RUN="1")
     runs = max(1, a.runs)
     returncode = 0
     with open(log, "wb") as out:

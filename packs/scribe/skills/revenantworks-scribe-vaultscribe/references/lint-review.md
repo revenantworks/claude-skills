@@ -70,6 +70,8 @@ Every item turned away (rule 5) adds one line to `wiki/privacy-signals.md`: `YYY
 
 For each `REVIEW:` page: read it and its cited sources, then report, per claim, one of `supported`, `contradicted` (quote both), `stale` (a newer source or snapshot says otherwise), or `unsourced` (should carry `(inferred)` or a source). The script cannot judge any of this. Report first; fix on the user's yes, through the plan step.
 
+Lint 0 is structure, not truth. A refresh that only moves a source path or a date bumps `updated`, never `checked`: a page carries a separate `checked: YYYY-MM-DD` set only when a reader other than its writer sampled its claims against the cited source. A `file:line at commit` citation must resolve at that commit; never cite a line in a file still being written. A page copied faithfully from a README is as stale as the README: check the claim against the code or the product's own help. (observation 0792)
+
 ## Fixing
 
 Fix a structural problem only with real data: a real source, a real page, a real link. Never create an empty page, a placeholder source or a dummy link to make a line go away. Re-run lint after every fix round and report the new count.

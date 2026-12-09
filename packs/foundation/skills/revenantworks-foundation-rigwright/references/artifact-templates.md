@@ -24,6 +24,14 @@ Read on every build. Shapes are starting points, not quotas — include only the
 - **No credentials, ever.** Not in an instruction block, not in a committed config, not as a filled placeholder. Name the environment variable or secret store; a placeholder is only a placeholder when it cannot be mistaken for live.
 - **No rot.** No dates, versions, or "currently" claims in standing config — those go stale silently and are read as true every session. Point at the source instead. A claim about the current state of work — a gate, a milestone, a pause — is the same defect with a shorter fuse: name the one status file that owns it and point at it, never restate what it says (SKILL.md *Placement*).
 - **Neutral by default.** No palette, wordmark, tagline, or house voice.
+- **A handed-over command is tested before it is handed over** (observation 0798). Run it once
+  against planted data in a scratch copy: an untested escrow line was wrong twice. Validate the new
+  text in memory, then write; never chain a write before its check with `&&`, which leaves the live
+  file changed when the check fails. A patch helper tests for the old text, never only for the
+  presence of the new (a skip-if-present helper hid an undo that did nothing). An exact-replace step
+  handles CRLF files. Commit messages go by `-F <file>`, since Git Bash rewrites a `-m` subject that
+  starts with `/`. Subprocess output in a helper names its encoding: on Windows `text=True` alone
+  returns `stdout=None` with exit 0 on one undecodable byte.
 
 ## Claude Project — instruction block
 

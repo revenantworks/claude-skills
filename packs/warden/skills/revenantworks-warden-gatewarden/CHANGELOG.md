@@ -1,5 +1,17 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.13] — 2026-12-09
+
+- references/reach.md: a folder that holds a junction or symlink gets no recursive remove line; a linked worktree gets dispatchwright's `scripts/worktree_remove.py`, any other folder gets one unlink line per link before the remove line. Observation 0802.
+
+## [1.1.12] — 2026-12-09
+
+- work_guard.live_task (new, hard): `Register-ScheduledTask`, `Set-ScheduledTask`, `Unregister-ScheduledTask` and `schtasks /create|/change|/delete` are refused from a linked git worktree or a folder under `GATEWARDEN_SCRATCH`, where units and tests run. Reads, `schtasks /query` and `Start-ScheduledTask` pass, and so does the main clone. A unit's test once re-registered three live tasks and the repair left the daily one killed at 20 minutes for three days. A test's child is not on the command line, so `ci_stamp` now sets `GATEWARDEN_TEST_RUN=1` for its steps and a register script refuses while it is set. references/hooks.md documents both and the stamp lock. Observation 0808. Tests: 5 in `test_hooks_work_guard.LiveTaskTests`, 1 assertion in `CiStampTests`
+
+## [1.1.11] — 2026-12-09
+
+- ci_stamp: one stamp per worktree. `run` takes `<git dir>/gatewarden/stamp.lock` (pid and start time) and removes it at the end; a second run while that pid lives is refused with exit 2 and touches neither ci-last.log nor the stamp; a lock left by a dead process is taken over. A liveness check reads the same lock. The pid check never signals the process (on Windows `os.kill(pid, 0)` would end it). Observation 0816. Tests: 4 in `test_hooks.CiStampTests`
+
 ## [1.1.10] — 2026-12-08
 
 - references/hook-review.md: new "Checks that read recorded data" section from the 2026-12-06 weekly review: a hook or check that reads a stamp, ledger or state file names that input explicitly, fails when it is missing, prints the file it read, puts an age limit on the read and compares the writer's day with the reader's; an install comparison checks the source as well as the target; a second source's failure never discards the first one's finds. Observation 0791.

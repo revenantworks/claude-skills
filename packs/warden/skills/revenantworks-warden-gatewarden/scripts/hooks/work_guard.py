@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""work_guard.py: PreToolUse hook (matcher Bash|PowerShell) for five command shapes that each broke a
+"""work_guard.py: PreToolUse hook (matcher Bash|PowerShell) for eight command shapes that each broke a
 written rule twice or more. A rule broken twice gets a barrier, not a third sentence.
 
 Rules (every one hard: guard in every mode, since each was already a standing rule in prose):
@@ -34,6 +34,13 @@ Rules (every one hard: guard in every mode, since each was already a standing ru
                            `git diff --name-only` and `git clean -n` (scoutwright bench 2026-11-30,
                            idea from anthropics/claude-code-playground blast-radius). A one-file
                            `git restore <file>` passes: it is the fix the other notes name.
+  work_guard.live_task     `Register-ScheduledTask`, `Set-ScheduledTask`, `Unregister-ScheduledTask` or
+                           `schtasks /create|/change|/delete` run from a linked git worktree or a folder
+                           under GATEWARDEN_SCRATCH: units and test runs work there, and a unit's test
+                           once re-registered three live tasks (observation 0808). Reads and
+                           `Start-ScheduledTask` pass; the main clone (the owner's setup) passes. A test
+                           child is not on the command line: ci_stamp sets GATEWARDEN_TEST_RUN=1 for its
+                           steps, and a register script refuses while it is set.
 
 Only words in program position count. Heredoc bodies are blanked unless a shell reads them, and a
 quoted string is one word, so `git commit -m "never git stash"` or a brief that names `sed -i` is
@@ -107,6 +114,14 @@ DISCARD_FIX = ("Park the work with a WIP commit on your own branch, or name the 
 CLEAN_WHY = "`{what}` deletes untracked files for good; git keeps no copy and they are not in the recycle bin."
 CLEAN_FIX = ("List them with `git clean -n` (add your -d/-x), then delete the named paths you mean, "
              "or ask the owner to run it.")
+TASK_CMDLETS = {"register-scheduledtask", "set-scheduledtask", "unregister-scheduledtask"}
+SCHTASKS_CHANGE = {"/create", "/change", "/delete", "-create", "-change", "-delete"}
+TASK_WHY = ("`{what}` changes a live Windows scheduled task from {where}, where tests and units run. A "
+            "unit's test once re-registered three live tasks, and the repair left the daily one killed at "
+            "20 minutes for three days with no red check (observation 0808).")
+TASK_FIX = ("Test the register path as a dry run or against a fake registrar. A real task change is the "
+            "owner's step, run from the main clone after the land, with a read-back (Get-ScheduledTask "
+            "and its last result).")
 SHOW = 4
 
 
@@ -424,6 +439,34 @@ def seen_save(data: dict) -> None:
         pass
 
 
+def task_change(prog: str, args: list[str]) -> str:
+    """The scheduled-task change a call makes ('' for none): the three changing cmdlets, or
+    `schtasks /create|/change|/delete`. Reads (`Get-ScheduledTask`, `schtasks /query`) and a run
+    (`Start-ScheduledTask`) pass."""
+    p = prog.lower()
+    if p in TASK_CMDLETS:
+        return prog
+    if p == "schtasks" and args and args[0].lower() in SCHTASKS_CHANGE:
+        return f"schtasks {args[0]}"
+    return ""
+
+
+def test_run_place(cwd: str) -> str:
+    """Where a test run lives ('' for elsewhere): a linked git worktree (units and test runs work
+    there; the main clone is the owner's), or a folder under GATEWARDEN_SCRATCH."""
+    root = os.environ.get("GATEWARDEN_SCRATCH", "").strip()
+    if root:
+        r, c = os.path.normcase(os.path.abspath(root)), os.path.normcase(os.path.abspath(cwd))
+        if c == r or c.startswith(r.rstrip("\\/") + os.sep):
+            return f"the scratch tree ({cwd})"
+    out = git_out(cwd, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
+    lines = (out or "").splitlines()
+    if len(lines) >= 2 and os.path.normcase(os.path.normpath(lines[0])) != os.path.normcase(
+            os.path.normpath(lines[1])):
+        return f"a linked worktree ({cwd})"
+    return ""
+
+
 CHECK_READ = re.compile(r"(?i)statusCheckRollup|check-runs|check-suites|/status\b")
 
 
@@ -462,6 +505,11 @@ def check(ev: dict) -> Hit | None:
                 switched.add(where)
             if prog == "sed" and sed_in_place(args):
                 raise Hit("work_guard.sed_inplace", SED_WHY, SED_FIX)
+            what = task_change(prog, args)
+            if what:
+                place = test_run_place(where)
+                if place:
+                    raise Hit("work_guard.live_task", TASK_WHY.format(what=what, where=place), TASK_FIX)
             if prog != "git" or not args:
                 continue
             sub = args[0]

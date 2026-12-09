@@ -4,7 +4,7 @@ description: Runs a session's fan-out — splits a large request into tiered, re
 license: Apache-2.0
 compatibility: Ships optional stdlib scripts/suite_slot.py (suite cap), scripts/rig_gate.py (rig gate) and scripts/tracker_sync.py (tracker). Writes a run ledger and unit briefs (files, or in chat). Units commit locally; pushes go to origin only, batched, behind the section 5 identity check. git turns Reconcile into evidence; without it a row reads unverified, never done. Without subagent tools a run ends at the tiered plan. pacewright's budget file is optional. Two forcing hooks are optional, owner-installed.
 metadata:
-  version: "1.2.5"
+  version: "1.2.7"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -43,7 +43,6 @@ The forcing hooks cost no load: `dispatch_gate.py` (`UserPromptSubmit`, flags a 
 and `dispatch_ledger_guard.py` (`PreToolUse`, fails closed on a Task/Agent/Workflow call with no
 ledger row), stored in `claude-skills/.claude/hooks/`, armed in `~/.claude/hooks/`. So do the
 optional `scripts/suite_slot.py` and `scripts/rig_gate.py` (the guard runs it in turbo).
-
 ## Entry points
 
 **Bare invocation** ("dispatchwright", no task): reply exactly — *"dispatchwright here. I turn

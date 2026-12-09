@@ -57,6 +57,8 @@ When a source disagrees with a page, keep both claims side by side, each with it
 
 Never delete the older claim, never pick a winner, and never average. The user decides; a resolved conflict keeps the losing line marked `superseded` with the date.
 
+Before asking the user which side is right, search the retired list and the primary file, then show both texts with their dates in the question: quote the text, never only a file name. A ruling read from a file name once became a ruling about the wrong job. Before any step that copies one file over another, compare the two by date and hash per file; the side named "source" was once the older and shorter one. (observation 0800)
+
 ## Index and log lines
 
 - `index.md`: one line per page, `- [[name]] one-line summary`, under its group's heading.
