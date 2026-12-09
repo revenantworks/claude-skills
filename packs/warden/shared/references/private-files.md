@@ -49,6 +49,8 @@ A names entry can match a word inside a public place or product name.
   every repo, after the user's yes. That is the user's step, through a generated command that
   reads the phrase from the flagged file and column, so the value never passes through the chat.
   (0814)
+- `shield_scan.py` does the first two: every names hit carries `col`, and a hit inside a capitalised
+  phrase carries `hint: possible-place-name` and prints the allow-file fix under the hit line.
 
 ## File formats
 
