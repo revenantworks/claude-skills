@@ -1191,6 +1191,45 @@ class ThrottleTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("not enforced", out)
 
+    def budget_stop(self, stop):
+        Path(self.budget).write_text(json.dumps({
+            "schema": 1, "expires_at": "2999-01-01T00:00:00Z", "mode": "pace",
+            "parallel_ceiling": 2, "stop_bands": {"slow": 80, "stop": stop}}))
+
+    def local(self, body):
+        path = os.path.join(self.tmp, "launch_throttle.local.json")
+        Path(path).write_text(body if isinstance(body, str) else json.dumps(body))
+        self.env["GATEWARDEN_THROTTLE_LOCAL"] = path
+
+    def test_budget_stop_above_95_is_clamped_without_a_rig_setting(self):
+        self.reading(97)
+        self.budget_stop(99)
+        self.assertEqual(self.launch()[0], 2)
+
+    def test_rig_setting_lets_a_budget_raise_the_stop(self):  # owner 2026-11-25, kept rig-only 2026-12-09
+        self.reading(97)
+        self.budget_stop(99)
+        self.local({"stop_max": 100})
+        self.assertEqual(self.launch()[0], 0)
+        self.reading(99.5)
+        self.assertEqual(self.launch()[0], 2)
+
+    def test_rig_setting_alone_does_not_move_the_default_stop(self):
+        self.reading(96)
+        self.local({"stop_max": 100})
+        self.assertEqual(self.launch()[0], 2)
+
+    def test_rig_setting_is_clamped_and_a_bad_file_keeps_95(self):
+        self.reading(97)
+        self.budget_stop(99)
+        for body in ({"stop_max": 250}, {"stop_max": "lots"}, {"stop_max": float("nan")}, "not json", {"stop_max": 10}):
+            self.local(body)
+            code = self.launch()[0]
+            self.assertEqual(code, 0 if body == {"stop_max": 250} else 2, body)
+
+    def test_repo_ships_no_rig_setting(self):
+        self.assertFalse((HOOKS / "launch_throttle.local.json").exists())
+
     def test_fresh_budget_decision_bands_win(self):
         self.reading(91)
         Path(self.budget).write_text(json.dumps({

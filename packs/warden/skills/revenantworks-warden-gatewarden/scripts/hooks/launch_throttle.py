@@ -12,6 +12,9 @@ Reads two data files, never writes either:
     tighten the bands, never relax them: its stop band is clamped to 50-95 and its
     slow band to at most the stop band, as dispatch_ledger_guard.py reads the same field.
     A band that is NaN, a word or not positive keeps its default (stop 95, slow 80).
+    The rig's own setting `launch_throttle.local.json` beside the installed hook
+    (`{"stop_max": N}`, 95-100) lifts the top of that clamp; the default stop stays 95. It is
+    owner configuration, never shipped by the repo and never touched by install_hooks.py.
 
 Decision, per launch:
   - parallel_ceiling 0 in a live budget decision -> block;
@@ -39,6 +42,7 @@ import hooklib as hl  # noqa: E402
 
 LAUNCH_TOOLS = {"Agent", "Task", "Workflow"}
 STOP_RANGE = (50.0, 95.0)   # the stop band a budget file may set; the default stop is the top of it
+STOP_MAX_LIMIT = 100.0      # the most a rig setting may lift the top of that range to
 DEFAULT_STOP, DEFAULT_SLOW = 95.0, 80.0
 
 
@@ -54,6 +58,21 @@ def band_value(raw, default: float) -> float:
     if math.isnan(v) or v <= 0:
         return default
     return v
+
+
+def stop_ceiling() -> float:
+    """The highest stop band a budget file may set: 95, unless the rig's own setting
+    `launch_throttle.local.json` beside this script says `{"stop_max": N}` (clamped to 95-100).
+    It lives in the installed hooks folder, which the owner writes and Claude may not, so only
+    the owner can raise the ceiling; the installer never touches it (owner 2026-12-09: keep the
+    higher stop rig-only, not a repo default). A missing or unreadable file keeps 95."""
+    path = os.environ.get("GATEWARDEN_THROTTLE_LOCAL") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "launch_throttle.local.json")
+    try:
+        v = band_value(hl.load_json(path).get("stop_max"), STOP_RANGE[1])
+    except Exception:
+        return STOP_RANGE[1]
+    return min(max(v, STOP_RANGE[1]), STOP_MAX_LIMIT)
 
 
 def iso_to_epoch(s: str) -> float:
@@ -89,7 +108,7 @@ def main() -> None:
         # guard clamped the same field. Stop clamps to [50, 95]; slow to at most the stop band.
         # A NaN, a word or a non-positive band keeps the default (RV-SKILLS-WF F3: a NaN stop
         # once compared False against every reading and switched the hard stop off).
-        stop = min(max(stop, STOP_RANGE[0]), STOP_RANGE[1])
+        stop = min(max(stop, STOP_RANGE[0]), stop_ceiling())
         slow = min(slow, stop)
         # Only a number can set a zero ceiling. A null or "none" ceiling (turbo with
         # no lane cap) or any other word is no ceiling here; int() on it once raised

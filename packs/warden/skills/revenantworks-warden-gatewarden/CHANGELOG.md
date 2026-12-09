@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.14] — 2026-12-09
+
+- launch_throttle reads a rig setting, `launch_throttle.local.json` beside the installed hook (`{"stop_max": N}`, 95-100), that lifts the top of the budget file's stop clamp; the default stop stays 95 and the repo ships no setting. install_hooks.py prints each `<hook>.local.json` as a `config` line and never writes, copies or compares it, so the owner's setting survives a reinstall instead of reading as a rig-newer edit. references/hooks.md documents it. Owner call 2026-12-09 (keep the higher stop rig-only). Tests: 5 in `ThrottleTests`, 2 in `test_install_hooks`
+
 ## [1.1.13] — 2026-12-09
 
 - references/reach.md: a folder that holds a junction or symlink gets no recursive remove line; a linked worktree gets dispatchwright's `scripts/worktree_remove.py`, any other folder gets one unlink line per link before the remove line. Observation 0802.
