@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.6] — 2026-12-09
+
+- scripts/worktree_remove.py (new, stdlib): removes a linked worktree without following a link inside it. Dry run by default (lists each junction or symlink and its target, and names a link that points at a git checkout, the shape that can delete another tree's `.git` file); `--apply` unlinks each link with a call that cannot recurse, searches again, refuses while one is left, runs `git worktree remove` (never `--force`) and checks every target still resolves. Refuses the main worktree, a non-root folder and a dirty tree before touching anything. references/unit-brief-template.md 'Worktree removal' names it. Observation 0802. Tests: 8 in `scripts/test_worktree_remove.py`
+
 ## [1.2.5] — 2026-12-08
 
 - references/unit-brief-template.md: new "Field rules from the reset-week run" section from the 2026-12-08 weekly review. Nobody to answer on an unattended run (change approach once or stop; a waiting-for-permission note means re-dispatch now; setup steps are checked against the permission layer), status is not a stop (liveness from the worktree, one stamp per tree), live steps listed with read-backs before a row closes, no live OS state from tests (dry run or fake registrar, diff search before the land), the call cap keeps 5 calls for the report, and junctions unlinked before a worktree removal. Observations 0802, 0803, 0804, 0807, 0808, 0809, 0816.

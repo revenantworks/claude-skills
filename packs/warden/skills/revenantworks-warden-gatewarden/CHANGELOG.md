@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.13] — 2026-12-09
+
+- references/reach.md: a folder that holds a junction or symlink gets no recursive remove line; a linked worktree gets dispatchwright's `scripts/worktree_remove.py`, any other folder gets one unlink line per link before the remove line. Observation 0802.
+
 ## [1.1.12] — 2026-12-09
 
 - work_guard.live_task (new, hard): `Register-ScheduledTask`, `Set-ScheduledTask`, `Unregister-ScheduledTask` and `schtasks /create|/change|/delete` are refused from a linked git worktree or a folder under `GATEWARDEN_SCRATCH`, where units and tests run. Reads, `schtasks /query` and `Start-ScheduledTask` pass, and so does the main clone. A unit's test once re-registered three live tasks and the repair left the daily one killed at 20 minutes for three days. A test's child is not on the command line, so `ci_stamp` now sets `GATEWARDEN_TEST_RUN=1` for its steps and a register script refuses while it is set. references/hooks.md documents both and the stamp lock. Observation 0808. Tests: 5 in `test_hooks_work_guard.LiveTaskTests`, 1 assertion in `CiStampTests`

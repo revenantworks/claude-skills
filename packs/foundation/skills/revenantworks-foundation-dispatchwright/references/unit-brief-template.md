@@ -997,6 +997,9 @@ Each line is one line the brief carries, or one check the controller runs before
 - **Call cap.** Keep the last 5 calls for the stamp-log read and the report. Size a UI unit with
   three or more parts plus docs at about 150 calls, or split it into one unit per part. Count the
   re-reads after a compaction into the cap. (0809)
-- **Worktree removal.** Before `git worktree remove`, list the worktree's junctions and unlink each
-  one with a call that cannot recurse (the removal steps above). Refuse the removal when a junction will
-  not unlink. Touch only the worktrees the cleanup list names. (0802)
+- **Worktree removal.** Remove a worktree with `python scripts/worktree_remove.py <worktree>` (dry
+  run: lists each link and its target), then `--apply`: it unlinks every junction with a call that
+  cannot recurse, searches again, refuses while a link is left, then runs `git worktree remove` and
+  checks each target still resolves. It refuses the main worktree and a dirty tree. A link that points
+  at a checkout is named: that shape can delete another tree's `.git` file. Touch only the worktrees
+  the cleanup list names. (0802)
