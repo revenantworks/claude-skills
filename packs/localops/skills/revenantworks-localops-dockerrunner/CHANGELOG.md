@@ -1,5 +1,9 @@
 # Changelog — revenantworks-localops-dockerrunner
 
+## [1.0.2] — 2026-12-08
+
+- references/commands.md section 4: a docker commit of a CI runner's container carries its credentials; run it with no network, a read-only mount and a temporary tag, never send it to a registry or save it, and remove it with a read-back in the same session. Observation 0815.
+
 ## [1.0.1] — 2026-11-24
 
 2026-11-20 (weekly observation review, slice b; observations 0667, 0669): the audit names what keeps the engine busy (a container up a day or more with its restart policy, AutoStart, Resource Saver off; three tests); `commands.md`: an entrypoint that backgrounds its worker restores SIGINT and SIGQUIT.
