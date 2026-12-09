@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.5] — 2026-12-08
+
+- references/unit-brief-template.md: new "Field rules from the reset-week run" section from the 2026-12-08 weekly review. Nobody to answer on an unattended run (change approach once or stop; a waiting-for-permission note means re-dispatch now; setup steps are checked against the permission layer), status is not a stop (liveness from the worktree, one stamp per tree), live steps listed with read-backs before a row closes, no live OS state from tests (dry run or fake registrar, diff search before the land), the call cap keeps 5 calls for the report, and junctions unlinked before a worktree removal. Observations 0802, 0803, 0804, 0807, 0808, 0809, 0816.
+
 ## [1.2.4] — 2026-12-08
 
 - references/unit-brief-template.md: new "Field rules from a seven-day fan-out" section from the 2026-12-06 weekly review: command form and refused forms, budget order, sizing, preflight, readers, one writer per file, join, one job per agent, long runs, and seven cases for reviewing a tool that redacts or cleans. Observations 0772, 0773, 0774, 0775, 0779, 0786, 0788, 0790, 0799 and the brief part of 0789.
