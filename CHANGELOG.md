@@ -5,6 +5,57 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.2.1] - 2026-12-09
+
+### New
+
+- **brandscribe**: Audits now check brand sync and audit rules in one place.
+- **researchscribe**: Two new source routes: app store search and domain registry lookups.
+
+### Improved
+
+- **researchscribe**: Fires on a plain "what's the best X" question, not only "which X should I pick".
+- **researchscribe**, **vaultscribe**, **commscribe**: A claim counts as checked only when someone other than its writer compared it with its source. A clean lint or a copied README is not a check.
+- **vaultscribe**: Before asking which of two sources is right, it shows both texts with their dates.
+- **brandscribe**: Decorative output takes the brand's look.
+- Reference indexes match their headings, and eval files name only the runs they record.
+
+## [warden-v1.4.0] - 2026-12-09
+
+### New
+
+- **gatewarden**: The stamp refuses a second run in the same worktree while the first one is still going, so two runs no longer share one log.
+- **gatewarden**: A new hook rule refuses creating, changing or deleting a Windows scheduled task from a worktree or a scratch folder, where tests run. Stamp steps also get `GATEWARDEN_TEST_RUN=1`, so a register script can refuse during a test.
+- **gatewarden**: Review rules for hooks and checks that read recorded data.
+- **shieldwarden**: A names-list hit now shows its column. A hit inside a capitalised phrase is flagged as a possible place or product name, with the allow-list fix.
+- **shieldwarden**: Probe hygiene guidance for product probes.
+
+### Improved
+
+- **gatewarden**: Disk clean-up advice never gives a recursive delete for a folder that holds links.
+- **gatewarden**: The call-cap and event-log fingerprints are keyed (HMAC-SHA-256), and the script suites tolerate a busy machine.
+- Every hook narrowing ships with tests that try to abuse it.
+- References list their contents, and every eval suite uses one file name and states its full count.
+
+## [foundation-v1.4.0] - 2026-12-09
+
+### New
+
+- **dispatchwright**: `scripts/worktree_remove.py` removes a worktree safely. It unlinks every junction inside first, so a shared install or another checkout behind a link is never deleted, and it refuses while a link is left.
+- **dispatchwright**: Brief rules from long fan-out runs: launches, status checks, live steps, tests that must not touch machine state, and call caps.
+- **landwright**: Rules for split commits, reproducing a Linux-only failure, verdict lines, timing, deploys and worktree clean-up.
+- **agentwright**: Rules for dated inputs and output guards in routines.
+- **pacewright**: Hosted CI minutes are paced as their own meter.
+
+### Improved
+
+- **landwright**: The stamp's step list comes from the workflow file.
+- **pacewright**: The overnight entry check counts setup steps.
+- **agentwright**: Routines read their own CI results.
+- **rigwright**: A command handed to the user runs once on test data first, checks before it writes, and names its text encoding.
+- **grillwright**: A question about which of two sources is right shows both texts with their dates.
+- References list their contents.
+
 ## [mods: vigil 1.0.8] - 2026-12-05
 
 ### Added
