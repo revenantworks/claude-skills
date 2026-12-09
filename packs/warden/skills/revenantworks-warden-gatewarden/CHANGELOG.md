@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.11] — 2026-12-09
+
+- ci_stamp: one stamp per worktree. `run` takes `<git dir>/gatewarden/stamp.lock` (pid and start time) and removes it at the end; a second run while that pid lives is refused with exit 2 and touches neither ci-last.log nor the stamp; a lock left by a dead process is taken over. A liveness check reads the same lock. The pid check never signals the process (on Windows `os.kill(pid, 0)` would end it). Observation 0816. Tests: 4 in `test_hooks.CiStampTests`
+
 ## [1.1.10] — 2026-12-08
 
 - references/hook-review.md: new "Checks that read recorded data" section from the 2026-12-06 weekly review: a hook or check that reads a stamp, ledger or state file names that input explicitly, fails when it is missing, prints the file it read, puts an age limit on the read and compares the writer's day with the reader's; an install comparison checks the source as well as the target; a second source's failure never discards the first one's finds. Observation 0791.
