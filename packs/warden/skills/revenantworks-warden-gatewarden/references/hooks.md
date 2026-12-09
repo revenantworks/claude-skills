@@ -484,8 +484,13 @@ at anything but a script extension (`.sh`, `.ps1`, `.bat`, `.cmd`, `.py`, `.js` 
 heredoc that `cat` or `tee` only writes to a file is notes, not a push (FP-A: `cat <<'EOF' >
 README.md` holding "run git push when done"); its body is read again when the head pipes on or the
 file's name shows on another step that may run it (`bash t.sh`, `./t`, `chmod +x t`), and a script
-the line writes and runs stays refused. A quoted push that a shell, an alias, a script write or any
-other program may run is still counted, and refused when the gate cannot parse it.
+the line writes and runs stays refused. A heredoc that `cat` or `tee` writes to a file the line only
+reads or hands to a non-shell interpreter as its source (`node --check app.js`), or that `cat` pipes
+only into `sort`, `head` and the like, skips the glob rule: a `/*` comment there is not a command word.
+Its literal push is still read. A quote that opens inside a word (`ASK='%B %ae%n%cn'`,
+`--format="%h %s"`) keeps its blanks, so a piece of it never reads as the program (2026-12). A quoted
+push that a shell, an alias, a script write or any other program may run is still counted, and
+refused when the gate cannot parse it.
 
 **Limits, stated plainly.** Claude could write either state file by hand. The gate does not read an
 interpreter's source file for a push (`python release.py` runs; release tooling pushes by design),

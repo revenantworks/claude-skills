@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.16] — 2026-12-09
+
+- push_gate: three false positives fixed. (1) hooklib's tokenizer keeps a quote that opens inside a word whole (`ASK='%B%n%an %ae%n%cn %ce'`); shlex in non-POSIX mode split it at its blanks, so `%ae%n%cn` read as a program built at run time. That refused `sh scripts/guard.sh --push` and a `printf -- '... push ...' "$ASK" >> log.md` line. It also closes a hole: `X='a b' $G push origin main` was allowed and is now refused. (2) A heredoc that cat or tee writes to a file the line only reads or hands to a non-shell interpreter (`node --check app.js`), or that cat pipes only into sinks such as `sort`, skips the glob rule (`glob_free_bodies`): a `/** push */` comment is not a command word. Its literal push is still read, and a shell that runs the file stays refused. Tests: 10 in `test_hooks_push_fp` (abuse twins for each shape). references/hooks.md documents both.
+
 ## [1.1.15] — 2026-12-09
 
 - tests: test_long_prose_heredoc_then_force_push_refuses_fast gives the hook a 110 s budget under a 120 s kill (was 50 s under 60 s): it went red in 4 of 6 local stamps on 2026-12-09 with 16 suite processes on the rig. Its reason asserts are unchanged and the wall bar still catches a hang; `run_hook` takes a timeout. No hook changed.
