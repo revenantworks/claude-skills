@@ -705,9 +705,44 @@ def plain_args(toks: list[str]) -> tuple[int, int] | None:
     return None
 
 
+def _words(segment: str) -> list[str]:
+    """Shell words as shlex splits them in non-POSIX mode, quote characters kept: a word that opens with
+    a quote ends at its closing quote (`'a b')` is `'a b'` and `)`). One change: a quote that opens inside
+    a word quotes too (`ASK='%B %n'`, `--format="%h %s"`), and the word goes on after it. shlex ignored
+    such a quote and split the word at its blanks, so a fragment could read as the program (push gate
+    FP, 2026-12)."""
+    out, cur, quote, whole = [], [], "", False
+    for ch in segment:
+        if quote:
+            cur.append(ch)
+            if ch == quote:
+                quote = ""
+                if whole:  # a quoted word ends at its closing quote, as shlex ends it
+                    out.append("".join(cur))
+                    cur = []
+        elif ch in "'\"":
+            quote, whole = ch, not cur
+            cur.append(ch)
+        elif ch in " \t\r\n":
+            if cur:
+                out.append("".join(cur))
+                cur = []
+        else:
+            cur.append(ch)
+    if quote:
+        raise ValueError("no closing quotation")
+    if cur:
+        out.append("".join(cur))
+    return out
+
+
 def tokens(segment: str) -> list[str]:
     """Shell words, with `"a" + "b"` concatenation and ${IFS} word splits applied first."""
     segment = CONCAT.sub("", IFS.sub(" ", segment))
+    try:
+        return _words(segment)
+    except ValueError:  # a quote left open: split as before
+        pass
     try:
         import shlex
         return shlex.split(segment, posix=False)
