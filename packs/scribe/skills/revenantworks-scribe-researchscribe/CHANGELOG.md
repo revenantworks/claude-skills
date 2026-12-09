@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-researchscribe
 
+## [1.0.4] — 2026-12-09
+
+- description: the verdict trigger adds "what's the best X" (a bare superlative is a selection ask); trigger row 32 added, cold re-judge owed. references/verification.md anti-pattern 'A check by the writer': a fresh reader samples claims against the primary source, a README is secondary, a uniqueness claim reads paid rivals first, `file:line at commit` citations resolve. Observations 0771, 0792.
+
 ## [1.0.3] — 2026-12-08
 
 - references/source-routes.md section 3: two route rows from the 2026-12-06 weekly review, app store search (the iTunes search API with a small limit) and domain registry (the registry's own RDAP, with rdap.org and the .org servers listed as refused), plus the rule that a refused bulk fetch goes one page at a time and is never routed around. The rows join route-health.json at the next refresh. Observation 0801.

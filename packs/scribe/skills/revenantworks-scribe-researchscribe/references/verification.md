@@ -108,6 +108,12 @@ that publishes derived values re-runs the derivation at every version.
 
 - **Upgrade by repetition.** Ten aggregators repeating one vendor claim is one vendor claim.
 - **A vendor number without looking.** The tag is honest; the research is not.
+- **A check by the writer.** The writer's own fact-check, a lint of zero problems and a faithful
+  copy of a README do not show a claim is true: in one review every wrong claim sat on a page
+  marked checked. Sample claims against their primary source by a fresh reader; a README is a
+  secondary source that can be stale. A "nobody else has this" claim reads the paid rivals' own
+  store pages first, not only free source code. A `file:line at commit` citation resolves at that
+  commit before it ships. (observation 0792)
 - **Settling a tool's behaviour from the outside.** Where a verdict turns on why software
   behaves as it does and the software can be read or instrumented from here, read it
   (`verdict-mode.md` §5).

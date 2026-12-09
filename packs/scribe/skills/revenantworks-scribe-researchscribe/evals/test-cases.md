@@ -1,6 +1,6 @@
 # Test cases — assertion suite
 
-- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (B14). State: the
+- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (B14). State: the **Re-anchored to v1.0.4, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
   written cases below have not been run as a suite. For the native cases in the case folders the
   CHANGELOG records two eval runs, 2026-10-16 and 2026-10-17, and names one case from them,
   `blocked-source-visible`. Which other cases ran, and the results, are not recorded: there is no

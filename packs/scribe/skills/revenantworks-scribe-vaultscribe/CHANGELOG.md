@@ -2,6 +2,10 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.0.2] — 2026-12-09
+
+- references/lint-review.md: lint 0 is structure, not truth. A path or date refresh bumps `updated`, never a separate `checked` date, which only a reader other than the writer sets after sampling claims; a `file:line at commit` citation must resolve; a README copy is checked against the code. references/ingest-query.md: before asking which of two sources is right, search the retired list and quote both texts with dates; compare by date and hash before a copy-over step. Observations 0792, 0800.
+
 ## [1.0.1] — 2026-11-24
 
 2026-11-20 (weekly observation review, slice b; observation 0678): `ingest-query.md`: an ingest adds index lines and never rewrites the others; diff the index after any generator run.

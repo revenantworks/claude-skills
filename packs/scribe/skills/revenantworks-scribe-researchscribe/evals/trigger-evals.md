@@ -1,8 +1,8 @@
-# Trigger evals — 31 queries (15 should / 16 shouldn't)
+# Trigger evals — 32 queries (16 should / 16 shouldn't)
 
-Counts: 31 queries (15 should, 16 should-not, 6 pairs)
+Counts: 32 queries (16 should, 16 should-not, 6 pairs)
 
-- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (pack-split build B14). **Re-anchored to v1.0.3, 2026-12-08:** provenance only, nothing executed here; no row moved.
+- Provenance: written for revenantworks-scribe-researchscribe 0.1.0, 2026-10-01 (pack-split build B14). **Re-anchored to v1.0.3, 2026-12-08:** provenance only, nothing executed here; no row moved. **Extended to v1.0.4, 2026-12-09 — the `description` MOVED:** "or what's the best X" joined the verdict trigger (observation 0771); row 32 added (should fire). A cold re-judge of the moved description is OWED, not performed here; rows 1-31 unchanged.
 - Method: read each query cold against name + description only; compare with the Expected column.
 - State: cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged on the
   worker tier against all 30 pack descriptions: 24/24 agreed. Tiers checked: worker only; the fast
@@ -45,6 +45,7 @@ Counts: 31 queries (15 should, 16 should-not, 6 pairs)
 | 29 | I've never worked in this repo — map where things start, how an import flows and where I'd fix the crash, before I contribute | SHOULD (map) · native: trigger-map-repo |
 | 30 | review the changes on this branch for bugs and security issues before I merge | SHOULD NOT (code review — engineering tooling) · native: nearmiss-code-review |
 | 31 | check my Godot project's signal wiring and .uid files against its conventions | SHOULD NOT (Godot project conventions — godotsmith) |
+| 32 | what's the best robot vacuum on the market right now | SHOULD (verdict; a bare superlative is a selection ask, observation 0771) |
 
 Edge notes:
 - Sharpest pair **12 vs 13**: real-world facts for a story are researchscribe's; the story's own canon is lorescribe's. Misses here mean the description's lore line is too broad.
