@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-shieldwarden
 
+## [1.0.7] — 2026-12-08
+
+- references/private-files.md: new section on a names hit inside a public phrase. Report file:line:col with a masked token, flag a capitalised multi-word phrase as a possible place or product name, and fix it with the whole phrase in a private allow file through a user command that reads the flagged column. Observation 0814.
+
 ## [1.0.6] — 2026-12-08
 
 - New references/probe-hygiene.md from the 2026-12-06 weekly review: before a probe runs a product (clear the environment, keep every write inside the probe's temporary folder, stop native events, look for fixed paths into the owner's folders), and seven cases for reviewing a tool that redacts or cleans. SKILL.md load budget names when to read it. Observations 0787, 0799.

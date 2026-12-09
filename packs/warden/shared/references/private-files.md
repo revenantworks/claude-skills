@@ -38,6 +38,18 @@ masked form or fingerprint, never by the entry.
    creates the template there and prints the one command that sets the variable (PowerShell on
    Windows, `~/.profile` elsewhere). The location must be outside every repo.
 
+## A names hit on a public phrase
+
+A names entry can match a word inside a public place or product name.
+
+- Report the hit as file:line:col with a masked token, never the word.
+- A hit inside a capitalised phrase of several words is a possible place or product name. Say so
+  in the report, and still treat it as a hit until the user rules.
+- The fix is never to drop the entry. The whole phrase goes into a private allow file outside
+  every repo, after the user's yes. That is the user's step, through a generated command that
+  reads the phrase from the flagged file and column, so the value never passes through the chat.
+  (0814)
+
 ## File formats
 
 - **Names list** — one entry per line; `#` lines and blanks are ignored. `Name` matches the
