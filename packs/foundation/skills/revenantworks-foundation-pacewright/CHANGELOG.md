@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-pacewright
 
+## [1.1.1] — 2026-12-08
+
+- references/modes.md: the Overnight entry gate counts setup steps (a dependency install, a toolchain) as command forms, and a waiting-for-permission note while unattended means stop and re-dispatch at once. Observation 0803.
+
 ## [1.1.0] — 2026-12-05
 
 - CI minutes are a first-class meter. `accounting.md` — CI minutes: the read is the enhanced
