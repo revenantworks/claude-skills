@@ -19,6 +19,11 @@ read from files on disk first; the package's own Python is run only after the ca
 `_C.pyd`) and a mangled `c10` symbol, at startup. The compiled extension was built against a
 different torch than the one installed.
 
+**Second signature:** an extension install or a manager update stops with "No solution found"
+and a line of the form "you require torchvision[...]==X and torchvision==Ya0". Here the pin in
+section 2 refuses the manager's exact-version request. Check `uv.toml` first, before anything else
+is changed (observation 0770).
+
 1. **Read versions from package metadata, not the interpreter.** List the
    `torch-*.dist-info`, `torchvision-*.dist-info` and `torchaudio-*.dist-info` folder names in
    the venv's `site-packages`. No Python needs to run, so a denied or crashing interpreter does
@@ -53,6 +58,11 @@ requirements file.
 It does not reach installs made with plain `pip` (ComfyUI-Manager's in-UI installer), and an
 extension install run from the extension's own folder may not find it. Re-check the torch
 version after each extension install. Re-pin both lines when the vendor ships a newer matched pair.
+
+The pin is temporary, and its note says so with the condition for removing it: a matched pair
+that is not a pre-release is on the index, or the manager pairs the versions itself. While it
+stands, the manager's own exact-version update fails with the second signature in section 1;
+that failure is the pin working, not a new break. (observation 0770)
 
 ## 3. Extensions: update traps and import failures
 
