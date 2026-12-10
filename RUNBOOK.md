@@ -114,7 +114,14 @@ blocking; no `ask` rules anywhere in this repo.
    tag has a pack-ci run and a Release with its zips, not when the push
    succeeded. Push at most three tags per push (one per push is what
    `tools/release.py` does); GitHub fires no tag event past three, and
-   `.githooks/pre-push` refuses a fourth (#0679). Two closes on this step:
+   `.githooks/pre-push` refuses a fourth (#0679).
+   **From a cloud session, skip the tag**: its GitHub proxy refuses tag
+   pushes. Merge the bump PR; once pack-ci is green on main, the `autotag`
+   workflow (`.github/workflows/autotag.yml`, `tools/autotag.py`) tags the
+   first-parent commit that set the version and makes the Release with the
+   zips. It refuses a tag whose CHANGELOG entry is missing, reads
+   "(fill in)" or has a Breaking item with no "Migrate:" line.
+   `python tools/autotag.py` alone is the dry run. Two closes on this step:
    - **Fetch the tag back**: `git fetch --tags origin`. A release cut with
      `gh release create` tags server-side and the clone never learns it, so
      any local "newest tagged version" check answers one release stale
