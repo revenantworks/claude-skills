@@ -108,9 +108,19 @@ def segment_blocked(seg: str) -> str:
     return ""
 
 
-def reason(why: str) -> str:
+# A line that writes a script from text the hook cannot work out and runs it names no request: say so, and
+# say how to go on, so the refusal does not read as a go-live attempt (B1B, SWBACK, unit GOLIVEHOOK).
+HIDDEN_RUN = ("go-live block: {why}, then runs it, so the hook cannot check that it sends no go-live "
+              "request. Nothing on the line names a go-live request or an OBS client. Write the file with the Write tool (or in a "
+              "command of its own), then run it in the next call.")
+
+
+def reason(why: str, cmd: str = "") -> str:
     if not why:
         return REASON
+    if why.startswith("a script this line writes from content the hook cannot see") and not (
+            text_hits(cmd) or hint_outside_literals(cmd) or CLIENT.search(cmd)):
+        return HIDDEN_RUN.format(why=why.replace("a script this line writes", "this line writes a script", 1))
     return REASON.replace("the owner's button;", f"the owner's button (read: `{hl.clip(why, 60)}`);", 1)
 
 
@@ -142,7 +152,7 @@ def command_blocked(cmd: str, cwd: str = "") -> str:
     if len(cmd) > hl.BIG:  # V-K8w F8: a regex scan, never a word-by-word parse
         return "a command over the size limit" if text_hits(cmd) or PROFILE_GLOB.search(cmd) else ""
     try:
-        ex = hl.expand(cmd, cwd)
+        ex = hl.expand(cmd, cwd, exact=True)
     except hl.Unparseable as exc:
         return str(exc) if exc.hard or hint_outside_literals(cmd) or CLIENT_RUN.search(cmd) else ""
     # A scratch script rewritten in place and run (observation 0384) counts as read when neither its text
@@ -172,7 +182,10 @@ def command_blocked(cmd: str, cwd: str = "") -> str:
             if why:
                 return why
     for body, path in ex.code:
-        m = NAMES.search(body) or CLI.search(body) or SERVICE_JSON.search(body)
+        # Despliced too (unit GOLIVEHOOK): `send('Start' + 'Stream')` in a script on disk or a derived text
+        # is the same request, as it already was on the line itself.
+        m = next((x for t in (body, hl.despliced(body))
+                  for x in (NAMES.search(t), CLI.search(t), SERVICE_JSON.search(t)) if x), None)
         if m and not (path and own_file(path)):
             return m.group(0)
     if ex.opaque and (hint_outside_literals(cmd) or CLIENT_RUN.search(cmd)):
@@ -204,7 +217,7 @@ def main() -> None:
         if tool in hl.SHELL_TOOLS:
             why = command_blocked(hl.command_of(ev), str(ev.get("cwd") or ""))
             if why:
-                hl.block(reason(why), rule="golive_block", hard=True)
+                hl.block(reason(why, hl.command_of(ev)), rule="golive_block", hard=True)
         elif tool.startswith("mcp__"):
             if mcp_blocked(tool, ti):
                 hl.block(REASON, rule="golive_block", hard=True)

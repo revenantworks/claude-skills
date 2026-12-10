@@ -847,6 +847,7 @@ class Expanded:
         self.derived: dict[str, str] = {}         # file key -> the text a plain `sed 's/…/…/' src >`
                                                   # gives it: the readable source plus the replacements
         self.files = True                         # False: never read a file (heredoc_guard)
+        self.exact = False                        # True: work out printf, echo, copy and tee text (expand)
         self.running: list[str] = []              # script files being expanded, outermost first (B2)
         self.read: set[str] = set()               # files already expanded: a script that names itself
                                                   # (a usage comment) is read once, not to MAX_DEPTH
@@ -1330,12 +1331,16 @@ def data_view(text: str, ps: bool = False, kinds: tuple[str, ...] = ("code", "me
 
 
 def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = None,
-           ps: bool | None = None, files: bool = True) -> Expanded:
+           ps: bool | None = None, files: bool = True, exact: bool = False) -> Expanded:
     """Every shell text and code body the command runs, as far as text can show it. `ps` says the
-    text is PowerShell (None: the event's tool); `files=False` reads no file from disk."""
+    text is PowerShell (None: the event's tool); `files=False` reads no file from disk. `exact=True`
+    also works out the text that printf, echo, cat, head, tail, sed line ranges, tee and a one-file
+    copy write, so a script written that way is checked as the script (unit GOLIVEHOOK); a hook that
+    leaves it off keeps refusing those writes as hidden."""
     if out is None:
         out = Expanded()
         out.files = files
+        out.exact = exact
     if depth > MAX_DEPTH:
         raise Unparseable(f"commands nested more than {MAX_DEPTH} levels deep", script=(out.running or [""])[0],
                           depth=depth)
@@ -1389,7 +1394,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                             out.files = True
                     else:
                         expand(inner, cwd, depth + 1, out, inner_ps)
-    cur, piped_files, prev_sep, prev_vis = cwd, [], "", False
+    cur, piped_files, prev_sep, prev_vis, prev_printed = cwd, [], "", False, None
     for si, ((seg, sep), toks) in enumerate(zip(ops, toks_all)):
 
         def lit(tok: str, si: int = si) -> str:
@@ -1405,14 +1410,40 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
             _built_string_run(seg, segs, out)
         progs = [prog(t) for t in toks]
         vis = _visible(seg, toks, progs)
+        fed = prev_printed if prev_sep == "|" and out.exact else None  # the exact text piped in
+        printed = None
         if out.files:
-            derived = sed_derive(toks, progs, cur, out.written) if prev_sep != "|" else None
-            for path, hidden in _writes(seg, toks, progs, prev_sep == "|" and prev_vis, vis):
+            if prev_sep != "|":
+                printed = sed_derive(toks, progs, cur, out.written)
+                if printed is None and out.exact:
+                    printed = printed_text(toks, progs, cur, out, bool(ps))
+            elif progs and progs[0] == "tee":
+                printed = fed
+            copied = copy_derive(toks, progs, cur, out) if out.exact else None
+            for path, hidden, kind in _write_kinds(seg, toks, progs, prev_sep == "|" and prev_vis, vis):
                 key = os.path.normcase(os.path.abspath(resolve(path, cur)))
-                if derived is not None:
-                    out.derived[key], hidden = derived, False
-                else:
-                    out.derived.pop(key, None)  # a later write replaces what sed gave the file
+                text = None
+                if kind == "copy" and copied is not None:
+                    key, text = copied
+                    hidden = False  # the source's text, or text plain on this line
+                elif kind == "out" or kind == "tee":
+                    text = printed if kind == "out" else fed
+                elif kind in ("append", "tee-append"):
+                    add = printed if kind == "append" else fed
+                    if add is not None:
+                        if key in out.written:
+                            base = out.derived.get(key) if out.written[key] is False else None
+                        else:
+                            base, why = read_script(resolve(path, cur))
+                            base = None if why else (base or "")
+                        text = None if base is None else base + add
+                if text is not None:
+                    out.derived[key], hidden = text, False
+                elif key in out.derived:
+                    # A later write replaces what the line derived for the file. An append the hook cannot
+                    # work out lands on text that is not plain on the line: hidden (unit GOLIVEHOOK).
+                    del out.derived[key]
+                    hidden = hidden or kind in ("append", "tee-append")
                 out.written[key] = out.written.get(key, False) or hidden
         stdin_runner = False
         plain = plain_args(toks) if any(p in RUNS for p in progs) else None
@@ -1499,13 +1530,21 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                         expand(t, cur, depth + 1, out, ps or bool(re.search(r"(?i)\.ps[md]?1$", f)))
             elif not piped_files and (prev_sep != "|" or prev_vis):
                 pass  # nothing piped in (a heredoc body is read on this line), or a plain echoed literal
+            elif not piped_files and fed is not None:
+                # `printf 'a\nb\n' | sh`: the exact text printed into the runner (unit GOLIVEHOOK).
+                if code_runner:
+                    out.code.append((fed, ""))
+                elif len(fed) > BIG:
+                    out.big.append(fed)
+                else:
+                    expand(fed, cur, depth + 1, out, ps)
             else:
                 # `… | base64 -d | bash`, `curl … | sh`, `$s | iex`: the script never shows. Unread, so
                 # every hard-rule hook refuses whatever the line says (K8w2, beyond the verifier's list).
                 (out.unread_code if code_runner else out.unread).append(
                     "a script piped into a shell from a source the hook cannot read")
             piped_files = []
-        prev_sep, prev_vis = sep, vis
+        prev_sep, prev_vis, prev_printed = sep, vis, printed
     return out
 
 
@@ -1531,25 +1570,39 @@ def _visible(seg: str, toks: list[str], progs: list[str]) -> bool:
 def _writes(seg: str, toks: list[str], progs: list[str], fed_visibly: bool, vis: bool) -> list[tuple[str, bool]]:
     """(path, hidden) for each file the segment writes; hidden when its new content is not plain on the
     line (a copy, a download, a program's output), so the file on disk now is not what will run."""
+    return [(path, hidden) for path, hidden, _ in _write_kinds(seg, toks, progs, fed_visibly, vis)]
+
+
+def _write_kinds(seg: str, toks: list[str], progs: list[str], fed_visibly: bool,
+                 vis: bool) -> list[tuple[str, bool, str]]:
+    """_writes with how each file is written: "out" (stdout, `>` or `1>`), "append" (`>>` or `1>>`),
+    "tee" or "tee-append" (tee's files), "copy" (a copier's target) or "other" (another stream, a
+    download, a PowerShell writer). The kind says which derived text, if any, the file gets."""
     found = []
-    for m in REDIR_TARGET.finditer(re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", " ", seg)):
+    blank = re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", " ", seg)
+    for m in REDIR_TARGET.finditer(blank):
         t = m.group(1)
         if not (t.startswith("&") or t.lower() in ("/dev/null", "$null", "nul")):
-            found.append((t, not vis))
+            op = re.match(r"(\d*)(>>?)", m.group(0))
+            kind = "other" if op.group(1) not in ("", "1") else ("append" if op.group(2) == ">>" else "out")
+            found.append((t, not vis, kind))
     if not progs:
         return found
     p, args = progs[0], [unquote(t) for t in toks[1:] if not t.startswith("-")]
     if p == "tee":
-        found += [(a, not fed_visibly) for a in args]
+        append = any(t in ("-a", "--append") for t in toks[1:])
+        # A heredoc or here-string on tee's own segment feeds it from this line (unit GOLIVEHOOK).
+        found += [(a, not (fed_visibly or "<<" in seg), "tee-append" if append else "tee")
+                  for a in args if not re.match(r"^\d*[<>&]", a)]
     elif p in COPIERS and args:
-        found.append((args[-1], True))
+        found.append((args[-1], True, "copy"))
     elif p in FILE_WRITERS:
         for k, t in enumerate(toks[1:], 1):
             name, _, val = t.partition("=")
             if name.lower() in OUT_FLAGS and (val or k + 1 < len(toks)):
-                found.append((unquote(val or toks[k + 1]), True))
+                found.append((unquote(val or toks[k + 1]), True, "other"))
         if p in ("set-content", "sc", "add-content", "ac", "out-file") and args:
-            found.append((args[0], True))
+            found.append((args[0], True, "other"))
     return found
 
 
@@ -1648,6 +1701,343 @@ def _sed_line(line: str, subs: list[tuple[str, str, int, bool]]) -> str:
         out.append(line[pos:])
         line = "".join(out)
     return line
+
+
+# ------------------------------------------------------------ exact printed text (2026-12, unit GOLIVEHOOK)
+# A line that writes a script and runs it is refused when the hook cannot see what the file will hold.
+# Lanes hit that on harmless shapes whose text the hook can work out exactly: printf or `echo -e` with
+# escapes, cat, head and tail of readable files, a line-address sed, a copy of a readable file, an append
+# of any of those, and tee fed by one of them or by its own heredoc. Each derivation below gives the exact
+# text, or None when anything is outside the modelled shape (a variable, a glob, an option it does not
+# know, a source written hidden on this line, PowerShell, where printf and echo are other programs).
+# The text is then checked as the script, so an escape-coded or copied name is read like a plain one.
+BARE_WORD = re.compile(r"^[A-Za-z0-9_./:=,+@%-]*$")
+PRINTF_ESC = {"\\": "\\", "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r",
+              "t": "\t", "v": "\v", '"': '"', "'": "'", "?": "?"}
+ECHO_ESC = {"\\": "\\", "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r",
+            "t": "\t", "v": "\v"}
+OCTAL = "01234567"
+HEXDIGITS = "0123456789abcdefABCDEF"
+
+
+def shell_word(tok: str) -> str | None:
+    """The value bash gives one word: wholly single-quoted, wholly double-quoted with no `$` or backtick
+    (the four escapes bash reads inside double quotes applied), or bare with no special character. None
+    for anything else ($'…', a glob, a mixed word, a variable)."""
+    if len(tok) >= 2 and tok[0] == tok[-1] == "'":
+        body = tok[1:-1]
+        return None if "'" in body else body
+    if len(tok) >= 2 and tok[0] == tok[-1] == '"':
+        out, i, body = [], 0, tok[1:-1]
+        while i < len(body):
+            ch = body[i]
+            if ch in "$`\"":
+                return None
+            if ch == "\\" and i + 1 < len(body) and body[i + 1] in "$`\"\\":
+                out.append(body[i + 1])
+                i += 2
+                continue
+            out.append(ch)
+            i += 1
+        return "".join(out)
+    return tok if BARE_WORD.match(tok) else None
+
+
+def _escapes(s: str, table: dict[str, str], octal_zero: bool) -> str | None:
+    """Backslash escapes as printf's format (octal_zero False: \\NNN) or echo -e and %b (octal_zero True:
+    \\0NNN) read them. None on any escape outside the table, or \\c."""
+    out, i = [], 0
+    while i < len(s):
+        ch = s[i]
+        if ch != "\\":
+            out.append(ch)
+            i += 1
+            continue
+        if i + 1 >= len(s):
+            return None
+        nxt = s[i + 1]
+        if nxt in table:
+            out.append(table[nxt])
+            i += 2
+        elif nxt in OCTAL and (not octal_zero or nxt == "0"):
+            j = i + 2 if octal_zero else i + 1
+            k = j
+            while k < len(s) and k < j + 3 and s[k] in OCTAL:
+                k += 1
+            out.append(chr(int(s[j:k] or "0", 8) & 0xFF))
+            i = k
+        elif nxt == "x" and i + 2 < len(s) and s[i + 2] in HEXDIGITS:
+            k = i + 2
+            while k < len(s) and k < i + 4 and s[k] in HEXDIGITS:
+                k += 1
+            out.append(chr(int(s[i + 2:k], 16)))
+            i = k
+        else:
+            return None
+    return "".join(out)
+
+
+def _plain_args(toks: list[str]) -> list[str] | None:
+    """The words after the program with the output redirections taken out. None on an input redirection
+    or a heredoc (the segment reads text from elsewhere)."""
+    args, i = [], 1
+    while i < len(toks):
+        t = toks[i]
+        if re.match(r"^\d*>&\d+$|^\d*>&-$", t):
+            i += 1
+            continue
+        m = re.match(r"^(?:\d*|&)>>?\|?(.*)$", t)
+        if m:
+            i += 1 if m.group(1) else 2
+            continue
+        if re.match(r"^\d*<", t):
+            return None
+        args.append(t)
+        i += 1
+    return args
+
+
+def _printf_text(words: list[str]) -> str | None:
+    if words and words[0] == "--":
+        words = words[1:]
+    if not words or words[0].startswith("-"):
+        return None  # printf -v writes a variable, not stdout
+    fmt, args = words[0], words[1:]
+    out, ai = [], 0
+    while True:
+        used, i = False, 0
+        while i < len(fmt):
+            ch = fmt[i]
+            if ch == "%":
+                if i + 1 >= len(fmt):
+                    return None
+                conv = fmt[i + 1]
+                i += 2
+                if conv == "%":
+                    out.append("%")
+                    continue
+                arg = args[ai] if ai < len(args) else None
+                ai += 1
+                used = True
+                if conv == "s":
+                    out.append(arg or "")
+                elif conv == "b":
+                    text = _escapes(arg or "", ECHO_ESC, True)
+                    if text is None:
+                        return None
+                    out.append(text)
+                elif conv in "di":
+                    if arg is not None and not re.match(r"^-?\d+$", arg):
+                        return None
+                    out.append(str(int(arg or "0")))
+                elif conv == "c":
+                    out.append((arg or "")[:1])
+                else:
+                    return None  # a width, a flag, a float, %q: not modelled
+            elif ch == "\\":
+                k = i + 1
+                if k < len(fmt) and fmt[k] in OCTAL:
+                    k += 1
+                    while k < len(fmt) and k < i + 4 and fmt[k] in OCTAL:
+                        k += 1
+                elif k < len(fmt) and fmt[k] == "x":
+                    k += 1
+                    while k < len(fmt) and k < i + 4 and fmt[k] in HEXDIGITS:
+                        k += 1
+                else:
+                    k += 1
+                text = _escapes(fmt[i:k], PRINTF_ESC, False)
+                if text is None:
+                    return None
+                out.append(text)
+                i = k
+            else:
+                out.append(ch)
+                i += 1
+        if not used or ai >= len(args):
+            return "".join(out)
+
+
+def _echo_text(words: list[str]) -> str | None:
+    newline, esc, k = True, False, 0
+    while k < len(words) and re.match(r"^-[neE]+$", words[k]):
+        for f in words[k][1:]:
+            if f == "n":
+                newline = False
+            else:
+                esc = f == "e"
+        k += 1
+    text = " ".join(words[k:])
+    if esc:
+        text = _escapes(text, ECHO_ESC, True)
+        if text is None:
+            return None
+    return text + ("\n" if newline else "")
+
+
+def _lines(text: str) -> list[str]:
+    return text.splitlines(keepends=True)
+
+
+def _head_tail(prog_name: str, words: list[str], read) -> str | None:
+    n, files, k = None, [], 0
+    while k < len(words):
+        w = words[k]
+        m = re.match(r"^(?:-n|--lines=)(\+?\d+)?$", w) or re.match(r"^-(\d+)$", w)
+        if m and m.group(1) is None:
+            if k + 1 >= len(words) or not re.match(r"^\+?\d+$", words[k + 1]):
+                return None
+            n, k = words[k + 1], k + 2
+            continue
+        if m:
+            n, k = m.group(1), k + 1
+            continue
+        if w.startswith("-"):
+            return None
+        files.append(w)
+        k += 1
+    if len(files) != 1:
+        return None
+    text = read(files[0])
+    if text is None:
+        return None
+    lines, count = _lines(text), int((n or "10").lstrip("+"))
+    if prog_name == "head":
+        return None if (n or "").startswith("+") else "".join(lines[:count])
+    if (n or "").startswith("+"):
+        return "".join(lines[max(count - 1, 0):])
+    return "".join(lines[-count:]) if count else ""
+
+
+SED_LINES = re.compile(r"^(\d+)(?:,(\d+))?([pd])$")
+
+
+def _sed_lines(words: list[str], read) -> str | None:
+    """`sed -n 'A[,B]p' file` and `sed 'A[,B]d' file`, numeric addresses only."""
+    quiet = "-n" in words
+    rest = [w for w in words if w != "-n"]
+    if len(rest) != 2 or any(w.startswith("-") for w in rest):
+        return None
+    m = SED_LINES.match(rest[0].strip())
+    if not m or (m.group(3) == "p") != quiet:
+        return None
+    a = int(m.group(1))
+    b = int(m.group(2)) if m.group(2) else a
+    text = read(rest[1])
+    if text is None or a < 1:
+        return None
+    lines = _lines(text)
+    inside = [a <= k + 1 <= max(a, b) for k in range(len(lines))]
+    if m.group(3) == "p":
+        return "".join(line for line, keep in zip(lines, inside) if keep)
+    return "".join(line for line, drop in zip(lines, inside) if not drop)
+
+
+def source_text(tok: str, cwd: str, out: "Expanded") -> str | None:
+    """The text a readable file holds at this point of the line: what the line derived for it, else what
+    is on disk when the line has not written it. None when the line wrote it some other way, or the file
+    is missing, unreadable or named with a glob or variable."""
+    word = shell_word(tok)
+    if word is None or not word or re.search(r"[*?\[{~$]", word):
+        return None
+    path = resolve(word, cwd)
+    key = os.path.normcase(os.path.abspath(path))
+    if key in out.written:
+        return out.derived.get(key) if out.written[key] is False else None
+    text, why = read_script(path)
+    return None if why else text
+
+
+def printed_text(toks: list[str], progs: list[str], cwd: str, out: "Expanded", ps: bool) -> str | None:
+    """The exact text this segment prints to stdout, or None. printf, echo, cat, head, tail and a
+    line-address sed in bash; nothing in PowerShell (there echo is Write-Output and printf is not built in)."""
+    if ps or not toks or progs[0] not in ("printf", "echo", "cat", "head", "tail", "sed") \
+            or shell_word(toks[0]) != toks[0]:
+        return None
+    raw = _plain_args(toks)
+    if raw is None:
+        return None
+    words = [shell_word(t) for t in raw]
+    if any(w is None for w in words):
+        return None
+    p = progs[0]
+    if p == "printf":
+        return _printf_text(words)
+    if p == "echo":
+        return _echo_text(words)
+
+    def read(w: str) -> str | None:
+        return source_text(w, cwd, out)
+
+    if p == "cat":
+        if not words or any(w.startswith("-") for w in words):
+            return None
+        texts = [read(w) for w in words]
+        return None if any(t is None for t in texts) else "".join(texts)
+    if p in ("head", "tail"):
+        return _head_tail(p, words, read)
+    return _sed_lines(words, read)
+
+
+COPY_PROGS = {"cp", "mv", "copy-item", "cpi", "move-item", "mi"}
+CP_FLAGS = {"-f", "--force", "-p", "-v", "--verbose", "--preserve"}
+PS_COPY_FLAGS = {"-force", "-passthru"}
+
+
+def copy_derive(toks: list[str], progs: list[str], cwd: str, out: "Expanded") -> tuple[str, str | None] | None:
+    """(file key, text) for a copy or move of one readable file to one file: the text is the source's,
+    or None when the source's new text is plain on this line. None for anything else (two sources, a
+    glob, -n or -u, which can keep the old file, -r, a source written hidden on this line)."""
+    if not toks or progs[0] not in COPY_PROGS:
+        return None
+    ps_style = progs[0] not in ("cp", "mv")
+    src, dst, pos, k = None, None, [], 1
+    while k < len(toks):
+        t = toks[k]
+        low = t.lower()
+        if ps_style and low in ("-path", "-literalpath") and k + 1 < len(toks):
+            src, k = toks[k + 1], k + 2
+            continue
+        if ps_style and low == "-destination" and k + 1 < len(toks):
+            dst, k = toks[k + 1], k + 2
+            continue
+        if t.startswith("-"):
+            if (low not in PS_COPY_FLAGS) if ps_style else (t not in CP_FLAGS):
+                return None
+            k += 1
+            continue
+        if re.match(r"^\d*[<>&]", t):
+            return None
+        pos.append(t)
+        k += 1
+    pos = ([src] if src else []) + pos
+    if dst is None:
+        if len(pos) != 2:
+            return None
+        src, dst = pos
+    elif len(pos) != 1:
+        return None
+    else:
+        src = pos[0]
+    s_word, d_word = shell_word(src), shell_word(dst)
+    if not s_word or not d_word or re.search(r"[*?\[{~$`]", s_word + d_word):
+        return None
+    s_path = resolve(s_word, cwd)
+    s_key = os.path.normcase(os.path.abspath(s_path))
+    d_path = resolve(d_word, cwd)
+    if d_word.endswith(("/", "\\")) or os.path.isdir(d_path):
+        d_path = os.path.join(d_path, os.path.basename(s_path))
+    d_key = os.path.normcase(os.path.abspath(d_path))
+    if s_key == d_key:
+        return None
+    if s_key in out.written:
+        if out.written[s_key] is not False:
+            return None
+        return d_key, out.derived.get(s_key)
+    text, why = read_script(s_path)
+    if why or text is None:
+        return None
+    return d_key, text
 
 
 def _run_file(path_tok: str, cwd: str, depth: int, out: Expanded, shell: bool) -> None:

@@ -165,7 +165,19 @@ interpreter runs (`node`, `python`, `perl`) refuses in `hyperv_lock` and `golive
 `push_gate` never reads interpreter source (K7-4-03, V-K8w FP2). The same holds for a script whose
 text never shows: one piped into a shell from anything but a file the hook reads, a heredoc or a plain
 `echo` literal (`… | base64 -d | bash`, `curl … | sh`, `$s | iex`), and one the same line copies,
-downloads or redirects over a file before running it (`cp x run.sh && bash run.sh`).
+downloads or redirects over a file before running it (`curl … > run.sh && bash run.sh`).
+
+**Exact writes (unit GOLIVEHOOK, 2026-12-10).** `push_gate` and `golive_block` work out the text a
+line writes when bash semantics give it exactly, and check that text as the script instead of
+refusing the run as hidden: `printf` (the format's escapes, `%s %b %d %i %c %%`, the format reused
+while arguments remain), `echo` with `-n`, `-e` or `-E`, `cat`, `head` and `tail` with a line count,
+`sed -n 'A,Bp'` and `sed 'A,Bd'` on one file, `tee` fed by one of those or by its heredoc, an
+append (`>>`) onto a file whose text is known, and a one-file `cp`, `mv`, `Copy-Item` or `Move-Item`
+of a readable file. Anything else stays hidden and refused: a `printf` conversion other than those,
+`printf -v`, a variable or substitution in a word, a glob, two sources, `cp -r`, a download, a
+decode or another program's output. `hyperv_lock` keeps refusing all of these writes as hidden
+(`expand(..., exact=False)`), and `golive_block` also reads a script's spliced text
+(`'Start' + 'Stream'`) before it passes.
 
 **Decode-then-execute (V-K8w2 B1, B2, B8, 2026-10-09).** Three more forms of a script that never
 shows count as code the hooks cannot read, so `push_gate`, `hyperv_lock` and `golive_block` all

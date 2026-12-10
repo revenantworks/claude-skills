@@ -1423,7 +1423,7 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     """Every push the command runs, after unwrapping; blocks what cannot be read."""
     cmd = without_message_heredocs(hl.join_lines(cmd))
     try:
-        ex = hl.expand(cmd, cwd)
+        ex = hl.expand(cmd, cwd, exact=True)
     except hl.Unparseable as exc:
         if exc.script:  # B2 (observation 0419): name the script and the depth; the verdict stays
             raise PushBlock(f"push gate: the script `{os.path.basename(exc.script)}` runs commands nested more "
