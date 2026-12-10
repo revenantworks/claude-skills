@@ -5,6 +5,16 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.3.0] - 2026-12-10
+
+### New
+
+- **filmscribe** joins as the sixth member: narrated films as full-screen web pages, on a canvas map engine with a 1080p MP4 render, or a three.js engine for 3D science films you can pause and explore. Neutral palette and system fonts by default.
+
+### Improved
+
+- Every scribe member's pack map names filmscribe and its boundary with commscribe.
+
 ## [scribe-v1.2.1] - 2026-12-09
 
 ### New

@@ -2,6 +2,10 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.0.3] — 2026-12-10
+
+- references/pack.md: filmscribe joins the roster with its commscribe seam
+
 ## [1.0.2] — 2026-12-09
 
 - references/lint-review.md: lint 0 is structure, not truth. A path or date refresh bumps `updated`, never a separate `checked` date, which only a reader other than the writer sets after sampling claims; a `file:line at commit` citation must resolve; a README copy is checked against the code. references/ingest-query.md: before asking which of two sources is right, search the retired list and quote both texts with dates; compare by date and hash before a copy-over step. Observations 0792, 0800.

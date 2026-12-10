@@ -4,7 +4,7 @@ description: Keeps brand definitions, several side by side, and turns one into a
 license: Apache-2.0
 compatibility: Works alone. Uses the surface's file tools and, where present, the Artifact tool (Design System type), web fetch and browser tools; without them every deliverable comes back as files in chat. One optional stdlib Python script, scripts/tokens_check.py (contrast, tokens.json check, DTCG conversion); without Python, Claude's code tool computes the figures or they are reported unmeasured. Siblings named are pointers, never required.
 metadata:
-  version: "1.1.3"
+  version: "1.1.4"
   profile: standard
   pack: scribe
   brand: revenantworks

@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-lorescribe
 
+## [1.0.2] — 2026-12-10
+
+- references/pack.md: filmscribe joins the roster with its commscribe seam
+
 ## [1.0.1] — 2026-11-24
 
 - pack routing table updated

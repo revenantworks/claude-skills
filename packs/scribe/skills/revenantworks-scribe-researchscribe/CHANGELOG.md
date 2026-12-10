@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-researchscribe
 
+## [1.0.5] — 2026-12-10
+
+- references/pack.md: filmscribe joins the roster with its commscribe seam
+
 ## [1.0.4] — 2026-12-09
 
 - description: the verdict trigger adds "what's the best X" (a bare superlative is a selection ask); trigger row 32 added, cold re-judge owed. references/verification.md anti-pattern 'A check by the writer': a fresh reader samples claims against the primary source, a README is secondary, a uniqueness claim reads paid rivals first, `file:line at commit` citations resolve. Observations 0771, 0792.

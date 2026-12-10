@@ -17,6 +17,7 @@ the `-scribe` motif, standard profile. The current version is in `.claude-plugin
 | `revenantworks-scribe-commscribe` | Messages and docs shaped to their channel and reader, with a claim-level fact check | *"Make this release note sound less like AI"* |
 | `revenantworks-scribe-lorescribe` | A fiction project's story bible and canon checks | *"Check this chapter against the story bible"* |
 | `revenantworks-scribe-vaultscribe` | An LLM-maintained knowledge vault (a second brain or LLM wiki, works with Obsidian, not affiliated): setup, ingest, cited answers, a lint with privacy and secret checks, living-source drift, and deny rules for web clips | *"Set up a second brain in Obsidian that Claude keeps up to date"* |
+| `revenantworks-scribe-filmscribe` | Narrated films as full-screen web pages: map films with a 1080p MP4, and 3D science films with a pause-and-explore camera | *"Make a narrated map film of the Battle of Hastings"* |
 
 ## Which skill for which need
 
@@ -39,6 +40,7 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 | Lint a vault for broken links, orphans, emails, home paths or keys | vaultscribe `lint` | shieldwarden (a deep leak scan or a history rewrite) |
 | Re-snapshot repo docs a vault cites and update only the stale pages | vaultscribe `refresh` | researchscribe `verify` (a doc checked against vendor docs) |
 | Lock down a vault that takes web clips against prompt injection | vaultscribe `harden` | gatewarden (auditing every permission rule) |
+| Make a narrated map film, battle animation or 3D science film page | filmscribe | commscribe (a post or doc about the film) |
 
 **Featured:** brandscribe also ships on its own as a one-skill plugin (`/plugin install brandscribe@revenantworks`).
 

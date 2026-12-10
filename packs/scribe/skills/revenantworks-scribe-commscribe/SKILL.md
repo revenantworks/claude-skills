@@ -4,7 +4,7 @@ description: Writes and cleans up messages and docs for their channel and reader
 license: Apache-2.0
 compatibility: Works alone. No scripts, no packages, no network of its own. Reads voice files and handed-in text with the surface's file tools and writes a voice or defaults file only after the requester approves it; writes a Claude Doc only through the Claude Docs connector when present. With no file tools everything comes back in chat. brandscribe, skillwright, researchscribe, lorescribe, lmstudiorunner and whisperrunner are pointers only, never required.
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   profile: standard
   pack: scribe
   brand: revenantworks
