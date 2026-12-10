@@ -2,6 +2,17 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.5.1] — 2026-12-10
+
+### Changed
+
+- `references/voice.md`: print every unit's phonemes before the first render, since common words go
+  wrong too ("canyon" in three syllables, "Santa Fe" as fee, a flapped "Soto"); a colon splits a unit
+  into two sentences, so a gloss stays in one; rewrite lines that only read well on paper. Five more
+  rows in the IPA table.
+- `references/lessons.md`: the second voice pass from the owner's flags, keeping each scene's unit
+  count when rewording, and one drawn emblem per shelf card. `references/three.md` item 17 says the same.
+
 ## [1.5.0] — 2026-12-10
 
 ### New

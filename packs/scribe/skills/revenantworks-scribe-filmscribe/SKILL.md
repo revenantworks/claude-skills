@@ -4,7 +4,7 @@ description: Builds narrated films as full-screen web pages, on two engines. Map
 license: Apache-2.0
 compatibility: Works alone. Declared scripts in scripts/ and assets/three/ (Python 3 and Node); narration needs kokoro-onnx with its model files, music needs numpy and scipy, rendering needs Playwright Chromium and ffmpeg, the map route needs the npm map packages named in Pipeline. Without them, plan, script and check run by hand and each missing step is reported as NOT-RUN. Siblings named are routing pointers, never required.
 metadata:
-  version: "1.5.0"
+  version: "1.5.1"
   profile: standard
   pack: scribe
   brand: revenantworks
