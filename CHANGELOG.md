@@ -5,6 +5,13 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.5.0] - 2026-12-10
+
+### Improved
+
+- filmscribe 1.2.0: side cards keep fixed spots and no longer overlap, labels move off them, each
+  3D scene opens wide and eases in, and a look pass on exposure, bloom and point falloff.
+
 ## [scribe-v1.4.0] - 2026-12-10
 
 ### Improved

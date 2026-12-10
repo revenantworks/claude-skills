@@ -2,6 +2,17 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.2.0] — 2026-12-10
+
+### New
+
+- Each scene opens wide and eases in to the director's shot over 5 seconds (`WIDE`, `WIDE_SKIP`).
+
+### Fixed
+
+- Side cards keep one fixed spot each, so they no longer overlap or jump when another fades; labels move off the cards.
+- A look pass: softer point falloff and a size cap, a tighter bloom, a per-scene exposure table (`EXPO`), a black cold open that warms in, dimmer backgrounds and labels with a dark backing.
+
 ## [1.1.0] — 2026-12-10
 
 ### New

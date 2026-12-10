@@ -71,17 +71,17 @@ void main(){
    c=vec3(.75,.86,1.)*(.35+pre*pre*1.8);s=1.4;a=step(aS.x,.0015+pre*pre*.012)*pre*(.35+.65*pre);}
   else{vec3 nd=normalize(d+.5*vec3(snoise(d*2.1+aS.x*.2),snoise(d*2.1+7.1),snoise(d*2.1+13.7)));
    float v=pow(aR.z,1.7)*950.+25.;float dist=v*(1.-exp(-dt*.85))+dt*5.;p=nd*dist;
-   float k=exp(-dt*.26)*(1.3-aR.z*.6)*(.8+.4*aS.y);c=heat(k)*(1.+4.*exp(-dt*1.8));
-   s=3.+aS.z*9.+dt*1.1;a=(.2+.8*exp(-dt*.1))*.5;}
+   float k=exp(-dt*.26)*(1.3-aR.z*.6)*(.8+.4*aS.y);c=heat(k)*(1.+1.6*exp(-dt*1.8));
+   s=3.+aS.z*9.+dt*1.1;a=(.2+.8*exp(-dt*.1))*.5*(.22+.78*smoothstep(.8,4.5,dt));}
  }else if(uMode<2.5){ /* calendar: the year as a ring; uX = how far through the year */
   float m=floor(aR.y*12.),fr=fract(aR.y*12.);
   float mk=floor(min(uX,.99999)*12.),mf=fract(min(uX,.99999)*12.);float angM=(mk+.05+.9*mf)/12.*TAU;
   if(aR.x<.25){star(p,c,s,a);a*=.6;}
   else if(aR.x<.9){float ang=(m+.05+.9*fr)/12.*TAU,Rr=160.+(aR.z-.5)*9.;
    p=vec3(sin(ang)*Rr,(aR.w-.5)*5.,-cos(ang)*Rr);vec3 mc=mix(vec3(.15,.62,1.),vec3(1.,.5,.12),m/11.);
-   float lit=step(aR.y,uX);c=mix(mc*.14,mc*1.3,lit);float dm=abs(ang-angM);c+=vec3(1.,.93,.82)*exp(-dm*dm*900.)*2.;s=3.+aS.x*2.;a=.6;}
+   float lit=step(aR.y,uX);c=mix(mc*.12,mc*.85,lit);float dm=abs(ang-angM);c+=vec3(1.,.93,.82)*exp(-dm*dm*900.)*2.;s=3.+aS.x*2.;a=.6;}
   else{float tr=pow(aS.x,2.)*.5;float an=angM-tr;p=vec3(sin(an)*160.,0.,-cos(an)*160.)+sph(aS.yz)*aR.z*(2.+tr*24.);
-   c=vec3(1.,.9,.7)*(3.-tr*5.);s=3.;a=.7;}
+   c=vec3(1.,.9,.7)*(1.4-tr*2.4);s=2.6;a=.32;}
  }else if(uMode<3.5){ /* galaxies recede (uX = scale), then run backwards (uY) */
   if(aR.x<.2){star(p,c,s,a);}
   else{float gi=floor(aR.y*90.);vec3 hh=h3(gi+3.);vec3 cd=sph(hh.xy);float d0=90.+hh.z*720.;
@@ -142,18 +142,19 @@ void main(){
  }else if(uMode<12.5){ /* the fog of light lifts at uX and becomes the afterglow */
   vec3 d=sph(aR.xy);float e=smoothstep(uX,uX+4.,uT);
   vec3 pf=uCam+d*(30.+aR.z*700.)+40.*vec3(snoise(d*3.+uTime*.1),snoise(d*3.+uTime*.1+4.),snoise(d*3.+uTime*.1+8.));
-  vec3 pb=sph(aR.zw)*1500.;p=mix(pf,pb,e);c=mix(vec3(1.,.6,.28)*(.6+.6*aS.x),cmb(sph(aR.zw))*1.1,e);
-  s=mix(40.+aS.y*60.,30.,e);a=mix(.014*step(aS.z,.6),.32,e);
+  vec3 pb=sph(aR.zw)*1500.;p=mix(pf,pb,e);c=mix(vec3(1.,.52,.2)*(.6+.6*aS.x),cmb(sph(aR.zw))*1.1,e);
+  float sp=step(.6,aS.z); /* fine sparks: light caught in the fog, so it reads crisp, not milky */
+  s=mix(mix(40.+aS.y*60.,2.5+aS.y*3.,sp),30.,e);a=mix(mix(.0055,.22*(.5+.5*sin(uTime*(2.+aS.y*5.)+aS.x*40.)),sp),.32,e);c*=mix(1.,1.6,sp*(1.-e));
  }else{ /* next: the afterglow seen whole */
   if(aS.x<.3){star(p,c,s,a);}else{vec3 d=sph(aR.xy);p=rot(d,uTime*.04,.35)*210.;c=cmb(d)*1.2;s=6.;a=.55;}
  }
  vec4 mv=modelViewMatrix*vec4(p,1.);float dz=-mv.z;
- float px=s*uPix/max(dz,1.);a*=smoothstep(2.,16.,dz);
- if(px<1.5){a*=px/1.5;px=1.5;}
- gl_PointSize=min(px,160.);vC=c;vA=a*uA;gl_Position=projectionMatrix*mv;
+ float px=s*uPix/max(dz,1.);a*=smoothstep(6.,44.,dz);
+ if(px<1.5){a*=px/1.5;px=1.5;}if(px>12.)a*=pow(12./px,1.3);
+ gl_PointSize=min(px,96.);vC=c;vA=a*uA;gl_Position=projectionMatrix*mv;
 }`;
 const FS = `varying vec3 vC;varying float vA;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;
- float g=exp(-r*5.)*.85+exp(-r*1.4)*.15;gl_FragColor=vec4(vC*vA*g,1.);}`;
+ float g=exp(-r*7.5)*.9+exp(-r*2.2)*.1;gl_FragColor=vec4(vC*vA*g,1.);}`;
 
 /* ---------- scene, particles, background ---------- */
 const scene = new (T3 ? T3.Scene : Object)(), camera = T3 ? new T3.PerspectiveCamera(55, 1, 1, 20000) : null;
@@ -190,7 +191,7 @@ function makePost() {
   const fsS = new T3.Scene(), fsC = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T3.Mesh(new T3.PlaneGeometry(2, 2), null); quad.frustumCulled = false; fsS.add(quad);
   const V = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
   const mk = (f, u) => new T3.ShaderMaterial({ vertexShader: V, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false });
-  const bright = mk(`varying vec2 vUv;uniform sampler2D t;uniform float thr;void main(){vec3 c=min(texture2D(t,vUv).rgb,vec3(30.));float b=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(thr,thr*2.2,b),1.);}`, { t: { value: null }, thr: { value: .55 } });
+  const bright = mk(`varying vec2 vUv;uniform sampler2D t;uniform float thr;void main(){vec3 c=min(texture2D(t,vUv).rgb,vec3(5.));float b=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(thr,thr*2.2,b),1.);}`, { t: { value: null }, thr: { value: .85 } });
   const blur = mk(`varying vec2 vUv;uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227;
     c+=(texture2D(t,vUv+d*1.385).rgb+texture2D(t,vUv-d*1.385).rgb)*.316;c+=(texture2D(t,vUv+d*3.231).rgb+texture2D(t,vUv-d*3.231).rgb)*.07;gl_FragColor=vec4(c,1.);}`, { t: { value: null }, d: { value: new T3.Vector2() } });
   const comp = mk(`varying vec2 vUv;uniform sampler2D t,b1,b2;uniform float uExp,uBloom,uCA,uGrain,uVig,uFade,uFlash,uTime;uniform vec2 uRes;
@@ -200,7 +201,7 @@ function makePost() {
      c+=(texture2D(b1,vUv).rgb*.7+texture2D(b2,vUv).rgb*1.1)*uBloom;c=aces(c*uExp);c=pow(c,vec3(1./2.2));
      vec2 q=(vUv-.5)*vec2(uRes.x/uRes.y,1.);c*=1.-uVig*smoothstep(.45,1.25,length(q));
      float g=hh(vUv*uRes+fract(uTime*7.)*91.)-.5;c+=g*uGrain*smoothstep(.02,.3,max(c.r,max(c.g,c.b)));c=mix(c,vec3(1.,.98,.94),uFlash);c*=1.-uFade;gl_FragColor=vec4(c,1.);}`,
-    { t: { value: null }, b1: { value: null }, b2: { value: null }, uExp: { value: 1 }, uBloom: { value: 1 }, uCA: { value: .0015 }, uGrain: { value: .035 }, uVig: { value: .55 }, uFade: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 }, uRes: { value: new T3.Vector2(1, 1) } });
+    { t: { value: null }, b1: { value: null }, b2: { value: null }, uExp: { value: 1 }, uBloom: { value: .8 }, uCA: { value: .0012 }, uGrain: { value: .035 }, uVig: { value: .55 }, uFade: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 }, uRes: { value: new T3.Vector2(1, 1) } });
   let W = 4, H = 4;
   const pass = (m, tgt) => { quad.material = m; R.setRenderTarget(tgt); R.render(fsS, fsC); };
   return {
@@ -223,7 +224,7 @@ function makePost() {
 
 /* ---------- per-scene direction: mode, camera, background, uniforms, labels ---------- */
 const C = (h, k = 1) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255 * k, (n >> 8 & 255) / 255 * k, (n & 255) / 255 * k]; };
-const VOIDC = C('#0B0E13', .1), TEAL = C('#6A9BCC'), AMBER = C('#D9A441'), MAG = C('#E07A6F');
+const VOIDC = C('#0B0E13', .1), TEAL = C('#0E7C8C', .62), AMBER = C('#D9A441'), MAG = C('#E07A6F');
 const lerp3 = (a, b, e) => a.map((v, i) => v + (b[i] - v) * e);
 const keyed = (keys, t) => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) { const [t0, v0] = keys[i - 1], [t1, v1] = keys[i]; const e = sstep(0, 1, (t - t0) / (t1 - t0)); return lerp(v0, v1, e); } return keys[keys.length - 1][1]; };
 const orbit = (r, yaw, pitch, tx = 0, ty = 0, tz = 0) => [tx + Math.sin(yaw) * Math.cos(pitch) * r, ty + Math.sin(pitch) * r, tz + Math.cos(yaw) * Math.cos(pitch) * r, tx, ty, tz];
@@ -234,8 +235,8 @@ const DIR = {
   cold: {
     mode: 1, u: (f, t, k) => ({ X: k.bang, Y: k.seed }),
     cam: (f, t, k) => { const d = t - k.bang; return d < 0 ? [0, 0, 70 + 50 * clamp(-d / k.bang), 0, 0, 0] : orbit(70 + d * 70, d * .05, .08); },
-    bg: (f, t, k) => { const d = t - k.bang; return { c1: d < 0 ? [0, 0, 0] : lerp3(VOIDC, [0, 0, 0], Math.exp(-d * .3)), c2: TEAL, neb: d > 0 ? .15 * clamp(d / 4) : 0, gc: C('#FFE2B0'), glow: d > 0 ? 3 * Math.exp(-d * .9) + .25 : 0, gr: .2 + clamp(d / 3) * .5 }; },
-    fx: (f, t, k) => { const d = t - k.bang; return { flash: d > 0 ? Math.exp(-d * 4.5) * .85 : 0, shake: d > 0 ? Math.exp(-d * 1.2) * 6 : 0 }; }
+    bg: (f, t, k) => { const d = t - k.bang; return { c1: d < 0 ? [0, 0, 0] : lerp3(VOIDC, [0, 0, 0], Math.exp(-d * .3)), c2: TEAL, neb: d > 0 ? .15 * clamp(d / 4) : 0, gc: C('#FFE2B0'), glow: d > 0 ? 1.1 * Math.exp(-d * 1.1) + .12 : 0, gr: .2 + clamp(d / 3) * .5 }; },
+    fx: (f, t, k) => { const d = t - k.bang; return { exp: d > 0 ? .28 + .72 * sstep(.3, 6, d) : 1, flash: d > 0 ? Math.exp(-d * 6) * .55 : 0, shake: d > 0 ? Math.exp(-d * 1.2) * 6 : 0 }; }
   },
   calendar: {
     mode: 2, u: (f, t, k) => ({ X: keyed(k.keys, t) }),
@@ -301,12 +302,12 @@ const DIR = {
   forge: {
     mode: 10, u: (f, t, k) => ({ X: k.fuse, Y: k.stop }),
     cam: (f, t) => orbit(560 - f * 220, t * .05, .18),
-    bg: (f, t, k) => { const c = sstep(k.stop, k.stop + 6, t); return { c2: AMBER, neb: .45 * (1 - c), gc: C('#D9A441'), glow: .9 * (1 - c), gr: .7 }; },
+    bg: (f, t, k) => { const c = sstep(k.stop, k.stop + 6, t); return { c2: AMBER, neb: .22 * (1 - c), gc: C('#D9A441'), glow: .32 * (1 - c), gr: .5 }; },
     labels: k => [{ s: [.5, .2], t: 'Hydrogen<b>about 75%</b>  Helium<b>about 25%</b>  Lithium<b>a trace</b>', on: x => x.T > k.mix + .5 }]
   },
   fog: {
-    mode: 12, u: (f, t, k) => ({ X: k.lift }), cam: (f, t) => [Math.sin(t * .03) * 10, 0, 0, Math.sin(t * .05) * 300, Math.sin(t * .04) * 80, -500],
-    bg: (f, t, k) => { const e = sstep(k.lift, k.lift + 4, t); return { c1: C('#D9A441', .35 * (1 - e)), gc: C('#FFC98A'), glow: .55 * (1 - e), gr: 1.2 }; },
+    mode: 12, u: (f, t, k) => ({ X: k.lift }), fx: (f, t, k) => ({ exp: .75 + .25 * sstep(k.lift - .5, k.lift + 2.5, t) }), cam: (f, t) => [Math.sin(t * .03) * 10, 0, 0, Math.sin(t * .05) * 300, Math.sin(t * .04) * 80, -500],
+    bg: (f, t, k) => { const e = sstep(k.lift, k.lift + 4, t); return { c1: C('#D9A441', .035 * (1 - e)), gc: C('#D9A441'), glow: .14 * (1 - e), gr: .6 }; },
     labels: k => [{ s: [.5, .2], t: '380,000 years<b>the fog lifts</b>', on: x => x.T > k.lift + 1 }]
   },
   next: { mode: 13, cam: (f, t) => orbit(560 - f * 80, t * .04, .2), bg: () => ({ c2: TEAL, neb: .4 }) }
@@ -326,22 +327,28 @@ function placeLabels(x) {
     const on = !L.on || L.on(x); L.vis = on;
     if (L.p) { V3.set(L.p[0], L.p[1], L.p[2]).project(camera); L.vis = on && V3.z < 1 && Math.abs(V3.x) < 1.1 && Math.abs(V3.y) < 1.1; L.x = (V3.x + 1) / 2 * w; L.y = (1 - V3.y) / 2 * h; }
     else { L.x = L.s[0] * w; L.y = L.s[1] * h; }
+    if (!L.s) L.y = Math.min(L.y, h * .62); // the caption band stays clear
   }
-  // keep labels apart: screen labels first, then world labels, then month ticks; a label that would need a big shove hides
-  const rank = L => L.s ? 0 : L.cls === 'mo' ? 2 : 1, placed = [];
+  // keep labels apart and off the side cards: the cards hold fixed spots, so a label slides inward off a card,
+  // then screen labels go first, world labels next, month ticks last; a label that would need a big shove hides
+  const rank = L => L.s ? 0 : L.cls === 'mo' ? 2 : 1, placed = HS.filter(H => H.vis && H.w).map(H => ({ x: H.cx, y: H.cy, w: H.w + 12, h: H.h + 8, card: H.side ? 1 : -1 }));
   for (const L of LBL.filter(L => L.vis).sort((a, b) => rank(a) - rank(b))) {
     if (!L.w) { L.w = L.el.offsetWidth || 80; L.h = L.el.offsetHeight || 16; }
     let y = L.y, hit;
-    for (let i = 0; i < 4; i++) { hit = placed.find(P => Math.abs(P.x - L.x) < (P.w + L.w) / 2 + 8 && Math.abs(P.y - y) < (P.h + L.h) / 2 + 4); if (!hit) break; y = hit.y + (hit.h + L.h) / 2 + 5; }
-    if (hit || y - L.y > 48) { L.vis = false; continue; }
-    L.y = y; placed.push(L);
+    let x = L.x;
+    for (let i = 0; i < 5; i++) { hit = placed.find(P => Math.abs(P.x - x) < (P.w + L.w) / 2 + 8 && Math.abs(P.y - y) < (P.h + L.h) / 2 + 4); if (!hit) break;
+      if (hit.card && L.cls !== 'mo') x = hit.x - hit.card * ((hit.w + L.w) / 2 + 8); else y = hit.y + (hit.h + L.h) / 2 + 5; }
+    if (hit || y - L.y > 48 || Math.abs(x - L.x) > w * .3 || x - L.w / 2 < 4 || x + L.w / 2 > w - 4) { L.vis = false; continue; }
+    L.x = x; L.y = y; placed.push(L);
   }
   for (const L of LBL) { if (L.vis) L.el.style.transform = `translate(${L.x.toFixed(1)}px,${L.y.toFixed(1)}px) translate(-50%,-50%)`; L.el.classList.toggle('on', !!L.vis); }
 }
 
 /* ---------- frame ---------- */
+const WIDE = 2.6, WIDE_SKIP = new Set(['cold']); // how far out each scene starts (the black cold open stays as it is)
+const EXPO = { calendar: .7, forge: .38, evidence: .45, fog: .42, loaf: .75, open: .85, next: .6 }; // dense scenes: fewer photons each, so they stay crisp, not milky
 let BG = { c1: VOIDC, c2: TEAL, neb: .3, gc: [0, 0, 0], glow: 0, gr: .3, gp: [.5, .5] };
-function setBG(o) { const b = { c1: VOIDC, c2: TEAL, neb: 0, gc: [0, 0, 0], glow: 0, gr: .3, gp: [.5, .5], ...o }; BGU.uC1.value.setRGB(...b.c1); BGU.uC2.value.setRGB(...b.c2); BGU.uGC.value.setRGB(...b.gc); BGU.uNeb.value = b.neb; BGU.uGlow.value = b.glow; BGU.uGR.value = b.gr; BGU.uGP.value.set(b.gp[0], 1 - b.gp[1]); }
+function setBG(o) { const b = { c1: VOIDC, c2: TEAL, neb: 0, gc: [0, 0, 0], glow: 0, gr: .3, gp: [.5, .5], ...o }; BGU.uC1.value.setRGB(...b.c1); BGU.uC2.value.setRGB(...b.c2); BGU.uGC.value.setRGB(...b.gc); BGU.uNeb.value = b.neb * .7; BGU.uGlow.value = b.glow; BGU.uGR.value = b.gr; BGU.uGP.value.set(b.gp[0], 1 - b.gp[1]); }
 let COVER = true, WALL = 0; const ORB = { yaw: 0, pitch: 0, zoom: 1 };
 function frame(t, wall) {
   if (!GLOK) return;
@@ -351,14 +358,15 @@ function frame(t, wall) {
     fade = Math.max(1 - sstep(0, .9, ts), sstep(s.dur - .7, s.dur, ts) * .9); if (si === 0) fade = 1 - sstep(0, 2.2, ts); if (si === SC.length - 1) fade = Math.max(fade, sstep(s.dur - 3, s.dur, ts)); }
   const u = d.u ? d.u(f, ts, k) : {};
   PU.uMode.value = d.mode; PU.uT.value = ts; PU.uF.value = f; PU.uX.value = u.X || 0; PU.uY.value = u.Y || 0; PU.uTime.value = wall;
-  PU.uA.value = MOBILE ? 1.35 : 1;
+  PU.uA.value = (MOBILE ? 1.1 : 1) * (EXPO[s.id] || 1);
   const cp = d.cam(f, ts, k), fx = d.fx ? d.fx(f, ts, k) : {}; const sh = (REDUCED ? 0 : 1) * (fx.shake || 0);
   { // explore: the viewer's own orbit around the shot's target, added on top of the direction
     let vx = cp[0] - cp[3], vy = cp[1] - cp[4], vz = cp[2] - cp[5]; const r = Math.hypot(vx, vy, vz) || 1;
+    if (!COVER && !WIDE_SKIP.has(s.id)) { const wo = 1 + (WIDE - 1) * (1 - sstep(0, REDUCED ? 1.5 : 5, ts)); vx *= wo; vy *= wo; vz *= wo; } // every scene opens wide on the whole picture, then eases into its own moves
     if (ORB.yaw || ORB.pitch || ORB.zoom !== 1) {
-      const cy = Math.cos(ORB.yaw), syw = Math.sin(ORB.yaw); [vx, vz] = [vx * cy - vz * syw, vx * syw + vz * cy];
-      const h = Math.hypot(vx, vz), el = clamp(Math.atan2(vy, h) + ORB.pitch, -1.45, 1.45), hr = Math.cos(el) * r / (h || 1);
-      vx *= hr; vz *= hr; vy = Math.sin(el) * r; vx *= ORB.zoom; vy *= ORB.zoom; vz *= ORB.zoom;
+      const rr = Math.hypot(vx, vy, vz) || r, cy = Math.cos(ORB.yaw), syw = Math.sin(ORB.yaw); [vx, vz] = [vx * cy - vz * syw, vx * syw + vz * cy];
+      const h = Math.hypot(vx, vz), el = clamp(Math.atan2(vy, h) + ORB.pitch, -1.45, 1.45), hr = Math.cos(el) * rr / (h || 1);
+      vx *= hr; vz *= hr; vy = Math.sin(el) * rr; vx *= ORB.zoom; vy *= ORB.zoom; vz *= ORB.zoom;
     }
     let px = cp[3] + vx, py = cp[4] + vy, pz = cp[5] + vz, tx = cp[3], ty = cp[4], tz = cp[5];
     if (FOCUS.k > .001 && FOCUS.p && !COVER) { // fly toward the hotspot the viewer opened
@@ -372,10 +380,10 @@ function frame(t, wall) {
   camera.updateMatrixWorld();
   PU.uCam.value.copy(camera.position);
   setBG(d.bg ? d.bg(f, ts, k) : {}); BGU.uTime.value = wall;
-  Post.u.uFade.value = COVER ? 0 : fade; Post.u.uFlash.value = (fx.flash || 0) * (REDUCED ? 0 : 1); Post.u.uTime.value = wall;
+  Post.u.uExp.value = (COVER ? .9 : 1) * (fx.exp || 1); Post.u.uFade.value = COVER ? 0 : fade; Post.u.uFlash.value = (fx.flash || 0) * (REDUCED ? 0 : 1); Post.u.uTime.value = wall;
   Post.render(); tvStatic(COVER ? -1 : s.id === 'open' ? ts : -1, playing);
   if (si !== LSCENE || (COVER && LSCENE !== -2)) { if (COVER) { LBOX.textContent = ''; LBL = []; LSCENE = -2; HBOX.textContent = ''; HS = []; HSCENE = -2; } else { buildLabels(si); buildHot(si); } }
-  if (!COVER) { placeLabels({ X: u.X || 0, T: ts, F: f }); placeHot({ X: u.X || 0, T: ts, F: f }); }
+  if (!COVER) { placeHot({ X: u.X || 0, T: ts, F: f }); placeLabels({ X: u.X || 0, T: ts, F: f }); } // cards first: labels move around them
 }
 const TV = $('#tv'), TVX = TV && TV.getContext && TV.getContext('2d'); let TVA = -1, TVI = null;
 function tvStatic(ts, live) { // the opening hiss: about one percent of it is the afterglow
@@ -608,18 +616,20 @@ function buildHot(si) {
   for (const H of HOT[s.id] || []) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'hs'; b.setAttribute('aria-label', (H.q ? 'Challenge: ' : 'More about: ') + H.t);
     b.innerHTML = `<i>${H.q ? '?' : ''}</i><span>${H.q ? 'Challenge: ' : ''}${H.t}</span>`; if (H.q) b.classList.add('q');
-    const E = { ...H, el: b, k: s.k, at: null, side: HS.length % 2 }; b.addEventListener('click', e => { e.stopPropagation(); openInfo(E); });
+    const side = HS.length % 2, E = { ...H, el: b, k: s.k, at: null, side, slot: HS.filter(o => o.side === side).length }; b.addEventListener('click', e => { e.stopPropagation(); openInfo(E); });
     HBOX.appendChild(b); HS.push(E);
   }
 }
 const HOLD = 10; // seconds a side card stays while the film plays, then it fades; paused, every live one shows
 function placeHot(x) {
-  const w = innerWidth, h = innerHeight, slot = [0, 0];
+  const w = innerWidth, h = innerHeight;
   for (const H of HS) {
     const on = H.on(x, H.k);
     if (!on || (H.at != null && t < H.at - .5)) H.at = null; else if (H.at == null) H.at = t; // when it first showed
-    const vis = on && (!playing || t - H.at < HOLD), right = !!H.side;
-    if (vis) { const y = h * .36 + slot[+right]++ * 58; H.el.classList.toggle('lft', right);
+    const vis = on && (!playing || t - H.at < HOLD), right = !!H.side; H.vis = vis;
+    if (vis) { const y = w < 700 ? h * .3 + (H.slot * 2 + H.side) * 54 : h * .36 + H.slot * 58; H.el.classList.toggle('lft', right); // a fixed row per card, so none moves when another fades; a narrow screen gives each card a row of its own, left and right in turn
+      if (!H.w || H.ww !== w) { H.w = H.el.offsetWidth || 160; H.h = H.el.offsetHeight || 44; H.ww = w; }
+      H.cx = right ? w - 12 - H.w / 2 : 12 + H.w / 2; H.cy = y;
       H.el.style.transform = right ? `translate(${(w - 12).toFixed(1)}px,${y.toFixed(1)}px) translate(-100%,-50%)` : `translate(12px,${y.toFixed(1)}px) translate(0,-50%)`; }
     if (H.el.classList.contains('on') !== vis) { H.el.classList.toggle('on', vis); H.el.tabIndex = vis ? 0 : -1; }
   }
