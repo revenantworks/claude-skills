@@ -321,6 +321,13 @@ function buildLabels(si) {
   for (const L of d.labels(s.k)) { const el = document.createElement('div'); el.className = 'wl' + (L.cls ? ' ' + L.cls : '') + (L.s ? ' scr' : ''); el.innerHTML = L.t; LBOX.appendChild(el); LBL.push({ ...L, el }); }
 }
 const V3 = T3 ? new T3.Vector3() : null;
+const HUDEL = ['#clock', '#hud .tools', '#line'].map(q => document.querySelector(q)).filter(Boolean);
+function hudRects() { // the HUD blocks every pop-up must stay off: chapter title and subtitle, tools, caption line
+  const out = [];
+  for (const e of HUDEL) { if (!e.textContent.trim() && e.id) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width + 16, h: r.height + 12, hud: 1, top: r.top, bot: r.bottom }); }
+  return out;
+}
+let HUDR = [];
 function placeLabels(x) {
   const w = innerWidth, h = innerHeight;
   for (const L of LBL) {
@@ -331,14 +338,16 @@ function placeLabels(x) {
   }
   // keep labels apart and off the side cards: the cards hold fixed spots, so a label slides inward off a card,
   // then screen labels go first, world labels next, month ticks last; a label that would need a big shove hides
-  const rank = L => L.s ? 0 : L.cls === 'mo' ? 2 : 1, placed = HS.filter(H => H.vis && H.w).map(H => ({ x: H.cx, y: H.cy, w: H.w + 12, h: H.h + 8, card: H.side ? 1 : -1 }));
+  const rank = L => L.s ? 0 : L.cls === 'mo' ? 2 : 1, placed = HUDR.concat(HS.filter(H => H.vis && H.w).map(H => ({ x: H.cx, y: H.cy, w: H.w + 12, h: H.h + 8, card: H.side ? 1 : -1 })));
   for (const L of LBL.filter(L => L.vis).sort((a, b) => rank(a) - rank(b))) {
     if (!L.w) { L.w = L.el.offsetWidth || 80; L.h = L.el.offsetHeight || 16; }
     let y = L.y, hit;
     let x = L.x;
-    for (let i = 0; i < 5; i++) { hit = placed.find(P => Math.abs(P.x - x) < (P.w + L.w) / 2 + 8 && Math.abs(P.y - y) < (P.h + L.h) / 2 + 4); if (!hit) break;
-      if (hit.card && L.cls !== 'mo') x = hit.x - hit.card * ((hit.w + L.w) / 2 + 8); else y = hit.y + (hit.h + L.h) / 2 + 5; }
-    if (hit || y - L.y > 48 || Math.abs(x - L.x) > w * .3 || x - L.w / 2 < 4 || x + L.w / 2 > w - 4) { L.vis = false; continue; }
+    for (let i = 0; i < 8; i++) { hit = placed.find(P => Math.abs(P.x - x) < (P.w + L.w) / 2 + 8 && Math.abs(P.y - y) < (P.h + L.h) / 2 + 4); if (!hit) break;
+      const nx = hit.card && L.cls !== 'mo' ? hit.x - hit.card * ((hit.w + L.w) / 2 + 8) : null; // off a card sideways when it fits, else below
+      if (nx != null && nx - L.w / 2 >= 4 && nx + L.w / 2 <= w - 4) x = nx; else y = hit.y + (hit.h + L.h) / 2 + 5; }
+    // a name caption may drop well below the chapter title rather than vanish; anything else only nudges
+    if (hit || y - L.y > (L.s ? h * .3 : 48) || y + L.h / 2 > h * .66 || Math.abs(x - L.x) > w * .3 || x - L.w / 2 < 4 || x + L.w / 2 > w - 4) { L.vis = false; continue; }
     L.x = x; L.y = y; placed.push(L);
   }
   for (const L of LBL) { if (L.vis) L.el.style.transform = `translate(${L.x.toFixed(1)}px,${L.y.toFixed(1)}px) translate(-50%,-50%)`; L.el.classList.toggle('on', !!L.vis); }
@@ -621,13 +630,15 @@ function buildHot(si) {
   }
 }
 const HOLD = 10; // seconds a side card stays while the film plays, then it fades; paused, every live one shows
+let CLOCKBOT = 0;
 function placeHot(x) {
   const w = innerWidth, h = innerHeight;
+  HUDR = hudRects(); const c = HUDR.find(R => R.hud && R.top < h * .5 && R.x < w * .5); CLOCKBOT = c ? c.bot : 0; // the chapter title's bottom edge; on a phone a band under it is kept for name captions, so cards start below that
   for (const H of HS) {
     const on = H.on(x, H.k);
     if (!on || (H.at != null && t < H.at - .5)) H.at = null; else if (H.at == null) H.at = t; // when it first showed
     const vis = on && (!playing || t - H.at < HOLD), right = !!H.side; H.vis = vis;
-    if (vis) { const y = w < 700 ? h * .3 + (H.slot * 2 + H.side) * 54 : h * .36 + H.slot * 58; H.el.classList.toggle('lft', right); // a fixed row per card, so none moves when another fades; a narrow screen gives each card a row of its own, left and right in turn
+    if (vis) { const top = Math.max(w < 700 ? h * .3 : h * .36, CLOCKBOT + (w < 700 ? 72 : 12) + (H.h || 44) / 2), y = top + (w < 700 ? (H.slot * 2 + H.side) * 54 : H.slot * 58); H.el.classList.toggle('lft', right); // a fixed row per card, so none moves when another fades; a narrow screen gives each card a row of its own, left and right in turn
       if (!H.w || H.ww !== w) { H.w = H.el.offsetWidth || 160; H.h = H.el.offsetHeight || 44; H.ww = w; }
       H.cx = right ? w - 12 - H.w / 2 : 12 + H.w / 2; H.cy = y;
       H.el.style.transform = right ? `translate(${(w - 12).toFixed(1)}px,${y.toFixed(1)}px) translate(-100%,-50%)` : `translate(12px,${y.toFixed(1)}px) translate(0,-50%)`; }
