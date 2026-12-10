@@ -92,6 +92,7 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 6. Hotspots should not stop the film. Let them pop up at the sides, stay a while and fade; a tap brings the viewer back to the moment to interact. Labels were landing on top of each other.
 7. Plan the whole series to a fixed end point: the young Earth and its first microbes next, animals leaving the water later, and stop at the Copper Age. Cut it into slices and list every one as Coming soon.
 8. On a phone, every touch to look around paused or restarted the film; make pause a double tap. The "close your eyes" opening was washed out and bright; start it black and let the light come in later. Then a full visual and dataviz pass: crisp, clean, cosmic.
+9. The narration needs another pass: more human, more fluid, each step flowing into the next, smooth and silky. The narrator too.
 
 ## What fixed each one
 
@@ -104,4 +105,5 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 - **Touch:** drag and pinch now look around while the film plays; one tap shows the controls, two play or pause (`three.md` item 8).
 - **Washed out:** the void colour was lifted to a teal grey by the tone curve, grain sat on black, and the pre-bang seed added thousands of bright points. A near-black void, brightness-scaled grain, a dimmer static overlay and a seed that appears only at its line fixed it (`three.md` item 25).
 - **Charts:** each slider got a live line chart built to the dataviz rules (`three.md` item 24).
+- **Flow:** the script was rewritten as one spoken piece: every scene opens by picking up the last one, contractions, fewer fragments, the same caption anchors kept so the visuals still land. The voice became a 70/30 `af_heart` and `af_bella` blend at 0.92 with fades, gaps that follow the punctuation and a light de-ess and compression (`voice.md`). The film runs 6:39.
 - **No questions overnight:** every call was made by the recommendation rule and written in the morning report, so the owner can undo any one of them.

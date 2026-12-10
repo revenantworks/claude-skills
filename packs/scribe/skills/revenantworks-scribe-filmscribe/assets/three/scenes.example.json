@@ -7,84 +7,84 @@
 "sub": "From before time to the first atoms"
 },
 "min": 14,
-"narr": "Tune an old analog television to a dead channel. About one percent of that hiss is left over from the birth of the universe. This is the story of where it came from."
+"narr": "Tune an old analog television to a dead channel, and you'll hear a soft hiss. About one percent of it is older than the Sun, older than the stars, left over from the birth of the universe itself. This is the story of where it came from."
 },
 {
 "id": "cold",
 "title": "Cold Open",
 "date": "Before the clock starts",
 "hud": "t = 0",
-"narr": "Close your eyes. Imagine the dark is everything there is. No stars. No space. No time. Everything you have ever touched, every atom in your body, was once, our best theory says, packed into a space smaller than an atom. Then, in less time than it takes light to cross a proton, it began to grow."
+"narr": "Close your eyes, and imagine a darkness with nothing in it. No stars, no space, not even time. Everything you have ever touched, every atom in your body, was once packed into a space smaller than an atom, or so our best theory says. And then, in less time than it takes light to cross a single proton, it began to grow."
 },
 {
 "id": "calendar",
 "title": "The Cosmic Calendar",
 "date": "13.8 billion years in one year",
 "hud": "1 day = 38 million years",
-"narr": "Squeeze the whole history of the universe into a single year. The Big Bang is the first moment of January first. The first stars light up within days. Our Sun does not form until the end of August, and Earth soon after. The dinosaurs die out on December thirtieth. Modern humans appear about twelve minutes before midnight on the last day. And all of recorded history, every king and every war, fits into the final eleven seconds."
+"narr": "That was nearly fourteen billion years ago, a span far too big to feel, so let's squeeze all of it into a single year. The Big Bang is the very first moment of January first. Within days, the first stars flicker on. Our Sun doesn't arrive until late August, and Earth soon after. The dinosaurs vanish on December thirtieth. Modern humans show up about twelve minutes before midnight, on the very last day. And all of recorded history, every king and every war, fits into the final eleven seconds."
 },
 {
 "id": "question",
 "title": "The Detectives",
 "date": "1912 to 1929",
 "hud": "Leavitt · Slipher · Lemaître · Hubble",
-"narr": "For centuries, people assumed the universe had always been here. Four detectives cracked the case. Henrietta Leavitt, paid thirty cents an hour, found a way to measure how far away stars are. Vesto Slipher saw that most galaxies are racing away from us. In 1927, Georges Lemaître, a Belgian priest, put it together: the universe is expanding. Einstein reportedly told him his physics was abominable. Two years later, Edwin Hubble showed that the farther a galaxy is, the faster it goes. Run that film backwards, and everything comes together. A beginning."
+"narr": "Yet for most of history, people assumed the universe had simply always been here. It took four detectives to crack the case. Henrietta Leavitt, paid thirty cents an hour, found a way to measure how far away the stars are. Vesto Slipher noticed that most galaxies are racing away from us. In 1927, a Belgian priest named Georges Lemaître put the clues together: the universe is expanding. Einstein, so the story goes, told him his physics was abominable. Two years later, Edwin Hubble showed that the farther away a galaxy is, the faster it moves. Run that film backwards, and everything rushes together, toward a beginning."
 },
 {
 "id": "theories",
 "title": "The Name Fight",
 "date": "1948 to 1965",
 "hud": "Steady State against the Big Bang",
-"narr": "Not everyone bought it. The astronomer Fred Hoyle backed a rival: a steady universe with no beginning at all. On BBC radio in 1949, he gave the other idea a name. He called it the Big Bang, and the name stuck. On the other side, George Gamow published the math of a hot beginning on April Fools' Day, adding his friend Hans Bethe's name so the authors would read Alpher, Bethe, Gamow. Alpha, beta, gamma. Then the afterglow turned up, and the steady universe had no answer."
+"narr": "Not everyone liked where that led. The astronomer Fred Hoyle championed a rival, a steady universe with no beginning at all. On BBC radio in 1949, he gave the other side its name. He called it the Big Bang, and the name stuck. Meanwhile, George Gamow published the math of a hot beginning on April Fools' Day, slipping in his friend Hans Bethe's name so the authors would read Alpher, Bethe, Gamow. Alpha, beta, gamma. Then the afterglow turned up, and the steady universe had no answer."
 },
 {
 "id": "loaf",
 "title": "Not an Explosion",
 "date": "The biggest mistake",
 "hud": "Space itself expands",
-"narr": "Here is the most common mistake about the Big Bang. It was not an explosion in space. It was space itself stretching, everywhere at once. Picture raisin bread rising in the oven. Every raisin moves away from every other, and none of them is the center. That is exactly what we see from Earth."
+"narr": "But what kind of bang was it? Here's the most common mistake. It wasn't an explosion in space; it was space itself, stretching everywhere at once. Picture a loaf of raisin bread rising in the oven. Every raisin drifts away from every other, and none of them sits at the center. That is exactly what we see from Earth."
 },
 {
 "id": "moments",
 "title": "The First Moments",
 "date": "The first three minutes",
 "hud": "t = 10⁻⁴³ s to 3 min",
-"narr": "Now, the first moments, as our best model tells them. At ten to the minus forty-three seconds, the forces of nature may have been one. By a millionth of a second, quarks bind into protons and neutrons. At one second, the universe is a soup of particles and light at ten billion degrees. And by three minutes, the first atomic nuclei have formed."
+"narr": "So let's wind the clock all the way back, to the first moments, as our best model tells them. At ten to the minus forty-three seconds, the forces of nature may have been one. By a millionth of a second, quarks bind into protons and neutrons. At one second, the universe is a soup of particles and light, ten billion degrees hot. And by three minutes, the first atomic nuclei have formed."
 },
 {
 "id": "inflation",
 "title": "Inflation",
 "date": "About 10⁻³⁶ to 10⁻³² seconds",
 "hud": "× 10²⁶ in a blink",
-"narr": "Go back to the first sliver of that first second. Our leading theory says space grew at least a hundred trillion trillion times bigger, in less than a hundred-millionth of a trillionth of a trillionth of a second. In December 1979, a young physicist named Alan Guth worked it out, and wrote two words across his notebook: spectacular realization. It explains why the universe is so smooth and so flat. But no one yet knows what drove it."
+"narr": "Now go back even further, into the first sliver of that first second. Our leading theory says space grew at least a hundred trillion trillion times bigger, in less than a hundred-millionth of a trillionth of a trillionth of a second. In December 1979, a young physicist named Alan Guth worked it out, and wrote two words across his notebook: spectacular realization. It explains why the universe is so smooth and so flat. What drove it, though, no one yet knows."
 },
 {
 "id": "matter",
 "title": "Why Anything Exists",
 "date": "The first second",
 "hud": "1,000,000,001 against 1,000,000,000",
-"narr": "When matter meets antimatter, both vanish in a flash of light. In the first second, the universe made both in almost equal amounts. Almost. For every billion particles of antimatter, there were a billion and one of matter. Then came the great annihilation. And the one in a billion left over is everything. Every star. Every world. Every person you have ever loved. You exist because of a rounding error at the dawn of time."
+"narr": "Something else happened in that first second, and without it, we wouldn't be here. When matter meets antimatter, both vanish in a flash of light, and the young universe made both in almost equal amounts. Almost. For every billion particles of antimatter, there were a billion and one of matter. Then came the great annihilation. The one in a billion left over became everything: every star, every world, every person you have ever loved. You exist because of a rounding error at the dawn of time."
 },
 {
 "id": "forge",
 "title": "The First Forge",
 "date": "3 to 20 minutes",
 "hud": "75% hydrogen · 25% helium",
-"narr": "As the universe cooled, protons and neutrons began to fuse. It was a race against the clock, because a free neutron lasts only about fifteen minutes. Then it grew too cool and too thin, and the fusion stopped, about twenty minutes in. What it made was three quarters hydrogen and one quarter helium, with a trace of lithium. Everything heavier would have to wait for the stars."
+"narr": "As the universe cooled, the survivors began to fuse. It was a race against the clock, because a free neutron lasts only about fifteen minutes on its own. Then it grew too cool and too thin, and about twenty minutes in, the fusion stopped. What it made was three quarters hydrogen and one quarter helium, with a trace of lithium. Everything heavier would have to wait for the stars."
 },
 {
 "id": "evidence",
 "title": "The Receipts",
 "date": "How we know",
 "hud": "Redshift · Afterglow · Hydrogen and helium",
-"narr": "How do we know any of this? The universe left receipts. First, the light of distant galaxies is stretched toward red, the mark of a growing universe. Second, in 1964 two radio astronomers heard a hiss coming from every direction. They blamed pigeon droppings, scrubbed out their antenna, and the hiss stayed. It was the afterglow of the beginning, just 2.725 degrees above absolute zero. Third, the universe is three quarters hydrogen and one quarter helium, exactly what that twenty-minute forge should cook."
+"narr": "It's a remarkable story, but how do we know any of it is true? The universe left us receipts. First, the light of distant galaxies is stretched toward red, the signature of a growing universe. Second, in 1964, two radio astronomers heard a hiss coming from every direction. They blamed pigeon droppings and scrubbed out their antenna, but the hiss stayed. It was the afterglow of the beginning, just 2.725 degrees above absolute zero: the same hiss in that old television. Third, the universe is three quarters hydrogen and one quarter helium, exactly what that twenty-minute forge should have made."
 },
 {
 "id": "fog",
 "title": "The Fog",
 "date": "3 minutes to 380,000 years",
 "hud": "Next: from stardust to the first life",
-"narr": "The universe is now three minutes old: a blazing fog of hydrogen, helium and light, so thick that no ray can travel far. It stays that way for three hundred and eighty thousand years. Then, everywhere at once, the fog lifts. That light is still travelling, and we have photographed it. What came before the first instant, and what lit the fuse, nobody knows yet. Maybe someone watching this will find out."
+"narr": "So picture the universe at three minutes old: a blazing fog of hydrogen, helium and light, so thick that no ray can travel far. It stays that way for three hundred and eighty thousand years. Then, everywhere at once, the fog lifts, and the light breaks free. That light is still travelling, and we have photographed it. What came before the first instant, and what lit the fuse, nobody knows yet. Maybe someone watching this will be the one to find out."
 },
 {
 "id": "next",
@@ -94,6 +94,6 @@
 "sub": "The first stars, the Sun and Earth, and life in the first seas"
 },
 "min": 11,
-"narr": "Next time: from stardust to the first life on Earth."
+"narr": "Next time, the first stars catch fire, and a young Earth gives rise to life."
 }
 ]

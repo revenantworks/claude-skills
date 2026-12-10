@@ -7,7 +7,7 @@ Use this route when the subject has no map: space, physics, biology, anything th
 | File | What it does |
 |---|---|
 | `scenes.example.json` | Scene list: `id`, `title`, `date`, `hud` for a chapter, or `card` (`kicker`, `title`, `sub`) for the opening and closing cards, plus `narr`, the narration text. |
-| `tts_scenes.py` | Kokoro `af_heart` at speed 0.9, sentence by sentence with 0.45 s gaps, writes `audio/sNN.mp3` (64k, loudnorm -16 LUFS) and `audio/timing.json` (per scene: `len`, each sentence's `[start, end]`, sentence count `n`). |
+| `tts_scenes.py` | Kokoro `af_heart` blended 70/30 with `af_bella` at speed 0.92, sentence by sentence with 12 ms fades and gaps of 0.3 s after a short sentence, 0.4 s after most and 0.55 s after a question, writes `audio/sNN.mp3` (64k; highpass, de-ess, 2:1 compression, loudnorm -16 LUFS) and `audio/timing.json` (per scene: `len`, each sentence's `[start, end]`, sentence count `n`). |
 | `build3d.py` | Joins the scene list and the timing into one `SC` array, sets each scene's key times from its sentences, injects it into `film.js`, and `film.js` into `page.html`. Writes `film3d.html`. |
 | `film.js` | The film: one particle system, one shader with a mode per scene, bloom post pipeline, HUD, captions, narration sync, score, explore mode. |
 | `page.html` | Full-screen layout: canvas, world labels, HUD, title screen, chapter and script drawer, end screen. |

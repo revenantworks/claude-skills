@@ -18,6 +18,7 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 - Double tap to play or pause; drag and pinch look around without stopping the film.
 - A live line chart under each info-card slider.
 - Darker blacks: near-black void, grain only on lit pixels, a black cold open.
+- A smoother narrator in `tts_scenes.py`: a two-voice blend, a touch slower, fades, gaps that follow the punctuation, de-ess and gentle compression. The example script is rewritten to flow from scene to scene.
 - `stubtest3d.js` opens every hotspot and checks the shelf.
 
 ### Fixed
