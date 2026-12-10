@@ -1,6 +1,10 @@
 import json,re,subprocess,soundfile as sf,numpy as np
 from kokoro_onnx import Kokoro
 k=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
+# Voice: af_heart (clear) blended with af_bella (warmer), a touch slower, sentence gaps that follow the
+# punctuation, 12 ms fades so nothing clicks, then a gentle de-ess and compression for a smooth read.
+V=k.get_voice_style('af_heart')*.7+k.get_voice_style('af_bella')*.3
+AF='highpass=f=70,deesser=i=0.35,acompressor=threshold=0.18:ratio=2:attack=15:release=180,loudnorm=I=-16:TP=-1.5'
 S=json.load(open('scenes.json'))
 TXT=[(r'10⁻⁴³','ten to the minus forty-three'),(r'10⁻³⁶','ten to the minus thirty-six'),(r'10⁻³²','ten to the minus thirty-two'),
  (r'10²⁶','ten to the twenty-six'),(r'2\.725','two point seven two five'),(r'×','times')]
@@ -14,14 +18,16 @@ for i,s in enumerate(S):
     for se in sents:
         ph=k.tokenizer.phonemize(se.strip(),'en-us')
         for a,b in PH:ph=ph.replace(a,b)
-        a,sr=k.create(ph,voice='af_heart',speed=0.9,is_phonemes=True)
-        gap=np.zeros(int(sr*0.45),dtype=np.float32)
-        caps.append([round(pos,2),round(pos+len(a)/sr,2)]);pos+=len(a)/sr+0.45
+        a,sr=k.create(ph,voice=V,speed=0.92,is_phonemes=True)
+        fd=int(sr*.012);a=a.copy();a[:fd]*=np.linspace(0,1,fd);a[-fd:]*=np.linspace(1,0,fd)
+        g=0.55 if se.strip().endswith('?') else 0.3 if len(se.split())<5 else 0.4
+        gap=np.zeros(int(sr*g),dtype=np.float32)
+        caps.append([round(pos,2),round(pos+len(a)/sr,2)]);pos+=len(a)/sr+g
         parts+= [a,gap]
     y=np.concatenate(parts);fn=f'audio/s{i+1:02d}'
     sf.write(fn+'.wav',y,sr)
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',fn+'.wav','-af','loudnorm=I=-16:TP=-1.5','-c:a','libopus','-b:a','40k',fn+'.ogg'],check=True)
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',fn+'.wav','-af','loudnorm=I=-16:TP=-1.5','-c:a','libmp3lame','-b:a','64k',fn+'.mp3'],check=True)
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',fn+'.wav','-af',AF,'-c:a','libopus','-b:a','40k',fn+'.ogg'],check=True)
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',fn+'.wav','-af',AF,'-c:a','libmp3lame','-b:a','64k',fn+'.mp3'],check=True)
     out[s['id']]={'len':round(len(y)/sr,2),'caps':caps,'n':len(sents)}
     print(s['id'],out[s['id']]['len'],len(sents),flush=True)
 json.dump(out,open('audio/timing.json','w'))

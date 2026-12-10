@@ -61,3 +61,49 @@
 ## Two threads, one kit
 
 Two chats asked for the same kit on the same night. Check the skills list and the other chats before making a new skill; extend the one that exists.
+
+# Lessons from Origins, the interactive round (2026-12-10)
+
+## Owner feedback, in the order it came
+
+1. Find any gaps before release, then run one last adversarial pass and fix what it finds.
+2. Add points where the viewer can pause, touch an object in the film and learn more. Make it "fully interactive".
+3. Make the cover an animated SVG or other animation instead of a still.
+4. At the start, show the film's title, then darken and show the next five films (locked) and a row of notable stories, events, myths and theories from the era, marked Coming soon. Pick a simple name for the row.
+5. Link the end of the film to the next one, as a placeholder until it exists.
+6. Put every lesson into this skill.
+
+## What fixed each one
+
+- **Interactive points:** hotspots and an info card, see `three.md` items 15 and 16. Sliders only where the answer is a real formula (calendar date, Hubble's law, CMB temperature), so nothing is invented.
+- **Animated cover:** the live WebGL cover stays; an SVG one sits behind it for the no-WebGL case and for the first frames.
+- **Shelf:** the row is called Side stories. Each entry carries an `href` field, so a later film plugs in by setting one string.
+- **Adversarial pass:** one read-only reviewer, briefed on interaction, phone layout, reduced motion, races, accessibility and facts, found 15 problems. The worst: music in a hidden tab, a hotspot behind the camera, Space restarting a chapter after the menu closed, and the cover's top unreachable on short phones. Run this pass on every round, not only the first.
+
+# Lessons from Origins, the pacing round (2026-12-10)
+
+## Owner feedback, in the order it came
+
+1. Compare the timing with other documentaries on the same subject and refine it to be as enjoyable as possible.
+2. Add hotspots that ask the viewer to act: win this, which way would you go, explore, discover.
+3. Don't linger. A run of "this is this person, they go here" drags; summarize two or three at a time.
+4. Engage young people and history buffs. Bring up little-known true things about the era.
+5. Then build through the night and decide without asking.
+6. Hotspots should not stop the film. Let them pop up at the sides, stay a while and fade; a tap brings the viewer back to the moment to interact. Labels were landing on top of each other.
+7. Plan the whole series to a fixed end point: the young Earth and its first microbes next, animals leaving the water later, and stop at the Copper Age. Cut it into slices and list every one as Coming soon.
+8. On a phone, every touch to look around paused or restarted the film; make pause a double tap. The "close your eyes" opening was washed out and bright; start it black and let the light come in later. Then a full visual and dataviz pass: crisp, clean, cosmic.
+9. The narration needs another pass: more human, more fluid, each step flowing into the next, smooth and silky. The narrator too.
+
+## What fixed each one
+
+- **Timing:** a research pass on explainer channels and long documentaries set the target (see `three.md`, Pacing). The script lost 17% of its words; the film runs 6:15.
+- **Act, don't watch:** six challenge cards with checkable answers (`three.md` item 21) and one more slider, each answer worked from a number the card states.
+- **No lingering:** four discoverers became one detective montage; the theory fight became one scene with two stories; the evidence moved after the forge as the payoff.
+- **Little-known stories:** a wage of 30 cents an hour, an insult from Einstein, a name coined on the radio, an April Fools' paper, a notebook line, pigeon droppings. Each one was fetched from a source before it went in.
+- **Side cards and labels:** hotspots moved off the picture into side cards that hold 10 seconds and fade; a tap rewinds to the card's moment and pauses. A per-frame pass keeps labels apart and hides the least important when there is no room (`three.md` items 15, 16 and 23).
+- **The whole series:** nine episodes, each one era: the beginning; stardust and the young Earth; the breath of life; out of the water; the age of reptiles; rise of the mammals; the human story; the first farmers; the Copper Age. Episode two's title moved to the end screen, the next-episode card and the narration that points to it, re-recorded. When the series changes, update all of them at once: `SERIES`, the end screen, the next scene's card and line, and any card that names an episode by number.
+- **Touch:** drag and pinch now look around while the film plays; one tap shows the controls, two play or pause (`three.md` item 8).
+- **Washed out:** the void colour was lifted to a teal grey by the tone curve, grain sat on black, and the pre-bang seed added thousands of bright points. A near-black void, brightness-scaled grain, a dimmer static overlay and a seed that appears only at its line fixed it (`three.md` item 25).
+- **Charts:** each slider got a live line chart built to the dataviz rules (`three.md` item 24).
+- **Flow:** the script was rewritten as one spoken piece: every scene opens by picking up the last one, contractions, fewer fragments, the same caption anchors kept so the visuals still land. The voice became a 70/30 `af_heart` and `af_bella` blend at 0.92 with fades, gaps that follow the punctuation and a light de-ess and compression (`voice.md`). The film runs 6:39.
+- **No questions overnight:** every call was made by the recommendation rule and written in the morning report, so the owner can undo any one of them.

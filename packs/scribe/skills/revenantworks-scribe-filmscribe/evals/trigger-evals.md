@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-scribe-filmscribe
 
-- Provenance: revenantworks-scribe-filmscribe · v1.0.0 · derived 2026-12-10. Authored, not run; rows 1, 4, 7 and 8 also run as native cases (`evals/<case>/`).
+- Provenance: revenantworks-scribe-filmscribe · v1.1.0 · derived 2026-12-10 (re-anchored at 1.1.0; rows unchanged). Authored, not run; rows 1, 4, 7 and 8 also run as native cases (`evals/<case>/`).
 - Counts: 8 queries (5 should, 3 should-not, 0 pairs), judged cold against name + description only.
 
 ## Should fire (5)
