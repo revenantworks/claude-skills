@@ -5,6 +5,15 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.4.1] - 2026-12-10
+
+### Fixed
+
+- gatewarden 1.1.16: the push gate no longer refuses safe lines that only quote the word push (a
+  quote opening mid-word, a heredoc comment), and it now refuses `X='a b' $G push`, which it let
+  through before. Also ships 1.1.11 to 1.1.15: one CI stamp per worktree, live scheduled tasks
+  guarded from worktrees, a rig-only launch throttle setting, and a longer budget for one slow test.
+
 ## [scribe-v1.7.1] - 2026-12-10
 
 ### Changed
