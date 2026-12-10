@@ -2,6 +2,12 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.3.1] — 2026-12-10
+
+### Fixed
+
+- The film pages load three.js r128 and d3 7.9.0 with integrity hashes (`integrity`, `crossorigin`), so a changed library file fails to load instead of running. Closes the code scan's missing-integrity finding.
+
 ## [1.3.0] — 2026-12-10
 
 ### New

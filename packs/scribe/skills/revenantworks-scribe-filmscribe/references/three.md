@@ -86,7 +86,7 @@ All of these are in the template:
 ## Gotchas
 
 - `pow(x, 2.)` with a negative `x` is undefined in GLSL and gives NaN on many GPUs. Write `x*x`. Grep every `pow(` before you publish.
-- Use three.js r128 from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`). Newer builds are ES modules only.
+- Use three.js r128 from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`). Newer builds are ES modules only. Load it with its integrity hash (`sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu`, `crossorigin="anonymous"`), as `page.html` does; the map page loads d3 7.9.0 the same way (`sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i`). A changed file then fails to load instead of running.
 - Audio goes in as supporting files of the artifact (`files`: `"audio/s01.mp3": <path>`), referenced with relative paths. Republish to the same URL with `url`.
 - huggingface.co can be blocked by the proxy. The Kokoro model files are on the kokoro-onnx GitHub release.
 - This environment may have no browser to look at frames (Playwright downloads can fail). Run `stubtest3d.js` for the logic, review every shader by hand, and say plainly that no frame was seen.
