@@ -177,3 +177,9 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 - Keyboard: space, arrows, brackets, Escape. Captions toggle. Script panel copies the narration.
 - No real person's likeness, no brand in a public kit, no personal path in any file.
 
+## Round three: labels and interactive points
+
+| Feedback | Fix |
+|---|---|
+| Names crowd each other on the map | A label queue: every label offers candidate spots, sorted by priority (battle sites and big sites, then sites, then text, then zone, then claim labels); the first spot that collides with nothing placed wins; low-priority labels that fit nowhere are dropped; HUD regions are reserved first |
+| Interactive points should not stop the film | A side prompt slides in at the point, stays about ten seconds and fades; tapping it rewinds to the point, pauses and opens the explore or choice panel; gold dots on the timeline jump to every point |

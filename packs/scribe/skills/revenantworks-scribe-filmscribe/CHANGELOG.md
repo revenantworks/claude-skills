@@ -49,6 +49,9 @@ Map route upgraded with the second round of the first film.
   (`scripts/test_filmscribe.py`) ship with the scripts.
 - `references/craft.md` (what the best map films do, and the niche) and the writing-for-engagement
   lessons.
+- Label collision avoidance with candidate spots and priorities; HUD regions reserved.
+- Interactive points no longer pause the film: a side prompt that fades, tap to go back and explore;
+  timeline dots mark every point.
 
 ## [1.0.0] — 2026-12-10
 
