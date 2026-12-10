@@ -251,21 +251,25 @@ const DIR = {
     mode: 3, u: (f, t, k) => { const rw = sstep(k.rewind, k.rewind + 7, t); return { X: lerp(1 + .14 * Math.min(t, k.rewind), .01, rw), Y: rw }; },
     cam: (f, t, k) => { const rw = sstep(k.rewind - 1, k.rewind + 4, t); const a = [Math.sin(t * .04) * 8, 0, 0, Math.sin(t * .03) * 300, Math.sin(t * .02) * 60, -500]; const b = orbit(620, t * .05, .25); return a.map((v, i) => lerp(v, b[i], rw)); },
     bg: () => ({ c2: TEAL, neb: .3 }),
-    labels: k => [{ s: [.5, .2], t: 'Farther away, faster away', on: x => x.T > 4 && x.T < k.rewind }, { s: [.5, .2], t: 'Run it backwards', on: x => x.T > k.rewind + .5 }]
+    labels: k => [{ s: [.5, .2], t: 'Henrietta Leavitt<b>1912 · a ruler for distance</b>', on: x => x.T > k.leav && x.T < k.sli - .3 },
+      { s: [.5, .2], t: 'Vesto Slipher<b>1912 to 1917 · galaxies racing away</b>', on: x => x.T > k.sli && x.T < k.lem - .3 },
+      { s: [.5, .2], t: 'Georges Lemaître<b>1927 · space is expanding</b>', on: x => x.T > k.lem && x.T < k.hub - .3 },
+      { s: [.5, .2], t: 'Edwin Hubble<b>1929 · farther away, faster away</b>', on: x => x.T > k.hub && x.T < k.rewind },
+      { s: [.5, .2], t: 'Run it backwards', on: x => x.T > k.rewind + .5 }]
   },
   evidence: {
     mode: 4, u: (f, t, k) => ({ X: sstep(k.b1 - 1.2, k.b1 + 1.4, t) + sstep(k.b2 - 1.2, k.b2 + 1.4, t), Y: sstep(k.s0, k.s1, t) }),
     cam: (f, t, k) => { const b = sstep(k.b1 - 1, k.b1 + 2, t) - sstep(k.b2 - 1, k.b2 + 2, t); const o = orbit(560, Math.sin(t * .05) * .25, .05); const yaw = t * .06; return [o[0] * (1 - b), o[1], o[2] * (1 - b) + 0, lerp(0, Math.sin(yaw) * 900, b), 0, lerp(0, -Math.cos(yaw) * 900, b)]; },
     bg: () => ({ c2: TEAL, neb: .25 }),
-    labels: k => [{ s: [.5, .22], t: 'Pillar one<b>Redshift</b>', on: x => x.T > k.s0 && x.T < k.b1 - 1 },
-      { s: [.5, .22], t: 'Pillar two<b>The afterglow, 2.725 K</b>', on: x => x.T > k.b1 + 1 && x.T < k.b2 - 1 },
+    labels: k => [{ s: [.5, .22], t: 'Receipt one<b>Redshift</b>', on: x => x.T > k.s0 && x.T < k.b1 - 1 },
+      { s: [.5, .22], t: 'Receipt two<b>The afterglow, 2.725 K</b>', on: x => x.T > k.b1 + 1 && x.T < k.b2 - 1 },
       { p: [-120, 150, 0], t: 'Hydrogen<b>about 75%</b>', on: x => x.T > k.b2 + 1.2 }, { p: [175, 105, 0], t: 'Helium<b>about 25%</b>', on: x => x.T > k.b2 + 1.6 }]
   },
   theories: {
     mode: 5, u: (f, t, k) => ({ X: sstep(k.fail, k.fail + 4, t) }),
     cam: (f, t) => [Math.sin(t * .05) * 80, 40, 620 - t * 3, 0, 0, 0],
     bg: (f, t, k) => ({ c2: TEAL, neb: .25, gc: C('#D9A441', .5), glow: sstep(k.fail, k.fail + 4, t) * .35, gp: [.7, .5], gr: .35 }),
-    labels: k => [{ p: [-200, 160, 0], t: 'Steady State<b>no beginning</b>', on: x => x.T > 1.5 }, { p: [200, 160, 0], t: 'Big Bang<b>Hoyle, 1949</b>', on: x => x.T > k.name }, { s: [.5, .2], t: '1965: the afterglow is found', on: x => x.T > k.fail + .5 }]
+    labels: k => [{ p: [-200, 160, 0], t: 'Steady State<b>no beginning</b>', on: x => x.T > 1.5 }, { p: [200, 160, 0], t: 'Big Bang<b>Hoyle, 1949</b>', on: x => x.T > k.name }, { s: [.5, .2], t: 'α β γ<b>Alpher · Bethe · Gamow, 1 April 1948</b>', on: x => x.T > k.abg - .4 && x.T < k.fail - .3 }, { s: [.5, .2], t: '1965: the afterglow is found', on: x => x.T > k.fail + .5 }]
   },
   loaf: {
     mode: 6, u: f => ({ X: 1 + 1.7 * sstep(.12, .95, f) }),
@@ -299,7 +303,6 @@ const DIR = {
     bg: (f, t, k) => { const c = sstep(k.stop, k.stop + 6, t); return { c2: AMBER, neb: .45 * (1 - c), gc: C('#D9A441'), glow: .9 * (1 - c), gr: .7 }; },
     labels: k => [{ s: [.5, .2], t: 'Hydrogen<b>about 75%</b>  Helium<b>about 25%</b>  Lithium<b>a trace</b>', on: x => x.T > k.mix + .5 }]
   },
-  edge: { mode: 11, cam: (f, t) => [Math.sin(t * .04) * 120, 30, 700 - f * 480, 0, 0, -300], bg: f => ({ c2: TEAL, neb: .22 * (1 - f * .7) }), labels: () => [{ s: [.5, .2], t: 'The map ends here', on: x => x.F > .25 }] },
   fog: {
     mode: 12, u: (f, t, k) => ({ X: k.lift }), cam: (f, t) => [Math.sin(t * .03) * 10, 0, 0, Math.sin(t * .05) * 300, Math.sin(t * .04) * 80, -500],
     bg: (f, t, k) => { const e = sstep(k.lift, k.lift + 4, t); return { c1: C('#D9A441', .35 * (1 - e)), gc: C('#FFC98A'), glow: .55 * (1 - e), gr: 1.2 }; },
@@ -361,10 +364,15 @@ function frame(t, wall) {
   PU.uCam.value.copy(camera.position);
   setBG(d.bg ? d.bg(f, ts, k) : {}); BGU.uTime.value = wall;
   Post.u.uFade.value = COVER ? 0 : fade; Post.u.uFlash.value = (fx.flash || 0) * (REDUCED ? 0 : 1); Post.u.uTime.value = wall;
-  Post.render();
+  Post.render(); tvStatic(COVER ? -1 : s.id === 'open' ? ts : -1, playing);
   if (si !== LSCENE || (COVER && LSCENE !== -2)) { if (COVER) { LBOX.textContent = ''; LBL = []; LSCENE = -2; HBOX.textContent = ''; HS = []; HSCENE = -2; } else { buildLabels(si); buildHot(si); } }
   if (!COVER) { placeLabels({ X: u.X || 0, T: ts, F: f }); placeHot({ X: u.X || 0, T: ts, F: f }); }
 }
+const TV = $('#tv'), TVX = TV && TV.getContext && TV.getContext('2d'); let TVA = -1, TVI = null;
+function tvStatic(ts, live) { // the opening hiss: about one percent of it is the afterglow
+  if (!TVX) return; const a = ts < 0 ? 0 : .5 * (1 - sstep(4, 7.5, ts)); if (a !== TVA) { TV.style.opacity = a.toFixed(3); TVA = a; } if (a <= 0) return;
+  if (!TVI) TVI = TVX.createImageData(TV.width, TV.height); if ((REDUCED || !live) && TVI.done) return; const p = TVI.data;
+  for (let i = 0; i < p.length; i += 4) { const v = Math.random() * 255 | 0; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; } TVX.putImageData(TVI, 0, 0); TVI.done = true; }
 function resize() {
   if (!GLOK) return; const pr = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 1.75), w = innerWidth, h = innerHeight;
   R.setPixelRatio(pr); R.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < .8 ? 72 : 55; camera.updateProjectionMatrix();
@@ -375,7 +383,7 @@ addEventListener('resize', resize);
 
 /* ---------- score (Web Audio) ---------- */
 const SND = { music: true, voice: true, ac: null, master: null, pad: [], drone: [], padG: null, droneG: null, sparkG: null, lastChord: -1, lastT: 0 };
-const MOOD = { open: [.5, .6, .5], cold: [.15, .9, 0], calendar: [.6, .4, .5], question: [.6, .5, .4], evidence: [.55, .4, .3], theories: [.5, .5, .2], loaf: [.6, .3, .4], moments: [.5, .9, .1], inflation: [.7, 1, .2], matter: [.5, .8, .3], forge: [.6, .8, .2], edge: [.7, .4, .6], fog: [.4, .7, .1], next: [.6, .5, .5] };
+const MOOD = { open: [.5, .6, .5], cold: [.15, .9, 0], calendar: [.6, .4, .5], question: [.6, .5, .4], evidence: [.55, .4, .3], theories: [.5, .5, .2], loaf: [.6, .3, .4], moments: [.5, .9, .1], inflation: [.7, 1, .2], matter: [.5, .8, .3], forge: [.6, .8, .2], fog: [.4, .7, .1], next: [.6, .5, .5] };
 const CHORDS = [[110, 164.81, 220, 261.63], [87.31, 130.81, 174.61, 220], [130.81, 196, 261.63, 329.63], [82.41, 123.47, 164.81, 246.94]];
 function audioInit() {
   if (SND.ac) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ac = SND.ac = new AC();
@@ -516,24 +524,31 @@ const XS = { // the small things to try inside an info card
     return `<b>${MON[dt.getUTCMonth()]} ${dt.getUTCDate()}</b> on the cosmic calendar starts about <b>${ago >= 1 ? ago.toFixed(1) + ' billion' : Math.round(ago * 1000) + ' million'} years ago</b>. Each cosmic day is about 38 million real years.`; } },
   hubble: { label: 'Distance to a galaxy, in millions of light-years', min: 10, max: 1000, step: 10, v: 300, out: d => { const v = 70 * d / 3.26, r = v >= 1000 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10;
     return `A galaxy <b>${d.toLocaleString()} million light-years</b> away moves off at about <b>${r.toLocaleString()} km/s</b>. Twice as far, twice as fast. (Hubble's constant is about 70 km/s per megaparsec; measurements run from about 67 to 73.)`; } },
+  neutron: { label: 'Protons for every neutron when fusion began', min: 2, max: 12, v: 7, out: n => { const y = 200 / (1 + n);
+    return `With <b>${n} protons for every neutron</b>, almost every neutron ends up inside helium: about <b>${Math.round(y)}% helium</b> by mass, the rest hydrogen.${n === 7 ? ' This is the real ratio, and the 25% we measure.' : ''} Wait longer and more neutrons decay into protons, so less helium.`; } },
   cmb: { label: 'How much the universe has stretched since (redshift)', min: 0, max: 1100, step: 10, v: 1090, out: z => { const T = 2.725 * (1 + z);
     return `At redshift <b>${z}</b> the afterglow was about <b>${T >= 100 ? Math.round(T).toLocaleString() : T.toFixed(1)} K</b>.${T > 2500 ? ' Hot enough to glow orange, like a lamp filament.' : T < 5 ? ' Today: a whisper of microwaves, 2.725 K.' : ''} The temperature falls in step with the stretch: T = 2.725 K × (1 + z).`; } }
 };
 const HOT = {
   open: [{ p: [0, 0, -900], on: x => x.T > 6, t: 'A spiral galaxy', b: 'Galaxies like this hold hundreds of billions of stars. Their hydrogen and most of their helium go back to the first minutes after the Big Bang, the part of the story this film tells.' }],
   cold: [{ p: [0, 0, 0], on: (x, k) => x.T > k.bang + 3, t: 'Everywhere at once', b: 'The Big Bang did not happen at one spot. Every point in space, including the one you are in now, took part in it. This picture shows the part we can see, shrinking back to something tiny and hot.' }],
-  calendar: [{ p: ringAt(.67, 160), on: x => x.X >= .66, t: 'Play with the calendar', b: 'Squeeze 13.8 billion years into one year and the Sun forms at the end of August. Slide to any date and see how long ago it really was.', x: 'calendar' }],
-  question: [{ p: [0, 0, -500], on: (x, k) => x.T > 6 && x.T < k.rewind, t: 'Farther means faster', b: 'Edwin Hubble, building on Vesto Slipher and Henrietta Leavitt, found in 1929 that distant galaxies recede faster than near ones. Try it with your own galaxy.', x: 'hubble' }],
+  calendar: [{ p: ringAt(.67, 160), on: x => x.X >= .66, t: 'Play with the calendar', b: 'Squeeze 13.8 billion years into one year and the Sun forms at the end of August. Slide to any date and see how long ago it really was.', x: 'calendar' },
+    { p: ringAt(.985, 160), on: x => x.X >= .69, t: 'When do we arrive?', b: 'Squeeze all 13.8 billion years into one calendar year.', q: { ask: 'On the cosmic calendar, when do modern humans show up?', opts: ['In mid-December', 'On December 31, in the afternoon', 'About 12 minutes before midnight on December 31'], ans: 2, why: 'Our species is about 300,000 years old. On a 13.8-billion-year calendar that is about 11 or 12 minutes. All of recorded history is the last 11 seconds or so.' } }],
+  question: [{ p: [0, 0, -500], on: (x, k) => x.T > 6 && x.T < k.rewind, t: 'Farther means faster', b: 'Edwin Hubble, building on Vesto Slipher and Henrietta Leavitt, found in 1929 that distant galaxies recede faster than near ones. Try it with your own galaxy.', x: 'hubble' },
+    { p: [260, -90, -700], on: (x, k) => x.T > k.hub, t: "Hubble's first age", b: 'Hubble got the idea right and the number wrong.', q: { ask: 'Hubble measured the expansion about seven times faster than we do today. Run the film backwards with his number. How old does the universe come out?', opts: ['About 2 billion years', 'About 14 billion years', 'About 100 billion years'], ans: 0, why: 'Faster expansion means a shorter trip back. His 500 km/s per megaparsec gives about 2 billion years, younger than rocks on Earth. Better distances later fixed it.' } }],
   evidence: [{ p: [-120, 0, 0], on: (x, k) => x.T > k.b2 + 1.5, t: 'Hydrogen', b: 'About three quarters of all normal matter by mass. The nuclei of almost every hydrogen atom you meet, including the ones in your body, formed in the first second. Whole atoms came 380,000 years later.' },
+    { p: [0, 140, -200], on: (x, k) => x.T > k.s1, t: 'The pigeon problem', b: 'Two radio astronomers, one strange hiss.', q: { ask: 'In 1964 two radio astronomers heard a hiss from every direction. What did they blame first?', opts: ['A nearby radio station', 'Pigeon droppings in the antenna', 'The Sun'], ans: 1, why: 'Arno Penzias and Robert Wilson cleaned out the droppings. The hiss stayed. It was the afterglow of the Big Bang, and it won them the 1978 Nobel Prize in Physics.' } },
     { p: [175, 0, 0], on: (x, k) => x.T > k.b2 + 1.9, t: 'Helium', b: 'About one quarter by mass. Billions of years of stars have added only a little more. The Big Bang model predicts this mix, and it is what we find in the oldest, cleanest gas.' }],
   theories: [{ p: [-200, 0, 0], on: x => x.T > 2, t: 'Steady State', b: 'Proposed in 1948 by Hermann Bondi, Thomas Gold and Fred Hoyle. As space grew, new matter would quietly appear to fill the gaps, so the universe always looked the same and had no start.' },
-    { p: [200, 0, 0], on: (x, k) => x.T > k.name, t: 'The Big Bang', b: 'It predicted a cold glow left over from a hot past. Arno Penzias and Robert Wilson found it by accident in 1965, and Steady State never recovered.' }],
-  loaf: [{ p: [0, 0, 0], on: x => x.F > .3, t: 'Pick any raisin', b: 'Stand on any raisin and every other raisin moves away, the far ones fastest. No raisin is the center, and the loaf has no edge to see. Galaxies see each other the same way.' }],
+    { p: [200, 0, 0], on: (x, k) => x.T > k.name, t: 'The Big Bang', b: 'It predicted a cold glow left over from a hot past. Arno Penzias and Robert Wilson found it by accident in 1964 and reported it in 1965, and Steady State never recovered.' },
+    { p: [0, -130, 0], on: x => x.T > 1, t: 'Who named it?', b: 'The most famous name in science started on the radio.', q: { ask: 'Who gave the Big Bang its name?', opts: ['George Gamow, its biggest fan', 'Fred Hoyle, its biggest critic', 'Edwin Hubble'], ans: 1, why: 'Hoyle said it on BBC radio on 28 March 1949. He later said he meant a vivid picture, not an insult. He never accepted the theory.' } }],
+  loaf: [{ p: [0, 0, 0], on: x => x.F > .3, t: 'Pick any raisin', b: 'Stand on any raisin and every other raisin moves away, the far ones fastest. No raisin is the center, and the loaf has no edge to see. Galaxies see each other the same way.' },
+    { p: [70, 50, -40], on: x => x.F > .5, t: 'The fast raisin', b: 'Every raisin is the center of its own view.', q: { ask: 'Two raisins sit 1 cm and 3 cm from yours. The dough doubles in size. Which one moved farther?', opts: ['The 1 cm raisin', 'They moved the same', 'The 3 cm raisin, three times as far'], ans: 2, why: 'The near raisin ends 2 cm away, a move of 1 cm. The far one ends 6 cm away, a move of 3 cm, in the same time. Three times as far, three times as fast: that is Hubble\'s law.' } }],
   moments: [{ p: [0, 0, 0], on: x => x.T > 4, t: 'Quark soup', b: 'For the first millionth of a second, quarks and gluons flowed freely at more than a trillion degrees. Particle colliders recreate tiny drops of this soup today.' }],
-  inflation: [{ p: [0, 0, -200], on: (x, k) => x.T > k.boom + 3, t: 'Why inflation?', b: 'It explains why the afterglow looks almost the same in every direction and where the first ripples came from. It is the leading theory, and it is not yet proven.' }],
-  matter: [{ p: [0, 0, 0], on: (x, k) => x.T > k.ann + 7, t: 'One in a billion', b: 'For about every billion antiparticles there were a billion and one particles. Why the universe tipped that way is still an open question in physics.' }],
-  forge: [{ p: [0, 0, 0], on: (x, k) => x.T > k.mix + 1, t: 'Twenty minutes of fusion', b: 'By about twenty minutes the universe was too cool and thin to fuse more. Carbon, oxygen, iron and the rest had to wait for stars, in episode four.' }],
-  edge: [{ p: [0, 0, -300], on: x => x.F > .2, t: 'Open questions', b: 'What set off inflation? Was there a before? Is ours the only universe? There are ideas for each. There is not yet evidence for any.' }],
+  inflation: [{ p: [0, 0, -200], on: (x, k) => x.T > k.boom + 3, t: 'Why inflation?', b: 'In December 1979 Alan Guth wrote "spectacular realization" in his notebook. Inflation explains why the afterglow looks almost the same in every direction and where the first ripples came from. It is the leading theory, and it is not yet proven.' }],
+  matter: [{ p: [0, 0, 0], on: (x, k) => x.T > k.ann + 7, t: 'One in a billion', b: 'For about every billion antiparticles there were a billion and one particles. Why the universe tipped that way is still an open question in physics.' },
+    { p: [140, 70, 0], on: (x, k) => x.T > k.ann + 7, t: 'Survivors', b: 'Matter and antimatter cancel each other into light.', q: { ask: 'Out of every two billion and one particles made, how many were left after the great annihilation?', opts: ['One', 'About a million', 'About a billion'], ans: 0, why: 'A billion matter particles met a billion antimatter particles and became light. One was left over. Every star and every person is made of those leftovers.' } }],
+  forge: [{ p: [0, 0, 0], on: (x, k) => x.T > k.mix + 1, t: 'Twenty minutes of fusion', b: 'By about twenty minutes the universe was too cool and thin to fuse more. Carbon, oxygen, iron and the rest had to wait for stars, in episode four. Slide to change the starting mix and see how much helium comes out.', x: 'neutron' }],
   fog: [{ p: [0, 0, -500], on: (x, k) => x.T > k.lift + 2, t: 'Light, cooled by stretching', b: 'When the fog cleared, the light was about 3,000 K. Space has stretched about 1,100 times since, and the light cooled with it. Slide to watch it cool.', x: 'cmb' }]
 };
 const HBOX = $('#hot'); let HS = [], HSCENE = -1;
@@ -541,8 +556,8 @@ const FOCUS = { p: null, k: 0, on: false };
 function buildHot(si) {
   HBOX.textContent = ''; HS = []; HSCENE = si; const s = SC[si]; if (!s) return;
   for (const H of HOT[s.id] || []) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'hs'; b.setAttribute('aria-label', 'More about: ' + H.t);
-    b.innerHTML = `<i></i><span>${H.t}</span>`; b.addEventListener('click', e => { e.stopPropagation(); openInfo(H); });
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hs'; b.setAttribute('aria-label', (H.q ? 'Challenge: ' : 'More about: ') + H.t);
+    b.innerHTML = `<i>${H.q ? '?' : ''}</i><span>${H.q ? 'Challenge: ' : ''}${H.t}</span>`; if (H.q) b.classList.add('q'); b.addEventListener('click', e => { e.stopPropagation(); openInfo(H); });
     HBOX.appendChild(b); HS.push({ ...H, el: b, k: s.k });
   }
 }
@@ -557,10 +572,20 @@ function placeHot(x) {
   }
 }
 const info = $('#info'); let infoFrom = null;
+const SOLVED = new Map(); // challenge title -> the choice picked (this visit only; nothing is stored)
+function score() { const all = Object.values(HOT).flat().filter(H => H.q), right = all.filter(H => SOLVED.get(H.t) === H.q.ans).length, el = $('#score');
+  if (el) el.textContent = SOLVED.size ? `Challenges: ${right} right out of ${SOLVED.size} tried, of ${all.length} in the film.` : `${all.length} challenges are hidden in the film. Pause and look for the rings marked with a question.`; }
 function openInfo(H) {
   if (playing) setPlay(false);
   FOCUS.p = H.p; FOCUS.on = true; infoFrom = document.activeElement;
   $('#ih').textContent = H.t; $('#ib').textContent = H.b; const xs = $('#ix'); xs.textContent = '';
+  $('#info .k').textContent = H.q ? 'Challenge' : 'Explore';
+  if (H.q) { const q = H.q, done = SOLVED.get(H.t); xs.innerHTML = `<p class="qa">${q.ask}</p><div class="qo" role="group" aria-label="Choices"></div><p id="qw" tabindex="-1" aria-live="polite"></p>`;
+    const box = xs.querySelector('.qo'), why = xs.querySelector('#qw');
+    const reveal = (pick) => { box.querySelectorAll('button').forEach((b, j) => { b.disabled = true; b.classList.toggle('right', j === q.ans); b.classList.toggle('wrong', j === pick && pick !== q.ans); b.setAttribute('aria-label', q.opts[j] + (j === q.ans ? ' (correct answer)' : j === pick ? ' (your answer)' : '')); });
+      why.innerHTML = pick === q.ans ? `<b class="ok">Right.</b> ${q.why}` : `<b class="no">Not quite.</b> The answer: ${q.opts[q.ans]}. ${q.why}`; };
+    q.opts.forEach((o, j) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.addEventListener('click', e => { e.stopPropagation(); if (!SOLVED.has(H.t)) { SOLVED.set(H.t, j); score(); } reveal(SOLVED.get(H.t)); why.focus({ preventScroll: true }); }); box.appendChild(b); });
+    if (done !== undefined) reveal(done); }
   const X = H.x && XS[H.x];
   if (X) { xs.innerHTML = `<label for="isl">${X.label}</label><input id="isl" type="range" min="${X.min}" max="${X.max}" step="${X.step || 1}" value="${X.v}"><p id="iout"></p>`;
     const sl = $('#isl'), out = $('#iout'), say = () => { out.innerHTML = X.out(+sl.value); sl.setAttribute('aria-valuetext', out.textContent); }; sl.addEventListener('input', say); sl.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); }); say(); }
@@ -584,7 +609,7 @@ const SERIES = [
   { n: 6, t: 'Stardust', d: 'Supernovae seed a cloud and the Sun is born', href: '' }
 ];
 const STORIES = [
-  { t: 'The Pigeon Problem', d: '1965: two radio astronomers blamed pigeons for a hiss. It was the afterglow of creation.', g: 'teal', href: '' },
+  { t: 'The Pigeon Problem', d: '1964: two radio astronomers blamed pigeons for a hiss. It was the afterglow of creation.', g: 'teal', href: '' },
   { t: 'The Priest and the Primeval Atom', d: 'Georges Lemaître, a Catholic priest, said in 1927 that the universe is expanding.', g: 'amber', href: '' },
   { t: 'The Woman Who Measured the Sky', d: 'Henrietta Leavitt found the star rule that let Hubble measure distance.', g: 'flare', href: '' },
   { t: 'The Nickname That Stuck', d: 'Fred Hoyle called it a "Big Bang" on BBC radio in 1949. He said he meant no insult. The name stuck.', g: 'mag', href: '' },
@@ -610,7 +635,7 @@ function shelf(root) {
     const row = document.createElement('div'); row.className = 'row'; row.setAttribute('role', 'list'); list.forEach(o => row.appendChild(card(o, kind))); root.appendChild(row);
   }
 }
-shelf($('#shelf')); shelf($('#mshelf'));
+shelf($('#shelf')); shelf($('#mshelf')); score();
 { const nx = SERIES[1], b = $('#nextb'); if (nx.href) { b.textContent = 'Watch episode two'; b.disabled = false; b.addEventListener('click', () => location.href = nx.href); } }
 
 /* ---------- loader: fetch the narration, then Begin ---------- */

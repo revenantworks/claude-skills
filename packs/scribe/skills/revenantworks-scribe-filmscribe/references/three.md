@@ -30,6 +30,15 @@ Use this route when the subject has no map: space, physics, biology, anything th
 - Split sentences the same way in the TTS script and the build, and assert the counts match. Protect decimals ("2.725") before splitting.
 - Music cues (bass hits) fire at the same key times.
 
+## Pacing (research, 2026-12-10)
+
+- Aim for 5 to 6 minutes for an origin episode. Explainer channels that hold young viewers spend 10 to 20 seconds on an idea; history documentaries that hold buffs earn longer beats with one surprising true story each.
+- Hook in the first 15 seconds with something the viewer can touch today (TV static is partly the afterglow), not a slogan.
+- Montage the discoverers: two to four people in one beat, one line each with the detail that makes them human (a wage, an insult, a notebook line). A scene a person reads as "this is this person, they go here" a line at a time.
+- Put the idea first and the evidence after it, as the payoff.
+- Cut words, not facts: the Origins script went from 1014 to 842 words and from 7:18 to 6:15 with nothing true lost.
+- Every story line needs a source a reviewer can fetch. Keep the URLs in the run notes, not on the page.
+
 ## Narration and score
 
 - One `Audio` element. On a scene change set its source; offset = film time - scene start - lead. Resync only when drift passes 0.35 s.
@@ -60,11 +69,13 @@ All of these are in the template:
 18. The cover is keyboard safe: the HUD is `inert` until Begin, Space and Enter begin only when focus is not on a control, and any other key or a scroll shows the shelf.
 19. A hidden tab pauses the film and suspends the audio context, so the score never plays on unseen.
 20. Ctrl, Cmd and Alt shortcuts pass through to the browser.
+21. Challenge cards: a hotspot with a `q` (`ask`, `opts`, `ans` as a 0-based index, `why`) shows a question mark on its ring and opens as a quiz. A pick reveals the right and wrong choices and the why; the end screen counts right out of tried, and before any try it invites the viewer to look for the rings. Nothing is stored. Each answer must be checkable from a cited number (a ratio, a date, a formula), never a guess.
+22. Labels name people as the voice names them (name, year, what they found), one at a time, keyed to the sentence that says each name.
 
 ## What sets it apart (the niche)
 
 - **Pause and explore.** When paused, drag to orbit the current scene and scroll to zoom. The view eases back to the director's camera when play resumes. No other narrated film the research found lets you step into the shot.
-- **Touch the film.** Pause and tap a glowing ring: the camera flies to it and a card explains it, some with a slider to try (the cosmic calendar, Hubble's law, the afterglow's temperature).
+- **Touch the film.** Pause and tap a glowing ring: the camera flies to it and a card explains it, some with a slider to try (the cosmic calendar, Hubble's law, the helium mix, the afterglow's temperature), some with a one-question challenge and a score at the end.
 - **Your place on the cosmic calendar.** The end screen asks the viewer's age and says how long their life is on the 13.8-billion-year calendar, and which chapter made the hydrogen in their body. Personal, private (nothing is stored) and shareable in conversation.
 - Ideas not built yet: ask the narrator a question about the current scene (needs a runtime capability), real catalogue data as particles, a linear and log time switch.
 
@@ -81,4 +92,5 @@ All of these are in the template:
 - An input that stops key propagation also swallows Escape. Let Escape through.
 - A flex column with `justify-content:flex-end` and `overflow:auto` overflows upward, where it can't be scrolled. Pin the content with `margin-top:auto` instead.
 - GitHub code scanning flags a CDN script with no `integrity` hash. Add `integrity="sha384-..."` and `crossorigin="anonymous"` with the hash of the exact file, computed where the CDN can be reached.
+- A test stub that fakes the DOM must also fake every method the page calls (`querySelector` on elements, `getContext`); use the page's own `$` helper for lookups so one stub covers them.
 - Science lines get a fact pass before release: the last review caught "hydrogen made in the first twenty minutes" (its nuclei formed in the first second; the twenty minutes made helium).

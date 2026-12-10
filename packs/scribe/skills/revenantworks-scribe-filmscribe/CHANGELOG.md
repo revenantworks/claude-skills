@@ -13,6 +13,7 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
   stories row, each entry with an `href` placeholder. The end screen's next-episode button turns on
   when episode two has one.
 - An animated SVG cover behind the live one, for browsers without WebGL.
+- Challenge cards: a hotspot can hold a one-question quiz with a checkable answer and a why; the end screen counts the score. Nothing is stored.
 - `stubtest3d.js` opens every hotspot and checks the shelf.
 
 ### Fixed
@@ -23,12 +24,14 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 - The cover's top could not be scrolled to on short phones; the info card and end screen now
   scroll too.
 - Reduced motion turns shake, flashes and looping animation fully off.
+- A picked answer names the right choice in words and with a mark, not by colour alone, and focus moves to the explanation.
+- The example script's inflation timescale (about 10^-32 s, not 10^-36 s) and two hedges (analog TV static, Einstein's reported remark).
 - Five science lines corrected (hydrogen nuclei formed in the first second, not the first twenty
   minutes, among them).
 
 ### Docs
 
-- `three.md`: parity items 15 to 20 and six new gotchas. `lessons.md`: the interactive round.
+- `three.md`: parity items 15 to 22, a Pacing section from documentary research, and seven new gotchas. The example script follows the pacing rules. `lessons.md`: the interactive and pacing rounds.
 
 ## [1.0.0] — 2026-12-10
 

@@ -17,9 +17,9 @@ for i,s in enumerate(S):
     if s['id']=='open':tail=2.6
     if s['id']=='next':tail=7.0
     if s['id']=='calendar':k['keys']=[[caps[0][0],0],[caps[2][0],0],[caps[2][1],.03],[caps[3][0],.03],[caps[3][1],.69],[caps[4][0],.69],[caps[4][1],.9945],[caps[5][1],.99998],[caps[6][1],1]];k['zoom']=caps[4][0]
-    if s['id']=='question':k['rewind']=at('Run that film')
+    if s['id']=='question':k['rewind']=at('Run that film');k['leav']=at('Henrietta');k['sli']=at('Vesto');k['lem']=at('In 1927');k['hub']=at('Two years later')
     if s['id']=='evidence':k['b1']=at('Second,');k['b2']=at('Third,');k['s0']=at('First,');k['s1']=at('First,',True)
-    if s['id']=='theories':k['name']=at('He called it');k['fail']=at('Then the afterglow')
+    if s['id']=='theories':k['name']=at('He called it');k['fail']=at('Then the afterglow');k['abg']=at('Alpha, beta')
     if s['id']=='moments':k['bind']=at('By a millionth');k['soup']=at('At one second');k['nuc']=at('And by three')
     if s['id']=='inflation':k['boom']=LEAD+1.2
     if s['id']=='matter':k['ann']=at('Then came the great')+.4;k['you']=at('You exist')

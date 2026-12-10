@@ -144,6 +144,14 @@ body.idle .hs{opacity:.55}
 #iplay svg{width:12px;height:12px;fill:currentColor}
 #iclose{padding:11px 14px;font:12px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
 #iclose:hover{color:var(--ink)}
+.qa{font-size:15px;line-height:1.5;color:var(--ink);margin:14px 0 10px;font-weight:500}
+.qo{display:grid;gap:8px}
+.qo button{text-align:left;padding:11px 14px;min-height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0a;font-size:14px;line-height:1.35;color:var(--ink);transition:background .2s,border-color .2s}
+.qo button:not(:disabled):hover{border-color:var(--lit);background:#8FB6DD14}
+.qo button.right{border-color:var(--lit);background:#8FB6DD22}.qo button.wrong{border-color:var(--flare);opacity:.75}.qo button:disabled:not(.right):not(.wrong){opacity:.45}
+#qw{font-size:14px;line-height:1.55;color:#cfd8da;margin-top:10px;min-height:1em}#qw b{color:var(--flare);font-weight:500}
+.hs.q i{font:700 11px/1 var(--mono);color:var(--bg);background:var(--flare);display:grid;place-items:center}
+#score{font:12px var(--mono);letter-spacing:.08em;color:var(--muted);margin:14px auto 0;max-width:44ch}
 @media (max-width:640px){#info{top:auto;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;width:auto;transform:translateY(24px);max-height:62vh;overflow:auto}#info.open{transform:none}}
 /* series shelf */
 #loader{overflow-y:auto;overscroll-behavior:contain}
@@ -203,10 +211,17 @@ button.sc:hover .art,a.sc:hover .art{transform:translateY(-2px);box-shadow:0 0 3
 @media (max-width:640px){.tools{gap:4px}.ib{width:40px;height:40px}#fsb{display:none}#ticks{order:5;flex-basis:100%}#tm{margin-left:auto}#clock{max-width:62vw}.brand span{display:none}}
 @media (max-height:480px){#loader h1{font-size:2.4rem;margin:8px 0}.lsub{display:none}#line{font-size:17px;min-height:2.6em}.nav{margin-top:8px}#hud:after{height:60%}}
 @media (prefers-reduced-motion:reduce){#line .w{filter:none;transition:opacity .2s}#clock.in *{animation:none!important}.brand i{animation:none}}
+#tv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;image-rendering:pixelated;mix-blend-mode:screen}
+.hs.q:hover i,.hs.q:focus-visible i{filter:brightness(1.3)}
+.qo button.right:after{content:" \2713"}
+.qo button.wrong:after{content:" \2717"}
+#qw b.no{color:var(--ink,inherit)}
+#qw:focus{outline:none}
 </style>
 </head>
 <body class="paused">
 <canvas id="gl" aria-label="Animated 3D film of the early universe"></canvas>
+<canvas id="tv" width="160" height="90" aria-hidden="true"></canvas>
 <div id="labels" aria-hidden="true"></div>
 <div id="hot"></div>
 
@@ -266,7 +281,7 @@ button.sc:hover .art,a.sc:hover .art{transform:translateY(-2px);box-shadow:0 0 3
 <aside id="info" role="dialog" aria-labelledby="ih" aria-hidden="true"><div class="k">Explore</div><h2 id="ih"></h2><p id="ib"></p><div id="ix"></div><div class="ia"><button id="iplay" type="button"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Resume</button><button id="iclose" type="button">Keep exploring</button></div></aside>
 
 <section id="end">
- <div><p>Next on Origins</p><h2>Episode Two: Let There Be Light</h2><p class="s">The afterglow, the dark ages, and the oldest picture in existence.</p><div class="you"><label for="age">Your place on the cosmic calendar. How old are you?</label><input id="age" type="number" inputmode="numeric" min="1" max="129" placeholder="Age in years"><p id="you" aria-live="polite"></p></div><button id="nextb" type="button" disabled>Episode two · coming soon</button><br><button id="again">Watch again</button></div>
+ <div><p>Next on Origins</p><h2>Episode Two: Let There Be Light</h2><p class="s">The afterglow, the dark ages, and the oldest picture in existence.</p><div class="you"><label for="age">Your place on the cosmic calendar. How old are you?</label><input id="age" type="number" inputmode="numeric" min="1" max="129" placeholder="Age in years"><p id="you" aria-live="polite"></p></div><p id="score"></p><button id="nextb" type="button" disabled>Episode two · coming soon</button><br><button id="again">Watch again</button></div>
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
