@@ -1,7 +1,7 @@
 import json, re
 V = json.load(open('./voice/voice.json'))
 src = open('./scenes.js').read()
-ids = re.findall(r"\{ id:'(\w+)'", src)
+ids = re.findall(r"""\{\s*"?id"?\s*:\s*['"](\w+)['"]""", src)
 mins = {'open': 15, 'next': 11}
 vo, t0s, durs, t = [], [], [], 0.0
 for sid, v in zip(ids, V):

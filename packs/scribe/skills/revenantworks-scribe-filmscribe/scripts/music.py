@@ -84,6 +84,44 @@ for i, st in enumerate(starts):
     sw[a:a + n] = np.maximum(sw[a:a + n], 1.0 - 0.2 * np.arange(n) / n)
 mus *= sw
 
+# ---- sound effects from the film's own cues (timeline.json events) ----
+from scipy.signal import butter as _b, sosfilt as _sf
+EV = json.load(open('./timeline.json')).get('events', [])
+fx = np.zeros(N, np.float32)
+def band(x, lo, hi): return _sf(_b(2, [lo, hi], 'band', fs=SR, output='sos'), x).astype(np.float32)
+def low(x, hi): return _sf(_b(2, hi, 'low', fs=SR, output='sos'), x).astype(np.float32)
+def put(at, sig, g):
+    a = int(at * SR); n = min(len(sig), N - a)
+    if n > 0: fx[a:a + n] += sig[:n] * g
+for e in EV:
+    t0, t1 = e['t0'], max(e['t1'], e['t0'] + 1.5)
+    n = int((t1 - t0 + 2.0) * SR); tt = np.arange(n) / SR
+    env = np.minimum(1, tt / 1.2) * np.minimum(1, (n / SR - tt) / 1.5)
+    if e['type'] == 'sea':      # surf and hull wash, slow swell
+        w = low(rng.normal(0, 1, n).astype(np.float32), 700) * (0.55 + 0.45 * np.sin(6.283 * 0.14 * tt) ** 2)
+        put(t0, w * env, 0.16)
+    elif e['type'] == 'storm':  # wind with a sweeping band
+        w = rng.normal(0, 1, n).astype(np.float32)
+        sw = band(w, 300, 1400) * (0.6 + 0.4 * np.sin(6.283 * 0.3 * tt)) + low(w, 250) * 0.8
+        put(t0, sw * env, 0.22)
+    elif e['type'] == 'fire':   # crackle
+        cr = np.zeros(n, np.float32); idx = rng.integers(0, n, int(n / SR * 40)); cr[idx] = rng.normal(0, 1, len(idx))
+        put(t0, (band(cr, 1500, 6000) * 3 + low(rng.normal(0, 1, n).astype(np.float32), 400) * 0.3) * env, 0.2)
+    elif e['type'] in ('clash', 'battle'):  # steel on steel, shot reports, a low drum
+        m = int(3.0 * SR); tt3 = np.arange(m) / SR; sig = np.zeros(m, np.float32)
+        for k in range(14 if e['type'] == 'clash' else 6):
+            at = int(rng.uniform(0, 2.4) * SR); L = int(0.25 * SR); u = np.arange(L) / SR
+            f0 = rng.uniform(1800, 3200)
+            hitk = (np.sin(6.283 * f0 * u) + 0.6 * np.sin(6.283 * f0 * 1.51 * u)) * np.exp(-u * 22)
+            sig[at:at + L] += hitk[:m - at].astype(np.float32) * rng.uniform(.3, .7)
+        for k in range(3 if e['type'] == 'clash' else 1):
+            at = int(rng.uniform(0, 2.2) * SR); L = int(0.6 * SR); u = np.arange(L) / SR
+            boom = low(rng.normal(0, 1, L).astype(np.float32), 900) * np.exp(-u * 9) + np.sin(6.283 * 60 * u) * np.exp(-u * 6) * 0.8
+            sig[at:at + L] += boom[:m - at].astype(np.float32)
+        put(t0, sig, 0.28)
+fx = np.clip(fx, -1, 1)
+mus = mus + fx * 1.0
+
 # reverb (exponential noise tail), stereo decorrelated
 def ir(seed):
     r = np.random.default_rng(seed); n = int(3.2 * SR)
