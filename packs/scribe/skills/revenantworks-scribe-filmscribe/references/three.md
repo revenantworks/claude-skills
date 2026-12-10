@@ -40,24 +40,31 @@ Use this route when the subject has no map: space, physics, biology, anything th
 
 All of these are in the template:
 
-1. Title screen with live cover art: the strongest frame of the film frozen and breathing behind the title (the post-bang fireball for Origins). Sound starts only on Begin.
+1. Title screen with live cover art: the strongest frame of the film frozen and breathing behind the title (the post-bang fireball for Origins). Sound starts only on Begin. Without WebGL an animated SVG cover (rings, a breathing core, drifting stars) stands in.
 2. Play and pause, a seek hairline, one tick per chapter, back and next.
 3. Keys: Space, left and right arrows, F full screen, M music, C captions.
 4. Captions with a word-by-word reveal, on by default, toggle off.
 5. Separate toggles for narration and music.
-6. A drawer with every chapter (number, title, date, start time) and the full script.
+6. A drawer with every chapter (number, title, date, start time), the series shelf and the full script. It is `inert` while closed, and every way out of it puts focus on Play.
 7. Controls hide after 3.8 s of play and come back on any movement.
 8. Swipe left or right on touch to change chapter.
 9. Deep link: `#t=SECONDS` or `#ch=N` starts there.
-10. `prefers-reduced-motion`: camera shake cut to 20% and flashes to 25%. Never more than one flash a second.
+10. `prefers-reduced-motion`: no camera shake, no flashes, no looping CSS animation, no sliding panels. Never more than one flash a second for anyone.
 11. Adaptive quality: when the median frame time over 90 frames passes 25 ms, draw 25% fewer particles (down to 30%).
-12. Phone layout: wider field of view in portrait, ticks on their own row, full-screen button hidden.
+12. Phone layout: wider field of view in portrait, ticks on their own row, full-screen button hidden, 44 px targets on touch screens, and every overlay (cover, card, end screen) scrolls when the screen is short.
 13. WebGL fallback: a static gradient cover and a plain message, with no Begin.
 14. Credits name the voice model and its licence, and say the visuals are not to scale.
+15. Hotspots: glowing rings on the things worth a closer look, one or two a scene (`HOT` in `film.js`). A tap pauses, flies the camera to the object and opens a card; a card can hold a slider (`XS`) with a live answer. The `i` key opens the visible one. A ring past the edge of a narrow screen is pinned to the edge, facing its object.
+16. The info card: Resume and Keep exploring buttons, Escape closes it (also from its slider), a seek or a tap on the picture closes it, and focus returns where it came from.
+17. Series shelf on the cover: the title shows, then the art darkens and the series rises (this episode live, the next five locked) with a Side stories row below. Every entry has an `href`; empty means a Coming soon card. The end screen's next-episode button turns on when episode two's `href` is set.
+18. The cover is keyboard safe: the HUD is `inert` until Begin, Space and Enter begin only when focus is not on a control, and any other key or a scroll shows the shelf.
+19. A hidden tab pauses the film and suspends the audio context, so the score never plays on unseen.
+20. Ctrl, Cmd and Alt shortcuts pass through to the browser.
 
 ## What sets it apart (the niche)
 
 - **Pause and explore.** When paused, drag to orbit the current scene and scroll to zoom. The view eases back to the director's camera when play resumes. No other narrated film the research found lets you step into the shot.
+- **Touch the film.** Pause and tap a glowing ring: the camera flies to it and a card explains it, some with a slider to try (the cosmic calendar, Hubble's law, the afterglow's temperature).
 - **Your place on the cosmic calendar.** The end screen asks the viewer's age and says how long their life is on the 13.8-billion-year calendar, and which chapter made the hydrogen in their body. Personal, private (nothing is stored) and shareable in conversation.
 - Ideas not built yet: ask the narrator a question about the current scene (needs a runtime capability), real catalogue data as particles, a linear and log time switch.
 
@@ -69,3 +76,9 @@ All of these are in the template:
 - huggingface.co can be blocked by the proxy. The Kokoro model files are on the kokoro-onnx GitHub release.
 - This environment may have no browser to look at frames (Playwright downloads can fail). Run `stubtest3d.js` for the logic, review every shader by hand, and say plainly that no frame was seen.
 - Browser speech (`speechSynthesis`) sounds robotic. Always record the narration.
+- A hotspot at the camera's own position sits behind the near plane and never shows. Put each one on the line of sight of its scene's camera, and check that `HOTCHECK()` in the stub test opens all of them.
+- `requestAnimationFrame` stops in a hidden tab, so a score faded only from the frame loop keeps playing. Fade the master gain in `setPlay(false)` and suspend the context on `visibilitychange`.
+- An input that stops key propagation also swallows Escape. Let Escape through.
+- A flex column with `justify-content:flex-end` and `overflow:auto` overflows upward, where it can't be scrolled. Pin the content with `margin-top:auto` instead.
+- GitHub code scanning flags a CDN script with no `integrity` hash. Add `integrity="sha384-..."` and `crossorigin="anonymous"` with the hash of the exact file, computed where the CDN can be reached.
+- Science lines get a fact pass before release: the last review caught "hydrogen made in the first twenty minutes" (its nuclei formed in the first second; the twenty minutes made helium).

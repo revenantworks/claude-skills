@@ -340,7 +340,7 @@ function frame(t, wall) {
   const u = d.u ? d.u(f, ts, k) : {};
   PU.uMode.value = d.mode; PU.uT.value = ts; PU.uF.value = f; PU.uX.value = u.X || 0; PU.uY.value = u.Y || 0; PU.uTime.value = wall;
   PU.uA.value = MOBILE ? 1.35 : 1;
-  const cp = d.cam(f, ts, k), fx = d.fx ? d.fx(f, ts, k) : {}; const sh = (REDUCED ? .2 : 1) * (fx.shake || 0);
+  const cp = d.cam(f, ts, k), fx = d.fx ? d.fx(f, ts, k) : {}; const sh = (REDUCED ? 0 : 1) * (fx.shake || 0);
   { // explore: the viewer's own orbit around the shot's target, added on top of the direction
     let vx = cp[0] - cp[3], vy = cp[1] - cp[4], vz = cp[2] - cp[5]; const r = Math.hypot(vx, vy, vz) || 1;
     if (ORB.yaw || ORB.pitch || ORB.zoom !== 1) {
@@ -348,15 +348,22 @@ function frame(t, wall) {
       const h = Math.hypot(vx, vz), el = clamp(Math.atan2(vy, h) + ORB.pitch, -1.45, 1.45), hr = Math.cos(el) * r / (h || 1);
       vx *= hr; vz *= hr; vy = Math.sin(el) * r; vx *= ORB.zoom; vy *= ORB.zoom; vz *= ORB.zoom;
     }
-    camera.position.set(cp[3] + vx + Math.sin(wall * 37) * sh, cp[4] + vy + Math.sin(wall * 41 + 1) * sh, cp[5] + vz);
+    let px = cp[3] + vx, py = cp[4] + vy, pz = cp[5] + vz, tx = cp[3], ty = cp[4], tz = cp[5];
+    if (FOCUS.k > .001 && FOCUS.p && !COVER) { // fly toward the hotspot the viewer opened
+      const [fx0, fy0, fz0] = FOCUS.p, e = FOCUS.k * FOCUS.k * (3 - 2 * FOCUS.k); let dx = px - fx0, dy = py - fy0, dz = pz - fz0; const dd = Math.hypot(dx, dy, dz) || 1, want = clamp(dd * .5, 60, 260);
+      dx = fx0 + dx / dd * want; dy = fy0 + dy / dd * want; dz = fz0 + dz / dd * want;
+      px = lerp(px, dx, e); py = lerp(py, dy, e); pz = lerp(pz, dz, e); tx = lerp(tx, fx0, e); ty = lerp(ty, fy0, e); tz = lerp(tz, fz0, e);
+    }
+    camera.position.set(px + Math.sin(wall * 37) * sh, py + Math.sin(wall * 41 + 1) * sh, pz);
+    camera.lookAt(tx, ty, tz);
   }
-  camera.lookAt(cp[3], cp[4], cp[5]); camera.updateMatrixWorld();
+  camera.updateMatrixWorld();
   PU.uCam.value.copy(camera.position);
   setBG(d.bg ? d.bg(f, ts, k) : {}); BGU.uTime.value = wall;
-  Post.u.uFade.value = COVER ? 0 : fade; Post.u.uFlash.value = (fx.flash || 0) * (REDUCED ? .25 : 1); Post.u.uTime.value = wall;
+  Post.u.uFade.value = COVER ? 0 : fade; Post.u.uFlash.value = (fx.flash || 0) * (REDUCED ? 0 : 1); Post.u.uTime.value = wall;
   Post.render();
-  if (si !== LSCENE || (COVER && LSCENE !== -2)) { if (COVER) { LBOX.textContent = ''; LBL = []; LSCENE = -2; } else buildLabels(si); }
-  if (!COVER) placeLabels({ X: u.X || 0, T: ts, F: f });
+  if (si !== LSCENE || (COVER && LSCENE !== -2)) { if (COVER) { LBOX.textContent = ''; LBL = []; LSCENE = -2; HBOX.textContent = ''; HS = []; HSCENE = -2; } else { buildLabels(si); buildHot(si); } }
+  if (!COVER) { placeLabels({ X: u.X || 0, T: ts, F: f }); placeHot({ X: u.X || 0, T: ts, F: f }); }
 }
 function resize() {
   if (!GLOK) return; const pr = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 1.75), w = innerWidth, h = innerHeight;
@@ -430,7 +437,7 @@ function caption(t) {
   }
   if (c) { const k = clamp((t - s.t0 - c[0]) / Math.max(.3, c[1] - c[0])); const n = Math.ceil(k * words.length * 1.08 + .5); words.forEach((w, i) => w.classList.toggle('on', i < n)); line.classList.toggle('out', t - s.t0 > c[1] + .45); }
 }
-SC.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', (s.card ? s.card.title : s.title)); b.addEventListener('click', e => { e.stopPropagation(); seek(s.t0 + .01); }); ticks.appendChild(b); });
+SC.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', (s.card ? s.card.title : s.title)); b.addEventListener('click', e => { e.stopPropagation(); seek(s.t0 + .01); if (e.detail) $('#pp').focus({ preventScroll: true }); }); ticks.appendChild(b); });
 const fmt = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 let lastSi = -1;
 function hud(t) {
@@ -449,11 +456,12 @@ let n = 0; for (const s of SC) if (!s.card) s.n = ++n;
 let t = 0, playing = false, last = performance.now(), started = false;
 function setPlay(p) {
   playing = p; if (p && t >= TOTAL - .05) seek(0);
+  if (p) { $('#end').classList.remove('on'); if (info.classList.contains('open')) { info.classList.remove('open'); info.setAttribute('aria-hidden', 'true'); FOCUS.on = false; if (info.contains(document.activeElement)) $('#pp').focus({ preventScroll: true }); } }
   if (p) { audioInit(); if (SND.ac && SND.ac.state !== 'running') SND.ac.resume(); }
-  else vo.pause();
-  document.body.classList.toggle('paused', !p); $('#small').textContent = p ? '' : (MOBILE ? 'Paused · drag to look around · tap to play' : 'Paused · drag to look around · scroll to zoom · space to play'); $('#pp').setAttribute('aria-label', p ? 'Pause' : 'Play'); $('#pp').classList.toggle('on', p); wake();
+  else { vo.pause(); if (SND.master) SND.master.gain.setTargetAtTime(0, SND.ac.currentTime, .1); }
+  document.body.classList.toggle('paused', !p); $('#small').textContent = p ? '' : (MOBILE ? 'Paused · tap a glowing ring, or drag to look around' : 'Paused · click a glowing ring, drag to look around, scroll to zoom'); $('#pp').setAttribute('aria-label', p ? 'Pause' : 'Play'); $('#pp').classList.toggle('on', p); wake();
 }
-function seek(x) { t = clamp(x, 0, TOTAL - .01); SND.lastT = t; capKey = '!'; vo.pause(); voScene = -1; }
+function seek(x) { closeInfo(false); t = clamp(x, 0, TOTAL - .01); SND.lastT = t; capKey = '!'; vo.pause(); voScene = -1; }
 const go = dir => { const si = sceneAt(t); const tgt = dir > 0 ? Math.min(SC.length - 1, si + 1) : (t - SC[si].t0 > 3 ? si : Math.max(0, si - 1)); seek(SC[tgt].t0 + .01); if (!playing) setPlay(true); };
 $('#back').addEventListener('click', e => { e.stopPropagation(); go(-1); });
 $('#fwd').addEventListener('click', e => { e.stopPropagation(); go(1); });
@@ -472,9 +480,11 @@ const menu = $('#menu');
     const h = document.createElement('h4'); h.textContent = s.card ? s.card.title : s.title; sc.appendChild(h);
     const p = document.createElement('p'); p.textContent = s.caps.map(c => c[2]).join(' '); sc.appendChild(p);
   }); }
-$('#mnb').addEventListener('click', e => { e.stopPropagation(); menu.classList.add('open'); if (playing) setPlay(false); });
-$('#mclose').addEventListener('click', () => menu.classList.remove('open'));
-menu.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { menu.classList.remove('open'); seek(+b.dataset.t + .01); setPlay(true); }));
+function closeMenu(to) { menu.classList.remove('open'); menu.setAttribute('aria-hidden', 'true'); menu.inert = true; (to || $('#mnb')).focus({ preventScroll: true }); }
+menu.inert = true;
+$('#mnb').addEventListener('click', e => { e.stopPropagation(); menu.inert = false; menu.classList.add('open'); menu.setAttribute('aria-hidden', 'false'); if (playing) setPlay(false); setTimeout(() => $('#mclose').focus({ preventScroll: true }), 60); });
+$('#mclose').addEventListener('click', () => closeMenu());
+menu.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { closeMenu($('#pp')); seek(+b.dataset.t + .01); setPlay(true); }));
 let idle = 0; function wake() { idle = performance.now(); document.body.classList.remove('idle'); }
 addEventListener('pointermove', wake);
 let sx = null;
@@ -482,20 +492,129 @@ let sy = null, drag = null;
 canvas.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; drag = playing ? null : { x: e.clientX, y: e.clientY, yaw: ORB.yaw, pitch: ORB.pitch }; if (drag) canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { if (!drag) return; ORB.yaw = drag.yaw - (e.clientX - drag.x) * .006; ORB.pitch = clamp(drag.pitch + (e.clientY - drag.y) * .005, -1.3, 1.3); });
 canvas.addEventListener('pointerup', e => {
-  if (!started) return; const dx = sx == null ? 0 : e.clientX - sx, dy = sy == null ? 0 : e.clientY - sy, moved = Math.hypot(dx, dy) > 8; sx = sy = null;
+  if (!started) return; if (info.classList.contains('open') && !drag) { sx = sy = null; closeInfo(false); return; } const dx = sx == null ? 0 : e.clientX - sx, dy = sy == null ? 0 : e.clientY - sy, moved = Math.hypot(dx, dy) > 8; sx = sy = null;
   if (drag) { drag = null; if (!moved) setPlay(true); return; }
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1); else if (document.body.classList.contains('idle')) wake(); else setPlay(!playing);
 });
 canvas.addEventListener('wheel', e => { if (!started) return; e.preventDefault(); ORB.zoom = clamp(ORB.zoom * Math.exp(e.deltaY * .0012), .35, 3); if (playing) setPlay(false); }, { passive: false });
 addEventListener('keydown', e => {
-  if (!started) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); begin(); } return; }
-  if (menu.classList.contains('open')) { if (e.code === 'Escape') menu.classList.remove('open'); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tg = e.target, onCtl = tg && tg.closest && tg.closest('button,a,input,select,textarea');
+  if (!started) { if ((e.code === 'Space' || e.code === 'Enter') && !onCtl) { e.preventDefault(); begin(); } else revealShelf(); return; }
+  if (menu.classList.contains('open')) { if (e.code === 'Escape') closeMenu(); return; }
+  if (info.classList.contains('open')) { if (e.code === 'Escape') closeInfo(false); else if (e.code === 'Space' && !onCtl) { e.preventDefault(); closeInfo(true); } return; }
+  if ((e.code === 'Space' || e.code === 'Enter') && onCtl) { wake(); return; } // the focused control handles its own key
+  if (e.key === 'i' && HS.some(H => H.el.classList.contains('on'))) { openInfo(HS.find(H => H.el.classList.contains('on'))); return; }
   if (e.code === 'Space') { e.preventDefault(); setPlay(!playing); } else if (e.code === 'ArrowRight') go(1); else if (e.code === 'ArrowLeft') go(-1);
   else if (e.key === 'f') $('#fsb').click(); else if (e.key === 'm') $('#mute').click(); else if (e.key === 'c') $('#ccb').click(); wake();
 });
 
+/* ---------- hotspots: tap one to pause, fly the camera to it and read more ---------- */
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const XS = { // the small things to try inside an info card
+  calendar: { label: 'Day of the cosmic year', min: 1, max: 365, v: 243, out: d => { const dt = new Date(Date.UTC(2025, 0, d)); const ago = 13.8 * (1 - (d - 1) / 365);
+    return `<b>${MON[dt.getUTCMonth()]} ${dt.getUTCDate()}</b> on the cosmic calendar starts about <b>${ago >= 1 ? ago.toFixed(1) + ' billion' : Math.round(ago * 1000) + ' million'} years ago</b>. Each cosmic day is about 38 million real years.`; } },
+  hubble: { label: 'Distance to a galaxy, in millions of light-years', min: 10, max: 1000, step: 10, v: 300, out: d => { const v = 70 * d / 3.26, r = v >= 1000 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10;
+    return `A galaxy <b>${d.toLocaleString()} million light-years</b> away moves off at about <b>${r.toLocaleString()} km/s</b>. Twice as far, twice as fast. (Hubble's constant is about 70 km/s per megaparsec; measurements run from about 67 to 73.)`; } },
+  cmb: { label: 'How much the universe has stretched since (redshift)', min: 0, max: 1100, step: 10, v: 1090, out: z => { const T = 2.725 * (1 + z);
+    return `At redshift <b>${z}</b> the afterglow was about <b>${T >= 100 ? Math.round(T).toLocaleString() : T.toFixed(1)} K</b>.${T > 2500 ? ' Hot enough to glow orange, like a lamp filament.' : T < 5 ? ' Today: a whisper of microwaves, 2.725 K.' : ''} The temperature falls in step with the stretch: T = 2.725 K × (1 + z).`; } }
+};
+const HOT = {
+  open: [{ p: [0, 0, -900], on: x => x.T > 6, t: 'A spiral galaxy', b: 'Galaxies like this hold hundreds of billions of stars. Their hydrogen and most of their helium go back to the first minutes after the Big Bang, the part of the story this film tells.' }],
+  cold: [{ p: [0, 0, 0], on: (x, k) => x.T > k.bang + 3, t: 'Everywhere at once', b: 'The Big Bang did not happen at one spot. Every point in space, including the one you are in now, took part in it. This picture shows the part we can see, shrinking back to something tiny and hot.' }],
+  calendar: [{ p: ringAt(.67, 160), on: x => x.X >= .66, t: 'Play with the calendar', b: 'Squeeze 13.8 billion years into one year and the Sun forms at the end of August. Slide to any date and see how long ago it really was.', x: 'calendar' }],
+  question: [{ p: [0, 0, -500], on: (x, k) => x.T > 6 && x.T < k.rewind, t: 'Farther means faster', b: 'Edwin Hubble, building on Vesto Slipher and Henrietta Leavitt, found in 1929 that distant galaxies recede faster than near ones. Try it with your own galaxy.', x: 'hubble' }],
+  evidence: [{ p: [-120, 0, 0], on: (x, k) => x.T > k.b2 + 1.5, t: 'Hydrogen', b: 'About three quarters of all normal matter by mass. The nuclei of almost every hydrogen atom you meet, including the ones in your body, formed in the first second. Whole atoms came 380,000 years later.' },
+    { p: [175, 0, 0], on: (x, k) => x.T > k.b2 + 1.9, t: 'Helium', b: 'About one quarter by mass. Billions of years of stars have added only a little more. The Big Bang model predicts this mix, and it is what we find in the oldest, cleanest gas.' }],
+  theories: [{ p: [-200, 0, 0], on: x => x.T > 2, t: 'Steady State', b: 'Proposed in 1948 by Hermann Bondi, Thomas Gold and Fred Hoyle. As space grew, new matter would quietly appear to fill the gaps, so the universe always looked the same and had no start.' },
+    { p: [200, 0, 0], on: (x, k) => x.T > k.name, t: 'The Big Bang', b: 'It predicted a cold glow left over from a hot past. Arno Penzias and Robert Wilson found it by accident in 1965, and Steady State never recovered.' }],
+  loaf: [{ p: [0, 0, 0], on: x => x.F > .3, t: 'Pick any raisin', b: 'Stand on any raisin and every other raisin moves away, the far ones fastest. No raisin is the center, and the loaf has no edge to see. Galaxies see each other the same way.' }],
+  moments: [{ p: [0, 0, 0], on: x => x.T > 4, t: 'Quark soup', b: 'For the first millionth of a second, quarks and gluons flowed freely at more than a trillion degrees. Particle colliders recreate tiny drops of this soup today.' }],
+  inflation: [{ p: [0, 0, -200], on: (x, k) => x.T > k.boom + 3, t: 'Why inflation?', b: 'It explains why the afterglow looks almost the same in every direction and where the first ripples came from. It is the leading theory, and it is not yet proven.' }],
+  matter: [{ p: [0, 0, 0], on: (x, k) => x.T > k.ann + 7, t: 'One in a billion', b: 'For about every billion antiparticles there were a billion and one particles. Why the universe tipped that way is still an open question in physics.' }],
+  forge: [{ p: [0, 0, 0], on: (x, k) => x.T > k.mix + 1, t: 'Twenty minutes of fusion', b: 'By about twenty minutes the universe was too cool and thin to fuse more. Carbon, oxygen, iron and the rest had to wait for stars, in episode four.' }],
+  edge: [{ p: [0, 0, -300], on: x => x.F > .2, t: 'Open questions', b: 'What set off inflation? Was there a before? Is ours the only universe? There are ideas for each. There is not yet evidence for any.' }],
+  fog: [{ p: [0, 0, -500], on: (x, k) => x.T > k.lift + 2, t: 'Light, cooled by stretching', b: 'When the fog cleared, the light was about 3,000 K. Space has stretched about 1,100 times since, and the light cooled with it. Slide to watch it cool.', x: 'cmb' }]
+};
+const HBOX = $('#hot'); let HS = [], HSCENE = -1;
+const FOCUS = { p: null, k: 0, on: false };
+function buildHot(si) {
+  HBOX.textContent = ''; HS = []; HSCENE = si; const s = SC[si]; if (!s) return;
+  for (const H of HOT[s.id] || []) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hs'; b.setAttribute('aria-label', 'More about: ' + H.t);
+    b.innerHTML = `<i></i><span>${H.t}</span>`; b.addEventListener('click', e => { e.stopPropagation(); openInfo(H); });
+    HBOX.appendChild(b); HS.push({ ...H, el: b, k: s.k });
+  }
+}
+function placeHot(x) {
+  const w = innerWidth, h = innerHeight;
+  for (const H of HS) {
+    V3.set(H.p[0], H.p[1], H.p[2]).project(camera);
+    const vis = H.on(x, H.k) && V3.z < 1 && Math.abs(V3.x) < 1.25 && Math.abs(V3.y) < .82; V3.x = clamp(V3.x, -.86, .86); // narrow screens: pin to the edge, facing its object
+    H.el.classList.toggle('lft', V3.x > .3);
+    H.el.style.transform = `translate(${((V3.x + 1) / 2 * w).toFixed(1)}px,${((1 - V3.y) / 2 * h).toFixed(1)}px) translate(-50%,-50%)`;
+    if (H.el.classList.contains('on') !== vis) { H.el.classList.toggle('on', vis); H.el.tabIndex = vis ? 0 : -1; }
+  }
+}
+const info = $('#info'); let infoFrom = null;
+function openInfo(H) {
+  if (playing) setPlay(false);
+  FOCUS.p = H.p; FOCUS.on = true; infoFrom = document.activeElement;
+  $('#ih').textContent = H.t; $('#ib').textContent = H.b; const xs = $('#ix'); xs.textContent = '';
+  const X = H.x && XS[H.x];
+  if (X) { xs.innerHTML = `<label for="isl">${X.label}</label><input id="isl" type="range" min="${X.min}" max="${X.max}" step="${X.step || 1}" value="${X.v}"><p id="iout"></p>`;
+    const sl = $('#isl'), out = $('#iout'), say = () => { out.innerHTML = X.out(+sl.value); sl.setAttribute('aria-valuetext', out.textContent); }; sl.addEventListener('input', say); sl.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); }); say(); }
+  info.classList.add('open'); info.setAttribute('aria-hidden', 'false'); $('#iplay').focus({ preventScroll: true });
+}
+function closeInfo(resume) {
+  if (!info.classList.contains('open')) return; info.classList.remove('open'); info.setAttribute('aria-hidden', 'true'); FOCUS.on = false;
+  if (resume) setPlay(true); else if (infoFrom && infoFrom.focus && document.contains(infoFrom)) infoFrom.focus({ preventScroll: true });
+}
+$('#iplay').addEventListener('click', e => { e.stopPropagation(); closeInfo(true); });
+$('#iclose').addEventListener('click', e => { e.stopPropagation(); closeInfo(false); });
+
+/* ---------- the series shelf: this episode, the next five (locked), and side stories ---------- */
+// When an episode or story is made, give it an href and its card becomes a link. Until then it shows Coming soon.
+const SERIES = [
+  { n: 1, t: 'The Birth of Everything', d: 'The Big Bang, how we know, the first three minutes', href: '#play', now: true },
+  { n: 2, t: 'Let There Be Light', d: 'The fog clears, the oldest light, the dark ages', href: '' },
+  { n: 3, t: 'The Invisible Universe', d: 'Dark matter and dark energy', href: '' },
+  { n: 4, t: 'First Light', d: 'The first stars and the forging of the elements', href: '' },
+  { n: 5, t: 'Cities of Stars', d: 'Galaxies grow, collide and build the Milky Way', href: '' },
+  { n: 6, t: 'Stardust', d: 'Supernovae seed a cloud and the Sun is born', href: '' }
+];
+const STORIES = [
+  { t: 'The Pigeon Problem', d: '1965: two radio astronomers blamed pigeons for a hiss. It was the afterglow of creation.', g: 'teal', href: '' },
+  { t: 'The Priest and the Primeval Atom', d: 'Georges Lemaître, a Catholic priest, said in 1927 that the universe is expanding.', g: 'amber', href: '' },
+  { t: 'The Woman Who Measured the Sky', d: 'Henrietta Leavitt found the star rule that let Hubble measure distance.', g: 'flare', href: '' },
+  { t: 'The Nickname That Stuck', d: 'Fred Hoyle called it a "Big Bang" on BBC radio in 1949. He said he meant no insult. The name stuck.', g: 'mag', href: '' },
+  { t: "Einstein's Biggest Blunder", d: 'He added a term to keep the universe still, and later called it a mistake. It may be back as dark energy.', g: 'teal', href: '' },
+  { t: 'Cosmic Eggs', d: 'Creation myths from India, China and Greece that begin with an egg.', g: 'amber', href: '' },
+  { t: 'What Came Before?', d: 'Cyclic universes, a multiverse, or no before at all.', g: 'mag', href: '' }
+];
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function card(o, kind) {
+  const live = !!o.href, el = document.createElement(live ? (o.now ? 'button' : 'a') : 'div');
+  el.className = `sc ${kind}${live ? '' : ' locked'}${o.now ? ' now' : ''}`;
+  if (live && !o.now) el.href = o.href; if (o.now) el.type = 'button';
+  el.setAttribute('role', 'listitem'); if (!live) { el.setAttribute('aria-label', `${kind === 'ep' ? 'Episode ' + o.n + ': ' : ''}${o.t}. Coming soon.`); }
+  const top = kind === 'ep' ? `<span class="en">${String(o.n).padStart(2, '0')}</span>` : `<span class="sg g-${o.g}"></span>`;
+  el.innerHTML = `<span class="art">${top}${live ? (o.now ? '<span class="tag">Watch now</span>' : '') : `<span class="tag soon">${LOCK}Coming soon</span>`}</span><span class="sk">${kind === 'ep' ? 'Episode ' + o.n : 'Side story'}</span><span class="st">${o.t}</span><span class="sd">${o.d}</span>`;
+  if (o.now) el.addEventListener('click', e => { e.stopPropagation(); if (!started) begin(); else { closeMenu($('#pp')); seek(0); setPlay(true); } });
+  return el;
+}
+function shelf(root) {
+  root.textContent = '';
+  for (const [title, list, kind] of [['Origins · the series', SERIES, 'ep'], ['Side stories', STORIES, 'story']]) {
+    const h = document.createElement('h3'); h.className = 'rh'; h.innerHTML = title + (kind === 'story' ? ' <small>Coming soon</small>' : ''); root.appendChild(h);
+    const row = document.createElement('div'); row.className = 'row'; row.setAttribute('role', 'list'); list.forEach(o => row.appendChild(card(o, kind))); root.appendChild(row);
+  }
+}
+shelf($('#shelf')); shelf($('#mshelf'));
+{ const nx = SERIES[1], b = $('#nextb'); if (nx.href) { b.textContent = 'Watch episode two'; b.disabled = false; b.addEventListener('click', () => location.href = nx.href); } }
+
 /* ---------- loader: fetch the narration, then Begin ---------- */
-const beginBtn = $('#begin');
+const beginBtn = $('#begin'); hudEl.inert = true;
 async function preload() {
   let ok = 0; const bar = $('#lbar'), step = $('#lstep');
   if (!GLOK) { step.textContent = 'This film needs WebGL, which this browser has turned off.'; $('#loader').classList.add('nogl'); }
@@ -507,9 +626,9 @@ async function preload() {
   beginBtn.disabled = !GLOK;
 }
 function begin() {
-  if (started || beginBtn.disabled) return; started = true; COVER = false; t = 0;
+  if (started || beginBtn.disabled) return; started = true; COVER = false; t = 0; clearTimeout(shelfT);
   vo.src = BLOBS[0] || SC[0].file; vo.play().then(() => vo.pause()).catch(() => { }); // unlock the media element on this tap
-  $('#loader').classList.add('gone'); hudEl.classList.add('on');
+  $('#loader').classList.add('gone'); hudEl.inert = false; hudEl.classList.add('on');
   const m = /[#&](t|ch)=(\d+(?:\.\d+)?)/.exec(location.hash || ''); if (m) seek(m[1] === 't' ? +m[2] : (SC.find(x => x.n === +m[2]) || SC[0]).t0 + .01);
   setPlay(true);
 }
@@ -518,6 +637,7 @@ beginBtn.addEventListener('click', begin);
 function loop(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; WALL += dt;
   if (started && playing) { const e = 1 - Math.exp(-dt * 1.4); ORB.yaw -= ORB.yaw * e; ORB.pitch -= ORB.pitch * e; ORB.zoom += (1 - ORB.zoom) * e; }
+  FOCUS.k = REDUCED ? (FOCUS.on ? 1 : 0) : clamp(FOCUS.k + (FOCUS.on ? dt / 1.6 : -dt / 1.2));
   if (GLOK) { FT.push(dt); if (FT.length > 90) { FT.sort((a, b) => a - b); const med = FT[45]; FT.length = 0;
       if (med > 1 / 40 && DRAW > N * .3) { DRAW = Math.floor(DRAW * .75); GEO.setDrawRange(0, DRAW); } } }
   if (started && playing) { t += dt; if (t >= TOTAL) { t = TOTAL - .01; setPlay(false); $('#end').classList.add('on'); } }
@@ -528,10 +648,15 @@ function loop(now) {
 { const inp = $('#age'), out = $('#you');
   const sayYou = () => { const a = +inp.value; if (!(a > 0 && a < 130)) { out.textContent = ''; return; }
     const secs = a * 365.25 * 86400 / (13.8e9 * 365.25 * 86400 / (365.25 * 86400)); // a year of film = 13.8 billion years
-    out.innerHTML = `On the cosmic calendar your ${a} years take <b>${secs < .1 ? secs.toFixed(3) : secs.toFixed(2)} seconds</b>, the last blink before midnight on December 31. The hydrogen in your body is older: it was made in chapter ${byId('forge').n}, in the first twenty minutes.`; };
+    out.innerHTML = `On the cosmic calendar your ${a} years take <b>${secs < .1 ? secs.toFixed(3) : secs.toFixed(2)} seconds</b>, the last blink before midnight on December 31. The hydrogen in your body is older: its nuclei formed in chapter ${byId('moments').n}, in the first second.`; };
   inp.addEventListener('input', sayYou); inp.addEventListener('keydown', e => e.stopPropagation()); }
 $('#again').addEventListener('click', e => { e.stopPropagation(); $('#end').classList.remove('on'); seek(0); setPlay(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (playing) setPlay(false); if (SND.ac && SND.ac.state === 'running') SND.ac.suspend(); });
+let shelfT = 0; function revealShelf() { if (started) return; clearTimeout(shelfT); $('#loader').classList.add('shelfon'); }
+$('#loader').addEventListener('wheel', revealShelf, { passive: true }); $('#loader').addEventListener('touchmove', revealShelf, { passive: true });
+$('#more').addEventListener('click', e => { e.stopPropagation(); revealShelf(); setTimeout(() => $('#shelf').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'nearest' }), 80); const c = $('#shelf .sc'); if (c) { c.tabIndex = c.tabIndex < 0 ? 0 : c.tabIndex; c.focus({ preventScroll: true }); } });
 if (GLOK) resize();
-preload();
+preload().then(() => { shelfT = setTimeout(revealShelf, REDUCED ? 1500 : 4200); });
 requestAnimationFrame(loop);
+window.HOTCHECK = () => { const r = {}; let ok = 0; for (const k in HOT) for (const H of HOT[k]) { const sc = byId(k); if (!sc) { r[k] = 'no scene'; continue; } try { H.on({ X: 0, T: 999, F: 1 }, sc.k); openInfo(H); if (H.x) { const o = XS[H.x]; [o.min, o.v, o.max].forEach(v => { const h = o.out(v); if (!h || /NaN|undefined/.test(h)) r[k + ':' + v] = h; }); } closeInfo(false); ok++; } catch (e) { r[k] = String(e); } } r.ok = ok; return r; };
 window.__doc = { total: TOTAL, scenes: SC.length, frame: (x, cover) => { COVER = !!cover; t = x; frame(x, x); return true; } };

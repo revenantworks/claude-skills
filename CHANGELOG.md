@@ -5,6 +5,12 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.4.0] - 2026-12-10
+
+### Improved
+
+- **filmscribe 1.1.0**: 3D films become interactive. Tap a hotspot to pause, fly to the object and read more, with sliders for live answers; a series shelf on the cover with placeholder links for later episodes; an animated SVG cover. Fixes from a last adversarial pass: audio in a hidden tab, keyboard focus after the drawer, short-phone scrolling, full reduced motion, five science lines.
+
 ## [scribe-v1.3.0] - 2026-12-10
 
 ### New

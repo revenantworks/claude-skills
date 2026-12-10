@@ -61,3 +61,21 @@
 ## Two threads, one kit
 
 Two chats asked for the same kit on the same night. Check the skills list and the other chats before making a new skill; extend the one that exists.
+
+# Lessons from Origins, the interactive round (2026-12-10)
+
+## Owner feedback, in the order it came
+
+1. Find any gaps before release, then run one last adversarial pass and fix what it finds.
+2. Add points where the viewer can pause, touch an object in the film and learn more. Make it "fully interactive".
+3. Make the cover an animated SVG or other animation instead of a still.
+4. At the start, show the film's title, then darken and show the next five films (locked) and a row of notable stories, events, myths and theories from the era, marked Coming soon. Pick a simple name for the row.
+5. Link the end of the film to the next one, as a placeholder until it exists.
+6. Put every lesson into this skill.
+
+## What fixed each one
+
+- **Interactive points:** hotspots and an info card, see `three.md` items 15 and 16. Sliders only where the answer is a real formula (calendar date, Hubble's law, CMB temperature), so nothing is invented.
+- **Animated cover:** the live WebGL cover stays; an SVG one sits behind it for the no-WebGL case and for the first frames.
+- **Shelf:** the row is called Side stories. Each entry carries an `href` field, so a later film plugs in by setting one string.
+- **Adversarial pass:** one read-only reviewer, briefed on interaction, phone layout, reduced motion, races, accessibility and facts, found 15 problems. The worst: music in a hidden tab, a hotspot behind the camera, Space restarting a chapter after the menu closed, and the cover's top unreachable on short phones. Run this pass on every round, not only the first.

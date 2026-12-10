@@ -7,7 +7,8 @@ rendered MP4 come from the same code. Two engines share the voice, score and pag
 - **Map films** on a canvas engine: battle maps, explorers' routes and zone-of-control maps that
   show who held which land, with a 1080p MP4 render.
 - **3D films** on a three.js particle engine: space, physics and science explainers with bloom, a
-  pause-and-explore camera, a personal end card, chapters, captions and a full script drawer.
+  pause-and-explore camera, tappable hotspots with info cards, a series shelf on the cover, a
+  personal end card, chapters, captions and a full script drawer.
 
 Neutral by default: a neutral paper and night palette and system fonts. Swap in your own colours,
 fonts and corner mark at the "Ask first" step. Part of the **scribe** pack (standard profile).

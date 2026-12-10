@@ -3,10 +3,10 @@ const fs=require('fs');const html=fs.readFileSync(process.argv[2],'utf8');
 const js=/<script>\n([\s\S]*?)<\/script>/.exec(html)[1];
 const errs=[];
 function El(tag){const o={tagName:tag,children:[],style:{},dataset:{},classList:{s:new Set(),add(...a){a.forEach(x=>this.s.add(x))},remove(...a){a.forEach(x=>this.s.delete(x))},toggle(x,f){if(f===undefined)f=!this.s.has(x);f?this.s.add(x):this.s.delete(x);return f},contains(x){return this.s.has(x)}},
- _l:{},addEventListener(e,f){(this._l[e]=this._l[e]||[]).push(f)},appendChild(c){this.children.push(c);return c},setAttribute(){},getBoundingClientRect(){return{left:0,width:1000}},querySelectorAll(){return []},setPointerCapture(){},offsetWidth:10,
+ _l:{},addEventListener(e,f){(this._l[e]=this._l[e]||[]).push(f)},appendChild(c){this.children.push(c);return c},setAttribute(){},getBoundingClientRect(){return{left:0,width:1000}},querySelectorAll(){return []},setPointerCapture(){},offsetWidth:10,closest(){return null},focus(){},scrollIntoView(){},contains(){return true},
  set textContent(v){this._t=v;if(v==='')this.children=[]},get textContent(){return this._t||''},innerHTML:'',disabled:false,value:''};return o}
 const els={};const $=s=>els[s]||(els[s]=El(s));
-global.window=global;global.document={querySelector:$,createElement:El,body:El('body'),documentElement:El('html'),fullscreenElement:null};
+global.window=global;global.document={querySelector:$,createElement:El,body:El('body'),documentElement:El('html'),fullscreenElement:null,activeElement:null,hidden:false,contains:()=>true,addEventListener(){}};
 global.matchMedia=()=>({matches:false});global.innerWidth=1280;global.innerHeight=720;global.devicePixelRatio=1;global.location={hash:'#ch=3'};
 let rafs=[];global.requestAnimationFrame=f=>rafs.push(f);global.performance={now:()=>0};global.addEventListener=()=>{};
 global.URL={createObjectURL:()=>'blob:x'};global.fetch=async()=>({ok:true,blob:async()=>({})});
@@ -29,5 +29,8 @@ eval(js);
  for(let i=0;i<60*460;i++){now+=1000/60;performance.now=()=>now;const f=rafs.shift();if(f)f(now);}
  console.log('end shown',els['#end'].classList.contains('on'),'tm',els['#tm'].textContent,'ticks',els['#ticks'].children.length,'chap',els['#chap'].children.length);
  els['#age'].value='40';els['#age']._l.input[0]();console.log(els['#you'].innerHTML);
+ // hotspots: open every one (and its slider ends); the series shelf builds in both places
+ const hc=window.HOTCHECK?window.HOTCHECK():{ok:0};console.log('hot',JSON.stringify(hc));if(Object.keys(hc).length>1)errs.push('hotspot check: '+JSON.stringify(hc));
+ if(els['#shelf'])console.log('shelf',els['#shelf'].children.length,'mshelf',els['#mshelf'].children.length);
  console.log('errors',errs.length);
 })().catch(e=>{console.log('FAIL',e.stack)});
