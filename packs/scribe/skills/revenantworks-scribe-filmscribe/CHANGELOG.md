@@ -2,6 +2,21 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.5.0] — 2026-12-10
+
+### New
+
+- `references/lessons.md` round six: smooth playback on the map route, and the 3D film's controls
+  and cards brought to the map route (round glass icon buttons, pill actions, cards that slide in at
+  an edge, a progress line that seeks, one chapters and script sheet).
+
+### Fixed
+
+- The map engine (`assets/src.html`, so also `engine.js`) no longer reprojects the whole world's
+  coastline every frame. It keeps the land at five levels of detail, draws only the polygons in view
+  at the coarsest level under a pixel, builds paths straight into `Path2D` with no resampling, and
+  caches them while the camera holds. The inset map's land is cached too.
+
 ## [1.4.0] — 2026-12-10
 
 ### New

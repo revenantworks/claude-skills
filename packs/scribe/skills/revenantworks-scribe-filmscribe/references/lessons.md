@@ -245,7 +245,7 @@ colour rules and code-reviewed. What the review found, and what now holds for ev
 **Speed**
 
 - Set the device pixel ratio from measured draw time (the median of 60 frames): step down past 16 ms,
-  step back up under 6 ms after 8 s. A fixed cap guesses.
+  step back up under 6 ms after 8 s. A fixed cap guesses. (Replaced in round six: keep the ratio and thin the map's detail instead.)
 - While paused, redraw at most 30 times a second, and not at all with reduced motion.
 
 **Build and data**
@@ -263,3 +263,48 @@ colour rules and code-reviewed. What the review found, and what now holds for ev
   is hidden (opacity under 0.05), or labels dodge empty space.
 - A chart's thin start bar failed the colour check at 1.3:1 against its surface. An outline in the
   secondary ink fixed it (5.8:1 light, 7.7:1 dark) without darkening the fill.
+
+## Round six: smooth playback and the controls (map route, 1.5.0)
+
+The owner watched the rebuilt map film and found it choppy, and its controls and cards plainer than
+the 3D film's. The page was measured headless with a counting canvas before anything changed.
+
+**Smooth playback**
+
+- The stutter was the base map. Every frame reprojected the whole world's coastline through
+  `d3.geoPath` to an SVG string, parsed it back into a `Path2D`, and resampled it at precision 0.4:
+  22 to 37 ms a frame on the counting canvas, before anything else was drawn.
+- Keep the land at five levels of detail (Douglas-Peucker at 0, 0.02, 0.05, 0.12 and 0.3 degrees),
+  each polygon with its longitude arc and latitude box. A frame takes only the polygons in view and
+  the coarsest level that stays under a pixel (1 px for the fill, 3 px for the ripple strokes, which
+  hide the difference). The template's `landFor(px)` and `lodFor(px)` do this.
+- Build paths straight into a `Path2D` through a twin projection with `precision(0)`: no string, no
+  resampling. Densify anything drawn from a few corners (boxes every 0.25 degrees) so it still bends
+  with the projection, and give the graticule `precision(1)`.
+- Cache the frame's paths while the camera holds (key: rotation, scale, translation, canvas width).
+  A held frame dropped to about 2 ms. Cache the inset map's land the same way.
+- Moving frames fell from about 35 ms to 7 to 16 ms on the counting canvas. A real browser is faster
+  than that harness, so read the numbers as a ratio, not as frame times.
+- Never resize the canvas to adapt to slow frames: every resize clears the canvas, drops caches and
+  shows as a jump. This replaces round five's pixel-ratio steps. When the median frame stays over
+  14 ms, thin the map's detail one step instead (pixel tolerance 1 to 1.6 to 2.5), and keep the
+  pixel ratio fixed at 1.5.
+
+**Controls and cards, the 3D film's pattern on the map route**
+
+- Round 44 px glass icon buttons (blur behind, a faint rim, the accent on hover) with SVG stroke
+  icons. An off state dims the button and draws a slash; a music button shows small level bars that
+  stop when the music or the film stops. Text buttons in a toolbar read as a form, not a film.
+- One primary action per card, drawn as a filled pill with a play mark (Begin, Resume, Continue);
+  secondary actions are plain text buttons.
+- Cards slide in at a fixed edge, never at the pointer: a question on the left, a place's story on
+  the right, a bottom sheet on a phone. A card placed at the pointer covered the place it described
+  and jumped around between taps.
+- Places with a story show as pills with a ringed marker that pings, in the place's own colour.
+- A thin progress line along the bottom edge that seeks on click, scaled with a transform. Chapter
+  ticks light as they pass; the current one glows.
+- Chapters and the script share one full-screen sheet that rises from the bottom: a chapter list
+  that seeks, and the script beside it.
+- The date and the chapter title rise in (opacity, 10 px, blur) once per chapter, by toggling a class.
+- Write to the page only when a shown value changes (the time string, the progress at 0.04%
+  steps): a style write every frame costs a layout pass on a phone.

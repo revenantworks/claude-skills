@@ -4,7 +4,7 @@ description: Builds narrated films as full-screen web pages, on two engines. Map
 license: Apache-2.0
 compatibility: Works alone. Declared scripts in scripts/ and assets/three/ (Python 3 and Node); narration needs kokoro-onnx with its model files, music needs numpy and scipy, rendering needs Playwright Chromium and ffmpeg, the map route needs the npm map packages named in Pipeline. Without them, plan, script and check run by hand and each missing step is reported as NOT-RUN. Siblings named are routing pointers, never required.
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
   profile: standard
   pack: scribe
   brand: revenantworks
@@ -64,7 +64,7 @@ Scripts in `scripts/` and `assets/three/` are copied into the episode folder and
 - On a light theme, tint the sea; don't paint it paper-colored. Land must stay the lighter field, and ice must differ from land.
 - At high zoom, fade the claim fills and keep only their borders. Give rectangles 8 or more points before Catmull-Rom smoothing.
 - Draw zone labels in a later pass than routes. Keep the top left (date) and top right (key) clear.
-- For page playback: draw the coastline once per frame into a `Path2D` and stroke that, cap the device pixel ratio at 1.5, cache gradients, and let the clock follow the audio by rate, never stepping it backwards (`references/lessons.md`, round five).
+- For page playback: draw only the land in view at the coarsest detail under a pixel, straight into a `Path2D`, cached while the camera holds; keep the pixel ratio at 1.5 and thin detail when frames run slow, never resize the canvas; let the clock follow the audio by rate, never stepping it backwards (`references/lessons.md`, rounds five and six).
 - Write render output to a temporary name and rename it only when ffmpeg exits 0.
 - Grep every GLSL `pow(` for a base that can go negative; write `x*x`. A NaN blanks particles on many GPUs with no error.
 - Seed every animated beat from a sentence time (`at('phrase')`), never a guessed second.
