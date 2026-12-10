@@ -36,7 +36,8 @@ lives in its README ("Which skill does what"), since an installed plugin never l
   not in the marketplace or the build registry yet; tests in each `scripts/test_*.py`,
   run by `tools/ci_local.py`
 - `mods/` — Claude Code mods (`vigil`, `shroud`) and the VS Code bridge
-- `tools/` — `build.py`, `release.py` (the whole close-of-pass loop), `pii_scan.py`
+- `tools/` — `build.py`, `release.py` (the whole close-of-pass loop), `autotag.py` (tags a pack
+  version that reached main untagged; run by `.github/workflows/autotag.yml`), `pii_scan.py`
   (the PII barrier) and the tests
 - `RUNBOOK.md` · `CONTRIBUTING.md` · `CHANGELOG.md` — operations, contributor setup, history
 
@@ -53,6 +54,7 @@ python tools/pii_scan.py --tree    # read-only: the PII barrier over every track
 python tools/build.py              # REAL build — regenerates references/pack.md manifests and featured/
 python tools/build.py --new-pack <name> --motif <suffix> --profile <standard|standalone>   # scaffold an empty pack
 python tools/release.py <pack>=X.Y.Z -m "..."   # bump, build, check, tests, commit, tag, push, upload list
+python tools/autotag.py            # read-only dry run: which pack tags the autotag workflow would make on main
 ```
 
 (`python` on Windows, `python3` on Linux and macOS. A bare `build.py` WRITES

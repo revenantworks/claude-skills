@@ -1,0 +1,75 @@
+name: autotag
+
+# Tags a pack release that reached main untagged, and publishes its Release.
+#
+# Why: a pack version lands on main through a merged pull request, but a cloud session cannot
+# write tags (its GitHub proxy refuses a tag push and the git/tags API), so every release used to
+# wait on a tag command run by hand on the rig. This workflow closes that step once pack-ci is
+# green on main. tools/release.py still tags on the rig as before; a tag already on origin is
+# skipped here.
+#
+# A tag pushed with the workflow token starts no other workflow, so pack-ci's tag-push `release`
+# job never sees these tags. This job builds each tagged commit and attaches the member zips
+# itself, the same two commands that job runs.
+#
+# It runs after pack-ci, not inside it: pack-ci cancels an older run on main when a newer push
+# lands, which could stop this between the tag push and the Release. Here nothing is cancelled,
+# and the Release step checks every current pack tag, so a run that died after a tag push is
+# mended by the next one.
+
+on:
+  workflow_run:
+    workflows: [pack-ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autotag
+  cancel-in-progress: false
+
+jobs:
+  autotag:
+    # Only a green pack-ci run from a push to main: never a tag run, never a failed or cancelled one.
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          # Kept: the tag push below needs the job's token. Only main's own commits are checked out.
+          persist-credentials: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml==6.0.4
+      - name: Tag the pack versions on main that have no tag
+        id: tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/autotag.py --apply
+      - name: Publish a Release for each pack tag that has none
+        if: steps.tag.outputs.tags != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ steps.tag.outputs.tags }}
+        run: |
+          set -e
+          for t in $TAGS; do
+            if gh release view "$t" >/dev/null 2>&1; then echo "$t: has a Release"; continue; fi
+            echo "::group::$t"
+            git checkout --quiet --force "$t"
+            git clean -fdxq dist
+            python3 tools/build.py
+            gh release create "$t" dist/*.zip --generate-notes --verify-tag \
+              || gh release upload "$t" dist/*.zip --clobber
+            echo "::endgroup::"
+          done
