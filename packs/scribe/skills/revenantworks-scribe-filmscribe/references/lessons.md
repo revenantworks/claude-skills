@@ -91,6 +91,7 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 5. Then build through the night and decide without asking.
 6. Hotspots should not stop the film. Let them pop up at the sides, stay a while and fade; a tap brings the viewer back to the moment to interact. Labels were landing on top of each other.
 7. Plan the whole series to a fixed end point: the young Earth and its first microbes next, animals leaving the water later, and stop at the Copper Age. Cut it into slices and list every one as Coming soon.
+8. On a phone, every touch to look around paused or restarted the film; make pause a double tap. The "close your eyes" opening was washed out and bright; start it black and let the light come in later. Then a full visual and dataviz pass: crisp, clean, cosmic.
 
 ## What fixed each one
 
@@ -100,4 +101,7 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 - **Little-known stories:** a wage of 30 cents an hour, an insult from Einstein, a name coined on the radio, an April Fools' paper, a notebook line, pigeon droppings. Each one was fetched from a source before it went in.
 - **Side cards and labels:** hotspots moved off the picture into side cards that hold 10 seconds and fade; a tap rewinds to the card's moment and pauses. A per-frame pass keeps labels apart and hides the least important when there is no room (`three.md` items 15, 16 and 23).
 - **The whole series:** nine episodes, each one era: the beginning; stardust and the young Earth; the breath of life; out of the water; the age of reptiles; rise of the mammals; the human story; the first farmers; the Copper Age. Episode two's title moved to the end screen, the next-episode card and the narration that points to it, re-recorded. When the series changes, update all of them at once: `SERIES`, the end screen, the next scene's card and line, and any card that names an episode by number.
+- **Touch:** drag and pinch now look around while the film plays; one tap shows the controls, two play or pause (`three.md` item 8).
+- **Washed out:** the void colour was lifted to a teal grey by the tone curve, grain sat on black, and the pre-bang seed added thousands of bright points. A near-black void, brightness-scaled grain, a dimmer static overlay and a seed that appears only at its line fixed it (`three.md` item 25).
+- **Charts:** each slider got a live line chart built to the dataviz rules (`three.md` item 24).
 - **No questions overnight:** every call was made by the recommendation rule and written in the morning report, so the owner can undo any one of them.

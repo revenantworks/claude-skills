@@ -15,6 +15,9 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 - An animated SVG cover behind the live one, for browsers without WebGL.
 - Hotspots are side cards that appear as the film plays, hold 10 seconds and fade; a tap rewinds to that moment and pauses. Labels no longer overlap.
 - Challenge cards: a hotspot can hold a one-question quiz with a checkable answer and a why; the end screen counts the score. Nothing is stored.
+- Double tap to play or pause; drag and pinch look around without stopping the film.
+- A live line chart under each info-card slider.
+- Darker blacks: near-black void, grain only on lit pixels, a black cold open.
 - `stubtest3d.js` opens every hotspot and checks the shelf.
 
 ### Fixed

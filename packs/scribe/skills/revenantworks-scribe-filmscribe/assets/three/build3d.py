@@ -13,7 +13,7 @@ for i,s in enumerate(S):
             if sub in c[2]:return c[1] if end else c[0]
         raise SystemExit('no '+sub)
     k={};tail=1.8
-    if s['id']=='cold':k['bang']=at('began to grow',True)-.15;tail=6.0
+    if s['id']=='cold':k['bang']=at('began to grow',True)-.15;k['seed']=at('Everything you have');tail=6.0
     if s['id']=='open':tail=2.6
     if s['id']=='next':tail=7.0
     if s['id']=='calendar':k['keys']=[[caps[0][0],0],[caps[2][0],0],[caps[2][1],.03],[caps[3][0],.03],[caps[3][1],.69],[caps[4][0],.69],[caps[4][1],.9945],[caps[5][1],.99998],[caps[6][1],1]];k['zoom']=caps[4][0]

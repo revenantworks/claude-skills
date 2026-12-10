@@ -67,8 +67,8 @@ void main(){
    if(aS.z<.04)c=vec3(1.,.3,.62)*1.6;s=4.+aS.w*6.;a=.5;}
  }else if(uMode<1.5){ /* cold: the seed, then the bang (uX = bang time) */
   float dt=uT-uX;vec3 d=sph(aR.xy);
-  if(dt<0.){float pre=clamp(1.+dt/max(uX,1.),0.,1.);p=d*aR.z*1.4*(1.+.25*sin(uTime*2.+aR.w*9.));
-   c=vec3(.8,.9,1.)*(.5+pre*pre*4.);s=1.6;a=step(aS.x,.015+pre*pre*.06)*(.25+pre);}
+  if(dt<0.){float pre=clamp((uT-uY)/max(uX-uY,1.),0.,1.);p=d*aR.z*(.25+pre*1.15)*(1.+.2*sin(uTime*2.+aR.w*9.));
+   c=vec3(.75,.86,1.)*(.35+pre*pre*1.8);s=1.4;a=step(aS.x,.0015+pre*pre*.012)*pre*(.35+.65*pre);}
   else{vec3 nd=normalize(d+.5*vec3(snoise(d*2.1+aS.x*.2),snoise(d*2.1+7.1),snoise(d*2.1+13.7)));
    float v=pow(aR.z,1.7)*950.+25.;float dist=v*(1.-exp(-dt*.85))+dt*5.;p=nd*dist;
    float k=exp(-dt*.26)*(1.3-aR.z*.6)*(.8+.4*aS.y);c=heat(k)*(1.+4.*exp(-dt*1.8));
@@ -199,8 +199,8 @@ function makePost() {
     void main(){vec2 o=(vUv-.5)*uCA;vec3 c=vec3(texture2D(t,vUv+o).r,texture2D(t,vUv).g,texture2D(t,vUv-o).b);
      c+=(texture2D(b1,vUv).rgb*.7+texture2D(b2,vUv).rgb*1.1)*uBloom;c=aces(c*uExp);c=pow(c,vec3(1./2.2));
      vec2 q=(vUv-.5)*vec2(uRes.x/uRes.y,1.);c*=1.-uVig*smoothstep(.45,1.25,length(q));
-     float g=hh(vUv*uRes+fract(uTime*7.)*91.)-.5;c+=g*uGrain;c=mix(c,vec3(1.,.98,.94),uFlash);c*=1.-uFade;gl_FragColor=vec4(c,1.);}`,
-    { t: { value: null }, b1: { value: null }, b2: { value: null }, uExp: { value: 1 }, uBloom: { value: 1 }, uCA: { value: .003 }, uGrain: { value: .045 }, uVig: { value: .55 }, uFade: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 }, uRes: { value: new T3.Vector2(1, 1) } });
+     float g=hh(vUv*uRes+fract(uTime*7.)*91.)-.5;c+=g*uGrain*smoothstep(.02,.3,max(c.r,max(c.g,c.b)));c=mix(c,vec3(1.,.98,.94),uFlash);c*=1.-uFade;gl_FragColor=vec4(c,1.);}`,
+    { t: { value: null }, b1: { value: null }, b2: { value: null }, uExp: { value: 1 }, uBloom: { value: 1 }, uCA: { value: .0015 }, uGrain: { value: .035 }, uVig: { value: .55 }, uFade: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 }, uRes: { value: new T3.Vector2(1, 1) } });
   let W = 4, H = 4;
   const pass = (m, tgt) => { quad.material = m; R.setRenderTarget(tgt); R.render(fsS, fsC); };
   return {
@@ -223,7 +223,8 @@ function makePost() {
 
 /* ---------- per-scene direction: mode, camera, background, uniforms, labels ---------- */
 const C = (h, k = 1) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255 * k, (n >> 8 & 255) / 255 * k, (n & 255) / 255 * k]; };
-const VOIDC = C('#0B0E13', .35), TEAL = C('#6A9BCC'), AMBER = C('#D9A441'), MAG = C('#E07A6F');
+const VOIDC = C('#0B0E13', .1), TEAL = C('#6A9BCC'), AMBER = C('#D9A441'), MAG = C('#E07A6F');
+const lerp3 = (a, b, e) => a.map((v, i) => v + (b[i] - v) * e);
 const keyed = (keys, t) => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) { const [t0, v0] = keys[i - 1], [t1, v1] = keys[i]; const e = sstep(0, 1, (t - t0) / (t1 - t0)); return lerp(v0, v1, e); } return keys[keys.length - 1][1]; };
 const orbit = (r, yaw, pitch, tx = 0, ty = 0, tz = 0) => [tx + Math.sin(yaw) * Math.cos(pitch) * r, ty + Math.sin(pitch) * r, tz + Math.cos(yaw) * Math.cos(pitch) * r, tx, ty, tz];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -231,9 +232,9 @@ const ringAt = (yf, r = 160) => { const m = Math.floor(Math.min(yf, .99999) * 12
 const DIR = {
   open: { mode: 0, cam: (f, t) => [Math.sin(t * .05) * 60, 90 - f * 40, 900 - f * 520, 0, -40, -900], bg: () => ({ c2: TEAL, neb: .5 }) },
   cold: {
-    mode: 1, u: (f, t, k) => ({ X: k.bang }),
+    mode: 1, u: (f, t, k) => ({ X: k.bang, Y: k.seed }),
     cam: (f, t, k) => { const d = t - k.bang; return d < 0 ? [0, 0, 70 + 50 * clamp(-d / k.bang), 0, 0, 0] : orbit(70 + d * 70, d * .05, .08); },
-    bg: (f, t, k) => { const d = t - k.bang; return { c2: TEAL, neb: d > 0 ? .15 * clamp(d / 4) : 0, gc: C('#FFE2B0'), glow: d > 0 ? 3 * Math.exp(-d * .9) + .25 : 0, gr: .2 + clamp(d / 3) * .5 }; },
+    bg: (f, t, k) => { const d = t - k.bang; return { c1: d < 0 ? [0, 0, 0] : lerp3(VOIDC, [0, 0, 0], Math.exp(-d * .3)), c2: TEAL, neb: d > 0 ? .15 * clamp(d / 4) : 0, gc: C('#FFE2B0'), glow: d > 0 ? 3 * Math.exp(-d * .9) + .25 : 0, gr: .2 + clamp(d / 3) * .5 }; },
     fx: (f, t, k) => { const d = t - k.bang; return { flash: d > 0 ? Math.exp(-d * 4.5) * .85 : 0, shake: d > 0 ? Math.exp(-d * 1.2) * 6 : 0 }; }
   },
   calendar: {
@@ -378,7 +379,7 @@ function frame(t, wall) {
 }
 const TV = $('#tv'), TVX = TV && TV.getContext && TV.getContext('2d'); let TVA = -1, TVI = null;
 function tvStatic(ts, live) { // the opening hiss: about one percent of it is the afterglow
-  if (!TVX) return; const a = ts < 0 ? 0 : .5 * (1 - sstep(4, 7.5, ts)); if (a !== TVA) { TV.style.opacity = a.toFixed(3); TVA = a; } if (a <= 0) return;
+  if (!TVX) return; const a = ts < 0 ? 0 : .32 * (1 - sstep(4, 7.5, ts)); if (a !== TVA) { TV.style.opacity = a.toFixed(3); TVA = a; } if (a <= 0) return;
   if (!TVI) TVI = TVX.createImageData(TV.width, TV.height); if ((REDUCED || !live) && TVI.done) return; const p = TVI.data;
   for (let i = 0; i < p.length; i += 4) { const v = Math.random() * 255 | 0; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; } TVX.putImageData(TVI, 0, 0); TVI.done = true; }
 function resize() {
@@ -476,7 +477,7 @@ function setPlay(p) {
   if (p) { $('#end').classList.remove('on'); if (info.classList.contains('open')) { info.classList.remove('open'); info.setAttribute('aria-hidden', 'true'); FOCUS.on = false; if (info.contains(document.activeElement)) $('#pp').focus({ preventScroll: true }); } }
   if (p) { audioInit(); if (SND.ac && SND.ac.state !== 'running') SND.ac.resume(); }
   else { vo.pause(); if (SND.master) SND.master.gain.setTargetAtTime(0, SND.ac.currentTime, .1); }
-  document.body.classList.toggle('paused', !p); $('#small').textContent = p ? '' : (MOBILE ? 'Paused · tap a card at the side, or drag to look around' : 'Paused · click a card at the side, drag to look around, scroll to zoom'); $('#pp').setAttribute('aria-label', p ? 'Pause' : 'Play'); $('#pp').classList.toggle('on', p); wake();
+  document.body.classList.toggle('paused', !p); $('#small').textContent = p ? '' : (MOBILE ? 'Paused · double tap to play · drag to look, pinch to zoom' : 'Paused · double click to play · drag to look, scroll to zoom'); $('#pp').setAttribute('aria-label', p ? 'Pause' : 'Play'); $('#pp').classList.toggle('on', p); wake();
 }
 function seek(x) { closeInfo(false); t = clamp(x, 0, TOTAL - .01); SND.lastT = t; capKey = '!'; vo.pause(); voScene = -1; }
 const go = dir => { const si = sceneAt(t); const tgt = dir > 0 ? Math.min(SC.length - 1, si + 1) : (t - SC[si].t0 > 3 ? si : Math.max(0, si - 1)); seek(SC[tgt].t0 + .01); if (!playing) setPlay(true); };
@@ -504,16 +505,34 @@ $('#mclose').addEventListener('click', () => closeMenu());
 menu.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { closeMenu($('#pp')); seek(+b.dataset.t + .01); setPlay(true); }));
 let idle = 0; function wake() { idle = performance.now(); document.body.classList.remove('idle'); }
 addEventListener('pointermove', wake);
-let sx = null;
-let sy = null, drag = null;
-canvas.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; drag = playing ? null : { x: e.clientX, y: e.clientY, yaw: ORB.yaw, pitch: ORB.pitch }; if (drag) canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; ORB.yaw = drag.yaw - (e.clientX - drag.x) * .006; ORB.pitch = clamp(drag.pitch + (e.clientY - drag.y) * .005, -1.3, 1.3); });
-canvas.addEventListener('pointerup', e => {
-  if (!started) return; if (info.classList.contains('open') && !drag) { sx = sy = null; closeInfo(false); return; } const dx = sx == null ? 0 : e.clientX - sx, dy = sy == null ? 0 : e.clientY - sy, moved = Math.hypot(dx, dy) > 8; sx = sy = null;
-  if (drag) { drag = null; if (!moved) setPlay(true); return; }
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1); else if (document.body.classList.contains('idle')) wake(); else setPlay(!playing);
+// Touch and mouse: drag looks around and pinch or scroll zooms, while playing or paused; a single tap
+// only shows the controls; a double tap (or double click) plays or pauses. So looking never stops the film.
+const PTR = new Map(); let drag = null, pinch = null, lookAt = -1e9, lastTap = null, tapTimer = 0;
+function looked() { lookAt = performance.now(); }
+canvas.addEventListener('pointerdown', e => {
+  PTR.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+  if (PTR.size === 2) { const [p, q] = [...PTR.values()]; pinch = { d: Math.hypot(p.x - q.x, p.y - q.y) || 1, zoom: ORB.zoom }; drag = null; }
+  else if (PTR.size === 1) drag = { x: e.clientX, y: e.clientY, yaw: ORB.yaw, pitch: ORB.pitch, moved: false };
 });
-canvas.addEventListener('wheel', e => { if (!started) return; e.preventDefault(); ORB.zoom = clamp(ORB.zoom * Math.exp(e.deltaY * .0012), .35, 3); if (playing) setPlay(false); }, { passive: false });
+canvas.addEventListener('pointermove', e => {
+  if (!PTR.has(e.pointerId)) return; PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && PTR.size >= 2) { const [p, q] = [...PTR.values()]; ORB.zoom = clamp(pinch.zoom * pinch.d / (Math.hypot(p.x - q.x, p.y - q.y) || 1), .35, 3); looked(); return; }
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) > 10) drag.moved = true;
+  if (drag.moved) { ORB.yaw = drag.yaw - dx * .006; ORB.pitch = clamp(drag.pitch + dy * .005, -1.3, 1.3); looked(); }
+});
+function ptrEnd(e) {
+  if (!PTR.has(e.pointerId)) return; PTR.delete(e.pointerId);
+  if (pinch) { if (PTR.size < 2) pinch = null; drag = null; return; }
+  const d = drag; drag = null; if (!started || !d || d.moved || e.type === 'pointercancel') return;
+  if (info.classList.contains('open')) { closeInfo(false); return; }
+  const now = performance.now();
+  if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) { clearTimeout(tapTimer); lastTap = null; setPlay(!playing); return; }
+  lastTap = { t: now, x: e.clientX, y: e.clientY }; wake();
+}
+canvas.addEventListener('pointerup', ptrEnd); canvas.addEventListener('pointercancel', ptrEnd);
+canvas.addEventListener('dblclick', e => e.preventDefault());
+canvas.addEventListener('wheel', e => { if (!started) return; e.preventDefault(); ORB.zoom = clamp(ORB.zoom * Math.exp(e.deltaY * .0012), .35, 3); looked(); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tg = e.target, onCtl = tg && tg.closest && tg.closest('button,a,input,select,textarea');
@@ -527,15 +546,37 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- hotspots: tap one to pause, fly the camera to it and read more ---------- */
+// A small line chart under each slider: one series, so no legend; recessive grid; the marker follows the slider,
+// and a tap or drag on the chart moves it. Text uses text colours, the line the accent.
+function plot(X, box, sl, say) {
+  const G = X.g, W = 300, Hh = 132, L = 44, R = 12, T = 14, B = 26, n = 64, xs = [], ys = [];
+  for (let i = 0; i <= n; i++) { const x = X.min + (X.max - X.min) * i / n; xs.push(x); ys.push(G.f(x)); }
+  const yMax = Math.max(...G.yt, ...ys), yMin = Math.min(0, ...G.yt);
+  const px = x => L + (x - X.min) / (X.max - X.min) * (W - L - R), py = y => T + (1 - (y - yMin) / (yMax - yMin)) * (Hh - T - B);
+  const fmt = G.yf || (v => (+v).toLocaleString()), xfmt = G.xf || (v => (+v).toLocaleString());
+  const pts = xs.map((x, i) => `${px(x).toFixed(1)},${py(ys[i]).toFixed(1)}`).join(' ');
+  let g = `<figure class="xg"><figcaption>${G.cap}</figcaption><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${G.cap}. Line chart; the slider value is marked."><defs><linearGradient id="xga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>`;
+  G.yt.forEach(v => g += `<line class="gr" x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}"/><text class="yt" x="${L - 6}" y="${py(v) + 3.5}">${fmt(v)}</text>`);
+  G.xt.forEach(v => g += `<text class="xt" x="${px(v)}" y="${Hh - 8}">${xfmt(v)}</text>`);
+  g += `<text class="yl" x="${L}" y="9">${G.yl}</text><polygon class="ar" points="${px(X.min)},${py(yMin)} ${pts} ${px(X.max)},${py(yMin)}"/><polyline class="ln" points="${pts}"/><line class="cx" y1="${T}" y2="${Hh - B}"/><circle class="mk" r="5"/></svg></figure>`;
+  box.insertAdjacentHTML('beforeend', g);
+  const svg = box.querySelector('.xg svg'), mk = svg.querySelector('.mk'), cx = svg.querySelector('.cx');
+  const mark = () => { const v = +sl.value, X0 = px(v), Y0 = py(G.f(v)); mk.setAttribute('cx', X0); mk.setAttribute('cy', Y0); cx.setAttribute('x1', X0); cx.setAttribute('x2', X0); };
+  const pick = e => { const r = svg.getBoundingClientRect(), u = ((e.clientX - r.left) / r.width * W - L) / (W - L - R), st = X.step || 1;
+    sl.value = Math.round(clamp(X.min + u * (X.max - X.min), X.min, X.max) / st) * st; say(); mark(); };
+  sl.addEventListener('input', mark); mark();
+  svg.addEventListener('pointerdown', e => { e.stopPropagation(); svg.setPointerCapture && svg.setPointerCapture(e.pointerId); pick(e); svg.onpointermove = pick; });
+  svg.addEventListener('pointerup', e => { e.stopPropagation(); svg.onpointermove = null; });
+}
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const XS = { // the small things to try inside an info card
-  calendar: { label: 'Day of the cosmic year', min: 1, max: 365, v: 243, out: d => { const dt = new Date(Date.UTC(2025, 0, d)); const ago = 13.8 * (1 - (d - 1) / 365);
+  calendar: { label: 'Day of the cosmic year', min: 1, max: 365, v: 243, g: { cap: 'Time before today, by cosmic day', f: d => 13.8 * (1 - (d - 1) / 365), yl: 'billion yr', xt: [1, 91, 182, 274, 365], xf: d => ['Jan', 'Apr', 'Jul', 'Oct', 'Dec 31'][[1, 91, 182, 274, 365].indexOf(d)], yt: [0, 5, 10, 13.8] }, out: d => { const dt = new Date(Date.UTC(2025, 0, d)); const ago = 13.8 * (1 - (d - 1) / 365);
     return `<b>${MON[dt.getUTCMonth()]} ${dt.getUTCDate()}</b> on the cosmic calendar starts about <b>${ago >= 1 ? ago.toFixed(1) + ' billion' : Math.round(ago * 1000) + ' million'} years ago</b>. Each cosmic day is about 38 million real years.`; } },
-  hubble: { label: 'Distance to a galaxy, in millions of light-years', min: 10, max: 1000, step: 10, v: 300, out: d => { const v = 70 * d / 3.26, r = v >= 1000 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10;
+  hubble: { label: 'Distance to a galaxy, in millions of light-years', min: 10, max: 1000, step: 10, v: 300, g: { cap: 'Speed away from us, by distance', f: d => 70 * d / 3.26, yl: 'km/s', xt: [10, 500, 1000], yt: [0, 10000, 20000], yf: v => v ? (v / 1000) + 'k' : '0' }, out: d => { const v = 70 * d / 3.26, r = v >= 1000 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10;
     return `A galaxy <b>${d.toLocaleString()} million light-years</b> away moves off at about <b>${r.toLocaleString()} km/s</b>. Twice as far, twice as fast. (Hubble's constant is about 70 km/s per megaparsec; measurements run from about 67 to 73.)`; } },
-  neutron: { label: 'Protons for every neutron when fusion began', min: 2, max: 12, v: 7, out: n => { const y = 200 / (1 + n);
+  neutron: { label: 'Protons for every neutron when fusion began', min: 2, max: 12, v: 7, g: { cap: 'Helium share of all matter, by mix', f: n => 200 / (1 + n), yl: '% helium', xt: [2, 7, 12], yt: [0, 25, 50, 67] }, out: n => { const y = 200 / (1 + n);
     return `With <b>${n} protons for every neutron</b>, almost every neutron ends up inside helium: about <b>${Math.round(y)}% helium</b> by mass, the rest hydrogen.${n === 7 ? ' This is the real ratio, and the 25% we measure.' : ''} Wait longer and more neutrons decay into protons, so less helium.`; } },
-  cmb: { label: 'How much the universe has stretched since (redshift)', min: 0, max: 1100, step: 10, v: 1090, out: z => { const T = 2.725 * (1 + z);
+  cmb: { label: 'How much the universe has stretched since (redshift)', min: 0, max: 1100, step: 10, v: 1090, g: { cap: 'Afterglow temperature, by redshift', f: z => 2.725 * (1 + z), yl: 'kelvin', xt: [0, 550, 1100], yt: [0, 1500, 3000] }, out: z => { const T = 2.725 * (1 + z);
     return `At redshift <b>${z}</b> the afterglow was about <b>${T >= 100 ? Math.round(T).toLocaleString() : T.toFixed(1)} K</b>.${T > 2500 ? ' Hot enough to glow orange, like a lamp filament.' : T < 5 ? ' Today: a whisper of microwaves, 2.725 K.' : ''} The temperature falls in step with the stretch: T = 2.725 K × (1 + z).`; } }
 };
 const HOT = {
@@ -600,7 +641,7 @@ function openInfo(H) {
     if (done !== undefined) reveal(done); }
   const X = H.x && XS[H.x];
   if (X) { xs.innerHTML = `<label for="isl">${X.label}</label><input id="isl" type="range" min="${X.min}" max="${X.max}" step="${X.step || 1}" value="${X.v}"><p id="iout"></p>`;
-    const sl = $('#isl'), out = $('#iout'), say = () => { out.innerHTML = X.out(+sl.value); sl.setAttribute('aria-valuetext', out.textContent); }; sl.addEventListener('input', say); sl.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); }); say(); }
+    const sl = $('#isl'), out = $('#iout'), say = () => { out.innerHTML = X.out(+sl.value); sl.setAttribute('aria-valuetext', out.textContent); }; sl.addEventListener('input', say); sl.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); }); say(); if (X.g) plot(X, xs, sl, say); }
   info.classList.add('open'); info.setAttribute('aria-hidden', 'false'); $('#iplay').focus({ preventScroll: true });
 }
 function closeInfo(resume) {
@@ -676,7 +717,7 @@ beginBtn.addEventListener('click', begin);
 
 function loop(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; WALL += dt;
-  if (started && playing) { const e = 1 - Math.exp(-dt * 1.4); ORB.yaw -= ORB.yaw * e; ORB.pitch -= ORB.pitch * e; ORB.zoom += (1 - ORB.zoom) * e; }
+  if (started && playing && !drag && !pinch && now - lookAt > 4000) { const e = 1 - Math.exp(-dt * .9); ORB.yaw -= ORB.yaw * e; ORB.pitch -= ORB.pitch * e; ORB.zoom += (1 - ORB.zoom) * e; }
   FOCUS.k = REDUCED ? (FOCUS.on ? 1 : 0) : clamp(FOCUS.k + (FOCUS.on ? dt / 1.6 : -dt / 1.2));
   if (GLOK) { FT.push(dt); if (FT.length > 90) { FT.sort((a, b) => a - b); const med = FT[45]; FT.length = 0;
       if (med > 1 / 40 && DRAW > N * .3) { DRAW = Math.floor(DRAW * .75); GEO.setDrawRange(0, DRAW); } } }

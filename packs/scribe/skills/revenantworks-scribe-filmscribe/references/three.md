@@ -56,7 +56,7 @@ All of these are in the template:
 5. Separate toggles for narration and music.
 6. A drawer with every chapter (number, title, date, start time), the series shelf and the full script. It is `inert` while closed, and every way out of it puts focus on Play.
 7. Controls hide after 3.8 s of play and come back on any movement.
-8. Swipe left or right on touch to change chapter.
+8. Touch and mouse: drag looks around and pinch or scroll zooms, while the film plays or is paused; a single tap only shows the controls; a double tap or double click plays or pauses. Looking never stops the film, and the camera eases back to the shot 4 s after the viewer lets go. No swipe to change chapter: it fights looking around.
 9. Deep link: `#t=SECONDS` or `#ch=N` starts there.
 10. `prefers-reduced-motion`: no camera shake, no flashes, no looping CSS animation, no sliding panels. Never more than one flash a second for anyone.
 11. Adaptive quality: when the median frame time over 90 frames passes 25 ms, draw 25% fewer particles (down to 30%).
@@ -72,6 +72,8 @@ All of these are in the template:
 21. Challenge cards: a hotspot with a `q` (`ask`, `opts`, `ans` as a 0-based index, `why`) shows a question mark on its ring and opens as a quiz. A pick reveals the right and wrong choices and the why; the end screen counts right out of tried, and before any try it invites the viewer to look for the rings. Nothing is stored. Each answer must be checkable from a cited number (a ratio, a date, a formula), never a guess.
 22. Labels name people as the voice names them (name, year, what they found), one at a time, keyed to the sentence that says each name.
 23. Labels never overlap: each frame, screen labels place first, then world labels, then small ticks; a label that would need more than a short nudge hides until there is room.
+24. Each slider in an info card carries a small line chart of what it controls (`g` on the `XS` entry: caption, function, ticks). One series, no legend, a recessive grid, text in text colours, a 2 px accent line and a marker that follows the slider; a tap or drag on the chart moves the slider.
+25. Blacks stay black: the void colour is near black, grain is scaled by brightness so a dark frame carries none, a screen-blend overlay stays under a third, and an opening that asks the viewer to close their eyes is pure black until the voice reaches the first thing to see.
 
 ## What sets it apart (the niche)
 
