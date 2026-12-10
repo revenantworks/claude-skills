@@ -2,6 +2,27 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.5.0] — 2026-12-10
+
+### New
+
+- `references/lessons.md` round six: smooth playback on the map route, and the 3D film's controls
+  and cards brought to the map route (round glass icon buttons, pill actions, cards that slide in at
+  an edge, a progress line that seeks, one chapters and script sheet).
+- Round six also covers questions that wait for the viewer: a side card that fades after 10 seconds
+  unless opened, a "Questions stop the film" toggle off by default, and a questions list in the
+  chapters sheet. `references/engine.md` and `SKILL.md` say the same of `STOPS`.
+- `scripts/tts.py` and `assets/three/tts_scenes.py` shorten each pause inside a sentence
+  (`tighten()`): Kokoro held a comma as long as a full stop. `references/voice.md` gives the rule,
+  and lessons round six adds the measurement behind it and a phone layout pass by the CSS.
+
+### Fixed
+
+- The map engine (`assets/src.html`, so also `engine.js`) no longer reprojects the whole world's
+  coastline every frame. It keeps the land at five levels of detail, draws only the polygons in view
+  at the coarsest level under a pixel, builds paths straight into `Path2D` with no resampling, and
+  caches them while the camera holds. The inset map's land is cached too.
+
 ## [1.4.0] — 2026-12-10
 
 ### New

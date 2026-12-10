@@ -70,6 +70,30 @@ def gap(x):
     return 0.3 if len(x.split()) < 5 else 0.4
 
 
+def tighten(a, sr, lo=0.2, keep=0.15, frac=0.3, thr=0.012):
+    """Shorten each pause inside a sentence. Kokoro holds a comma 0.3 to 0.55 s, as long as the gap between
+    sentences, so a list or an aside sounds halting ("White Sands, ... New Mexico"). A silence of lo s or more
+    becomes keep + frac * (d - keep): 0.44 s to 0.24 s, 0.54 s to 0.27 s. The cut comes from the middle of the
+    silence with a 5 ms crossfade, so breaths and word edges stay as voiced."""
+    n = int(sr * .01); m = len(a) // n
+    if m < 3: return a
+    q = np.abs(a[:m * n]).reshape(m, n).max(1) < thr
+    out, last, i, xf = [], 0, 0, int(sr * .005)
+    while i < m:
+        if not q[i]: i += 1; continue
+        j = i
+        while j < m and q[j]: j += 1
+        d = (j - i) * n / sr
+        if d >= lo and i > 0 and j < m:
+            cut = int((d - (keep + frac * (d - keep))) * sr)
+            s0 = (i * n + j * n) // 2 - cut // 2; s1 = s0 + cut
+            seg = a[last:s0 + xf].copy(); w = np.linspace(1, 0, xf, dtype=np.float32)
+            seg[-xf:] = seg[-xf:] * w + a[s1:s1 + xf] * (1 - w)
+            out.append(seg); last = s1 + xf
+        i = j
+    out.append(a[last:])
+    return np.concatenate(out)
+
 k = Kokoro('./voice/kokoro-v1.0.onnx', './voice/voices-v1.0.bin')
 VSTYLE = VOICE or k.get_voice_style('af_heart') * .7 + k.get_voice_style('af_bella') * .3
 import os
@@ -95,6 +119,7 @@ for i, s in enumerate(scenes):
         # trim leading/trailing near-silence
         nz = np.where(np.abs(a) > 0.01)[0]
         if len(nz): a = a[max(0, nz[0] - 600): nz[-1] + 1200]
+        a = tighten(a, SR)  # a comma reads as a comma, not a full stop
         fd = int(SR * .012); a = a.copy(); a[:fd] *= np.linspace(0, 1, fd); a[-fd:] *= np.linspace(1, 0, fd)  # no clicks
         times.append([round(t, 3), round(t + len(a) / SR, 3), x])
         g = gap(x)

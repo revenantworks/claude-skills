@@ -174,9 +174,28 @@ function chaikin(p,k){for(let j=0;j<k;j++){const o=[p[0]];for(let i=0;i<p.length
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
 const proj=d3.geoConicConformal().parallels([25,55]).precision(0.4);
 const path=d3.geoPath(proj,ctx);
+// ---- land at five levels of detail, with a box per polygon: a frame projects only what it can show, no finer than a pixel ----
+function dpRing(r,tol){if(r.length<5)return r;const keep=new Uint8Array(r.length);keep[0]=keep[r.length-1]=1;const st=[[0,r.length-1]],t2=tol*tol;
+  while(st.length){const[a,b]=st.pop();const A=r[a],B=r[b],k=Math.cos((A[1]+B[1])*Math.PI/360),ax=A[0]*k,bx=B[0]*k,dx=bx-ax,dy=B[1]-A[1],L=dx*dx+dy*dy;let m=-1,md=t2;
+    for(let i=a+1;i<b;i++){const px=r[i][0]*k-ax,py=r[i][1]-A[1];let d;if(!L)d=px*px+py*py;else{const u=Math.max(0,Math.min(1,(px*dx+py*dy)/L)),qx=px-u*dx,qy=py-u*dy;d=qx*qx+qy*qy;}if(d>md){md=d;m=i;}}
+    if(m>0){keep[m]=1;st.push([a,m],[m,b]);}}
+  return r.filter((_,i)=>keep[i]);}
+function lonArc(ls){const v=[...new Set(ls.map(x=>((x%360)+540)%360-180))].sort((a,b)=>a-b);if(v.length<2)return[v[0]||0,v[0]||0];let g=v[0]+360-v[v.length-1],at=0;
+  for(let i=1;i<v.length;i++)if(v[i]-v[i-1]>g){g=v[i]-v[i-1];at=i;}return at?[v[at],v[at-1]+360]:[v[0],v[v.length-1]];}
+const LTOL=[0,.02,.05,.12,.3],LPOLY=G.land.map(poly=>{const ls=[],la=[];for(const p of poly[0]){ls.push(p[0]);la.push(p[1]);}
+  return{lon:lonArc(ls),lat:[Math.min(...la),Math.max(...la)],lod:LTOL.map(tol=>tol?poly.map(r=>dpRing(r,tol)).filter(r=>r.length>=4):poly)};});
+const LANDL=LTOL.map((_,i)=>({type:'MultiPolygon',coordinates:LPOLY.map(p=>p.lod[i]).filter(p=>p.length)}));
+function lodFor(px){const up=proj.scale()*Math.PI/180*(cv.width/VW);let i=0;for(let k=1;k<LTOL.length;k++)if(LTOL[k]*up<=px)i=k;return i;}
+function viewBox(){const ls=[],la=[],c=proj.invert([VW/2,VH/2]);if(!c||!isFinite(c[0]))return null;
+  for(let i=0;i<=12;i++)for(const q of [[VW*i/12,-60],[VW*i/12,VH+60],[-60,VH*i/12],[VW+60,VH*i/12]]){const g=proj.invert(q);if(!g||!isFinite(g[0])||!isFinite(g[1]))return null;ls.push(c[0]+(((g[0]-c[0])%360)+540)%360-180);la.push(g[1]);}
+  const np=proj([0,89.9]),sp=proj([0,-89.9]);let lat=[Math.min(...la)-2,Math.max(...la)+2];if(np&&np[0]>-60&&np[0]<VW+60&&np[1]>-60&&np[1]<VH+60)return{lon:null,lat:[lat[0],90]};if(sp&&sp[0]>-60&&sp[0]<VW+60&&sp[1]>-60&&sp[1]<VH+60)return{lon:null,lat:[-90,lat[1]]};
+  return{lon:[Math.min(...ls)-2,Math.max(...ls)+2],lat};}
+function arcsMeet(a,b){if(b[1]-b[0]>=360||a[1]-a[0]>=360)return true;for(const s of [-360,0,360])if(a[0]+s<=b[1]&&a[1]+s>=b[0])return true;return false;}
+function landFor(px){const i=lodFor(px),vb=viewBox();if(!vb)return LANDL[i];return{type:'MultiPolygon',coordinates:LPOLY.filter(p=>p.lat[1]>=vb.lat[0]&&p.lat[0]<=vb.lat[1]&&(!vb.lon||arcsMeet(p.lon,vb.lon))).map(p=>p.lod[i]).filter(p=>p.length)};}
 const LAND={type:'MultiPolygon',coordinates:G.land}, LAKES={type:'MultiPolygon',coordinates:G.lakes}, RIV={type:'MultiPolygon',coordinates:G.rivers};
-const STATES={type:'MultiLineString',coordinates:G.states}, GRAT=d3.geoGraticule().step([10,10])();
-const HI=G.hi.map(h=>{const [x0,y0,x1,y1]=h.box;let ring=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]];let b={type:'Polygon',coordinates:[ring]};if(d3.geoArea(b)>2*Math.PI)b={type:'Polygon',coordinates:[ring.slice().reverse()]};const q=.04,ri=[[x0+q,y0+q],[x1-q,y0+q],[x1-q,y1-q],[x0+q,y1-q],[x0+q,y0+q]];let bi={type:'Polygon',coordinates:[ri]};if(d3.geoArea(bi)>2*Math.PI)bi={type:'Polygon',coordinates:[ri.slice().reverse()]};return{box:h.box,rect:b,inner:bi,land:{type:'MultiPolygon',coordinates:h.land}};});
+const STATES={type:'MultiLineString',coordinates:G.states}, GRAT=d3.geoGraticule().step([10,10]).precision(1)();
+const dense=r=>r.flatMap((a,i)=>{if(i===r.length-1)return[a];const b=r[i+1],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25));return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);});
+const HI=G.hi.map(h=>{const [x0,y0,x1,y1]=h.box;let ring=dense([[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]]);let b={type:'Polygon',coordinates:[ring]};if(d3.geoArea(b)>2*Math.PI)b={type:'Polygon',coordinates:[ring.slice().reverse()]};const q=.04,ri=dense([[x0+q,y0+q],[x1-q,y0+q],[x1-q,y1-q],[x0+q,y1-q],[x0+q,y0+q]]);let bi={type:'Polygon',coordinates:[ri]};if(d3.geoArea(bi)>2*Math.PI)bi={type:'Polygon',coordinates:[ri.slice().reverse()]};return{box:h.box,rect:b,inner:bi,land:{type:'MultiPolygon',coordinates:h.land}};});
 const pats={};
 function hatch(c){if(pats[c])return pats[c];const p=document.createElement('canvas');p.width=p.height=18;const g=p.getContext('2d');g.strokeStyle=c;g.globalAlpha=.45;g.lineWidth=2.2;g.beginPath();for(let i=-18;i<36;i+=9){g.moveTo(i,18);g.lineTo(i+18,0);}g.stroke();return pats[c]=ctx.createPattern(p,'repeat');}
 
@@ -193,22 +212,27 @@ function camAt(si,f){
     return[A[1]+(B[1]-A[1])*up,A[2]+(B[2]-A[2])*up,Math.exp(Math.log(A[3])+(Math.log(B[3])-Math.log(A[3]))*u)];}}
   return K[K.length-1].slice(1);
 }
-function setCam([lon,lat,z]){proj.rotate([-lon,0]).scale(BASE*z).translate([0,0]).clipExtent(null);const p=proj([lon,lat]);proj.translate([VW/2-p[0],VH/2-p[1]]).clipExtent([[-60,-60],[VW+60,VH+60]]);}
+function setCam([lon,lat,z]){proj.rotate([-lon,0]).scale(BASE*z).translate([0,0]).clipExtent(null);const p=proj([lon,lat]);proj.translate([VW/2-p[0],VH/2-p[1]]).clipExtent([[-60,-60],[VW+60,VH+60]]);projB.rotate(proj.rotate()).scale(proj.scale()).translate(proj.translate()).clipExtent(proj.clipExtent());}
 
 // ---- base map ----
-const pstr=d3.geoPath(proj);
-function P2(g){const d=pstr(g);return d?new Path2D(d):new Path2D();}
+// paths go straight into Path2D through a twin projection with no resampling (the data is dense enough), and are kept while the camera holds
+const projB=d3.geoConicConformal().parallels([25,55]).precision(0);
+const PB={p:null,moveTo(x,y){this.p.moveTo(x,y);},lineTo(x,y){this.p.lineTo(x,y);},closePath(){this.p.closePath();},arc(x,y,r){this.p.moveTo(x+r,y);this.p.arc(x,y,r,0,TAU);}},pctx=d3.geoPath(projB,PB);
+function P2(g){PB.p=new Path2D();pctx(g);const p=PB.p;PB.p=null;return p;}
+let MAPK='',MAPP=null;
+function mapPaths(){const k=proj.rotate()[0]+','+proj.scale()+','+proj.translate()+','+cv.width+','+VW;if(k===MAPK&&MAPP)return MAPP;MAPK=k;
+  return MAPP={grat:P2(GRAT),land:P2(landFor(1)),rip:P2(landFor(3)),lakes:P2(LAKES),riv:P2(RIV),states:P2(STATES)};}
 function drawMap(z){
   ctx.fillStyle=OCEAN;ctx.fillRect(0,0,VW,VH);
-  ctx.strokeStyle=TH.grat;ctx.lineWidth=1;ctx.setLineDash([6,6]);ctx.stroke(P2(GRAT));ctx.setLineDash([]);rhumb();
-  const land=P2(LAND);
-  const W=[34,27,20,13,6];for(let i=0;i<5;i++){ctx.lineWidth=W[i];ctx.strokeStyle=TH.ripple[i];ctx.stroke(land);}
+  const M=mapPaths();ctx.strokeStyle=TH.grat;ctx.lineWidth=1;ctx.setLineDash([6,6]);ctx.stroke(M.grat);ctx.setLineDash([]);rhumb();
+  const land=M.land;
+  const W=[34,27,20,13,6];for(let i=0;i<5;i++){ctx.lineWidth=W[i];ctx.strokeStyle=TH.ripple[i];ctx.stroke(M.rip);}
   ctx.fillStyle=LANDC;ctx.fill(land);
   const ha=clamp((z-3.5)/1.5);const hiP=[];
   if(ha>0)for(const h of HI){const hl=P2(h.land);hiP.push([h,hl]);ctx.globalAlpha=ha;ctx.fillStyle=OCEAN;ctx.fill(P2(h.rect));ctx.fillStyle=LANDC;ctx.fill(hl);ctx.globalAlpha=1;}
-  const lakes=P2(LAKES);ctx.fillStyle=OCEAN;ctx.fill(lakes);ctx.strokeStyle=TH.coast+'.4)';ctx.lineWidth=1;ctx.stroke(lakes);
-  const ra=clamp((6-z)/3);if(ra>0){ctx.globalAlpha=ra;ctx.fillStyle=TH.river;ctx.fill(P2(RIV));ctx.globalAlpha=1;}
-  const sa=clamp((7-z)/3);if(sa>0){ctx.strokeStyle=TH.states+(.3*sa)+')';ctx.lineWidth=1;ctx.stroke(P2(STATES));}
+  const lakes=M.lakes;ctx.fillStyle=OCEAN;ctx.fill(lakes);ctx.strokeStyle=TH.coast+'.4)';ctx.lineWidth=1;ctx.stroke(lakes);
+  const ra=clamp((6-z)/3);if(ra>0){ctx.globalAlpha=ra;ctx.fillStyle=TH.river;ctx.fill(M.riv);ctx.globalAlpha=1;}
+  const sa=clamp((7-z)/3);if(sa>0){ctx.strokeStyle=TH.states+(.3*sa)+')';ctx.lineWidth=1;ctx.stroke(M.states);}
   ctx.strokeStyle=TH.coast+(.75*(1-ha))+')';ctx.lineWidth=1.5;ctx.stroke(land);
   for(const[h,hl]of hiP){ctx.save();ctx.clip(P2(h.inner));ctx.strokeStyle=TH.coast+(.75*ha)+')';ctx.lineWidth=1.5;ctx.stroke(hl);ctx.restore();}
 }
@@ -330,10 +354,10 @@ function drawMountains(z){if(z>8)return;const a=clamp((8-z)/2);ctx.save();ctx.gl
           ctx.beginPath();ctx.moveTo(x-w/2,y);ctx.lineTo(x-w*.06,y-h);ctx.lineTo(x+w/2,y);ctx.strokeStyle=TH.coast+'.55)';ctx.lineWidth=1.2;ctx.stroke();}
         d+=gap*(.8+r()*.5);}acc=(acc+L)%gap;}}
   ctx.restore();}
-const insetP=d3.geoConicConformal().parallels([25,55]).rotate([95,0]),insetPath=d3.geoPath(insetP);
+let INSK='',INSP=null;const insetP=d3.geoConicConformal().parallels([25,55]).rotate([95,0]),insetPath=d3.geoPath(insetP);
 function drawInset(c,x,y,w,h,al){if(al<=0)return;insetP.scale(w*.62).translate([x+w*.5,y+h*.56]).center([0,40]).clipExtent([[x,y],[x+w,y+h]]);
   ctx.save();ctx.globalAlpha=al;ctx.fillStyle=TH.panel;ctx.strokeStyle=TH.panelEdge;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();
-  ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.clip();ctx.fillStyle=OCEAN;ctx.fillRect(x,y,w,h);const lp=new Path2D(insetPath(LAND)||'');ctx.fillStyle=LANDC;ctx.fill(lp);ctx.strokeStyle=TH.coast+'.5)';ctx.lineWidth=.8;ctx.stroke(lp);
+  ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.clip();ctx.fillStyle=OCEAN;ctx.fillRect(x,y,w,h);const ik=[x,y,w,h].join();if(ik!==INSK){INSK=ik;INSP=new Path2D(insetPath(LANDL[2])||'');}const lp=INSP;ctx.fillStyle=LANDC;ctx.fill(lp);ctx.strokeStyle=TH.coast+'.5)';ctx.lineWidth=.8;ctx.stroke(lp);
   const box=[[0,0],[VW,0],[VW,VH],[0,VH]].map(q=>proj.invert(q)).filter(Boolean).map(g=>insetP(g));
   if(box.length===4){ctx.beginPath();box.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();const bw=Math.abs(box[1][0]-box[0][0]);
     if(bw<10){const cx=(box[0][0]+box[2][0])/2,cy=(box[0][1]+box[2][1])/2;ctx.beginPath();ctx.arc(cx,cy,7,0,TAU);}
