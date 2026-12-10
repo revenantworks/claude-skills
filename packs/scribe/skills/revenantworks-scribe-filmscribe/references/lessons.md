@@ -183,3 +183,14 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 |---|---|
 | Names crowd each other on the map | A label queue: every label offers candidate spots, sorted by priority (battle sites and big sites, then sites, then text, then zone, then claim labels); the first spot that collides with nothing placed wins; low-priority labels that fit nowhere are dropped; HUD regions are reserved first |
 | Interactive points should not stop the film | A side prompt slides in at the point, stays about ten seconds and fades; tapping it rewinds to the point, pauses and opens the explore or choice panel; gold dots on the timeline jump to every point |
+
+## Round four: touch and the 3D look
+
+| Feedback | Fix |
+|---|---|
+| On a phone every touch to look around paused the film | One tap shows controls or reads a marker; a double tap (two taps within 400 ms and 48 px) plays or pauses. Test it with both taps in one `evaluate`: a busy headless page spaces separate calls by a second |
+| 3D colours washed out and too bright | Near-black void; bloom threshold about 0.85 and the bright pass clamped at 5, so one hot cluster cannot flood the frame; bloom 0.8; tighter point falloff; a point bigger than 12 px loses alpha as it grows, so near particles stay crisp |
+| Dense scenes (fusion, fog, evidence) read as a milky wall | A per-scene exposure table scales particle alpha; a scene-level `fx.exp` dims the tone map until its reveal; a fog is a faint haze plus fine twinkling sparks over a near-black ground, not a bright background |
+| The bang whited out the screen | Lower heat boost, alpha that ramps in over four seconds, a short dim flash, and exposure that climbs back over six seconds |
+| Labels hard to read and crowding on a phone | A dark backdrop on world labels; labels kept above the caption band and off the hotspot cards; on a narrow screen each hotspot card gets its own row |
+| Two sessions edited the same film page | Read the live version before publishing; on a conflict, diff it against the copy you started from and layer your changes on the live one, never over it |

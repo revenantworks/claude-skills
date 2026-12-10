@@ -22,8 +22,8 @@ open(os.path.join(OUT, 'America in Maps Part 1 narration.txt'), 'w', encoding='u
 starts = ', '.join(f"{(s['t0'] + 1):.2f}" for s in tl['scenes'])
 ps = r'''# Lays the voice clips over the rendered video and writes a voiced copy.
 # Folder layout (create it once):
-#   C:\Users\<you>\Videos\AmericaInMaps\America in Maps Part 1.mp4
-#   C:\Users\<you>\Videos\AmericaInMaps\voice\s01.wav ... s17.wav   (any you have; missing clips are skipped)
+#   $HOME\Videos\AmericaInMaps\America in Maps Part 1.mp4
+#   $HOME\Videos\AmericaInMaps\voice\s01.wav ... s17.wav   (any you have; missing clips are skipped)
 # Needs ffmpeg on PATH (winget install Gyan.FFmpeg).
 $Dir   = Join-Path $env:USERPROFILE 'Videos\AmericaInMaps'
 $Video = Join-Path $Dir 'America in Maps Part 1.mp4'

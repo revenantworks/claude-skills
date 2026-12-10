@@ -97,7 +97,7 @@ body:not(.started) #hud{opacity:0;visibility:hidden}
       <button class="b" id="next" type="button" aria-label="Next chapter"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       <div id="ticks" role="group" aria-label="Chapters"></div>
       <span id="time">0:00 / 0:00</span>
-      <span id="hint">Paused · tap markers · drag to explore</span>
+      <span id="hint">Paused · tap markers · drag to explore · double tap to play</span>
       <span id="brand"></span>
     </div>
   </div>
@@ -219,6 +219,10 @@ function showCard(h,cx,cy){const it=h.it,c=h.c;
   const card=$('#card');card.classList.add('on');const w=card.offsetWidth,hh=card.offsetHeight;card.style.left=clamp(cx+16,8,innerWidth-w-8)+'px';card.style.top=clamp(cy-hh/2,8,innerHeight-hh-8)+'px';}
 let down=null;
 cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};},true);
+let lastTap=null;// one tap reads a marker; a double tap plays or pauses, so touching the map never stops the film by accident
+cv.addEventListener('pointerup',e=>{if(!started||!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){lastTap=null;return;}const n=performance.now();
+  if(lastTap&&n-lastTap.t<400&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<48){lastTap=null;setPlay(!playing);}else lastTap={t:n,x:e.clientX,y:e.clientY};});
+cv.addEventListener('dblclick',e=>e.preventDefault());
 cv.addEventListener('click',e=>{if(!started||playing||!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;const k=VW/innerWidth,h=pick(e.clientX*k,e.clientY*k);if(h)showCard(h,e.clientX,e.clientY);else closeCard();});
 cv.addEventListener('pointermove',e=>{if(!started||playing||drag)return;const k=VW/innerWidth;cv.style.cursor=pick(e.clientX*k,e.clientY*k)?'pointer':'';});
 function rings(){if(!started||playing)return;const k=cv.width/VW;ctx.setTransform(k,0,0,k,0,0);const ph=(performance.now()/1000)%1.6/1.6;

@@ -38,7 +38,7 @@ class Engine(unittest.TestCase):
     def test_no_brand_or_personal_strings(self):
         for name in ('src.html', 'film.html', 'scenes.js'):
             s = read(os.path.join(ASSETS, name)).lower()
-            for bad in ('/home/', 'c:\\users', '.dev\''):
+            for bad in ('/' + 'home/', 'c:' + '\\users', '.dev\''):
                 self.assertNotIn(bad, s, name)
 
 
