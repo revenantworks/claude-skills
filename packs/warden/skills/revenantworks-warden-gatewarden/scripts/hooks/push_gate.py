@@ -273,13 +273,81 @@ def _not_run(seg: str) -> bool:
     return k is not None and hl.prog(toks[k]) in NOT_RUN and k == 0
 
 
-def split_heredocs(text: str) -> tuple[str, list[tuple[str, str]]]:
+# Interpreter flags that only check or tune a file run; any other flag (-e, -c, -p, -m, -r ...) may carry code.
+FILE_RUN_FLAGS = {"--check", "-B", "-u", "-I", "-E", "-s", "-S", "-q", "-w", "--no-warnings"}
+
+
+def _file_read_by_interpreter(seg: str) -> bool:
+    """`node --check app.js`, `python tool.py`: a non-shell interpreter reads the file as its own source.
+    No inline-code flag, no substitution; a shell would expand a glob, these never do."""
+    toks = hl.tokens(seg)
+    if not toks or hl.prog(toks[0]) not in hl.INTERPRETERS or re.search(r"[`$<>|]", seg):
+        return False
+    return all(not t.startswith("-") or t in FILE_RUN_FLAGS for t in toks[1:])
+
+
+def glob_free_bodies(text: str) -> set[int]:
+    """Line numbers of heredoc marks whose body is data to every program that reads it (push gate FP,
+    2026-12): cat or tee writes it to files that the line only reads (NOT_RUN) or hands to a non-shell
+    interpreter as source (`node --check app.js`), or cat pipes it only into SINKS. A `/**` comment there
+    is not a command word, so the glob rule skips it; the literal push read stays. A shell that runs the
+    file is still caught through ex.pending, read from the full text."""
+    lines, free = text.split("\n"), set()
+    for i, line in enumerate(lines):
+        marks = list(HEREDOC.finditer(line))
+        if len(marks) != 1:
+            continue
+        j = i + 1
+        while j < len(lines) and lines[j].strip() != marks[0].group(2):
+            j += 1
+        if j == len(lines):
+            continue
+        ops = hl.split_ops(line)
+        at = next((k for k, (s, _) in enumerate(ops) if HEREDOC.search(s)), None)
+        if at is None or (at and ops[at - 1][1] == "|"):
+            continue
+        seg = ops[at][0]
+        toks = hl.tokens(seg)
+        progs = [hl.prog(t) for t in toks]
+        if not progs or progs[0] not in ("cat", "tee"):
+            continue
+        if ops[at][1] == "|":
+            # `cat <<EOF | sort | head`: every later stage of this pipeline only sorts or counts, writes no
+            # file and runs nothing.
+            k, sinks = at, True
+            while k < len(ops) and ops[k][1] == "|":
+                k += 1
+                nxt = ops[k][0] if k < len(ops) else ""
+                ntoks = hl.tokens(nxt)
+                if (not ntoks or hl.prog(ntoks[0]) not in SINKS - {"cat", "less", "more"}
+                        or re.search(r"[<>`$]", nxt)):
+                    sinks = False
+                    break
+            if sinks and progs[0] == "cat" and not hl._writes(seg, toks, progs, True, True):
+                free.add(i)
+            continue
+        names = {os.path.basename(p.replace("\\", "/")).lower() for p, _ in hl._writes(seg, toks, progs, True, True)}
+        names.discard("")
+        if not names:
+            continue
+        others = [s for k, (s, _) in enumerate(ops) if k != at]
+        others += [s for s, _ in hl.split_ops("\n".join(lines[:i] + lines[j + 1:]))]
+        if all(_not_run(s) or _file_read_by_interpreter(s) for n in names for s in others
+               if re.search(r"(?i)(?<![\w.-])" + re.escape(n) + r"(?![\w.-])", s)):
+            free.add(i)
+    return free
+
+
+def split_heredocs(text: str, free: set[int] | None = None) -> tuple[str, list[tuple[str, str]]]:
     """(the text with heredoc bodies blanked, [(program that reads the body, body)]). A body a writer
-    (cat, tee, git, gh) reads is parsed for a literal push, never alias-resolved (V-K8w F5)."""
+    (cat, tee, git, gh) reads is parsed for a literal push, never alias-resolved (V-K8w F5). A cat or tee
+    body whose mark line is in `free` (glob_free_bodies) gets the reader `data`: a writer that also skips
+    the glob rule."""
     lines, head, bodies, i = text.split("\n"), [], [], 0
     while i < len(lines):
         line = lines[i]
         head.append(line)
+        at_line = i
         i += 1
         for m in HEREDOC.finditer(line):
             j = i
@@ -289,6 +357,8 @@ def split_heredocs(text: str) -> tuple[str, list[tuple[str, str]]]:
                 break  # no end line: the rest stays in the head and is parsed as commands
             segs = hl.segments(line[:m.start()])
             reader = hl.prog((hl.tokens(segs[-1]) or [""])[0]) if segs else ""
+            if free and at_line in free and reader in ("cat", "tee"):
+                reader = "data"
             bodies.append((reader, "\n".join(lines[i:j])))
             head += [""] * (j - i + 1)
             i = j + 1
@@ -1057,7 +1127,7 @@ def config_write(rest: list[str]) -> bool:
 
 
 def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool = True,
-                ps: bool | None = None) -> list[dict]:
+                ps: bool | None = None, globs: bool = True) -> list[dict]:
     pushes = []
     flat_cmd = hl.despliced(command)
     named = bool(PUSH_HINT.search(flat_cmd))
@@ -1106,7 +1176,8 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
         if named and resolve:
             shape_checks(toks, line_of[idx] in pushing or not plain,
                          hl.despliced(ops[naming[0]][0]).strip() if naming else "")
-        glob_git(toks, seg)
+        if globs:  # a heredoc body that only node or sort reads is not a command word (glob_free_bodies)
+            glob_git(toks, seg)
         for i, tok in enumerate(toks):
             p = hl.prog(tok)
             if p == "git-push":
@@ -1394,13 +1465,15 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     _LINE.update(dirs=dirs, cause=cause)
     try:
         for (text, where), sps in zip(ex.shells, ex.shell_ps):
-            head, bodies = split_heredocs(inert_writer_bodies(text))
-            for run in [head] + [body for reader, body in bodies if reader not in WRITERS]:
+            text = inert_writer_bodies(text)
+            head, bodies = split_heredocs(text, glob_free_bodies(text))
+            for run in [head] + [body for reader, body in bodies if reader not in WRITERS | {"data"}]:
                 for seg in hl.segments(run, ps=sps):
                     gh_ref_check(hl.tokens(seg))
             found += find_pushes(head, where or cwd, head_moves=head_moves, ps=sps)
             for reader, body in bodies:
-                found += find_pushes(body, where or cwd, resolve=reader not in WRITERS, head_moves=head_moves,
+                found += find_pushes(body, where or cwd, resolve=reader not in WRITERS | {"data"},
+                                     globs=reader != "data", head_moves=head_moves,
                                      ps=sps)
     finally:
         _LINE.clear()
