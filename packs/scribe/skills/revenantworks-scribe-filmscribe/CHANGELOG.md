@@ -2,6 +2,18 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.3.0] — 2026-12-10
+
+### New
+
+- Each scene opens wide and eases in to the director's shot over 5 seconds (`WIDE`, `WIDE_SKIP`).
+
+### Fixed
+
+- Side cards keep one fixed spot each, so they no longer overlap or jump when another fades; labels move off the cards.
+- Pop-up name captions no longer land on the chapter title or subtitle: the title block, tools and caption line are obstacles for every label and card, and on a phone the cards start below a band kept for name captions.
+- A look pass: softer point falloff and a size cap, a tighter bloom, a per-scene exposure table (`EXPO`), a black cold open that warms in, dimmer backgrounds and labels with a dark backing.
+
 ## [1.2.0] — 2026-12-10
 
 ### New

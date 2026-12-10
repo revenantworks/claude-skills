@@ -93,6 +93,8 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 7. Plan the whole series to a fixed end point: the young Earth and its first microbes next, animals leaving the water later, and stop at the Copper Age. Cut it into slices and list every one as Coming soon.
 8. On a phone, every touch to look around paused or restarted the film; make pause a double tap. The "close your eyes" opening was washed out and bright; start it black and let the light come in later. Then a full visual and dataviz pass: crisp, clean, cosmic.
 9. The narration needs another pass: more human, more fluid, each step flowing into the next, smooth and silky. The narrator too.
+10. The side cards still overlapped each other at times; give each a set place. And start every scene zoomed all the way out, then let the auto zoom and movement run, so the viewer gets the full picture first.
+11. Still not fixed: on a phone, a name caption (Henrietta Leavitt) sat on the chapter title's subtitle. Check every pop-up of that kind, and keep the interaction cards off them too.
 
 ## What fixed each one
 
@@ -106,6 +108,9 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 - **Washed out:** the void colour was lifted to a teal grey by the tone curve, grain sat on black, and the pre-bang seed added thousands of bright points. A near-black void, brightness-scaled grain, a dimmer static overlay and a seed that appears only at its line fixed it (`three.md` item 25).
 - **Charts:** each slider got a live line chart built to the dataviz rules (`three.md` item 24).
 - **Flow:** the script was rewritten as one spoken piece: every scene opens by picking up the last one, contractions, fewer fragments, the same caption anchors kept so the visuals still land. The voice became a 70/30 `af_heart` and `af_bella` blend at 0.92 with fades, gaps that follow the punctuation and a light de-ess and compression (`voice.md`). The film runs 6:39.
+- **Card spots:** cards shared a running slot counter, so a card moved when another faded and two could meet. Each card now keeps one fixed spot, a phone gives each its own row, and labels move off the cards (`three.md` items 15 and 23).
+- **Captions on the title:** labels avoided each other and the cards but not the HUD. The chapter title block, tools and caption line are now obstacles too; a name caption drops below the title, and on a phone the cards start below a band kept for it (`three.md` item 23). Check a fix like this at phone width with the longest chapter subtitle, not only with the cards.
+- **Wide opening:** every scene but the black open starts at 2.6 times the camera distance and eases in over 5 seconds (`three.md` item 26).
 - **No questions overnight:** every call was made by the recommendation rule and written in the morning report, so the owner can undo any one of them.
 
 ## Round two, the same night (map route, 1.1.0)

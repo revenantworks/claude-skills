@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-scribe-filmscribe
 
-- Provenance: revenantworks-scribe-filmscribe · v1.1.0 · derived 2026-12-10 (re-anchored at 1.1.0; rows unchanged). Authored, not run; rows 1, 4, 7 and 8 also run as native cases (`evals/<case>/`). **Re-anchored to v1.2.0, 2026-12-10:** map route interactive rounds and 3D look lessons.
+- Provenance: revenantworks-scribe-filmscribe · v1.1.0 · derived 2026-12-10 (re-anchored at 1.1.0; rows unchanged). Authored, not run; rows 1, 4, 7 and 8 also run as native cases (`evals/<case>/`). **Re-anchored to v1.2.0, 2026-12-10:** map route interactive rounds and 3D look lessons. **Re-anchored to v1.3.0, 2026-12-10:** fixed side card spots and the wide scene opening.
 - Counts: 8 queries (5 should, 3 should-not, 0 pairs), judged cold against name + description only.
 
 ## Should fire (5)

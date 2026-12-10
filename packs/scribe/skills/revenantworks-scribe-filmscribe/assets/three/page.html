@@ -17,7 +17,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 #gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:2}
-.wl{position:absolute;left:0;top:0;font:12px/1.25 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--flare);text-shadow:0 0 12px #000,0 0 3px #000;white-space:nowrap;opacity:0;transition:opacity .9s;text-align:center}
+.wl{position:absolute;left:0;top:0;padding:3px 7px;border-radius:3px;background:#0009;font:12px/1.25 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--flare);text-shadow:0 0 12px #000,0 0 3px #000;white-space:nowrap;opacity:0;transition:opacity .9s;text-align:center}
 .wl b{display:block;font:400 10px/1.4 var(--mono);color:var(--muted);letter-spacing:.18em}
 .wl.on{opacity:1}.wl.mo{font-size:10px;color:var(--muted);letter-spacing:.24em}
 .wl.scr{font-size:clamp(14px,1.9vw,22px);letter-spacing:.2em;color:var(--ink)}.wl.scr b{font-size:clamp(10px,1.1vw,13px);color:var(--glow);margin-top:6px}
@@ -212,7 +212,7 @@ button.sc:hover .art,a.sc:hover .art{transform:translateY(-2px);box-shadow:0 0 3
 @keyframes drift{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.hs i:after,#ngl *,#mute .bars i{animation:none!important}#loader h1,.shw,#shelf,#menu,#info{transition:none}}
 @media (pointer:coarse){#ticks button{height:44px}#ticks button:after{top:21px}#bar{height:24px}.ib{width:44px!important;height:44px!important}#iclose,#more,#iplay{min-height:44px}}
-@media (max-width:640px){.tools{gap:4px}.ib{width:40px;height:40px}#fsb{display:none}#ticks{order:5;flex-basis:100%}#tm{margin-left:auto}#clock{max-width:62vw}.brand span{display:none}}
+@media (max-width:640px){.tools{gap:4px}.ib{width:40px;height:40px}#fsb{display:none}#ticks{order:5;flex-basis:100%}#tm{margin-left:auto}#clock{max-width:62vw}.brand span{display:none}#loader .lin{padding-top:calc(var(--g) + 34px)}}
 @media (max-height:480px){#loader h1{font-size:2.4rem;margin:8px 0}.lsub{display:none}#line{font-size:17px;min-height:2.6em}.nav{margin-top:8px}#hud:after{height:60%}}
 @media (prefers-reduced-motion:reduce){#line .w{filter:none;transition:opacity .2s}#clock.in *{animation:none!important}.brand i{animation:none}}
 #tv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;image-rendering:pixelated;mix-blend-mode:screen}
