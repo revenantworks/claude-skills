@@ -107,3 +107,73 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 - **Charts:** each slider got a live line chart built to the dataviz rules (`three.md` item 24).
 - **Flow:** the script was rewritten as one spoken piece: every scene opens by picking up the last one, contractions, fewer fragments, the same caption anchors kept so the visuals still land. The voice became a 70/30 `af_heart` and `af_bella` blend at 0.92 with fades, gaps that follow the punctuation and a light de-ess and compression (`voice.md`). The film runs 6:39.
 - **No questions overnight:** every call was made by the recommendation rule and written in the morning report, so the owner can undo any one of them.
+
+## Round two, the same night (map route, 1.1.0)
+
+| Feedback | Fix |
+|---|---|
+| Make it interactive | `STOPS` pause the film; tap a marker or a territory for an `INFO` card; drag and zoom while paused |
+| Too slow, "this person went here" over and over | Group two or three explorers per chapter, open each chapter on a hook, cut chapters to 20 to 45 seconds; 17 chapters became 14 and 10:40 became about 8 minutes |
+| Make it fun for young viewers and history buffs | "What would you do?" choice stops (pick an option, see what happened), plus little-known facts in the narration |
+| Captions on by default | Start with captions off; the toggle stays |
+| Cover too big on a phone | Size the cover rose to the screen width, widen the camera, shorten the intro copy on phones |
+| Card title cut off on a phone | Fit canvas titles and subtitles to `VW * 0.9`, never a fixed 1640 |
+| Dark and a black ring on a phone | Vignette radii from `min(VW,VH)` and `max(VW,VH)`, not VH and VW; start in light, with a Dark/Light toggle remembered per viewer |
+| Tools over the date on a phone | Move the date block down on narrow screens; smaller tool buttons |
+
+## Writing for engagement
+
+- Open each chapter on a hook: a surprise, a myth to break, or a stake ("England's first colony vanished").
+- Group explorers who share a story (rival crowns, the far west, the footholds), two or three per chapter.
+- One little-known fact per chapter beats a list of dates. Examples that worked: the Fountain of
+  Youth story was attached after the explorer's death; "America" was named by a mapmaker in
+  1507; three crowns all hired Italians; a man from Morocco among the first known to cross the
+  continent; sails sewn from shirts; St. Augustine 42 years before Jamestown.
+- Choices: two or three options, each answer true to the record, with the real outcome and why it
+  mattered. Put the stop just before the moment the narration resolves.
+- Hedge what is debated, in the narration and in the answer text.
+- When two chapters merge into one, fade the first half's items (`e` just before the split) so
+  the second half is not drawn over old labels.
+- A seek that jumps past a stop does not trigger it; stops fire only while the film plays through them.
+
+## Sound
+
+- Voice: per sentence, so caption times are exact. Gaps 0.45 s after a full stop, 0.28 s after a colon.
+- Score: base gain 0.22, ducked by 70 % under the voice (about 13 dB below narration).
+- Effects come from the film's own cues (`timeline.json` events): surf under sea routes, wind
+  under storms, crackle under fire, steel and shot under battles. They duck with the score.
+- Loudness: -14 LUFS for the video, -16 LUFS MP3 for the page.
+
+## Film page
+
+- Audio needs a click: the cover's Begin button starts it.
+- The HUD is HTML on the page and drawn into the canvas only for export (`#export`, `#exportdark`).
+- Stops: put the stop panel where it cannot cover the markers (left on desktop, above the
+  captions on phones). A panel in the middle of the screen blocked the tap on the marker under it.
+- Hit testing: markers within 48 virtual px, then claims by polygon; a click that moved more
+  than 6 px is a drag, not a tap.
+- At the end, return to the cover with "Watch again".
+- Reduced motion: freeze the cover and the rose.
+
+## Render
+
+- `render(t)` is deterministic; 20 frames per call, JPEG 0.92, piped to ffmpeg.
+- Two workers fit 2 cores. Anything else heavy (Playwright tests, voice, builds) on the same
+  machine slows the render to a third of its speed. Run checks before or after, not during.
+- Write each scene to a temporary name; rename on ffmpeg exit 0.
+- `npm i` in a folder with no `package.json` prunes packages installed by hand; ship
+  `package.json` with the scripts.
+
+## Repo and tooling
+
+- Ship a `package.json` with the scripts; ship a stdlib test for the scripts (`scripts/test_filmscribe.py`).
+- A repo's instruction files (`CLAUDE.md`) are the owner's to edit; leave their counts to the owner and say so in the PR.
+- Mod test steps that need hooks fail on hosts that turn hooks off; that is the host, not the change.
+
+## Adversary pass (before release)
+
+- Every number and date in the narration and cards traced to a source; debated sites hedged.
+- Pronunciations checked by reading the IPA; the owner's ear is the last check.
+- Keyboard: space, arrows, brackets, Escape. Captions toggle. Script panel copies the narration.
+- No real person's likeness, no brand in a public kit, no personal path in any file.
+

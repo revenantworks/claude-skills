@@ -34,7 +34,7 @@ def main():
     mode, args = sys.argv[1], sys.argv[2:]
     with sync_playwright() as p:
         b, pg = open_page(p)
-        info = pg.evaluate('({TOTAL: window.__doc.TOTAL, scenes: window.__doc.scenes})')
+        info = pg.evaluate('({TOTAL: window.__doc.TOTAL, scenes: window.__doc.scenes, events: window.__doc.events})')
         if mode == 'info':
             json.dump(info, open(os.path.join(HERE, 'timeline.json'), 'w'), indent=1)
             print(json.dumps({'total': info['TOTAL'], 'scenes': [[s['id'], s['t0'], s['dur']] for s in info['scenes']]}))

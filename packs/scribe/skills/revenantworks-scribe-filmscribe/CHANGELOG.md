@@ -38,6 +38,18 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 
 - `three.md`: parity items 15 to 23, a Pacing section from documentary research, and seven new gotchas. The example script follows the pacing rules. `lessons.md`: the interactive and pacing rounds.
 
+Map route upgraded with the second round of the first film.
+
+- Interactive stops: explore stops (tap markers and territories for cards, drag and zoom) and
+  "What would you do?" choices that reveal what happened.
+- Old-chart relief, a locator inset, a year ribbon and sound effects from the film's own cues.
+- Page: light by default with a Dark/Light toggle, captions off by default, animated cover,
+  phone fixes (title fit, vignette, date position, stop panel placement).
+- Engine derived by `scripts/make_engine.py`; `scripts/package.json` and a stdlib test
+  (`scripts/test_filmscribe.py`) ship with the scripts.
+- `references/craft.md` (what the best map films do, and the niche) and the writing-for-engagement
+  lessons.
+
 ## [1.0.0] — 2026-12-10
 
 First public release. Sixth member of the scribe pack. Narrated films as full-screen web pages on
