@@ -322,3 +322,21 @@ the 3D film's. The page was measured headless with a counting canvas before anyt
   toolbar toggle. A seek into a question's 10 seconds shows its card again.
 - Let `visibility` wait for the opacity transition (`transition: opacity .9s, visibility .9s`). A
   card that drops `visibility` at once vanishes instead of fading.
+
+**Narration and phones**
+
+- Measure the voice before you judge it by ear. Synthesise each unit, find every silence inside it and
+  print its length with the words around it. The rebuilt film had 101 pauses inside sentences, up to
+  0.54 s and 0.35 s on average, as long as the 0.4 s gap between sentences. Each one came after a
+  comma. After `tighten()` the longest is 0.27 s, the film ran 14 s shorter and the sentence gaps
+  stayed as they were.
+- Fix the script too: a comma the sense does not need is a pause the voice will take.
+- A layout pass without a browser still catches overlaps if you work through each size by its CSS:
+  small and large phones in both orientations, tablet and desktop. The rebuilt film had four. On a
+  landscape phone the legend under the toolbar covered the side pills. A centred card on a short
+  screen reached down into the caption buttons, which painted over it. A phone's bottom sheet sat
+  under the same buttons. A long caption (four or five lines at 390 px) ran into side pills fixed
+  236 px above the bottom.
+- So: cards take a z-index above the caption block. A phone hides the caption buttons while a card is
+  open. The side pills sit 12 px above the caption block's measured top, written only when a caption
+  changes or the window resizes. A screen under 520 px tall drops the legend and lifts the clock.

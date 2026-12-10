@@ -71,5 +71,25 @@ class Words(unittest.TestCase):
         self.assertEqual(ns['gap']('Three ships:'), 0.28)
 
 
+class Pauses(unittest.TestCase):
+    def test_tighten_shortens_a_comma_pause_and_keeps_the_ends(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('numpy is not installed')
+        src = read(os.path.join(HERE, 'tts.py'))
+        body = src[src.index('def tighten'):src.index('\n\nk = Kokoro')]
+        ns = {'np': np}
+        exec(compile(body, 'tts_tighten', 'exec'), ns)
+        sr = 24000
+        tone = (np.sin(np.arange(int(sr * .5)) / 4) * .3).astype(np.float32)
+        a = np.concatenate([tone, np.zeros(int(sr * .44), np.float32), tone])
+        b = ns['tighten'](a, sr)
+        self.assertAlmostEqual((len(a) - len(b)) / sr, .44 - .24, delta=.02)
+        short = np.concatenate([tone, np.zeros(int(sr * .1), np.float32), tone])
+        self.assertEqual(len(ns['tighten'](short, sr)), len(short))
+        self.assertTrue(np.array_equal(b[:1000], a[:1000]) and np.array_equal(b[-1000:], a[-1000:]))
+
+
 if __name__ == '__main__':
     unittest.main()

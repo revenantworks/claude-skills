@@ -12,6 +12,9 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 - Round six also covers questions that wait for the viewer: a side card that fades after 10 seconds
   unless opened, a "Questions stop the film" toggle off by default, and a questions list in the
   chapters sheet. `references/engine.md` and `SKILL.md` say the same of `STOPS`.
+- `scripts/tts.py` and `assets/three/tts_scenes.py` shorten each pause inside a sentence
+  (`tighten()`): Kokoro held a comma as long as a full stop. `references/voice.md` gives the rule,
+  and lessons round six adds the measurement behind it and a phone layout pass by the CSS.
 
 ### Fixed
 

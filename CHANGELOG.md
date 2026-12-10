@@ -13,6 +13,7 @@ member's version.
   straight into `Path2D` and cached while the camera holds, so playback stops stuttering. Lessons
   round six: keep the pixel ratio and thin detail when frames run slow, the 3D film's controls
   and slide-in cards on the map route, and questions that fade unless the viewer turns stops on.
+  Both voice scripts shorten pauses inside a sentence, which Kokoro held as long as a full stop.
 
 ## [scribe-v1.6.0] - 2026-12-10
 
