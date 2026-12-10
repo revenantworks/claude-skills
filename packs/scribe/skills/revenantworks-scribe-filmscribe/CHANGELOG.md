@@ -13,6 +13,7 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
   stories row, each entry with an `href` placeholder. The end screen's next-episode button turns on
   when episode two has one.
 - An animated SVG cover behind the live one, for browsers without WebGL.
+- Hotspots are side cards that appear as the film plays, hold 10 seconds and fade; a tap rewinds to that moment and pauses. Labels no longer overlap.
 - Challenge cards: a hotspot can hold a one-question quiz with a checkable answer and a why; the end screen counts the score. Nothing is stored.
 - `stubtest3d.js` opens every hotspot and checks the shelf.
 
@@ -31,7 +32,7 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 
 ### Docs
 
-- `three.md`: parity items 15 to 22, a Pacing section from documentary research, and seven new gotchas. The example script follows the pacing rules. `lessons.md`: the interactive and pacing rounds.
+- `three.md`: parity items 15 to 23, a Pacing section from documentary research, and seven new gotchas. The example script follows the pacing rules. `lessons.md`: the interactive and pacing rounds.
 
 ## [1.0.0] — 2026-12-10
 

@@ -120,15 +120,14 @@ body.idle{cursor:none}
 
 /* hotspots */
 #hot{position:fixed;inset:0;pointer-events:none;z-index:2}
-.hs{position:absolute;left:0;top:0;width:44px;height:44px;display:grid;place-items:center;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s;pointer-events:auto}
+.hs{position:absolute;left:0;top:0;min-height:44px;display:flex;align-items:center;gap:10px;padding:0 14px 0 12px;border:1px solid var(--border);border-radius:22px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--flare);cursor:pointer;opacity:0;visibility:hidden;transition:opacity .9s,visibility .9s;pointer-events:auto}
 .hs.on{opacity:1;visibility:visible}
 .hs i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--flare);background:#8FB6DD33;box-shadow:0 0 12px var(--accent),inset 0 0 6px var(--accent);position:relative}
 .hs i:after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid var(--accent);opacity:0;animation:ping 2.4s ease-out infinite}
 @keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.7);opacity:0}}
-.hs.lft span{left:auto;right:40px}
-.hs span{position:absolute;left:40px;top:50%;transform:translateY(-50%);white-space:nowrap;font:11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--flare);text-shadow:0 0 8px #000,0 0 2px #000;opacity:0;transition:opacity .3s;pointer-events:none}
-.hs:hover span,.hs:focus-visible span,body.paused .hs span{opacity:1}
-.hs:hover i{background:var(--accent)}
+.hs.lft{flex-direction:row-reverse;padding:0 12px 0 14px}
+.hs span{white-space:nowrap;max-width:min(34vw,260px);overflow:hidden;text-overflow:ellipsis;font:11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--flare);pointer-events:none}
+.hs:hover i{background:var(--accent)}.hs:hover{border-color:var(--accent)}.hs i{flex:none}
 body.idle .hs{opacity:.55}
 /* info card */
 #info{position:fixed;z-index:5;right:var(--g);top:50%;width:min(380px,calc(100vw - 2*var(--g)));transform:translate(24px,-50%);opacity:0;visibility:hidden;transition:opacity .45s,transform .45s cubic-bezier(.2,.7,.2,1),visibility .45s;background:#0B0E13e8;border:1px solid var(--border);border-radius:14px;padding:20px 20px 16px;backdrop-filter:blur(12px);box-shadow:0 20px 60px #000a,0 0 0 1px #8FB6DD14 inset;max-height:calc(100dvh - 2*var(--g));overflow:auto}
@@ -263,7 +262,7 @@ button.sc:hover .art,a.sc:hover .art{transform:translateY(-2px);box-shadow:0 0 3
   <div class="lprog"><div><i id="lbar"></i></div><div id="lstep">Loading narration</div></div>
   <button id="more" type="button">Episodes and side stories</button>
  </div>
- <p class="note">Best with headphones and full screen. Pause any time to look around, and tap the glowing rings to explore.</p>
+ <p class="note">Best with headphones and full screen. Pause any time to look around, and tap the cards that appear at the sides to explore.</p>
  <div class="shw"><div><div id="shelf" role="region" aria-label="The Origins series"></div></div></div>
  </div>
 </section>

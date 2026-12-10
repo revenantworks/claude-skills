@@ -89,6 +89,7 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 3. Don't linger. A run of "this is this person, they go here" drags; summarize two or three at a time.
 4. Engage young people and history buffs. Bring up little-known true things about the era.
 5. Then build through the night and decide without asking.
+6. Hotspots should not stop the film. Let them pop up at the sides, stay a while and fade; a tap brings the viewer back to the moment to interact. Labels were landing on top of each other.
 
 ## What fixed each one
 
@@ -96,4 +97,5 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 - **Act, don't watch:** six challenge cards with checkable answers (`three.md` item 21) and one more slider, each answer worked from a number the card states.
 - **No lingering:** four discoverers became one detective montage; the theory fight became one scene with two stories; the evidence moved after the forge as the payoff.
 - **Little-known stories:** a wage of 30 cents an hour, an insult from Einstein, a name coined on the radio, an April Fools' paper, a notebook line, pigeon droppings. Each one was fetched from a source before it went in.
+- **Side cards and labels:** hotspots moved off the picture into side cards that hold 10 seconds and fade; a tap rewinds to the card's moment and pauses. A per-frame pass keeps labels apart and hides the least important when there is no room (`three.md` items 15, 16 and 23).
 - **No questions overnight:** every call was made by the recommendation rule and written in the morning report, so the owner can undo any one of them.

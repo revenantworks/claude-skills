@@ -322,12 +322,20 @@ const V3 = T3 ? new T3.Vector3() : null;
 function placeLabels(x) {
   const w = innerWidth, h = innerHeight;
   for (const L of LBL) {
-    const on = !L.on || L.on(x); let vis = on;
-    if (L.p) { V3.set(L.p[0], L.p[1], L.p[2]).project(camera); vis = vis && V3.z < 1 && Math.abs(V3.x) < 1.1 && Math.abs(V3.y) < 1.1;
-      L.el.style.transform = `translate(${((V3.x + 1) / 2 * w).toFixed(1)}px,${((1 - V3.y) / 2 * h).toFixed(1)}px) translate(-50%,-50%)`; }
-    else L.el.style.transform = `translate(${(L.s[0] * w).toFixed(1)}px,${(L.s[1] * h).toFixed(1)}px) translate(-50%,-50%)`;
-    L.el.classList.toggle('on', !!vis);
+    const on = !L.on || L.on(x); L.vis = on;
+    if (L.p) { V3.set(L.p[0], L.p[1], L.p[2]).project(camera); L.vis = on && V3.z < 1 && Math.abs(V3.x) < 1.1 && Math.abs(V3.y) < 1.1; L.x = (V3.x + 1) / 2 * w; L.y = (1 - V3.y) / 2 * h; }
+    else { L.x = L.s[0] * w; L.y = L.s[1] * h; }
   }
+  // keep labels apart: screen labels first, then world labels, then month ticks; a label that would need a big shove hides
+  const rank = L => L.s ? 0 : L.cls === 'mo' ? 2 : 1, placed = [];
+  for (const L of LBL.filter(L => L.vis).sort((a, b) => rank(a) - rank(b))) {
+    if (!L.w) { L.w = L.el.offsetWidth || 80; L.h = L.el.offsetHeight || 16; }
+    let y = L.y, hit;
+    for (let i = 0; i < 4; i++) { hit = placed.find(P => Math.abs(P.x - L.x) < (P.w + L.w) / 2 + 8 && Math.abs(P.y - y) < (P.h + L.h) / 2 + 4); if (!hit) break; y = hit.y + (hit.h + L.h) / 2 + 5; }
+    if (hit || y - L.y > 48) { L.vis = false; continue; }
+    L.y = y; placed.push(L);
+  }
+  for (const L of LBL) { if (L.vis) L.el.style.transform = `translate(${L.x.toFixed(1)}px,${L.y.toFixed(1)}px) translate(-50%,-50%)`; L.el.classList.toggle('on', !!L.vis); }
 }
 
 /* ---------- frame ---------- */
@@ -374,6 +382,7 @@ function tvStatic(ts, live) { // the opening hiss: about one percent of it is th
   if (!TVI) TVI = TVX.createImageData(TV.width, TV.height); if ((REDUCED || !live) && TVI.done) return; const p = TVI.data;
   for (let i = 0; i < p.length; i += 4) { const v = Math.random() * 255 | 0; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; } TVX.putImageData(TVI, 0, 0); TVI.done = true; }
 function resize() {
+  LBL.forEach(L => L.w = 0);
   if (!GLOK) return; const pr = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 1.75), w = innerWidth, h = innerHeight;
   R.setPixelRatio(pr); R.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < .8 ? 72 : 55; camera.updateProjectionMatrix();
   const W = Math.max(2, Math.floor(w * pr)), H = Math.max(2, Math.floor(h * pr)); Post.resize(W, H);
@@ -467,7 +476,7 @@ function setPlay(p) {
   if (p) { $('#end').classList.remove('on'); if (info.classList.contains('open')) { info.classList.remove('open'); info.setAttribute('aria-hidden', 'true'); FOCUS.on = false; if (info.contains(document.activeElement)) $('#pp').focus({ preventScroll: true }); } }
   if (p) { audioInit(); if (SND.ac && SND.ac.state !== 'running') SND.ac.resume(); }
   else { vo.pause(); if (SND.master) SND.master.gain.setTargetAtTime(0, SND.ac.currentTime, .1); }
-  document.body.classList.toggle('paused', !p); $('#small').textContent = p ? '' : (MOBILE ? 'Paused · tap a glowing ring, or drag to look around' : 'Paused · click a glowing ring, drag to look around, scroll to zoom'); $('#pp').setAttribute('aria-label', p ? 'Pause' : 'Play'); $('#pp').classList.toggle('on', p); wake();
+  document.body.classList.toggle('paused', !p); $('#small').textContent = p ? '' : (MOBILE ? 'Paused · tap a card at the side, or drag to look around' : 'Paused · click a card at the side, drag to look around, scroll to zoom'); $('#pp').setAttribute('aria-label', p ? 'Pause' : 'Play'); $('#pp').classList.toggle('on', p); wake();
 }
 function seek(x) { closeInfo(false); t = clamp(x, 0, TOTAL - .01); SND.lastT = t; capKey = '!'; vo.pause(); voScene = -1; }
 const go = dir => { const si = sceneAt(t); const tgt = dir > 0 ? Math.min(SC.length - 1, si + 1) : (t - SC[si].t0 > 3 ? si : Math.max(0, si - 1)); seek(SC[tgt].t0 + .01); if (!playing) setPlay(true); };
@@ -510,7 +519,7 @@ addEventListener('keydown', e => {
   const tg = e.target, onCtl = tg && tg.closest && tg.closest('button,a,input,select,textarea');
   if (!started) { if ((e.code === 'Space' || e.code === 'Enter') && !onCtl) { e.preventDefault(); begin(); } else revealShelf(); return; }
   if (menu.classList.contains('open')) { if (e.code === 'Escape') closeMenu(); return; }
-  if (info.classList.contains('open')) { if (e.code === 'Escape') closeInfo(false); else if (e.code === 'Space' && !onCtl) { e.preventDefault(); closeInfo(true); } return; }
+  if (info.classList.contains('open')) { if (e.code === 'Escape') closeInfo(false); else if (e.code === 'Space' && !onCtl) { e.preventDefault(); closeInfo(false); } return; }
   if ((e.code === 'Space' || e.code === 'Enter') && onCtl) { wake(); return; } // the focused control handles its own key
   if (e.key === 'i' && HS.some(H => H.el.classList.contains('on'))) { openInfo(HS.find(H => H.el.classList.contains('on'))); return; }
   if (e.code === 'Space') { e.preventDefault(); setPlay(!playing); } else if (e.code === 'ArrowRight') go(1); else if (e.code === 'ArrowLeft') go(-1);
@@ -557,26 +566,29 @@ function buildHot(si) {
   HBOX.textContent = ''; HS = []; HSCENE = si; const s = SC[si]; if (!s) return;
   for (const H of HOT[s.id] || []) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'hs'; b.setAttribute('aria-label', (H.q ? 'Challenge: ' : 'More about: ') + H.t);
-    b.innerHTML = `<i>${H.q ? '?' : ''}</i><span>${H.q ? 'Challenge: ' : ''}${H.t}</span>`; if (H.q) b.classList.add('q'); b.addEventListener('click', e => { e.stopPropagation(); openInfo(H); });
-    HBOX.appendChild(b); HS.push({ ...H, el: b, k: s.k });
+    b.innerHTML = `<i>${H.q ? '?' : ''}</i><span>${H.q ? 'Challenge: ' : ''}${H.t}</span>`; if (H.q) b.classList.add('q');
+    const E = { ...H, el: b, k: s.k, at: null, side: HS.length % 2 }; b.addEventListener('click', e => { e.stopPropagation(); openInfo(E); });
+    HBOX.appendChild(b); HS.push(E);
   }
 }
+const HOLD = 10; // seconds a side card stays while the film plays, then it fades; paused, every live one shows
 function placeHot(x) {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight, slot = [0, 0];
   for (const H of HS) {
-    V3.set(H.p[0], H.p[1], H.p[2]).project(camera);
-    const vis = H.on(x, H.k) && V3.z < 1 && Math.abs(V3.x) < 1.25 && Math.abs(V3.y) < .82; V3.x = clamp(V3.x, -.86, .86); // narrow screens: pin to the edge, facing its object
-    H.el.classList.toggle('lft', V3.x > .3);
-    H.el.style.transform = `translate(${((V3.x + 1) / 2 * w).toFixed(1)}px,${((1 - V3.y) / 2 * h).toFixed(1)}px) translate(-50%,-50%)`;
+    const on = H.on(x, H.k);
+    if (!on || (H.at != null && t < H.at - .5)) H.at = null; else if (H.at == null) H.at = t; // when it first showed
+    const vis = on && (!playing || t - H.at < HOLD), right = !!H.side;
+    if (vis) { const y = h * .36 + slot[+right]++ * 58; H.el.classList.toggle('lft', right);
+      H.el.style.transform = right ? `translate(${(w - 12).toFixed(1)}px,${y.toFixed(1)}px) translate(-100%,-50%)` : `translate(12px,${y.toFixed(1)}px) translate(0,-50%)`; }
     if (H.el.classList.contains('on') !== vis) { H.el.classList.toggle('on', vis); H.el.tabIndex = vis ? 0 : -1; }
   }
 }
 const info = $('#info'); let infoFrom = null;
 const SOLVED = new Map(); // challenge title -> the choice picked (this visit only; nothing is stored)
 function score() { const all = Object.values(HOT).flat().filter(H => H.q), right = all.filter(H => SOLVED.get(H.t) === H.q.ans).length, el = $('#score');
-  if (el) el.textContent = SOLVED.size ? `Challenges: ${right} right out of ${SOLVED.size} tried, of ${all.length} in the film.` : `${all.length} challenges are hidden in the film. Pause and look for the rings marked with a question.`; }
+  if (el) el.textContent = SOLVED.size ? `Challenges: ${right} right out of ${SOLVED.size} tried, of ${all.length} in the film.` : `${all.length} challenges are hidden in the film. Look for the cards marked with a question mark at the sides.`; }
 function openInfo(H) {
-  if (playing) setPlay(false);
+  if (playing) setPlay(false); if (H.at != null && t - H.at > 1.5) { seek(H.at + .5); H.at = t; }
   FOCUS.p = H.p; FOCUS.on = true; infoFrom = document.activeElement;
   $('#ih').textContent = H.t; $('#ib').textContent = H.b; const xs = $('#ix'); xs.textContent = '';
   $('#info .k').textContent = H.q ? 'Challenge' : 'Explore';

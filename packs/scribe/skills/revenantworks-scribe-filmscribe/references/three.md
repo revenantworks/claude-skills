@@ -63,19 +63,20 @@ All of these are in the template:
 12. Phone layout: wider field of view in portrait, ticks on their own row, full-screen button hidden, 44 px targets on touch screens, and every overlay (cover, card, end screen) scrolls when the screen is short.
 13. WebGL fallback: a static gradient cover and a plain message, with no Begin.
 14. Credits name the voice model and its licence, and say the visuals are not to scale.
-15. Hotspots: glowing rings on the things worth a closer look, one or two a scene (`HOT` in `film.js`). A tap pauses, flies the camera to the object and opens a card; a card can hold a slider (`XS`) with a live answer. The `i` key opens the visible one. A ring past the edge of a narrow screen is pinned to the edge, facing its object.
-16. The info card: Resume and Keep exploring buttons, Escape closes it (also from its slider), a seek or a tap on the picture closes it, and focus returns where it came from.
+15. Hotspots: side cards for the things worth a closer look, one or two a scene (`HOT` in `film.js`). While the film plays, a card slides in at the left or right edge when its moment comes, stays 10 seconds (`HOLD`) and fades; the film never stops for it. Paused, every live card shows. A tap pauses, goes back to the moment the card appeared, flies the camera to the object and opens it; a card can hold a slider (`XS`) with a live answer. The `i` key opens the visible one. Nothing sits over the picture, so nothing covers the labels.
+16. The info card: Resume and Keep exploring buttons, Escape closes it (also from its slider), a seek or a tap on the picture closes it, and focus returns where it came from. Only Resume restarts the film; closing a card any other way leaves it paused.
 17. Series shelf on the cover: the title shows, then the art darkens and the series rises (this episode live, the next five locked) with a Side stories row below. Every entry has an `href`; empty means a Coming soon card. The end screen's next-episode button turns on when episode two's `href` is set.
 18. The cover is keyboard safe: the HUD is `inert` until Begin, Space and Enter begin only when focus is not on a control, and any other key or a scroll shows the shelf.
 19. A hidden tab pauses the film and suspends the audio context, so the score never plays on unseen.
 20. Ctrl, Cmd and Alt shortcuts pass through to the browser.
 21. Challenge cards: a hotspot with a `q` (`ask`, `opts`, `ans` as a 0-based index, `why`) shows a question mark on its ring and opens as a quiz. A pick reveals the right and wrong choices and the why; the end screen counts right out of tried, and before any try it invites the viewer to look for the rings. Nothing is stored. Each answer must be checkable from a cited number (a ratio, a date, a formula), never a guess.
 22. Labels name people as the voice names them (name, year, what they found), one at a time, keyed to the sentence that says each name.
+23. Labels never overlap: each frame, screen labels place first, then world labels, then small ticks; a label that would need more than a short nudge hides until there is room.
 
 ## What sets it apart (the niche)
 
 - **Pause and explore.** When paused, drag to orbit the current scene and scroll to zoom. The view eases back to the director's camera when play resumes. No other narrated film the research found lets you step into the shot.
-- **Touch the film.** Pause and tap a glowing ring: the camera flies to it and a card explains it, some with a slider to try (the cosmic calendar, Hubble's law, the helium mix, the afterglow's temperature), some with a one-question challenge and a score at the end.
+- **Touch the film.** Tap a card at the side as it passes: the camera flies to it and a card explains it, some with a slider to try (the cosmic calendar, Hubble's law, the helium mix, the afterglow's temperature), some with a one-question challenge and a score at the end.
 - **Your place on the cosmic calendar.** The end screen asks the viewer's age and says how long their life is on the 13.8-billion-year calendar, and which chapter made the hydrogen in their body. Personal, private (nothing is stored) and shareable in conversation.
 - Ideas not built yet: ask the narrator a question about the current scene (needs a runtime capability), real catalogue data as particles, a linear and log time switch.
 
