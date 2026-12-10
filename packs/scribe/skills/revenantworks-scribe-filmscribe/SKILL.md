@@ -4,7 +4,7 @@ description: Builds narrated films as full-screen web pages, on two engines. Map
 license: Apache-2.0
 compatibility: Works alone. Declared scripts in scripts/ and assets/three/ (Python 3 and Node); narration needs kokoro-onnx with its model files, music needs numpy and scipy, rendering needs Playwright Chromium and ffmpeg, the map route needs the npm map packages named in Pipeline. Without them, plan, script and check run by hand and each missing step is reported as NOT-RUN. Siblings named are routing pointers, never required.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   profile: standard
   pack: scribe
   brand: revenantworks
@@ -29,15 +29,15 @@ Lock visuals before the full render. Any change to timing, theme, brand mark or 
 
 ## Pipeline
 
-Work in the episode folder. Copy `scripts/` and `assets/` in, run `npm i world-atlas us-atlas d3 topojson-client @geo-maps/earth-lakes-10km @geo-maps/earth-rivers-10km`, and `pip install --break-system-packages kokoro-onnx soundfile scipy`. Download the voice model from the kokoro-onnx GitHub release `model-files-v1.0` (`kokoro-v1.0.onnx`, `voices-v1.0.bin`) into `voice/`.
+Work in the episode folder. Copy `scripts/` and `assets/` in, run `npm i` (packages in `scripts/package.json`), and `pip install --break-system-packages kokoro-onnx soundfile scipy`. Download the voice model from the kokoro-onnx GitHub release `model-files-v1.0` (`kokoro-v1.0.onnx`, `voices-v1.0.bin`) into `voice/`.
 
-1. **Research and script.** Search the shaky facts: numbers, dates, contested sites. Hedge debated locations in the narration ("most likely", "the site is still debated"). One scene = one chapter, 25 to 75 seconds of narration.
-2. **Scenes** (`scenes.js`): camera keys `[f, lon, lat, zoom]`, items (`zone`, `route` sea or land, `site`, `unit`, `clash`, `fire`, `storm`, `woods`, `river`, `text`, `carve`), and `CLAIMS` for who holds what land, each with `from` and optional `to` as `[sceneId, fraction]`. See `references/engine.md`.
+1. **Research and script.** Search the shaky facts: numbers, dates, contested sites. Hedge debated locations in the narration ("most likely", "the site is still debated"). One scene = one chapter, 20 to 45 seconds of narration, opening on a hook, two or three explorers per chapter when they share a story, one little-known fact per chapter (`references/craft.md`, `references/lessons.md` "Writing for engagement").
+2. **Scenes** (`scenes.js`): camera keys `[f, lon, lat, zoom]`, items (`zone`, `route` sea or land, `site`, `unit`, `clash`, `fire`, `storm`, `woods`, `river`, `text`, `carve`), and `CLAIMS` for who holds what land, each with `from` and optional `to` as `[sceneId, fraction]`; `RANGES` (relief), `INFO` (tap cards), `STOPS` (explore stops and "What would you do?" choices), `MARK` and `SERIES`. See `references/engine.md`.
 3. **Geo** (`node prep.js`): writes `geo.json` with land, lakes, rivers, state lines, and high-detail coast boxes for close-ups.
 4. **Voice** (`python3 render.py info`, then `python3 tts.py af_heart`): one clip per scene, built sentence by sentence, so caption times are exact. Read `references/voice.md` before writing the `NAMES` table.
 5. **Timing** (`python3 mkvo.py`): scene length = voice + 1.0 s lead + 1.8 s tail. Never estimate timing from word counts.
 6. **Score** (`python3 music.py`): an original bed that drops about 13 dB under the voice, with timpani at each chapter and a pulse under battles. Then loudnorm: -14 LUFS AAC for the video, -16 LUFS MP3 for the web.
-7. **Build** (`node build.js` for the export page, `node buildfilm.js` for the full-screen film page).
+7. **Build** (`node build.js` for the export page, `python3 make_engine.py` to derive the page engine, `node buildfilm.js` for the full-screen film page). Never edit `engine.js` by hand.
 8. **Stills check** (`python3 render.py stills t1 t2 ...`): 6 to 10 frames at the busiest moments, light and dark. Fix every label collision now. See the checklist in `references/lessons.md`.
 9. **Render** (`python3 render.py scenes ...` in two background workers, split odd and even): about 190 ms per frame on 2 cores, so roughly 35 to 40 minutes for 11 minutes of film. Then concat with `-c copy` and mux the audio with `-c:v copy`.
 10. **Publish** the film page (map films; for 3D films follow `references/three.md`) with `soundtrack.mp3` and `thumb.jpg` as files of the artifact. Deliver the MP4, the SRT and the narration text.
@@ -46,7 +46,7 @@ Work in the episode folder. Copy `scripts/` and `assets/` in, run `npm i world-a
 
 | Entry | Reads (only these) |
 |---|---|
-| `plan`, `check`, `render`, `page` (map films) | `references/engine.md` · `references/lessons.md` |
+| `plan`, `check`, `render`, `page` (map films) | `references/engine.md` · `references/lessons.md` · `references/craft.md` (plan only) |
 | `voice` | `references/voice.md` |
 | `score` | nothing beyond this file |
 | `3d` | `references/three.md` · `references/voice.md` |
@@ -68,5 +68,8 @@ Scripts in `scripts/` and `assets/three/` are copied into the episode folder and
 - Write render output to a temporary name and rename it only when ffmpeg exits 0.
 - Grep every GLSL `pow(` for a base that can go negative; write `x*x`. A NaN blanks particles on many GPUs with no error.
 - Seed every animated beat from a sentence time (`at('phrase')`), never a guessed second.
+- Start the page in light with captions off; a Dark/Light toggle and the captions button sit top right.
+- Size every canvas title and the vignette from the viewport, not from 1920x1080, or a phone crops them.
+- Put a stop panel where it cannot cover the markers it asks the viewer to tap.
 
 Full notes: `references/lessons.md`. Engine data format: `references/engine.md`. Voice: `references/voice.md`. 3D engine: `references/three.md`.

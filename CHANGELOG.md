@@ -9,7 +9,7 @@ member's version.
 
 ### Improved
 
-- filmscribe 1.2.0: side cards keep fixed spots and no longer overlap, labels move off them, each
+- filmscribe 1.3.0 (with 1.2.0's map route): side cards keep fixed spots and no longer overlap, labels move off them, each
   3D scene opens wide and eases in, and a look pass on exposure, bloom and point falloff.
 
 ## [scribe-v1.4.0] - 2026-12-10

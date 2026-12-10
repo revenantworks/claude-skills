@@ -2,7 +2,7 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
-## [1.2.0] — 2026-12-10
+## [1.3.0] — 2026-12-10
 
 ### New
 
@@ -12,6 +12,32 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 
 - Side cards keep one fixed spot each, so they no longer overlap or jump when another fades; labels move off the cards.
 - A look pass: softer point falloff and a size cap, a tighter bloom, a per-scene exposure table (`EXPO`), a black cold open that warms in, dimmer backgrounds and labels with a dark backing.
+
+## [1.2.0] — 2026-12-10
+
+### New
+
+Map route, from the second, third and fourth rounds of the first map film.
+
+- Interactive stops: explore stops (tap markers and territories for cards, drag and zoom) and
+  "What would you do?" choices that reveal what happened.
+- Old-chart relief, a locator inset, a year ribbon and sound effects from the film's own cues.
+- Page: light by default with a Dark/Light toggle, captions off by default, animated cover,
+  phone fixes (title fit, vignette, date position, stop panel placement).
+- Engine derived by `scripts/make_engine.py`; `scripts/package.json` and a stdlib test
+  (`scripts/test_filmscribe.py`) ship with the scripts.
+- `references/craft.md` (what the best map films do, and the niche) and the writing-for-engagement
+  lessons.
+- Label collision avoidance with candidate spots and priorities; HUD regions reserved.
+- Interactive points no longer pause the film: a side prompt that fades, tap to go back and explore;
+  timeline dots mark every point.
+- Map films: double tap plays or pauses; one tap reads a marker, so touching the map never stops
+  the film by accident.
+
+### Docs
+
+- `lessons.md`: the map rounds, and a 3D look round (true black void, bloom clamp, per-scene
+  exposure, point energy, fog sparks, label backdrops, merging with a live edit).
 
 ## [1.1.0] — 2026-12-10
 

@@ -26,6 +26,9 @@ pip installs and the voice model download that Pipeline names.
 | `scripts/music.py` | The original score, ducked under the voice |
 | `scripts/build.js` · `scripts/buildfilm.js` | The export page and the full-screen film page |
 | `scripts/render.py` | Stills checks and the frame render to MP4 |
+| `scripts/make_engine.py` | Derives the film page's `engine.js` from the export page, so the two never drift |
+| `scripts/test_filmscribe.py` | Standard-library checks of the engine edits, theme keys, package list and spoken years |
+| `scripts/package.json` | The npm packages the map route builds with (`npm i`) |
 | `scripts/gen_files.py` | SRT, narration text and a PowerShell mux script for an owner-recorded voice |
 | `scripts/stubtest3d.js` | Plays a built 3D film through a stubbed browser and counts errors |
 | `assets/three/tts_scenes.py` | 3D route narration and `audio/timing.json` |

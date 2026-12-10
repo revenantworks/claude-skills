@@ -110,3 +110,90 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 - **Card spots:** cards shared a running slot counter, so a card moved when another faded and two could meet. Each card now keeps one fixed spot, a phone gives each its own row, and labels move off the cards (`three.md` items 15 and 23).
 - **Wide opening:** every scene but the black open starts at 2.6 times the camera distance and eases in over 5 seconds (`three.md` item 26).
 - **No questions overnight:** every call was made by the recommendation rule and written in the morning report, so the owner can undo any one of them.
+
+## Round two, the same night (map route, 1.1.0)
+
+| Feedback | Fix |
+|---|---|
+| Make it interactive | `STOPS` pause the film; tap a marker or a territory for an `INFO` card; drag and zoom while paused |
+| Too slow, "this person went here" over and over | Group two or three explorers per chapter, open each chapter on a hook, cut chapters to 20 to 45 seconds; 17 chapters became 14 and 10:40 became about 8 minutes |
+| Make it fun for young viewers and history buffs | "What would you do?" choice stops (pick an option, see what happened), plus little-known facts in the narration |
+| Captions on by default | Start with captions off; the toggle stays |
+| Cover too big on a phone | Size the cover rose to the screen width, widen the camera, shorten the intro copy on phones |
+| Card title cut off on a phone | Fit canvas titles and subtitles to `VW * 0.9`, never a fixed 1640 |
+| Dark and a black ring on a phone | Vignette radii from `min(VW,VH)` and `max(VW,VH)`, not VH and VW; start in light, with a Dark/Light toggle remembered per viewer |
+| Tools over the date on a phone | Move the date block down on narrow screens; smaller tool buttons |
+
+## Writing for engagement
+
+- Open each chapter on a hook: a surprise, a myth to break, or a stake ("England's first colony vanished").
+- Group explorers who share a story (rival crowns, the far west, the footholds), two or three per chapter.
+- One little-known fact per chapter beats a list of dates. Examples that worked: the Fountain of
+  Youth story was attached after the explorer's death; "America" was named by a mapmaker in
+  1507; three crowns all hired Italians; a man from Morocco among the first known to cross the
+  continent; sails sewn from shirts; St. Augustine 42 years before Jamestown.
+- Choices: two or three options, each answer true to the record, with the real outcome and why it
+  mattered. Put the stop just before the moment the narration resolves.
+- Hedge what is debated, in the narration and in the answer text.
+- When two chapters merge into one, fade the first half's items (`e` just before the split) so
+  the second half is not drawn over old labels.
+- A seek that jumps past a stop does not trigger it; stops fire only while the film plays through them.
+
+## Sound
+
+- Voice: per sentence, so caption times are exact. Gaps 0.45 s after a full stop, 0.28 s after a colon.
+- Score: base gain 0.22, ducked by 70 % under the voice (about 13 dB below narration).
+- Effects come from the film's own cues (`timeline.json` events): surf under sea routes, wind
+  under storms, crackle under fire, steel and shot under battles. They duck with the score.
+- Loudness: -14 LUFS for the video, -16 LUFS MP3 for the page.
+
+## Film page
+
+- Audio needs a click: the cover's Begin button starts it.
+- The HUD is HTML on the page and drawn into the canvas only for export (`#export`, `#exportdark`).
+- Stops: put the stop panel where it cannot cover the markers (left on desktop, above the
+  captions on phones). A panel in the middle of the screen blocked the tap on the marker under it.
+- Hit testing: markers within 48 virtual px, then claims by polygon; a click that moved more
+  than 6 px is a drag, not a tap.
+- At the end, return to the cover with "Watch again".
+- Reduced motion: freeze the cover and the rose.
+
+## Render
+
+- `render(t)` is deterministic; 20 frames per call, JPEG 0.92, piped to ffmpeg.
+- Two workers fit 2 cores. Anything else heavy (Playwright tests, voice, builds) on the same
+  machine slows the render to a third of its speed. Run checks before or after, not during.
+- Write each scene to a temporary name; rename on ffmpeg exit 0.
+- `npm i` in a folder with no `package.json` prunes packages installed by hand; ship
+  `package.json` with the scripts.
+
+## Repo and tooling
+
+- Ship a `package.json` with the scripts; ship a stdlib test for the scripts (`scripts/test_filmscribe.py`).
+- A repo's instruction files (`CLAUDE.md`) are the owner's to edit; leave their counts to the owner and say so in the PR.
+- Mod test steps that need hooks fail on hosts that turn hooks off; that is the host, not the change.
+
+## Adversary pass (before release)
+
+- Every number and date in the narration and cards traced to a source; debated sites hedged.
+- Pronunciations checked by reading the IPA; the owner's ear is the last check.
+- Keyboard: space, arrows, brackets, Escape. Captions toggle. Script panel copies the narration.
+- No real person's likeness, no brand in a public kit, no personal path in any file.
+
+## Round three: labels and interactive points
+
+| Feedback | Fix |
+|---|---|
+| Names crowd each other on the map | A label queue: every label offers candidate spots, sorted by priority (battle sites and big sites, then sites, then text, then zone, then claim labels); the first spot that collides with nothing placed wins; low-priority labels that fit nowhere are dropped; HUD regions are reserved first |
+| Interactive points should not stop the film | A side prompt slides in at the point, stays about ten seconds and fades; tapping it rewinds to the point, pauses and opens the explore or choice panel; gold dots on the timeline jump to every point |
+
+## Round four: touch and the 3D look
+
+| Feedback | Fix |
+|---|---|
+| On a phone every touch to look around paused the film | One tap shows controls or reads a marker; a double tap (two taps within 400 ms and 48 px) plays or pauses. Test it with both taps in one `evaluate`: a busy headless page spaces separate calls by a second |
+| 3D colours washed out and too bright | Near-black void; bloom threshold about 0.85 and the bright pass clamped at 5, so one hot cluster cannot flood the frame; bloom 0.8; tighter point falloff; a point bigger than 12 px loses alpha as it grows, so near particles stay crisp |
+| Dense scenes (fusion, fog, evidence) read as a milky wall | A per-scene exposure table scales particle alpha; a scene-level `fx.exp` dims the tone map until its reveal; a fog is a faint haze plus fine twinkling sparks over a near-black ground, not a bright background |
+| The bang whited out the screen | Lower heat boost, alpha that ramps in over four seconds, a short dim flash, and exposure that climbs back over six seconds |
+| Labels hard to read and crowding on a phone | A dark backdrop on world labels; labels kept above the caption band and off the hotspot cards; on a narrow screen each hotspot card gets its own row |
+| Two sessions edited the same film page | Read the live version before publishing; on a conflict, diff it against the copy you started from and layer your changes on the live one, never over it |

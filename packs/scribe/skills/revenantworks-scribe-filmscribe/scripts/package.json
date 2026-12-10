@@ -1,0 +1,15 @@
+{
+  "name": "map-film",
+  "private": true,
+  "description": "Build dependencies for a filmscribe episode folder",
+  "dependencies": {
+    "@fontsource-variable/oswald": "^5",
+    "@fontsource/ibm-plex-mono": "^5",
+    "@geo-maps/earth-lakes-10km": "0.6.0",
+    "@geo-maps/earth-rivers-10km": "0.6.0",
+    "d3": "7.9.0",
+    "topojson-client": "^3",
+    "us-atlas": "^3",
+    "world-atlas": "^2"
+  }
+}

@@ -2,12 +2,14 @@
 import re, json, sys, numpy as np, soundfile as sf
 from kokoro_onnx import Kokoro
 
-VOICE = sys.argv[1] if len(sys.argv) > 1 else 'am_michael'
+VOICE = sys.argv[1] if len(sys.argv) > 1 else 'af_heart'
+ONLY = set(filter(None, __import__('os').environ.get('ONLY', '').split(',')))  # re-voice only these scene ids
 SPEED = 1.0
 SR = 24000
 scenes = json.load(open('./timeline.json'))['scenes']
 
 NAMES = [
+ ("Amerigo Vespucci","əmˈɛɹɪɡoʊ vɛspˈuːtʃi"),("Pedro Menéndez","pˈeɪdɹoʊ mənˈɛndɛz"),
  ("Pánfilo de Narváez","pˈɑːnfiloʊ deɪ nɑːɹvˈɑːɛs"),("Álvar Núñez Cabeza de Vaca","ˈɑːlvɑːɹ nˈuːnjɛs kəbˈeɪsə deɪ vˈɑːkə"),
  ("García López de Cárdenas","ɡɑːɹsˈiːə lˈoʊpɛz deɪ kˈɑːɹdənɑːs"),("Juan Rodríguez Cabrillo","hwˈɑːn ɹɑːdɹˈiːɡɛz kəbɹˈiːoʊ"),
  ("Pedro Menéndez de Avilés","pˈeɪdɹoʊ mənˈɛndɛz deɪ ˌɑːviːlˈeɪs"),("Juan Ponce de León","hwˈɑːn pˌɔːnseɪ deɪ leɪˈoʊn"),
@@ -50,8 +52,12 @@ def speakable(s):
     return s
 
 k = Kokoro('./voice/kokoro-v1.0.onnx', './voice/voices-v1.0.bin')
+import os
+prev = {v['id']: v for v in json.load(open('./voice/voice.json'))} if ONLY and os.path.exists('./voice/voice.json') else {}
 out = []
 for i, s in enumerate(scenes):
+    if ONLY and s['id'] not in ONLY and s['id'] in prev:
+        out.append(prev[s['id']]); continue
     sent = [x.strip() for x in re.findall(r'[^.!?:]+[.!?:]+', s['narr'])]
     parts, times, t = [], [], 0.0
     for x in sent:
