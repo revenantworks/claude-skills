@@ -1,7 +1,7 @@
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-tl = json.load(open(os.path.join(HERE, 'timeline.json')))
+tl = json.load(open(os.path.join(HERE, 'timeline.json'), encoding='utf-8'))
 
 def ts(t, sep=','):
     ms = int(round(t * 1000)); h, ms = divmod(ms, 3600000); m, ms = divmod(ms, 60000); s, ms = divmod(ms, 1000)

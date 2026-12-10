@@ -1,5 +1,5 @@
 # Derive the page engine from the export page so the two never drift.
-s=open('src.html').read()
+s=open('src.html', encoding='utf-8').read()
 a=s.index('const G = /*GEO*/;'); b=s.index('applyTheme(wantTheme());')
 e=s[a:b]
 def rep(x,y):
@@ -15,5 +15,5 @@ rep("  const hin=clamp(ts/.8);if(si>0&&hin<1&&!SCENES[si-1].card)hud(SCENES[si-1
   else{const z=c[2],ia=clamp((z-1.6)/.8);if(VW>=1300){if(ia<1){ctx.globalAlpha=1-ia;compass(VW-150,VH-235,64);ctx.globalAlpha=1;}drawInset(null,VW-60-260,VH-150-165,260,165,ia);if(!s.card)drawEra(s,f,clamp(ts/.8));}if(s.card)hud(s,f,1,si,t);}""")
 rep("function render(t){","let FREE=null;\nfunction render(t){")
 rep("c=camAt(si,f);setCam(c);","c=FREE||camAt(si,f);setCam(c);")
-open('engine.js','w').write(e)
+open('engine.js','w', encoding='utf-8').write(e)
 print('engine ok')
