@@ -9,7 +9,7 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 - 3D films are interactive: hotspots on the objects worth a closer look pause the film, fly the
   camera there and open a card, some with a slider (cosmic calendar, Hubble's law, afterglow
   temperature). The `i` key opens the visible one.
-- A series shelf on the cover: the title, then this episode live, the next five locked and a Side
+- A series shelf on the cover: the title, then this episode live, every later episode locked and a Side
   stories row, each entry with an `href` placeholder. The end screen's next-episode button turns on
   when episode two has one.
 - An animated SVG cover behind the live one, for browsers without WebGL.

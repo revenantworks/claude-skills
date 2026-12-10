@@ -83,17 +83,17 @@
 "id": "fog",
 "title": "The Fog",
 "date": "3 minutes to 380,000 years",
-"hud": "Next: the oldest picture in existence",
+"hud": "Next: from stardust to the first life",
 "narr": "The universe is now three minutes old: a blazing fog of hydrogen, helium and light, so thick that no ray can travel far. It stays that way for three hundred and eighty thousand years. Then, everywhere at once, the fog lifts. That light is still travelling, and we have photographed it. What came before the first instant, and what lit the fuse, nobody knows yet. Maybe someone watching this will find out."
 },
 {
 "id": "next",
 "card": {
 "kicker": "NEXT ON ORIGINS",
-"title": "Episode Two: Let There Be Light",
-"sub": "The afterglow, the dark ages, and the oldest picture in existence"
+"title": "Episode Two: Stardust and the Young Earth",
+"sub": "The first stars, the Sun and Earth, and life in the first seas"
 },
 "min": 11,
-"narr": "Next time: the oldest picture in existence."
+"narr": "Next time: from stardust to the first life on Earth."
 }
 ]

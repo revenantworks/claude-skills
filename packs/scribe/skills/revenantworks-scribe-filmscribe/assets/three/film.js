@@ -557,7 +557,7 @@ const HOT = {
   inflation: [{ p: [0, 0, -200], on: (x, k) => x.T > k.boom + 3, t: 'Why inflation?', b: 'In December 1979 Alan Guth wrote "spectacular realization" in his notebook. Inflation explains why the afterglow looks almost the same in every direction and where the first ripples came from. It is the leading theory, and it is not yet proven.' }],
   matter: [{ p: [0, 0, 0], on: (x, k) => x.T > k.ann + 7, t: 'One in a billion', b: 'For about every billion antiparticles there were a billion and one particles. Why the universe tipped that way is still an open question in physics.' },
     { p: [140, 70, 0], on: (x, k) => x.T > k.ann + 7, t: 'Survivors', b: 'Matter and antimatter cancel each other into light.', q: { ask: 'Out of every two billion and one particles made, how many were left after the great annihilation?', opts: ['One', 'About a million', 'About a billion'], ans: 0, why: 'A billion matter particles met a billion antimatter particles and became light. One was left over. Every star and every person is made of those leftovers.' } }],
-  forge: [{ p: [0, 0, 0], on: (x, k) => x.T > k.mix + 1, t: 'Twenty minutes of fusion', b: 'By about twenty minutes the universe was too cool and thin to fuse more. Carbon, oxygen, iron and the rest had to wait for stars, in episode four. Slide to change the starting mix and see how much helium comes out.', x: 'neutron' }],
+  forge: [{ p: [0, 0, 0], on: (x, k) => x.T > k.mix + 1, t: 'Twenty minutes of fusion', b: 'By about twenty minutes the universe was too cool and thin to fuse more. Carbon, oxygen, iron and the rest had to wait for stars, in episode two. Slide to change the starting mix and see how much helium comes out.', x: 'neutron' }],
   fog: [{ p: [0, 0, -500], on: (x, k) => x.T > k.lift + 2, t: 'Light, cooled by stretching', b: 'When the fog cleared, the light was about 3,000 K. Space has stretched about 1,100 times since, and the light cooled with it. Slide to watch it cool.', x: 'cmb' }]
 };
 const HBOX = $('#hot'); let HS = [], HSCENE = -1;
@@ -610,15 +610,18 @@ function closeInfo(resume) {
 $('#iplay').addEventListener('click', e => { e.stopPropagation(); closeInfo(true); });
 $('#iclose').addEventListener('click', e => { e.stopPropagation(); closeInfo(false); });
 
-/* ---------- the series shelf: this episode, the next five (locked), and side stories ---------- */
+/* ---------- the series shelf: this episode, the episodes still to come (locked), and side stories ---------- */
 // When an episode or story is made, give it an href and its card becomes a link. Until then it shows Coming soon.
-const SERIES = [
+const SERIES = [ // from the first instant to the Copper Age, about 7,000 years ago
   { n: 1, t: 'The Birth of Everything', d: 'The Big Bang, how we know, the first three minutes', href: '#play', now: true },
-  { n: 2, t: 'Let There Be Light', d: 'The fog clears, the oldest light, the dark ages', href: '' },
-  { n: 3, t: 'The Invisible Universe', d: 'Dark matter and dark energy', href: '' },
-  { n: 4, t: 'First Light', d: 'The first stars and the forging of the elements', href: '' },
-  { n: 5, t: 'Cities of Stars', d: 'Galaxies grow, collide and build the Milky Way', href: '' },
-  { n: 6, t: 'Stardust', d: 'Supernovae seed a cloud and the Sun is born', href: '' }
+  { n: 2, t: 'Stardust and the Young Earth', d: 'The first stars, the Sun and Earth, the Moon, and the first microbes', href: '' },
+  { n: 3, t: 'The Breath of Life', d: 'Microbes make oxygen, Snowball Earth, the first animals in the sea', href: '' },
+  { n: 4, t: 'Out of the Water', d: 'The Cambrian explosion, fish, and the first plants and animals on land', href: '' },
+  { n: 5, t: 'The Age of Reptiles', d: 'The Great Dying, the dinosaurs, and the asteroid', href: '' },
+  { n: 6, t: 'Rise of the Mammals', d: 'Mammals take over, primates, and the first apes that walk upright', href: '' },
+  { n: 7, t: 'The Human Story', d: 'Fire, tools, Homo sapiens, and the walk out of Africa', href: '' },
+  { n: 8, t: 'The First Farmers', d: 'The Ice Age ends, farming begins, and the first towns rise', href: '' },
+  { n: 9, t: 'The Copper Age', d: 'The first metal is smelted and the first cities are near', href: '' }
 ];
 const STORIES = [
   { t: 'The Pigeon Problem', d: '1964: two radio astronomers blamed pigeons for a hiss. It was the afterglow of creation.', g: 'teal', href: '' },
