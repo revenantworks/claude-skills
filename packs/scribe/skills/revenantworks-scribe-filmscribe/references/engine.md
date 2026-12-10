@@ -34,8 +34,9 @@ Faction keys: `SP FR EN NO NT DU MIG ICE SEA INK`, mapped per theme in `THEMES`.
 - `CLAIMS`: `{c, label, at, pts, from:[sceneId,f], to?}`; drawn under items, fills fade with zoom.
 - `RANGES`: mountain lines for the relief glyphs.
 - `INFO`: card text keyed by site label; shown on tap while paused.
-- `STOPS`: `{sceneId: {f, q?, opts?: [[label, answer], ...]}}`; the page pauses at `f` when Stops is
-  on. Without `q` it is an explore stop (tap markers, drag, zoom); with `q` and `opts` it is a
+- `STOPS`: `{sceneId: {f, q?, opts?: [[label, answer], ...]}}`; at `f` a side card shows for
+  10 s and fades unless opened; the page pauses at `f` only when the viewer turns question stops on
+  (off by default). Without `q` it is an explore stop (tap markers, drag, zoom); with `q` and `opts` it is a
   "What would you do?" choice that reveals the answer for the option picked.
 - `MARK`, `SERIES`: the corner mark and series line.
 

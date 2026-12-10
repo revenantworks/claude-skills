@@ -70,6 +70,6 @@ Scripts in `scripts/` and `assets/three/` are copied into the episode folder and
 - Seed every animated beat from a sentence time (`at('phrase')`), never a guessed second.
 - Start the page in light with captions off; a Dark/Light toggle and the captions button sit top right.
 - Size every canvas title and the vignette from the viewport, not from 1920x1080, or a phone crops them.
-- Put a stop panel where it cannot cover the markers it asks the viewer to tap.
+- Put a stop panel where it cannot cover the markers it asks the viewer to tap. A question shows as a side card that fades after 10 s unless opened; pausing at each one is a viewer toggle, off by default.
 
 Full notes: `references/lessons.md`. Engine data format: `references/engine.md`. Voice: `references/voice.md`. 3D engine: `references/three.md`.

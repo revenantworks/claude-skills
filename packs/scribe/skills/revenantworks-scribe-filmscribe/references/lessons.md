@@ -308,3 +308,17 @@ the 3D film's. The page was measured headless with a counting canvas before anyt
 - The date and the chapter title rise in (opacity, 10 px, blur) once per chapter, by toggling a class.
 - Write to the page only when a shown value changes (the time string, the progress at 0.04%
   steps): a style write every frame costs a layout pass on a phone.
+
+**Questions that wait for the viewer**
+
+- A question does not stop the film by default. It shows as a side card when the film reaches it,
+  holds 10 seconds while playing (any time while paused) and fades if nobody opens it. Opening it
+  rewinds to its moment, pauses and shows the question. The owner asked for the 3D film's challenge
+  cards on the map route too.
+- One toggle, "Questions stop the film", off by default and remembered on the device, brings back
+  the pause at each unanswered question for viewers who want it.
+- List every question in the chapters sheet: its kind, chapter, time and how it went this visit
+  (right, not quite, answered, not tried), each one opening its stop, with a switch that mirrors the
+  toolbar toggle. A seek into a question's 10 seconds shows its card again.
+- Let `visibility` wait for the opacity transition (`transition: opacity .9s, visibility .9s`). A
+  card that drops `visibility` at once vanishes instead of fading.

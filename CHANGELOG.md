@@ -11,8 +11,8 @@ member's version.
 
 - filmscribe 1.5.0: the map engine draws only the land in view, at the coarsest detail under a pixel,
   straight into `Path2D` and cached while the camera holds, so playback stops stuttering. Lessons
-  round six: keep the pixel ratio and thin detail when frames run slow, and the 3D film's controls
-  and slide-in cards on the map route.
+  round six: keep the pixel ratio and thin detail when frames run slow, the 3D film's controls
+  and slide-in cards on the map route, and questions that fade unless the viewer turns stops on.
 
 ## [scribe-v1.6.0] - 2026-12-10
 

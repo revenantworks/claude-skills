@@ -9,6 +9,9 @@ All notable changes to this skill. Format: Keep a Changelog; versions follow Sem
 - `references/lessons.md` round six: smooth playback on the map route, and the 3D film's controls
   and cards brought to the map route (round glass icon buttons, pill actions, cards that slide in at
   an edge, a progress line that seeks, one chapters and script sheet).
+- Round six also covers questions that wait for the viewer: a side card that fades after 10 seconds
+  unless opened, a "Questions stop the film" toggle off by default, and a questions list in the
+  chapters sheet. `references/engine.md` and `SKILL.md` say the same of `STOPS`.
 
 ### Fixed
 
