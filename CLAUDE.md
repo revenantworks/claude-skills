@@ -1,11 +1,11 @@
 # CLAUDE.md — claude-skills
 
 The canonical home of every Revenantworks Agent Skill (repository
-`revenantworks/claude-skills`). Six packs, 32 members, live under `packs/`:
+`revenantworks/claude-skills`). Six packs, 33 members, live under `packs/`:
 
 - **foundation** — ten `-wright` members, standalone profile.
-- **scribe** — five `-scribe` members (researchscribe, brandscribe, commscribe,
-  lorescribe, vaultscribe), standard profile; declared scripts allowed.
+- **scribe** — six `-scribe` members (researchscribe, brandscribe, commscribe,
+  lorescribe, vaultscribe, filmscribe), standard profile; declared scripts allowed.
 - **warden** — four `-warden` members (shieldwarden, trustwarden, keywarden,
   gatewarden), standard profile.
 - **localops** — seven `-runner` members, standard profile; one program per runner,

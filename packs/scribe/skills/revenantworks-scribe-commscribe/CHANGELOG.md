@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-commscribe
 
+## [1.0.3] — 2026-12-10
+
+- references/pack.md: filmscribe joins the roster with its commscribe seam
+
 ## [1.0.2] — 2026-12-09
 
 - references/fact-integrity.md: new 'A public claim needs a proof' section: a sentence-to-proof table both ways, a fresh reader samples the proofs, a word ban reads linked pages too, no 'reviewed by' before the checklist closes. Observation 0792.

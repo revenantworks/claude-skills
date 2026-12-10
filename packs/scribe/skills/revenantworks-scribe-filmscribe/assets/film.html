@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>America in Maps: Part One, Discovery</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="claude:search" content="America in Maps, Part One: Discovery is a narrated animated film, about eleven minutes with sound, on the discovery of North America from the Ice Age crossing of Beringia to Jamestown. Explorers' routes, battles and zones showing who held which land unfold across a full-screen map, with chapter ticks, captions that appear word by word and the full narration script. Star-chart paper look by day and a night chart table by night, with a gold compass rose. Also known as an animated history map, interactive documentary or zone of control map.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE: a broadcast history film; few words on screen, the map does the talking.
+   IDEA: the navigator's chart table: the chart fills the room, the instruments sit at its edges.
+   PICTURE: the animated campaign map, full bleed, every frame.
+   COLOUR and TYPE: neutral paper chart by day, night chart after dark, one blue accent for the rose and bearings; system condensed display, system mono, system body.
+   LAYOUT: map edge to edge; date top left, key and sound top right, caption and chapter ticks low left like film subtitles. */
+:root{color-scheme:light dark;--bg:light-dark(#F7F5EF,#1B1A17);--ink:light-dark(#1B1A17,#EEECE6);--ash:light-dark(#5E5D59,#B0AEA5);--line:light-dark(#E0DDD2,#3A3935);--panel:light-dark(#FFFFFF,#262624);--edge:light-dark(#87867F,#6B6A64);--acc:light-dark(#3D6A99,#8FB6DD);--gold:#8FB6DD;
+  --disp:'Arial Narrow',Arial,sans-serif;--mono:ui-monospace,Consolas,Menlo,monospace;--body:'Segoe UI',system-ui,-apple-system,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;background:var(--bg)}
+#hud{position:fixed;inset:0;pointer-events:none;transition:opacity 1s}
+body:not(.started) #hud{opacity:0;visibility:hidden}
+#hud::after{content:"";position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(to top,color-mix(in srgb,var(--bg) 92%,transparent),color-mix(in srgb,var(--bg) 60%,transparent) 45%,transparent);z-index:-1}
+#hud::before{content:"";position:absolute;inset:0 0 auto 0;height:24%;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 70%,transparent),transparent);z-index:-1}
+#clock{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:max(20px,env(safe-area-inset-left,0px));transition:opacity .8s}
+#date{font:800 clamp(2.4rem,7vw,5rem)/.95 var(--disp);letter-spacing:.02em;text-transform:uppercase}
+#where{margin-top:10px;font:600 .68rem var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
+#where::before{content:"";display:block;width:40px;height:3px;background:var(--acc);margin-bottom:10px}
+#top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#tools{display:flex;gap:6px;pointer-events:auto}
+#tools button{height:44px;padding:0 14px;border:1px solid var(--edge);border-radius:6px;background:color-mix(in srgb,var(--panel) 88%,transparent);font:600 .66rem var(--mono);letter-spacing:.1em;text-transform:uppercase}
+#tools button[aria-pressed=false]{color:var(--ash)}
+#key{margin:0;padding:10px 14px;list-style:none;border:1px solid var(--line);border-radius:6px;background:color-mix(in srgb,var(--panel) 88%,transparent);display:grid;gap:6px;transition:opacity .6s}
+#key:empty{opacity:0}
+#key li{display:flex;align-items:center;gap:10px;font:600 .62rem var(--mono);letter-spacing:.1em;text-transform:uppercase}
+#key i{width:12px;height:12px;border-radius:2px}
+#cap{position:absolute;left:0;right:0;bottom:0;padding:0 max(20px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-direction:column;gap:10px}
+#chap{font:600 .68rem var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--acc);min-height:1em;transition:opacity .8s}
+#chap b{display:block;margin-top:4px;font:800 clamp(1.8rem,4.4vw,3.2rem)/1 var(--disp);letter-spacing:.02em;color:var(--ink)}
+#line{margin:0;font:500 clamp(1.15rem,2.6vw,1.75rem)/1.3 var(--body);max-width:34em;min-height:2.6em;text-wrap:balance}
+#line .w{opacity:0;transition:opacity .45s ease}
+#line .w.on{opacity:1}
+#line.off{visibility:hidden}
+#nav{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-wrap:wrap}
+#nav .b{width:44px;height:44px;display:grid;place-items:center;border-radius:6px}
+#nav .b svg{width:20px;height:20px;fill:currentColor}
+#ticks{display:flex;gap:4px;align-items:center;flex:1 1 280px;max-width:640px}
+#ticks button{flex:1;height:36px;position:relative}
+#ticks button::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--ink);opacity:.2}
+#ticks button.done::after{opacity:.55}
+#ticks button.cur::after{background:var(--acc);opacity:1;height:4px;margin-top:-1px}
+#ticks button i{position:absolute;left:0;top:50%;height:4px;margin-top:-1px;background:var(--acc);width:0}
+#time{font:400 .7rem var(--mono);color:var(--ash);font-variant-numeric:tabular-nums;white-space:nowrap}
+#brand{margin-left:auto;font:600 .7rem var(--mono);letter-spacing:.04em;white-space:nowrap}
+@media (min-width:800px){#cap{padding-left:max(44px,env(safe-area-inset-left,0px));padding-bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}#clock{left:max(44px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 30px)}}
+@media (max-width:600px){#key{display:none}#brand{display:none}#tools button{padding:0 9px;font-size:.54rem}#date{font-size:2rem}}
+</style>
+<canvas id="cv" aria-label="Animated map of the discovery of North America"></canvas>
+<audio id="au" src="soundtrack.mp3" preload="auto"></audio>
+<div id="hud">
+  <div id="clock"><div id="date">Ice Age</div><div id="where">Before history</div></div>
+  <div id="top">
+    <div id="tools"><button id="snd" type="button" aria-pressed="true">Sound</button><button id="cc" type="button" aria-pressed="true">Captions</button><button id="scr" type="button">Script</button></div>
+    <ul id="key" aria-label="Map key"></ul>
+  </div>
+  <div id="cap">
+    <div id="chap"></div>
+    <p id="line" aria-live="polite"></p>
+    <div id="nav">
+      <button class="b" id="prev" type="button" aria-label="Previous chapter"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="b" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path id="pi" d="M7 4l13 8-13 8z"/></svg></button>
+      <button class="b" id="next" type="button" aria-label="Next chapter"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <div id="ticks" role="group" aria-label="Chapters"></div>
+      <span id="time">0:00 / 0:00</span>
+      <span id="brand"></span>
+    </div>
+  </div>
+</div>
+
+<style>
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 28px) max(24px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(24px,env(safe-area-inset-left,0px));background:linear-gradient(to right,color-mix(in srgb,var(--bg) 94%,transparent),color-mix(in srgb,var(--bg) 70%,transparent) 40%,transparent 75%),linear-gradient(to top,color-mix(in srgb,var(--bg) 80%,transparent),transparent 50%);transition:opacity 1s;z-index:5}
+#intro.gone{opacity:0;pointer-events:none}
+#intro .k{font:600 .7rem var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--acc);margin-bottom:auto}
+#intro h1{margin:0 0 .25em;font:800 clamp(3.4rem,13vw,9rem)/.9 var(--disp);letter-spacing:.02em;text-transform:uppercase}
+#intro h1 small{display:block;font:600 .2em var(--mono);letter-spacing:.14em;color:var(--ash);margin-bottom:.6em}
+#intro p{margin:0 0 2rem;max-width:30em;font-size:clamp(1rem,2.4vw,1.2rem);color:var(--ink)}
+#go{align-self:flex-start;min-height:56px;padding:0 30px;border:2px solid var(--acc);border-radius:6px;font:800 1.3rem var(--disp);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:14px;background:color-mix(in srgb,var(--panel) 80%,transparent)}
+#go:hover{background:var(--gold);color:#1B1A17}
+#go:disabled{opacity:.35;cursor:default}
+#intro .n{margin-top:14px;font:400 .66rem var(--mono);color:var(--ash)}
+@media (min-width:800px){#intro{padding-left:max(44px,env(safe-area-inset-left,0px));padding-bottom:64px}}
+</style>
+<div id="intro">
+  <div class="k">America in Maps · Ice Age to 1610</div>
+  <h1><small>Part One</small>Discovery</h1>
+  <p>Who reached this continent first, who followed, and who claimed what. A narrated film, about eleven minutes, with sound.</p>
+  <button id="go" type="button" disabled>Loading</button>
+  <div class="n">Space to pause. Arrow keys skip ten seconds. Brackets change chapter.</div>
+</div>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:8;display:none;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+#sheet.on{display:block}
+#sheet .p{position:absolute;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+#sheet header{display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--line)}
+#sheet h2{margin:0 auto 0 0;font:800 1.6rem var(--disp);letter-spacing:.02em;text-transform:uppercase}
+#sheet header button{height:44px;padding:0 14px;border:1px solid var(--edge);border-radius:6px;font:600 .66rem var(--mono);letter-spacing:.1em;text-transform:uppercase}
+#sheet .body{overflow:auto;padding:4px 20px 30px}
+#sheet .sc{padding:14px 0;border-bottom:1px solid var(--line)}
+#sheet .sc b{display:block;font:600 .62rem var(--mono);letter-spacing:.1em;color:var(--acc)}
+#sheet .sc h3{margin:4px 0 6px;font:800 1.25rem var(--disp);letter-spacing:.02em;text-transform:uppercase}
+#sheet .sc p{margin:0;font-size:.95rem}
+#sheet .note{color:var(--ash);font-size:.82rem;padding:14px 0 0}
+</style>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Narration script">
+  <div class="p">
+    <header><h2>Script</h2><button id="copy" type="button">Copy</button><button id="close" type="button">Close</button></header>
+    <div class="body"><p class="note" id="copied">Narration: Kokoro voice af_heart. Score composed in code for this film. Routes are approximate; where a landing or battle site is debated, the map shows the most cited one. Map data: Natural Earth, US Census.</p><div id="script"></div></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+/*ENGINE*/
+applyTheme(wantTheme());
+const ready=Promise.all(['800 40px Arial Narrow','400 40px Consolas'].map(f=>document.fonts.load(f))).catch(()=>{});
+const $=q=>document.querySelector(q);
+const au=$('#au'),go=$('#go'),intro=$('#intro'),line=$('#line'),chapEl=$('#chap'),dateEl=$('#date'),whereEl=$('#where'),clockEl=$('#clock'),keyEl=$('#key'),ticks=$('#ticks'),timeEl=$('#time'),pi=$('#pi');
+const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let t=0,playing=false,last=performance.now(),dirty=true,started=false;
+function size(){const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.5);let px=Math.round(w*dpr);const cap=1920*Math.max(1,w/h)/(16/9);if(px>cap)px=Math.round(cap);cv.width=px;cv.height=Math.round(px*h/w);
+  VH=1080;VW=Math.round(1080*w/h);KF=Math.min(1.15,Math.max(.42,(w/h)/(16/9)));vg=null;dirty=true;}
+addEventListener('resize',size);size();
+new MutationObserver(()=>{const w=wantTheme();if(w!==THEME){applyTheme(w);dirty=true;}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{const w=wantTheme();if(w!==THEME){applyTheme(w);dirty=true;}});}catch(e){}
+const CH=SCENES.map((s,i)=>i);
+ticks.innerHTML=SCENES.map((s,i)=>`<button type="button" data-i="${i}" aria-label="${esc(s.card?s.card.title:'Chapter '+s.n+': '+s.title)}" style="flex:${s.dur.toFixed(1)}"><i></i></button>`).join('');
+$('#script').innerHTML=SCENES.map((s,i)=>`<div class="sc"><b>${fmt(s.t0+1)} · s${String(i+1).padStart(2,'0')}</b><h3>${esc(s.card?s.card.title:s.title)}</h3><p>${esc(s.narr)}</p></div>`).join('');
+function setPlay(v){playing=!!v&&t<TOTAL-.05;try{if(playing){au.currentTime=t;const p=au.play();p&&p.catch(()=>{});}else au.pause();}catch(e){}
+  pi.setAttribute('d',playing?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l13 8-13 8z');$('#play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();}
+function seek(x){t=clamp(x,0,TOTAL);dirty=true;try{au.currentTime=t;}catch(e){}}
+function chapter(d){const si=sceneAt(t);const j=clamp(si+d,0,SCENES.length-1);seek(SCENES[j].t0+.01);}
+$('#play').onclick=()=>{if(t>=TOTAL-.05)seek(0);setPlay(!playing);};
+$('#prev').onclick=()=>chapter(t-SCENES[sceneAt(t)].t0>3?0:-1);
+$('#next').onclick=()=>chapter(1);
+ticks.onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=SCENES[+b.dataset.i],r=b.getBoundingClientRect();seek(s.t0+clamp((e.clientX-r.left)/r.width)*s.dur);};
+$('#snd').onclick=e=>{au.muted=!au.muted;e.currentTarget.setAttribute('aria-pressed',!au.muted);};
+$('#cc').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);line.classList.toggle('off',!on);};
+$('#scr').onclick=()=>{$('#sheet').classList.add('on');$('#close').focus();};
+$('#close').onclick=()=>$('#sheet').classList.remove('on');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').classList.remove('on');};
+$('#copy').onclick=async()=>{const tx=SCENES.map((s,i)=>`s${String(i+1).padStart(2,'0')} (${fmt(s.t0+1)}) ${s.card?s.card.title:s.title}\n${s.narr}`).join('\n\n');try{await navigator.clipboard.writeText(tx);$('#copied').textContent='Copied the full script.';}catch(e){$('#copied').textContent='Copy was blocked here. Select the text below instead.';}};
+go.onclick=()=>{started=true;document.body.classList.add('started');intro.classList.add('gone');seek(0);setPlay(true);};
+addEventListener('keydown',e=>{if(!started||$('#sheet').classList.contains('on')){if(e.key==='Escape')$('#sheet').classList.remove('on');return;}
+  if(e.key===' '){e.preventDefault();setPlay(!playing);}else if(e.key==='ArrowRight')seek(t+10);else if(e.key==='ArrowLeft')seek(t-10);else if(e.key===']')chapter(1);else if(e.key==='[')chapter(-1);});
+let lastSi=-1,lastCap=null,lastKey='',lastN=-1;
+function ui(){const si=sceneAt(t),s=SCENES[si],ts=t-s.t0;timeEl.textContent=fmt(t)+' / '+fmt(TOTAL);
+  if(si!==lastSi){lastSi=si;dateEl.textContent=s.card?'':s.date;whereEl.textContent=s.card?'':s.where;clockEl.style.opacity=s.card?0:1;
+    chapEl.innerHTML=s.card?'':`Chapter ${String(s.n).padStart(2,'0')}<b>${esc(s.title)}</b>`;
+    ticks.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('cur',i===si);b.classList.toggle('done',i<si);b.firstChild.style.width=i<si?'100%':'0';});}
+  chapEl.style.opacity=(!s.card&&ts<8)?1:0;
+  const bar=ticks.children[si];if(bar)bar.firstChild.style.width=(clamp(ts/s.dur)*100).toFixed(1)+'%';
+  const c=s.caps.find(c=>t>=c.t0-.05&&t<c.t1);
+  if(c!==lastCap){lastCap=c;lastN=-1;line.innerHTML=c?c.txt.split(' ').map(w=>`<span class="w">${esc(w)} </span>`).join(''):'';}
+  if(c){const ws=line.children,n=Math.min(ws.length,Math.ceil((t-c.t0)/Math.max(.1,(c.t1-c.t0-.5))*ws.length*1.05)+1);if(n!==lastN){for(let i=0;i<ws.length;i++)ws[i].classList.toggle('on',i<n);lastN=n;}}
+  const ks=[...new Set([...s.items.map(i=>i.c),...CLAIMS.filter(q=>claimAlpha(q,t)>.5).map(q=>q.c)].filter(k=>NAME[k]))].sort((a,b)=>Object.keys(NAME).indexOf(a)-Object.keys(NAME).indexOf(b));
+  const kk=ks.join()+THEME;if(kk!==lastKey){lastKey=kk;keyEl.innerHTML=ks.map(k=>`<li><i style="background:${COL[k]}"></i>${NAME[k]}</li>`).join('');}}
+function drawCover(k){if(!grain)makeGrain();const sc=cv.width/VW;ctx.setTransform(sc,0,0,sc,0,0);ctx.globalAlpha=1;
+  const cx=VW>=1300?VW*.7:VW*.5,cy=VW>=1300?VH*.44:VH*.36;RH=[cx,cy];
+  setCam([-58+Math.sin(k*.06)*4,31+Math.cos(k*.05)*2,.5*Math.max(.8,KF)]);drawMap(.5);drawClaims(TOTAL-.01,9);
+  for(const s of SCENES)for(const it of s.items)if(it.t==='route'&&it.kind==='sea'){ctx.save();drRoute(it,.9,it.b,s.dur);ctx.restore();}
+  for(const s of SCENES)for(const it of s.items)if(it.t==='route'&&it.kind==='land'){ctx.save();drRoute(it,.55,it.b,s.dur);ctx.restore();}
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.sin(k*.12)*.04);ctx.globalAlpha=.25;ctx.fillStyle=TH.gold;ctx.beginPath();ctx.arc(0,0,250,0,TAU);ctx.fill();ctx.restore();
+  compass(cx,cy,210);RH=null;
+  ctx.fillStyle=grain;ctx.fillRect(0,0,VW,VH);if(!vg){vg=ctx.createRadialGradient(VW/2,VH/2,VH*.35,VW/2,VH/2,VW*.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,TH.vig);}ctx.fillStyle=vg;ctx.fillRect(0,0,VW,VH);}
+let ck=0;
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(playing){t+=dt;if(!au.paused&&au.readyState>=2){const dv=au.currentTime-t;if(Math.abs(dv)>.35)t=au.currentTime;else t+=dv*.08;}if(t>=TOTAL){t=TOTAL;setPlay(false);}dirty=true;}
+  else if(!started){ck+=dt;dirty=true;}
+  if(dirty){if(started){render(t);ui();}else drawCover(ck);dirty=false;}requestAnimationFrame(loop);}
+ready.then(()=>{go.disabled=false;go.textContent='Begin';});
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

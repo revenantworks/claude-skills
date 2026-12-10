@@ -31,6 +31,7 @@ export const RW_SKILLS: readonly RwSkill[] = [
   { short: "commscribe", pack: "scribe", member: "revenantworks-scribe-commscribe", about: "Writes and cleans up messages and docs for their channel and reader (email, Slack, a…" },
   { short: "researchscribe", pack: "scribe", member: "revenantworks-scribe-researchscribe", about: "Researches a question to something usable — a verdict with a flip condition, a versioned…" },
   { short: "vaultscribe", pack: "scribe", member: "revenantworks-scribe-vaultscribe", about: "Sets up, runs and keeps honest an LLM-maintained knowledge vault — raw sources, a…" },
+  { short: "filmscribe", pack: "scribe", member: "revenantworks-scribe-filmscribe", about: "Builds narrated films as full-screen web pages, on two engines" },
   { short: "shieldwarden", pack: "warden", member: "revenantworks-warden-shieldwarden", about: "Keeps the user's identity and secrets out of anything public" },
   { short: "trustwarden", pack: "warden", member: "revenantworks-warden-trustwarden", about: "Vets third-party skills, plugins, MCP servers, GitHub Actions and model weights before…" },
   { short: "keywarden", pack: "warden", member: "revenantworks-warden-keywarden", about: "Finds where every credential on the machine lives, without showing a value" },

@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-brandscribe
 
+## [1.1.4] — 2026-12-10
+
+- references/pack.md: filmscribe joins the roster with its commscribe seam
+
 ## [1.1.3] — 2026-12-08
 
 - references/audit.md section 9: tests read colours from the definition, never literal hex; a figure check covers every figure the definition and tokens state; one parser for the definition's tables, shared by the checker and the builders. Observation 0812.

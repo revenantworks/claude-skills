@@ -1,0 +1,71 @@
+# The 3D route: live WebGL films (three.js)
+
+Use this route when the subject has no map: space, physics, biology, anything that reads better as a moving simulation. The first film built this way was Origins, Episode One (the Big Bang to the first atoms, 14 scenes, 7 min 18 s). The working files are in `assets/three/`.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `scenes.example.json` | Scene list: `id`, `title`, `date`, `hud` for a chapter, or `card` (`kicker`, `title`, `sub`) for the opening and closing cards, plus `narr`, the narration text. |
+| `tts_scenes.py` | Kokoro `af_heart` at speed 0.9, sentence by sentence with 0.45 s gaps, writes `audio/sNN.mp3` (64k, loudnorm -16 LUFS) and `audio/timing.json` (per scene: `len`, each sentence's `[start, end]`, sentence count `n`). |
+| `build3d.py` | Joins the scene list and the timing into one `SC` array, sets each scene's key times from its sentences, injects it into `film.js`, and `film.js` into `page.html`. Writes `film3d.html`. |
+| `film.js` | The film: one particle system, one shader with a mode per scene, bloom post pipeline, HUD, captions, narration sync, score, explore mode. |
+| `page.html` | Full-screen layout: canvas, world labels, HUD, title screen, chapter and script drawer, end screen. |
+| `../../scripts/stubtest3d.js` | Node test with THREE, the DOM and Web Audio mocked. Renders the whole timeline and plays the film through the real loop. |
+
+## How the engine is built
+
+- **One `THREE.Points` mesh, one vertex shader.** About 120k particles on desktop, 52k on a phone. Each particle has two random `vec4` attributes (`aR`, `aS`; `aS.w` is its index / N). The shader branches on `uMode`, one mode per scene, and computes every position from `uT` (seconds into the scene) plus two or three scene uniforms (`uX`, `uY`). Nothing is simulated on the CPU, so seeking to any time is free.
+- **Groups from the index.** `floor(idx/3.)` makes quark triplets; `floor(idx/4.)` makes helium nuclei; `h3(group)` gives each group a stable random center. This is how particles bind, fuse or cluster without any CPU state.
+- **Additive soft sprites.** Gaussian falloff in the fragment shader, size in pixels from `uPix = height / (2 tan(fov/2))`, clamped at 160 px. Below 1.5 px, lower the alpha instead of the size, or distant particles shimmer.
+- **Background quad** with two-layer fbm nebula plus one radial glow (color, strength, position, radius set per scene). The glow sells explosions more than particles do.
+- **Post pipeline:** half-float target when the GPU allows it, bright pass, two blur levels (1/2 and 1/8 size), then ACES tone map, slight chromatic fringe, vignette, film grain, a white flash and a fade. The fade dips at every scene cut, which hides the change of mode.
+- **Direction table (`DIR`).** Each scene id has `mode`, `cam(f, t, k)` returning eye and target, `bg`, `u` (uniforms), optional `fx` (flash, shake) and `labels`. `f` is the fraction of the scene, `t` the seconds, `k` the key times.
+- **World labels** are HTML, projected from 3D each frame (as in 100,000 Stars). Screen labels use fixed screen fractions. Each label has an `on` test on time or uniforms.
+
+## Time it to the voice
+
+- Scene length = 1.0 s lead + narration length + tail (1.8 s; longer for the cold open, the opening card and the closing card).
+- Key moments come from sentence times, never from guesses: `at('began to grow', end=True)` gives the bang. The visual beat lands on the word.
+- Split sentences the same way in the TTS script and the build, and assert the counts match. Protect decimals ("2.725") before splitting.
+- Music cues (bass hits) fire at the same key times.
+
+## Narration and score
+
+- One `Audio` element. On a scene change set its source; offset = film time - scene start - lead. Resync only when drift passes 0.35 s.
+- Fetch every clip into a blob URL before Begin and show the progress. The Begin tap starts the audio context and unlocks the media element.
+- Score in Web Audio: an 8-oscillator pad on a 4-chord cycle (9 s per chord), a low sawtooth drone, a convolver reverb from a noise tail, sparkles, and a bass hit with a noise burst for big moments. A mood table per scene sets pad, drone and sparkle levels. Music ducks to 62% while the voice plays.
+
+## Page (parity checklist from the research, 2026-12-10)
+
+All of these are in the template:
+
+1. Title screen with live cover art: the strongest frame of the film frozen and breathing behind the title (the post-bang fireball for Origins). Sound starts only on Begin.
+2. Play and pause, a seek hairline, one tick per chapter, back and next.
+3. Keys: Space, left and right arrows, F full screen, M music, C captions.
+4. Captions with a word-by-word reveal, on by default, toggle off.
+5. Separate toggles for narration and music.
+6. A drawer with every chapter (number, title, date, start time) and the full script.
+7. Controls hide after 3.8 s of play and come back on any movement.
+8. Swipe left or right on touch to change chapter.
+9. Deep link: `#t=SECONDS` or `#ch=N` starts there.
+10. `prefers-reduced-motion`: camera shake cut to 20% and flashes to 25%. Never more than one flash a second.
+11. Adaptive quality: when the median frame time over 90 frames passes 25 ms, draw 25% fewer particles (down to 30%).
+12. Phone layout: wider field of view in portrait, ticks on their own row, full-screen button hidden.
+13. WebGL fallback: a static gradient cover and a plain message, with no Begin.
+14. Credits name the voice model and its licence, and say the visuals are not to scale.
+
+## What sets it apart (the niche)
+
+- **Pause and explore.** When paused, drag to orbit the current scene and scroll to zoom. The view eases back to the director's camera when play resumes. No other narrated film the research found lets you step into the shot.
+- **Your place on the cosmic calendar.** The end screen asks the viewer's age and says how long their life is on the 13.8-billion-year calendar, and which chapter made the hydrogen in their body. Personal, private (nothing is stored) and shareable in conversation.
+- Ideas not built yet: ask the narrator a question about the current scene (needs a runtime capability), real catalogue data as particles, a linear and log time switch.
+
+## Gotchas
+
+- `pow(x, 2.)` with a negative `x` is undefined in GLSL and gives NaN on many GPUs. Write `x*x`. Grep every `pow(` before you publish.
+- Use three.js r128 from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`). Newer builds are ES modules only.
+- Audio goes in as supporting files of the artifact (`files`: `"audio/s01.mp3": <path>`), referenced with relative paths. Republish to the same URL with `url`.
+- huggingface.co can be blocked by the proxy. The Kokoro model files are on the kokoro-onnx GitHub release.
+- This environment may have no browser to look at frames (Playwright downloads can fail). Run `stubtest3d.js` for the logic, review every shader by hand, and say plainly that no frame was seen.
+- Browser speech (`speechSynthesis`) sounds robotic. Always record the narration.

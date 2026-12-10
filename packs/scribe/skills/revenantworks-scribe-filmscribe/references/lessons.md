@@ -1,0 +1,63 @@
+# Lessons from America in Maps, Part One (2026-12-10)
+
+## Owner feedback, in the order it came
+
+1. "I don't hear anything." The first cut was silent because it assumed a voice-over would be added later. Ship with sound: narration plus a score.
+2. The owner's site mark goes in the bottom-right corner (`MARK` in the engine).
+3. Add background music.
+4. Make sure the narration is in it.
+5. Make the theme brighter and match the Age of Discovery. A parchment chart worked. Then: use the owner's own theme, and support both light and dark.
+6. "Leif Eric...son" sounded off, and so did "1492" and Cabot. "All the proper names need to sound more human." Speed the names up slightly.
+7. The animation stuttered during playback.
+8. As the timeline progresses, show who owns what land with zone lines.
+9. The player must fill the whole page, like the Trafalgar film page, at that quality.
+10. Give the intro screen cool cover art.
+
+## What fixed each one
+
+- **Voice:** Kokoro `af_heart` at speed 1.0, synthesized sentence by sentence. Gaps are 0.45 s after a full stop and 0.28 s after a colon. Each clip is trimmed below 0.01 amplitude.
+- **Names:** an IPA table swapped into the phonemes. Drop secondary stress (ˌ), use `də` for "de", and `wˈɑːn` for "Juan". "Leif" is "Leaf". Years are written as words without hyphens ("fourteen ninety two"). The hyphen in "ninety-two" ran the syllables together.
+- **Music:** five-note string chords on a 7.5-second cycle, built additively, plus a low drone, timpani at scene starts and an eighth-note ostinato in battle stretches. Reverb is an exponential noise tail. Base gain is 0.22, ducked by 70 % under the voice (about 13 dB below the narration).
+- **Stutter:** the page stroked the coastline 7 times per frame and snapped the clock to `audio.currentTime`, which updates coarsely. The fix: one `Path2D` per layer per frame, a 0.08 ease toward the audio time (snap only when more than 0.35 s apart), and the device pixel ratio capped at 1.5.
+- **Claims:** a `CLAIMS` layer drawn under the scene items. Each claim fades in at `from` and out at `to`. Labels show only below zoom 3.6. Native nations go in first, so European claims read as laid over existing nations.
+- **Full-screen page:** the canvas fills the viewport. The virtual height is fixed at 1080 and the width follows the aspect ratio. A fit factor KF = clamp((w/h)/(16/9), 0.42, 1.15) scales the map. The HUD is HTML on the page and is drawn into the canvas only in export mode (`#export`, `#exportdark`).
+- **Cover:** every sea route drawn complete, land routes faded, all claims, and a large gold rose with rhumb lines, on a slow camera drift. The HUD stays hidden until Begin. Audio playback needs that click.
+
+## Stills checklist (run before any full render)
+
+- The date at top left and the key at top right overlap nothing.
+- No site label overlaps another site label, a unit label or a zone label.
+- Ocean labels sit clear of landfall labels.
+- Battle close-ups (zoom 60 to 100) keep units 0.05 to 0.15 degrees apart, with labels above for the unit closest to the clash.
+- Hi-res coast boxes show no straight seam lines.
+- The cover and one mid-film frame look right in both themes. A phone portrait frame is readable.
+
+## Cost and order
+
+- Every change to frames after the render starts throws the render away. This happened three times. Settle the theme, brand mark, voice and timing first.
+- Voice: about 0.8x real time on 2 cores (roughly 10 minutes for an 11-minute film). The score takes about 1.5 minutes. Rendering takes about 190 ms per 1080p frame per worker.
+- Two render workers is the most that fits on 2 cores. More just competes for CPU.
+
+# Lessons from Origins, Episode One (3D route, 2026-12-10)
+
+## Owner feedback, in the order it came
+
+1. Start as a slide deck in the style of Cosmos, "Michael Bay quality". Then make it a website like America in Maps.
+2. Add narration and music, and the owner's house theme.
+3. The voice must sound human, female, the top-rated one, and handle proper names.
+4. The player must be the whole page, like the Trafalgar film. "This is the quality we are looking for."
+5. "The voice is horrible": browser speech was replaced with recorded Kokoro `af_heart`.
+6. Give the new title screen cool cover art.
+7. Research the best AI-made films and make this one match them and own a niche.
+
+## What fixed each one
+
+- **Whole-page film:** a slide-style page with an embedded player was the wrong shape. The film is the page: full-bleed canvas, HUD over it, a title screen that fades out on Begin. See `three.md`.
+- **Voice:** recorded per sentence with Kokoro (grades: `af_heart` A, `af_bella` A-). Speed 0.9 suits a documentary. Never ship `speechSynthesis`.
+- **Cover art:** the film's own strongest frame (the fireball just after the bang), live and slowly breathing behind the title. No separate image needed.
+- **Quality bar:** bloom, ACES, grain, vignette, a fade at each cut, a flash and camera shake only on the two or three biggest beats.
+- **Parity and niche:** the research (AI demos, Explore gallery, 100,000 Stars, the JHU universe map, Neal.fun, web.dev motion rules) gave the checklist in `three.md`. The niche is pause-and-explore plus a personal end card.
+
+## Two threads, one kit
+
+Two chats asked for the same kit on the same night. Check the skills list and the other chats before making a new skill; extend the one that exists.

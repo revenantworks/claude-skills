@@ -1,6 +1,6 @@
 # Changelog — revenantworks-foundation-skillwright
 
-## [Unreleased]
+## [1.0.2] — 2026-12-10
 
 - `slim-doctrine.md` gains "Eval cases that share words with a cut": list the trigger, shell and graded cases sharing words with the text being cut, then keep the cue, run them, or mark the land "hosted eval read before merge"; a reply-wording grader's sentence is fixed word for word in the body (observation 0733). Reference only; body unchanged.
 
