@@ -8,6 +8,9 @@
 - Per sentence: phonemize with `k.tokenizer.phonemize(text, 'en-us')`, swap each name's automatic phonemes for the IPA in `NAMES`, then call `k.create(phonemes, is_phonemes=True)`.
 - A swap can miss when English linking changes the final vowel (for example "Calusa ruled" becomes `kælˈuːsɚ`). The script also tries the form ending in `ɚ`. Read the "name not swapped" lines: a miss that the full-name swap already covered is harmless.
 - Check pronunciations by printing the phonemes and reading the IPA. The owner's ear is the final check: ask them to flag timestamps.
+- Print every unit's phonemes before the first render and read the whole list, not only the names table. Common words go wrong too: "canyon" as three syllables (`kˈænɪən`), "Santa Fe" with "fee" (`fˈiː`), "Soto" with a flap (`sˈoʊɾoʊ`), "Verrazzano" with a `ts`. Swap those in `NAMES` like any name. Say a two-word place as one word, stressed at its end (`sæntəfˈeɪ`): two stressed words sound like two names.
+- Read each unit as a sentence of its own, because the voice says it as one. A colon splits a unit (0.28 s gap, a new breath), so "called Matanzas: slaughters" and "and lucky: an unknown continent" come out as two broken sentences. Write the gloss into one sentence ("Matanzas, the Spanish word for slaughters") and keep each colon for a list that is meant to land on its own.
+- Rewrite a line that only reads well on paper: "holds wood cut in the year 1021" became "tree rings show that wood was cut there in the year 1021". A pause the sense needs ("home, long before the pyramids") is a comma the voice should take.
 - Never use hyphenated respellings ("Hoe-dee-no-show-nee"). They sound robotic. Write IPA with one primary stress per word.
 - Numbers: years become words ("fifteen forty two", "sixteen oh nine", "one thousand"), dates become ordinals ("October twelfth"). No hyphens.
 
@@ -36,6 +39,11 @@
 | Ohkay Owingeh | ˈoʊkeɪ oʊwˈɪŋɡeɪ |
 | Croatoan | kɹoʊətˈoʊən |
 | Powhatan | paʊəhˈætən |
+| Hernando de Soto | ɛɹnˈɑːndoʊ də sˈoʊtoʊ |
+| Verrazzano | vɛɹəzˈɑːnoʊ |
+| Grand Canyon | ɡɹˈænd kˈænjən |
+| Santa Fe | sæntəfˈeɪ |
+| Spaniards | spˈænjɚdz |
 
 ## Science names and numbers (Origins, 2026-12-10)
 

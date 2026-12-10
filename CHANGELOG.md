@@ -5,6 +5,14 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.7.1] - 2026-12-10
+
+### Changed
+
+- filmscribe 1.5.1: a second voice pass from owner flags. Print every unit's phonemes before the first
+  render (common words go wrong too), keep colons out of a gloss so a unit stays one sentence, five
+  more IPA rows, and one drawn emblem per shelf card.
+
 ## [scribe-v1.7.0] - 2026-12-10
 
 ### Changed

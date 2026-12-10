@@ -340,3 +340,16 @@ the 3D film's. The page was measured headless with a counting canvas before anyt
 - So: cards take a z-index above the caption block. A phone hides the caption buttons while a card is
   open. The side pills sit 12 px above the caption block's measured top, written only when a caption
   changes or the window resizes. A screen under 520 px tall drops the legend and lifts the clock.
+
+**Second voice pass and the shelf (owner flags, same day)**
+
+- The owner flagged ten lines by ear after the pauses were fixed: four were wrong sounds (Verrazzano,
+  de Soto, Grand Canyon, Santa Fe), four were colon splits or a missing pause, and two were lines that
+  read badly or said too little ("Spanish cavalry won the day" with no how). A phoneme dump of every
+  unit found the same sounds and one more (Spaniards). Do that dump first, then send the film.
+- Keep each scene's unit count when you reword: map times and question stops are tied to caption
+  units by index, so turn a colon pair into two full sentences, never one.
+- Prefer the plain description to a period label the viewer may not know: "famine and disease killed
+  most of them" says what "the Starving Time" names.
+- Shelf cards need one drawn emblem each (a compass, a cabin, a cannon, a longship), centred on a
+  small disc. A generated map sketch per card reads as the same picture eight times.
