@@ -5,6 +5,12 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.5.1] - 2026-12-10
+
+### Fixed
+
+- filmscribe 1.3.1: the film pages load three.js and d3 with integrity hashes.
+
 ## [scribe-v1.5.0] - 2026-12-10
 
 ### Improved
