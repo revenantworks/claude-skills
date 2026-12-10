@@ -4,7 +4,7 @@ import json, numpy as np, soundfile as sf
 from scipy.signal import fftconvolve, butter, sosfilt, resample_poly
 
 SR = 24000
-D = json.load(open('./durs.json'))
+D = json.load(open('./durs.json', encoding='utf-8'))
 starts, durs = D['t0'], D['dur']
 TOTAL = D['total']
 N = int(TOTAL * SR) + SR
@@ -86,7 +86,7 @@ mus *= sw
 
 # ---- sound effects from the film's own cues (timeline.json events) ----
 from scipy.signal import butter as _b, sosfilt as _sf
-EV = json.load(open('./timeline.json')).get('events', [])
+EV = json.load(open('./timeline.json', encoding='utf-8')).get('events', [])
 fx = np.zeros(N, np.float32)
 def band(x, lo, hi): return _sf(_b(2, [lo, hi], 'band', fs=SR, output='sos'), x).astype(np.float32)
 def low(x, hi): return _sf(_b(2, hi, 'low', fs=SR, output='sos'), x).astype(np.float32)
@@ -132,7 +132,7 @@ music = np.stack([L, R], 1)
 music /= np.max(np.abs(music)) + 1e-9
 
 # narration track
-V = json.load(open('./voice/voice.json'))
+V = json.load(open('./voice/voice.json', encoding='utf-8'))
 voice = np.zeros(N, np.float32)
 for i, v in enumerate(V):
     a, sr = sf.read(f'./voice/s{i+1:02d}.wav', dtype='float32')

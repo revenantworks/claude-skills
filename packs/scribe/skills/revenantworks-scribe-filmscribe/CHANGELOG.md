@@ -2,6 +2,28 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.4.0] — 2026-12-10
+
+### New
+
+- `references/lessons.md` round five: a second map film rebuilt to the 3D film's level, then reviewed.
+  Clock and sound, touch, keys and focus, quiz, choice and open stops with a score, screen readers,
+  measured pixel ratio, and build and data rules.
+- `scripts/tts.py` voices the map route the way `voice.md` says: af_heart 70/30 with af_bella, speed
+  0.92, 12 ms fades and gaps that follow the sentence. A voice name as the first argument still picks
+  one voice.
+
+### Fixed
+
+- The map film page's clock follows the soundtrack by rate and never steps backwards; it seeks the
+  audio only after a 2 s stall. The old 0.08 ease snapped both ways at 0.35 s and replayed words.
+- The map film page pauses when the tab hides and when the browser or the OS pauses the soundtrack,
+  sets `touch-action:none` on the canvas so a phone stops scrolling the page, and lets Ctrl, Cmd and
+  Alt keys through.
+- Narration splits keep "St.", "Mt.", "Dr." and decimals inside a sentence and keep words after the
+  last full stop (`tts.py`, `tts_scenes.py`, `build3d.py`, which must agree).
+- Every script opens text files as UTF-8, so accented names build on Windows.
+
 ## [1.3.1] — 2026-12-10
 
 ### Fixed

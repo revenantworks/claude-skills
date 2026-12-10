@@ -5,6 +5,12 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.6.0] - 2026-12-10
+
+### Changed
+
+- filmscribe 1.4.0: lessons from rebuilding a second map film. The map page's clock follows the soundtrack by rate and never steps backwards, pauses on a hidden tab or an outside pause, stops phone page scroll and lets modifier keys through; narration splits keep "St." and trailing words; the map voice uses the blended voice; every script opens text as UTF-8.
+
 ## [scribe-v1.5.1] - 2026-12-10
 
 ### Fixed

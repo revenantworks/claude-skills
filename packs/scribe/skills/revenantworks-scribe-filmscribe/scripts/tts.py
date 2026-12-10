@@ -1,12 +1,15 @@
-"""Voice each scene sentence by sentence; write sNN.wav and voice.json with sentence timings."""
+"""Voice each scene sentence by sentence; write sNN.wav and voice.json with sentence timings.
+
+Default voice: af_heart 70/30 with af_bella, speed 0.92, 12 ms fades, gaps that follow the sentence
+(references/voice.md). Pass a voice name as the first argument to use one voice instead."""
 import re, json, sys, numpy as np, soundfile as sf
 from kokoro_onnx import Kokoro
 
-VOICE = sys.argv[1] if len(sys.argv) > 1 else 'af_heart'
+VOICE = sys.argv[1] if len(sys.argv) > 1 else ''  # empty: the heart/bella blend
 ONLY = set(filter(None, __import__('os').environ.get('ONLY', '').split(',')))  # re-voice only these scene ids
-SPEED = 1.0
+SPEED = 0.92
 SR = 24000
-scenes = json.load(open('./timeline.json'))['scenes']
+scenes = json.load(open('./timeline.json', encoding='utf-8'))['scenes']
 
 NAMES = [
  ("Amerigo Vespucci","əmˈɛɹɪɡoʊ vɛspˈuːtʃi"),("Pedro Menéndez","pˈeɪdɹoʊ mənˈɛndɛz"),
@@ -51,14 +54,31 @@ def speakable(s):
     s = re.sub(r'\b(\d{3,4})\b', lambda m: year(int(m[1])), s)
     return s
 
+SENT = re.compile(r'(?:St\.|Mt\.|Dr\.|\d\.\d|[^.!?:])+(?:[.!?:]+|$)')
+
+
+def sentences(s):
+    """Split narration into voiced units. St., Mt., Dr. and decimals stay inside a unit, and text after the
+    last mark is kept (an older pattern dropped it, so the voice skipped words the captions showed)."""
+    return [x.strip() for x in SENT.findall(s) if x.strip()]
+
+
+def gap(x):
+    """Pause after a unit: short after a colon or a short line, longer after a question."""
+    if x.endswith(':'): return 0.28
+    if x.endswith('?'): return 0.55
+    return 0.3 if len(x.split()) < 5 else 0.4
+
+
 k = Kokoro('./voice/kokoro-v1.0.onnx', './voice/voices-v1.0.bin')
+VSTYLE = VOICE or k.get_voice_style('af_heart') * .7 + k.get_voice_style('af_bella') * .3
 import os
-prev = {v['id']: v for v in json.load(open('./voice/voice.json'))} if ONLY and os.path.exists('./voice/voice.json') else {}
+prev = {v['id']: v for v in json.load(open('./voice/voice.json', encoding='utf-8'))} if ONLY and os.path.exists('./voice/voice.json') else {}
 out = []
 for i, s in enumerate(scenes):
     if ONLY and s['id'] not in ONLY and s['id'] in prev:
         out.append(prev[s['id']]); continue
-    sent = [x.strip() for x in re.findall(r'[^.!?:]+[.!?:]+', s['narr'])]
+    sent = sentences(s['narr'])
     parts, times, t = [], [], 0.0
     for x in sent:
         p = k.tokenizer.phonemize(speakable(x), 'en-us')
@@ -70,18 +90,19 @@ for i, s in enumerate(scenes):
                 if auto in p: p = p.replace(auto, ipa)
                 elif alt in p: p = p.replace(alt, ipa[:-1] + 'ɚ')
                 else: print('  name not swapped:', nm, '|', auto, '|', p, flush=True)
-        a, sr = k.create(p, voice=VOICE, speed=SPEED, lang='en-us', is_phonemes=True)
+        a, sr = k.create(p, voice=VSTYLE, speed=SPEED, lang='en-us', is_phonemes=True)
         a = np.asarray(a, dtype=np.float32)
         # trim leading/trailing near-silence
         nz = np.where(np.abs(a) > 0.01)[0]
         if len(nz): a = a[max(0, nz[0] - 600): nz[-1] + 1200]
+        fd = int(SR * .012); a = a.copy(); a[:fd] *= np.linspace(0, 1, fd); a[-fd:] *= np.linspace(1, 0, fd)  # no clicks
         times.append([round(t, 3), round(t + len(a) / SR, 3), x])
-        gap = 0.28 if x.endswith(':') else 0.45
-        parts += [a, np.zeros(int(gap * SR), np.float32)]
-        t += len(a) / SR + gap
+        g = gap(x)
+        parts += [a, np.zeros(int(g * SR), np.float32)]
+        t += len(a) / SR + g
     audio = np.concatenate(parts[:-1])
     sf.write(f'./voice/s{i+1:02d}.wav', audio, SR)
     out.append({'id': s['id'], 'len': round(len(audio) / SR, 3), 'sent': times})
     print(i + 1, s['id'], round(len(audio) / SR, 1), flush=True)
-json.dump(out, open('./voice/voice.json', 'w'), indent=1)
+json.dump(out, open('./voice/voice.json', 'w', encoding='utf-8'), indent=1)
 print('done')

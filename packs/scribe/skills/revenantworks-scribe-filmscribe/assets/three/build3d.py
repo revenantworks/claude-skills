@@ -1,10 +1,13 @@
 import html,json,re,sys
 # usage: python3 build3d.py [mark]   (mark: optional text shown top left, e.g. your site name)
 MARK=html.escape(sys.argv[1]) if len(sys.argv)>1 else ''
-S=json.load(open('scenes.json'));T=json.load(open('audio/timing.json'))
+S=json.load(open('scenes.json',encoding='utf-8'));T=json.load(open('audio/timing.json',encoding='utf-8'))
 LEAD=1.0;out=[];t=0.0
+# One sentence per caption; must split exactly as tts_scenes.py does. St., Mt., Dr. and decimals stay
+# inside a sentence, and text after the last full stop is kept, not dropped.
+SENT=re.compile(r'(?:St\.|Mt\.|Dr\.|\d\.\d|[^.!?])+(?:[.!?]+|$)')
 def split(n):
-    n=n.replace('2.725','2§725');return [x.strip().replace('§','.') for x in re.findall(r'[^.!?]+[.!?]+',n)] or [n]
+    return [x.strip() for x in SENT.findall(n) if x.strip()] or [n]
 for i,s in enumerate(S):
     tm=T[s['id']];sents=split(s['narr']);assert len(sents)==tm['n'],(s['id'],len(sents),tm['n'])
     caps=[[round(LEAD+a,2),round(LEAD+b,2),x] for (a,b),x in zip(tm['caps'],sents)]
@@ -28,8 +31,8 @@ for i,s in enumerate(S):
     dur=round(LEAD+tm['len']+tail,2)
     d={x:s[x] for x in('id','title','date','hud','card') if s.get(x)}
     d.update(t0=round(t,2),dur=dur,len=tm['len'],caps=caps,k=k,file=f'audio/s{i+1:02d}.mp3');out.append(d);t+=dur
-tpl=open('page.html').read()
-js=open('film.js').read().replace('__SCENES__',json.dumps(out,ensure_ascii=False).replace('</','<\\/'))
+tpl=open('page.html',encoding='utf-8').read()
+js=open('film.js',encoding='utf-8').read().replace('__SCENES__',json.dumps(out,ensure_ascii=False).replace('</','<\\/'))
 html=tpl.replace('/*__FILM__*/',js).replace('__MARK__',MARK).replace('__TOTAL__',f"{int(t)//60}:{int(t)%60:02d}")
 assert '__' not in html.replace('__doc','').replace('__proto__',''),[m for m in re.findall(r'__\w+__',html)]
-open('film3d.html','w').write(html);print('total',round(t,1),'s',len(html),'bytes')
+open('film3d.html','w',encoding='utf-8').write(html);print('total',round(t,1),'s',len(html),'bytes')

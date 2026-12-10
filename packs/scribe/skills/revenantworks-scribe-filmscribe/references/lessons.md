@@ -18,7 +18,7 @@
 - **Voice:** Kokoro `af_heart` at speed 1.0, synthesized sentence by sentence. Gaps are 0.45 s after a full stop and 0.28 s after a colon. Each clip is trimmed below 0.01 amplitude.
 - **Names:** an IPA table swapped into the phonemes. Drop secondary stress (ˌ), use `də` for "de", and `wˈɑːn` for "Juan". "Leif" is "Leaf". Years are written as words without hyphens ("fourteen ninety two"). The hyphen in "ninety-two" ran the syllables together.
 - **Music:** five-note string chords on a 7.5-second cycle, built additively, plus a low drone, timpani at scene starts and an eighth-note ostinato in battle stretches. Reverb is an exponential noise tail. Base gain is 0.22, ducked by 70 % under the voice (about 13 dB below the narration).
-- **Stutter:** the page stroked the coastline 7 times per frame and snapped the clock to `audio.currentTime`, which updates coarsely. The fix: one `Path2D` per layer per frame, a 0.08 ease toward the audio time (snap only when more than 0.35 s apart), and the device pixel ratio capped at 1.5.
+- **Stutter:** the page stroked the coastline 7 times per frame and snapped the clock to `audio.currentTime`, which updates coarsely. The fix: one `Path2D` per layer per frame, the clock following the audio by rate (see Clock and sound in the last section; the first fix, a 0.08 ease with a two-way snap at 0.35 s, still stepped backwards), and the device pixel ratio capped at 1.5.
 - **Claims:** a `CLAIMS` layer drawn under the scene items. Each claim fades in at `from` and out at `to`. Labels show only below zoom 3.6. Native nations go in first, so European claims read as laid over existing nations.
 - **Full-screen page:** the canvas fills the viewport. The virtual height is fixed at 1080 and the width follows the aspect ratio. A fit factor KF = clamp((w/h)/(16/9), 0.42, 1.15) scales the map. The HUD is HTML on the page and is drawn into the canvas only in export mode (`#export`, `#exportdark`).
 - **Cover:** every sea route drawn complete, land routes faded, all claims, and a large gold rose with rhumb lines, on a slow camera drift. The HUD stays hidden until Begin. Audio playback needs that click.
@@ -143,7 +143,7 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 
 ## Sound
 
-- Voice: per sentence, so caption times are exact. Gaps 0.45 s after a full stop, 0.28 s after a colon.
+- Voice: per sentence, so caption times are exact. Blend, speed, fades and gaps: `voice.md` (0.28 s after a colon).
 - Score: base gain 0.22, ducked by 70 % under the voice (about 13 dB below narration).
 - Effects come from the film's own cues (`timeline.json` events): surf under sea routes, wind
   under storms, crackle under fire, steel and shot under battles. They duck with the score.
@@ -199,3 +199,67 @@ Two chats asked for the same kit on the same night. Check the skills list and th
 | The bang whited out the screen | Lower heat boost, alpha that ramps in over four seconds, a short dim flash, and exposure that climbs back over six seconds |
 | Labels hard to read and crowding on a phone | A dark backdrop on world labels; labels kept above the caption band and off the hotspot cards; on a narrow screen each hotspot card gets its own row |
 | Two sessions edited the same film page | Read the live version before publishing; on a conflict, diff it against the copy you started from and layer your changes on the live one, never over it |
+
+## Round five: a second map film brought to the 3D film's level
+
+A map film built before the 3D work was rebuilt on its lessons, then reviewed, checked against the
+colour rules and code-reviewed. What the review found, and what now holds for every film page:
+
+**Clock and sound**
+
+- One narration file per scene, played on its own element, over a music bed rendered without the
+  voice in it. The page can then mute either one, and a seek never waits on one long file.
+- The film clock follows the narration by rate, between 0.9 and 1.1 times, and steps forward only when
+  the voice is more than 0.35 s ahead. It never steps backwards: a backward step replays a word and
+  reads as a stutter. Seek the audio only on a real jump (a seek, a new scene, a gap over 2 s); a
+  `resync` flag set by seek and scene start does that, so the loop never fights a slow `currentTime`.
+- A pause the page did not make (a call, headphones out, the OS) pauses the film. Mark the page's
+  own pauses so the listener can tell them apart, and ignore the pause that comes with `ended`.
+- Hiding the tab pauses the film.
+
+**Touch, keys and focus**
+
+- `touch-action:none` on the canvas, or a phone scrolls and zooms the page instead of the map.
+- Keys pass through when Ctrl, Cmd or Alt is held (copy, find, zoom keep working).
+- Pinch, then lift one finger: carry on as a drag from the finger left down. Ignore right and middle
+  mouse buttons.
+- A card or quiz returns focus to the control that opened it when it closes; an answered quiz moves
+  focus to Continue. Escape at a stop skips it.
+
+**Stops worth stopping for**
+
+- Three kinds: a quiz (one right answer, marked right or wrong), a choice ("What would you do?",
+  then what happened) and an open stop (explore, no answer). Keep a score of quizzes and choices and
+  show it at the end. A second viewing does not stop again unless asked.
+- Hide the side cards while a stop panel is up: on a phone they covered Continue.
+- Put the gold stop dots on their scene's tick, measured from the tick's own position, and place them
+  again on resize; a dot placed by total time drifts off its chapter.
+
+**Screen readers**
+
+- The caption line is `aria-live` only while the voice is off; with the voice on it read every line twice.
+- The stop's result line is `aria-live="polite"`, the canvas has `role="img"` and a label, and the
+  current chapter tick has `aria-current="step"`. A shelf of episode cards is a list of list items;
+  a locked card says "coming soon" in its label.
+
+**Speed**
+
+- Set the device pixel ratio from measured draw time (the median of 60 frames): step down past 16 ms,
+  step back up under 6 ms after 8 s. A fixed cap guesses.
+- While paused, redraw at most 30 times a second, and not at all with reduced motion.
+
+**Build and data**
+
+- Open every text file with `encoding='utf-8'`. The narration holds accented names, and Windows
+  defaults to another code page.
+- Split narration with `(?:St\.|Mt\.|Dr\.|\d\.\d|[^.!?:])+(?:[.!?:]+|$)` and keep non-empty parts. The
+  old `[^.!?:]+[.!?:]+` broke at "St." and dropped any words after the last full stop.
+- Name each voice file by scene position, record the scene id beside it, and stop the build if a
+  scene moved: a reordered script otherwise plays the wrong narration under the right map.
+- Build the export's sound events from the same list the page uses, so the video and page agree.
+- In data inlined into a `<script>`, escape every `<` as `\u003c`, not only `</`.
+- Theme: follow the system unless the viewer picked one; store only a pick.
+- Measure the HTML controls and reserve their boxes before placing map labels; skip a control that
+  is hidden (opacity under 0.05), or labels dodge empty space.
+- A chart's thin start bar failed the colour check at 1.3:1 against its surface. An outline in the
+  secondary ink fixed it (5.8:1 light, 7.7:1 dark) without darkening the fill.

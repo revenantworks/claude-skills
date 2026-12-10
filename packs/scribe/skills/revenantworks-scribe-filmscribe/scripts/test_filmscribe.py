@@ -62,6 +62,13 @@ class Words(unittest.TestCase):
         self.assertEqual(ns['year'](1609), 'sixteen oh nine')
         self.assertEqual(ns['year'](1000), 'one thousand')
         self.assertEqual(ns['speakable']('On October 12, 1492.'), 'On October twelfth, fourteen ninety two.')
+        split = ns['sentences']
+        self.assertEqual(split('He reached St. Augustine in 1565. Then he sailed on'),
+                         ['He reached St. Augustine in 1565.', 'Then he sailed on'])
+        self.assertEqual(split('It cooled to 2.725 kelvin. Why?'), ['It cooled to 2.725 kelvin.', 'Why?'])
+        self.assertEqual(split('Three ships: the Nina, the Pinta.'), ['Three ships:', 'the Nina, the Pinta.'])
+        self.assertEqual(ns['gap']('Why?'), 0.55)
+        self.assertEqual(ns['gap']('Three ships:'), 0.28)
 
 
 if __name__ == '__main__':

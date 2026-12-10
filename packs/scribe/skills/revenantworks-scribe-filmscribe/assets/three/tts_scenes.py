@@ -5,15 +5,16 @@ k=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
 # punctuation, 12 ms fades so nothing clicks, then a gentle de-ess and compression for a smooth read.
 V=k.get_voice_style('af_heart')*.7+k.get_voice_style('af_bella')*.3
 AF='highpass=f=70,deesser=i=0.35,acompressor=threshold=0.18:ratio=2:attack=15:release=180,loudnorm=I=-16:TP=-1.5'
-S=json.load(open('scenes.json'))
+S=json.load(open('scenes.json',encoding='utf-8'))
 TXT=[(r'10⁻⁴³','ten to the minus forty-three'),(r'10⁻³⁶','ten to the minus thirty-six'),(r'10⁻³²','ten to the minus thirty-two'),
  (r'10²⁶','ten to the twenty-six'),(r'2\.725','two point seven two five'),(r'×','times')]
 PH=[('dʒˈɔːɹdʒᵻz lˈɛmeɪɾɚ','ʒˈɔːɹʒ ləmˈɛtɹə'),('lˈɛmeɪɾɚ','ləmˈɛtɹə'),('ɡˈʌθ','ɡˈuːθ')]
+SENT=re.compile(r'(?:St\.|Mt\.|Dr\.|\d\.\d|[^.!?])+(?:[.!?]+|$)')  # the same split as build3d.py
 out={}
 for i,s in enumerate(S):
     t=s['narr']
     for a,b in TXT:t=re.sub(a,b,t)
-    sents=re.findall(r'[^.!?]+[.!?]+',t) or [t]
+    sents=[x for x in SENT.findall(t) if x.strip()] or [t]
     parts=[];caps=[];pos=0.0;sr=24000
     for se in sents:
         ph=k.tokenizer.phonemize(se.strip(),'en-us')
@@ -30,4 +31,4 @@ for i,s in enumerate(S):
     subprocess.run(['ffmpeg','-y','-loglevel','error','-i',fn+'.wav','-af',AF,'-c:a','libmp3lame','-b:a','64k',fn+'.mp3'],check=True)
     out[s['id']]={'len':round(len(y)/sr,2),'caps':caps,'n':len(sents)}
     print(s['id'],out[s['id']]['len'],len(sents),flush=True)
-json.dump(out,open('audio/timing.json','w'))
+json.dump(out,open('audio/timing.json','w',encoding='utf-8'))
