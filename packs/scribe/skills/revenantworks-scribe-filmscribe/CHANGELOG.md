@@ -2,6 +2,12 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.5.2] — 2026-12-14
+
+### Changed
+
+- `assets/three/film.js`: the Steady State card says what the theory proposed and names no person.
+
 ## [1.5.1] — 2026-12-10
 
 ### Changed

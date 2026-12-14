@@ -5,6 +5,12 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [scribe-v1.7.2] - 2026-12-14
+
+### Changed
+
+- filmscribe 1.5.2: the 3D film's Steady State card says what the theory proposed and names no person.
+
 ## [localops-v1.0.5] - 2026-12-14
 
 ### Improved
