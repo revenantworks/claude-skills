@@ -4,7 +4,9 @@ origin is read back holding main and every tag at the release commit.
 On 2026-11-04 four releases reached origin with no tags: the script made lightweight tags and pushed
 with --follow-tags, which carries annotated tags only. Fixture repos only, a local bare remote.
 """
+import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -17,6 +19,20 @@ import release  # noqa: E402
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+def _writable(func, path, _exc):
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
+def remove_tree(path):
+    """Remove a fixture tree, git's read-only object files included.
+
+    rmtree(ignore_errors=True) stops at the first read-only file on Windows and says nothing, so
+    every run left its rel-tags-* folder behind: 1,021 sat in the rig's scratch root on 2026-12-14."""
+    kw = {"onexc": _writable} if sys.version_info >= (3, 12) else {"onerror": _writable}
+    shutil.rmtree(path, **kw)
+
+
 def git(cwd, *args):
     return subprocess.run(["git", "-c", "user.name=release-test", "-c", "user.email=release-test@users.noreply.github.com",
                            "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args], cwd=cwd,
@@ -27,7 +43,7 @@ def git(cwd, *args):
 class ReleaseTagTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="rel-tags-"))
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.addCleanup(remove_tree, self.tmp)
         self.remote = self.tmp / "remote.git"
         self.work = self.tmp / "work"
         git(self.tmp, "init", "--bare", "-b", "main", str(self.remote))
@@ -111,6 +127,20 @@ class ReleaseTagTests(unittest.TestCase):
         self.assertNotIn('"origin", "HEAD"', code)
         self.assertNotIn('"--tags", quiet', code)
 
+
+
+
+class FixtureCleanup(unittest.TestCase):
+    def test_a_read_only_file_does_not_keep_the_tree(self):
+        tmp = Path(tempfile.mkdtemp(prefix="rel-tags-"))
+        ro = tmp / "objects" / "pack"
+        ro.mkdir(parents=True)
+        f = ro / "pack-x.idx"
+        f.write_text("x")
+        os.chmod(f, stat.S_IREAD)
+        self.addCleanup(shutil.rmtree, tmp, True)
+        remove_tree(tmp)
+        self.assertFalse(tmp.exists())
 
 if __name__ == "__main__":
     unittest.main()
