@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-landwright
 
+## [1.1.6] — 2026-12-14
+
+- references/land-procedure.md: a denied commit, push, merge or gh call is final; no other command form, tool or session, and the report carries the exact denial text. Observation 0821.
+
 ## [1.1.5] — 2026-12-09
 
 - references/land-procedure.md: the post-land worktree cleanup points at dispatchwright's `scripts/worktree_remove.py`, which unlinks every junction, refuses while one is left, then removes the worktree. Observation 0802.
