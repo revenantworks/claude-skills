@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-agentwright
 
+## [1.0.5] — 2026-12-14
+
+- references/design-checklist.md area 6: a published board has one source file; its sync reads the live page and refuses to overwrite a page newer than its own last publish that differs from the source, printing the rows; a session without repo access writes a proposal line, never a page edit. Observation 0822.
+
 ## [1.0.4] — 2026-12-08
 
 - references/design-checklist.md: a routine that sends commits upstream reads the CI run it started (or runs the suite first) and writes a red result to the morning surface; a routine that changes an output format runs the consumer's parser on its fresh output. Observation 0813.
