@@ -1,5 +1,17 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.21] — 2026-12-14
+
+- Hook tests run in this process, a subprocess only for time-budget cases and a smoke check of each hook (observation 0725); GATEWARDEN_TEST_SUBPROCESS=1 runs every case as a subprocess.
+
+## [1.1.20] — 2026-12-14
+
+- hooks read printed, searched, returned and commit-message text as data, not commands (observation 0392); stored values a line runs stay read; git @a and git (F) are now refused; stdin-fed Python heredocs stay refused (owner, 2026-11-04)
+
+## [1.1.19] — 2026-12-14
+
+- hyperv_lock and golive_block refusals name their rule and a form that passes; hyperv_lock judges over-deep lines by VM words and reads copied, printed and sandboxed-sed scripts (observations 0789, 0824); ci_stamp names ran and skipped steps and computes --covers from the run's record (observation 0780)
+
 ## [1.1.18] — 2026-12-14
 
 - scripts/test_hooks_push_fp.py: regression tests for the two PowerShell lines push_gate once refused (a registry read piped to `Select-Object`, a `Push-Location` loop running `npm audit`), with a twin where a real push after `Push-Location` is still refused. Observation 0820; fixed in 1.1.16 by the hooklib tokenizer, now pinned.

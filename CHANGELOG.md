@@ -5,6 +5,31 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.4.3] - 2026-12-14
+
+### Fixed
+
+- gatewarden 1.1.19: hyperv_lock and golive_block refusals name their rule and a form that
+  passes. hyperv_lock judges a line nested past four levels by its VM words, and reads a script
+  the line copies, prints or builds with a sandboxed sed from a file in the work tree. ci_stamp
+  names the steps that ran and the ones skipped, and computes `--covers` from the run's record.
+- gatewarden 1.1.20: hooks read printed, searched, returned and commit-message text as data,
+  not commands. Text a line later runs stays read, `git @a` and `git (F)` are now refused, and
+  stdin-fed Python heredocs stay refused.
+- gatewarden 1.1.21: the hook tests run in the test process, keeping a subprocess only for
+  time-budget cases and one smoke check per hook, so the slowest local CI step runs about twice
+  as fast.
+
+## [gamedev-v1.4.2] - 2026-12-14
+
+### Fixed
+
+- uismith 1.3.6: the probe skips decorative art inside a clipping box, measures against the root
+  box when a scrollbar gutter is reserved, names a font with no loaded face, takes `--view` for
+  each screen of an app and notes file:// fetch errors. ui_check's target-size rule measures the
+  control that takes the press and a checkbox's label, and a page built by script reports
+  contrast as unmeasured.
+
 ## [warden-v1.4.2] - 2026-12-14
 
 ### Fixed

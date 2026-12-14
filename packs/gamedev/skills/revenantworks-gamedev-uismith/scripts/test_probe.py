@@ -299,16 +299,28 @@ class FakeBrowserRun(unittest.TestCase):
         return f"{ctx.get('color_scheme')}/{ctx.get('forced_colors')}/{applied[0] if applied else None}"
 
     def _api(self, css, measures, look=None, failing_gotos=0, sections=None, folds=(), load_errors=(),
-             open_measures=None, open_errors=()):
+             open_measures=None, open_errors=(), view_measures=None, bad_clicks=()):
         """folds: what each JS_OPEN_FOLDS call returns in turn, then 0. load_errors and open_errors
-        are (kind, text) pairs fired during the load and while the folds open."""
-        calls = {"contexts": [], "launch": None, "theme": [], "gotos": 0, "shots": [], "sections": []}
+        are (kind, text) pairs fired during the load and while the folds open. view_measures(w,
+        scheme, view) measures a view (its hash route or clicked selector); a selector in
+        bad_clicks raises when clicked."""
+        calls = {"contexts": [], "launch": None, "theme": [], "gotos": 0, "shots": [], "sections": [],
+                 "urls": [], "clicks": []}
         look = look or self._default_look
 
         class Page:
             def __init__(self, ctx):
                 self.ctx, self.url, self.applied = ctx, "file:///page.html", None
-                self.handlers, self.folds, self.opened = {}, list(folds), False
+                self.handlers, self.folds, self.opened, self.view = {}, list(folds), False, None
+
+            def click(self, selector, **kw):
+                calls["clicks"].append(selector)
+                if selector in bad_clicks:
+                    raise Exception(f"Timeout 5000ms exceeded waiting for locator('{selector}')")
+                self.view = selector
+
+            def close(self):
+                pass
 
             def on(self, event, handler):
                 self.handlers[event] = handler
@@ -322,6 +334,9 @@ class FakeBrowserRun(unittest.TestCase):
 
             def goto(self, url, **kw):
                 calls["gotos"] += 1
+                calls["urls"].append(url)
+                if "#" in url:
+                    self.view = url.split("#", 1)[1]
                 if calls["gotos"] <= failing_gotos + 1 and calls["gotos"] > 1:  # detection load succeeds
                     raise Exception("net::ERR_ABORTED at file:///page.html\nCall log: ...")
                 if self.handlers:
@@ -339,6 +354,8 @@ class FakeBrowserRun(unittest.TestCase):
                     self.applied = arg
                     return True
                 if js is probe.JS_MEASURE:
+                    if self.view is not None and view_measures:
+                        return view_measures(self.ctx["viewport"]["width"], self.ctx.get("color_scheme"), self.view)
                     fn = open_measures if self.opened and open_measures else measures
                     return fn(self.ctx["viewport"]["width"], self.ctx.get("color_scheme"))
                 if js is probe.JS_SECTIONS:
@@ -576,6 +593,115 @@ class FakeBrowserRun(unittest.TestCase):
         self.assertIn("would not stay open", row["reason"])
 
 
+class ViewsAndNotes(unittest.TestCase):
+    """Observation 0785: an app's other views, and a file:// copy whose own requests fail."""
+
+    _default_look = staticmethod(FakeBrowserRun._default_look)
+    _api = FakeBrowserRun._api
+    _run = FakeBrowserRun._run
+
+    def test_parse_view(self):
+        self.assertEqual(probe.parse_view("hash:#/settings"), ("hash", "/settings"))
+        self.assertEqual(probe.parse_view("#/map"), ("hash", "/map"))
+        self.assertEqual(probe.parse_view("click:[data-tab=log]"), ("click", "[data-tab=log]"))
+        self.assertEqual(probe.parse_view("#log-tab"), ("click", "#log-tab"))  # a bare id is a selector
+        self.assertEqual(probe.view_url("file:///a/p.html#old", "/map"), "file:///a/p.html#/map")
+        for bad in ("", "hash:", "click:  "):
+            with self.subTest(bad=bad), self.assertRaises(probe.UsageError):
+                probe.parse_view(bad)
+
+    def test_bad_view_is_a_usage_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "page.html"
+            f.write_text("<p>hi</p>", encoding="utf-8")
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(probe.main([str(f), "--view", "hash:"]), probe.EXIT_USAGE)
+
+    def test_each_view_is_probed_and_reported(self):
+        def views(w, scheme, view):
+            if view == "/settings":
+                return measure(width=w, scroll=w + 40, elements=[el("form.wide", right=w + 40)])
+            return measure(width=w)
+        api, calls = self._api("", lambda w, s: measure(width=w), view_measures=views)
+        code, text = self._run(["--widths", "375", "--view", "#/settings", "--view", "click:.tab-log", "--json"],
+                               api)
+        row = json.loads(text)["rows"][0]
+        self.assertEqual(code, 1)
+        self.assertEqual(row["status"], "finding")
+        self.assertEqual(row["result"]["finding"], False)  # the first screen fits
+        self.assertEqual([(v["view"], v["status"]) for v in row["views"]],
+                         [("#/settings", "finding"), ("click .tab-log", "pass")])
+        self.assertEqual(row["views"][0]["result"]["past_right"], [{"sel": "form.wide", "px": 40}])
+        self.assertTrue(row["views"][1]["screenshot"].endswith("375-light-view2.png"))
+        self.assertTrue(any(u.endswith("#/settings") for u in calls["urls"]))
+        self.assertEqual(calls["clicks"], [".tab-log"])
+
+    def test_view_that_cannot_be_reached_is_not_run_never_a_pass(self):
+        api, calls = self._api("", lambda w, s: measure(width=w), bad_clicks=(".gone",))
+        code, text = self._run(["--widths", "375", "--view", "click:.gone"], api)
+        self.assertEqual(code, 1)
+        self.assertIn("| 375 | view click .gone | - |", text)
+        self.assertIn("NOT-RUN: the view did not load or its step failed", text)
+        self.assertEqual(calls["clicks"], [".gone", ".gone"])  # one retry
+        self.assertIn("beyond the 1 named view(s)", text)
+
+    def test_without_views_the_run_is_unchanged(self):
+        api, calls = self._api("", lambda w, s: measure(width=w))
+        code, text = self._run(["--widths", "375", "--json"], api)
+        rep = json.loads(text)
+        self.assertEqual(code, 0)
+        self.assertNotIn("views", rep["rows"][0])
+        self.assertEqual(calls["clicks"], [])
+        self.assertEqual(calls["gotos"], 2)  # the detection load and the row
+
+    def test_file_copy_fetch_error_stays_a_finding_with_a_note(self):
+        api, _calls = self._api("", lambda w, s: measure(width=w),
+                                load_errors=[("error", "TypeError: Failed to fetch")])
+        code, text = self._run(["--widths", "375", "--json"], api)
+        rep = json.loads(text)
+        self.assertEqual(code, 1)
+        self.assertEqual(rep["rows"][0]["status"], "finding")
+        self.assertEqual(len(rep["notes"]), 1)
+        self.assertIn("http.server", rep["notes"][0])
+
+    def test_no_note_for_http_or_for_an_error_that_is_not_a_request(self):
+        rows = [{"result": {"console_errors": ["TypeError: Failed to fetch"]}}]
+        self.assertIsNone(probe.file_copy_note("http://localhost:8000/", rows))
+        self.assertIsNotNone(probe.file_copy_note("file:///p.html", rows))
+        self.assertIsNone(probe.file_copy_note("file:///p.html", [{"result": {"console_errors": ["boom"]}}]))
+
+
+class Fonts(unittest.TestCase):
+    """Observation 0785: a named font family with no loaded face."""
+
+    def test_failed_face_and_absent_family_are_named(self):
+        fonts = {"families": [
+            {"family": "Brand Sans", "sel": "h1", "faces": ["error"], "installed": None},
+            {"family": "Nowhere Mono", "sel": "code", "faces": [], "installed": False},
+        ]}
+        got = probe.missing_fonts(fonts)
+        self.assertEqual(len(got), 2)
+        self.assertIn("Brand Sans (its @font-face failed to load; first on h1)", got)
+
+    def test_loaded_installed_loading_or_unknown_are_not(self):
+        fonts = {"families": [
+            {"family": "A", "sel": "p", "faces": ["error", "loaded"], "installed": None},
+            {"family": "B", "sel": "p", "faces": ["loading"], "installed": None},
+            {"family": "Arial", "sel": "p", "faces": [], "installed": True},
+            {"family": "C", "sel": "p", "faces": [], "installed": None},
+        ]}
+        self.assertEqual(probe.missing_fonts(fonts), [])
+        self.assertEqual(probe.missing_fonts(True), [])  # a fake or failed read is not a finding
+
+    def test_a_missing_font_is_a_finding_in_the_errors_column(self):
+        m = measure()
+        m["fonts"] = {"families": [{"family": "Brand Sans", "sel": "h1", "faces": ["error"]}]}
+        res = probe.judge(m)
+        self.assertTrue(res["finding"])
+        rows = [{"width": 375, "theme": "light", "status": "finding", "result": res, "screenshot": "s.png"}]
+        self.assertIn("font: Brand Sans", probe.format_report("p.html", "n", Path("."), rows))
+
+
 class ThemeTarget(unittest.TestCase):
     """R3-03: detection records the element the theme selector sits on."""
 
@@ -610,12 +736,16 @@ const matches = (n, sel) => sel.split(',').some(p => {
 });
 const proto = {
   closest(sel) { for (let n = this; n; n = n.parentElement) if (matches(n, sel)) return n; return null; },
+  getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; },
   get textContent() { return (this.own || '') + this.kids.map(k => k.textContent).join(''); }
 };
 const node = (o) => Object.assign(Object.create(proto), {kids: [], attrs: {}, _cs: {}, className: '', id: ''}, o);
-const de = node({tagName: 'HTML', clientWidth: spec.width, scrollWidth: spec.width, parentElement: null});
+const de = node({tagName: 'HTML', clientWidth: spec.client || spec.width, scrollWidth: spec.width, parentElement: null,
+  _cs: spec.root_cs || {}});
+if (spec.root_rect) de.getBoundingClientRect = () => { const [l, w] = spec.root_rect; return {left: l, right: l + w, width: w}; };
 const els = [];
-const body = node({tagName: 'BODY', scrollWidth: spec.width, parentElement: de, querySelectorAll: () => els});
+const body = node({tagName: 'BODY', scrollWidth: spec.width, parentElement: de, querySelectorAll: () => els,
+  _cs: spec.body_cs || {}});
 for (const s of spec.elements) {
   const e = node({tagName: s.tag.toUpperCase(), id: s.id || '', className: s.cls || '', _cs: s.cs || {},
     attrs: s.attrs || {}, own: s.text || '', scrollWidth: s.sw || 0, clientWidth: s.cw || 0,
@@ -632,13 +762,14 @@ globalThis.getComputedStyle = el => Object.assign({}, DEF, el._cs);
 """
 
 
-def run_measure(width, elements):
-    """Run the real JS_MEASURE source on fixture boxes under Node and return its numbers."""
+def run_measure(width, elements, **page):
+    """Run the real JS_MEASURE source on fixture boxes under Node and return its numbers. page may
+    give body_cs, root_cs, root_rect ([left, width]) and client (the root's client width)."""
     with tempfile.TemporaryDirectory() as d:
         h, s = Path(d) / "harness.js", Path(d) / "spec.json"
         h.write_text(DOM_HARNESS + "const fn = (" + probe.JS_MEASURE + ");\n"
                      "console.log(JSON.stringify(fn(200)));\n", encoding="utf-8")
-        s.write_text(json.dumps({"width": width, "elements": elements}), encoding="utf-8")
+        s.write_text(json.dumps({"width": width, "elements": elements, **page}), encoding="utf-8")
         r = subprocess.run([NODE, str(h), str(s)], capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
             raise AssertionError(r.stderr)
@@ -692,6 +823,43 @@ class InPageMeasure(unittest.TestCase):
     def test_visible_element_off_the_left_still_counts(self):
         m = run_measure(375, [{"tag": "nav", "rect": [-40, 0, 240, 50]}])
         self.assertEqual(probe.judge(m)["off_left"], [{"sel": "nav", "px": 40}])
+
+    def test_decorative_art_in_a_clipping_box_is_not_past_the_edge(self):
+        # Observation 0785: aria-hidden art and a role=presentation shape in a body that clips sideways.
+        m = run_measure(375, [
+            {"tag": "div", "cls": "blob", "attrs": {"aria-hidden": "true"}, "rect": [250, 0, 300, 300]},
+            {"tag": "svg", "cls": "swirl", "attrs": {"role": "presentation"}, "rect": [-60, 400, 200, 200]},
+        ], body_cs={"overflowX": "hidden"})
+        res = probe.judge(m)
+        self.assertEqual((res["past_right"], res["off_left"]), ([], []), res)
+        self.assertEqual(m["decorative"], 2)
+
+    def test_text_past_the_edge_of_a_clipping_box_is_still_found(self):
+        m = run_measure(375, [
+            {"tag": "p", "cls": "lede", "text": "Cut off by the body", "rect": [0, 0, 420, 20]},
+            {"tag": "svg", "cls": "art", "attrs": {"role": "presentation"}, "rect": [300, 40, 200, 200]},
+        ], body_cs={"overflowX": "hidden"})
+        self.assertEqual(probe.judge(m)["past_right"], [{"sel": "p.lede", "px": 45}])
+
+    def test_decorative_art_with_no_clipping_box_still_counts(self):
+        m = run_measure(375, [{"tag": "div", "cls": "blob", "attrs": {"aria-hidden": "true"},
+                               "rect": [250, 0, 300, 300]}])
+        self.assertEqual(probe.judge(m)["past_right"], [{"sel": "div.blob", "px": 175}])
+
+    def test_reserved_gutter_measures_against_the_root_box(self):
+        # scrollbar-gutter: stable: the client width is 360, the root's own box reaches 375.
+        boxes = [{"tag": "header", "rect": [0, 0, 370, 50]}, {"tag": "table", "rect": [0, 60, 390, 50]}]
+        m = run_measure(375, boxes, client=360, root_cs={"scrollbarGutter": "stable"}, root_rect=[0, 375])
+        res = probe.judge(m)
+        self.assertEqual(res["past_right"], [{"sel": "table", "px": 15}])
+        self.assertIn("scrollbar-gutter", res["reference"])
+
+    def test_no_gutter_keeps_the_client_width(self):
+        boxes = [{"tag": "header", "rect": [0, 0, 370, 50]}]
+        m = run_measure(375, boxes, client=360, root_rect=[0, 375])
+        res = probe.judge(m)
+        self.assertEqual(res["past_right"], [{"sel": "header", "px": 10}])
+        self.assertNotIn("reference", res)
 
 
 CLEAN = "<!doctype html><title>t</title><main><section><h2>A</h2><p>Text here.</p></section></main>"

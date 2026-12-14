@@ -35,7 +35,7 @@ inside one system rather than beside it:
 
 | Check | Floor | Covered by |
 |---|---|---|
-| Text contrast | 4.5:1 body, 3:1 large text (24px, or 18.66px at weight 700), on the ground it is actually painted on | R11; unresolved grounds are unmeasured (`measurement.md`) |
+| Text contrast | 4.5:1 body, 3:1 large text (24px, or 18.66px at weight 700), on the ground it is actually painted on | R11; unresolved grounds are unmeasured (`measurement.md`), and so is a page whose HTML holds no text (a script builds it: probe the rendered page) |
 | Body text size | 16px for running text in the main content (paragraphs, list items of 10+ words, definitions, quotes); under 12px is a P1. Nav, header, footer, aside, captions, labels, tables, controls and short lines a class sets below their surroundings are classed out, and the checker lists what it measured per page | R20 |
 | Measure | 45-75 characters | R21 + judgment |
 | Heading spacing | More space above a heading than below it, so it belongs to what follows | judgment |
@@ -45,7 +45,7 @@ inside one system rather than beside it:
 | Images | `alt` on every image; `alt=""` when decorative | R4 |
 | Document | `lang` on html; a viewport meta; one h1; no skipped heading levels; no duplicate ids | R8, R9, R10, R13 |
 | Assets | Every local image, script, stylesheet and font file exists in the built folder; every font family has a source | R1, R2, R3 |
-| Targets | Interactive targets at least 24 by 24 CSS px (WCAG 2.5.8) | R19 |
+| Targets | Interactive targets at least 24 by 24 CSS px (WCAG 2.5.8). The element that takes the press is measured (button, link, label-wrapped input), never an icon or drawn box inside it; `aria-hidden` elements are skipped; a checkbox or radio counts the larger of its own box and its label's, and a label with no declared size leaves it unmeasured | R19 |
 | Breakpoints | Real content at narrow and wide widths: no fixed wide containers, no horizontal scroll on a phone. A wide width capped by `min()` with a relative arm, a `max-width`, or a width media query passes | R18 + render pass |
 | Choice load | No more than about four options competing at one decision point | judgment |
 

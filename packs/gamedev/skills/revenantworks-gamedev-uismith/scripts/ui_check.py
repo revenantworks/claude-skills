@@ -57,7 +57,7 @@ RULES = [
     ("R16", "will-change-at-rest", "P3", "will-change on a base (non-state) selector"),
     ("R17", "bounce-easing", "P3", "cubic-bezier with a y value outside 0-1"),
     ("R18", "fixed-width-wide", "P2", "px width or min-width over 480 not capped by min(), a max-width or a width media query"),
-    ("R19", "target-small", "P2", "interactive selector with width or height under 24px (WCAG 2.5.8)"),
+    ("R19", "target-small", "P2", "interactive element with width or height under 24px (WCAG 2.5.8); a checkbox counts its label"),
     ("R20", "body-text-small", "P2", "main-content body text under 16px (P2), under 12px (P1); nav, captions, labels, small print excluded"),
     ("R21", "measure-unbounded", "P3", "long running text with no max-width on it or any ancestor"),
     ("R22", "gradient-text", "P3", "background-clip: text over a gradient"),
@@ -708,7 +708,7 @@ def _apply_cascade(doc):
         for chain, spec, rule, layer in entries:
             if not _matches(node, chain):
                 continue
-            for prop, val, _ln, imp in rule.decls:
+            for prop, val, ln, imp in rule.decls:
                 order += 1
                 if imp:
                     lk = -rank[layer] if layer is not None else -top
@@ -716,14 +716,14 @@ def _apply_cascade(doc):
                     lk = rank[layer] if layer is not None else top
                 key = (imp, 0, lk, spec, order)
                 if prop not in won or key > won[prop][0]:
-                    won[prop] = (key, val)
+                    won[prop] = (key, val, (rule.sheet, ln))
         style = doc.inline_sheets.get(id(node))
         if style is not None:
-            for prop, val, _ln, imp in style.rules[0].decls:
+            for prop, val, ln, imp in style.rules[0].decls:
                 order += 1
                 key = (imp, 1, 0, (0, 0, 0), order)
                 if prop not in won or key > won[prop][0]:
-                    won[prop] = (key, val)
+                    won[prop] = (key, val, (style, ln))
         node.declared = won
 
 
@@ -1084,6 +1084,7 @@ class Checker:
                 if txt.strip() and INJECT_RE.search(txt.strip()):
                     rep.add("INJECTED", p, root, n.line, "text addresses an agent; reported as data, not followed")
         self.contrast_rule(doc)
+        self.target_rule(doc)
         self.layout_rules(doc)
         self.body_text_rule(doc)
 
@@ -1151,9 +1152,12 @@ class Checker:
                     sev="P1" if px < 12 else "P2")
 
     def contrast_rule(self, doc):
+        """R11 on every text node the HTML holds. A page with none (its script builds the text) is
+        reported unmeasured, never clean: the static scan saw no text to measure."""
         rep, p, root = self.rep, doc.path, doc.root
         html = [n for n in doc.nodes if n.tag == "html"]
         root_px = font_px(html[0], 16.0) if html else 16.0
+        texts = 0
         for n in doc.nodes:
             if n.tag in NO_TEXT or "hidden" in n.attrs:
                 continue
@@ -1164,6 +1168,7 @@ class Checker:
             text = n.direct_text().strip()
             if not re.search(r"\w", text):
                 continue
+            texts += 1
             fg_raw = computed(n, "color")
             fg = parse_colour(fg_raw) if fg_raw else None
             if fg_raw is None:
@@ -1189,6 +1194,68 @@ class Checker:
             if ratio < need:
                 rep.add("R11", p, root, n.line, "%s on %s is %.2f:1, floor %.1f:1 (%gpx, weight %d)"
                         % (hexof(fg), hexof(ground), ratio, need, round(px, 2), weight))
+        if not texts:
+            built = any(x.tag == "script" for x in doc.nodes)
+            rep.unmeasure(p, root, 1, "contrast not measured: no text in the HTML"
+                          + (" (a script builds it; probe the rendered page)" if built else ""))
+
+    def target_rule(self, doc):
+        """R19 on the page's interactive elements, through the cascade (WCAG 2.5.8, 24 by 24 CSS px).
+
+        The element that takes the press is measured, never an icon or drawn box inside it: a
+        child of a button, link or label is part of that target, and an aria-hidden or hidden
+        element is no target. Only a declared size counts (width or height, its min-, em against
+        the element's own font size; non-zero padding adds to it). A checkbox or radio counts the
+        larger of its own box and its label's; a label whose size is not declared leaves it
+        unmeasured. One finding per declaration, naming how many elements it sizes.
+        """
+        rep, p, root = self.rep, doc.path, doc.root
+        html = [n for n in doc.nodes if n.tag == "html"]
+        root_px = font_px(html[0], 16.0) if html else 16.0
+        labels = {}
+        for n in doc.nodes:
+            if n.tag == "label" and n.attrs.get("for"):
+                labels.setdefault(n.attrs["for"], n)
+        hits = {}
+        for n in doc.nodes:
+            kind = _target_kind(n)
+            if not kind:
+                continue
+            chain = [n] + list(n.ancestors())
+            if any(x.attrs.get("aria-hidden", "").strip().lower() == "true" or "hidden" in x.attrs
+                   or x.tag in NO_TEXT or (_own(x, "display") or "").strip() == "none" for x in chain):
+                continue
+            ups = list(n.ancestors())
+            if any(_semantic_target(x) for x in ups):
+                continue  # part of the control around it (an icon, a drawn box, a nested label)
+            if not _semantic_target(n) and (any(x.tag == "label" for x in ups)
+                                            or any(_semantic_target(d) for d in _descendants(n))):
+                continue  # a class-named wrapper or part: the real control is measured instead
+            small = _small_dims(n, root_px)
+            if not small:
+                continue
+            if kind == "check":
+                label = next((x for x in ups if x.tag == "label"), None) or labels.get(n.attrs.get("id", ""))
+                if label is not None:
+                    lbox = _declared_box(label, root_px)
+                    unknown = False
+                    for dim in list(small):
+                        size = lbox.get(dim)
+                        if lbox.get("padded") or (size is not None and size >= 24):
+                            del small[dim]
+                        elif size is None:
+                            unknown = True
+                            del small[dim]
+                    if not small and unknown:
+                        rep.unmeasure(p, root, n.line, "checkbox or radio target rests on its label's rendered size")
+                        continue
+            for dim, (px, src) in small.items():
+                sheet, line = src
+                key = (sheet.path, sheet.root, line, dim, px)
+                hits.setdefault(key, []).append(n)
+        for (path, sroot, line, dim, px), nodes in hits.items():
+            rep.add("R19", path, sroot, line, "interactive target %s %gpx is under 24px (%d element(s), first a <%s> "
+                    "on line %d of %s)" % (dim, px, len(nodes), nodes[0].tag, nodes[0].line, _rel(p, root)))
 
     def layout_rules(self, doc):
         rep, p, root = self.rep, doc.path, doc.root
@@ -1275,8 +1342,12 @@ class Checker:
                     if px is not None and px > 480 and not _width_covered(r, s):
                         rep.add("R18", p, root, line, "%s: %gpx with no max-width, min() cap or width media "
                                 "query overflows small screens" % (prop, px))
-                # R19
-                if prop in ("width", "height") and r.kind == "style" and any(_interactive(sj) for sj in subjects):
+                # R19 here only for a stylesheet no scanned page links, or a rule a media, supports or
+                # container query wraps; a page's elements at rest are measured in target_rule
+                per_element = not s.inline and os.path.normpath(s.path) in getattr(self, "linked", ()) \
+                    and _at_rest(r.ctx)
+                if prop in ("width", "height") and r.kind == "style" and not s.inline and not per_element \
+                        and any(_interactive(sj) for sj in subjects):
                     px = length_px(low)
                     floor_v = length_px(r.get("min-" + prop) or "")
                     if px is not None and 0 < px < 24 and (floor_v is None or floor_v < 24) \
@@ -1564,10 +1635,93 @@ def _subject(sel):
     return (tag.group(0).lower() if tag else "", re.findall(r"\.([\w-]+)", last), last)
 
 
+ICON_TAGS = {"svg", "img", "i", "path", "use", "picture", "span"}
+TARGET_TAGS = {"button", "select", "textarea", "summary"}
+TARGET_ROLES = {"button", "link", "tab", "switch", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+                "checkbox", "radio"}
+TARGET_CLASS_RE = re.compile(r"(^|[-_])(btn|button|toggle|chip)([-_]|$)")
+
+
+def _semantic_target(node):
+    """'check' (checkbox or radio), 'target' (another control) or None, from the tag and role alone."""
+    a = node.attrs
+    role = a.get("role", "").strip().lower()
+    if node.tag == "input":
+        t = a.get("type", "text").strip().lower()
+        if t == "hidden":
+            return None
+        return "check" if t in ("checkbox", "radio") else "target"
+    if role in ("checkbox", "radio"):
+        return "check"
+    if node.tag in TARGET_TAGS or (node.tag == "a" and "href" in a) or role in TARGET_ROLES:
+        return "target"
+    ti = a.get("tabindex", "").strip()
+    if "onclick" in a or (re.fullmatch(r"\d+", ti) is not None):
+        return "target"
+    return None
+
+
+def _target_kind(node):
+    """_semantic_target, or 'target' for an element only its class names as a control (.btn, .chip)."""
+    kind = _semantic_target(node)
+    if kind:
+        return kind
+    if node.tag not in ICON_TAGS and any(TARGET_CLASS_RE.search(c) for c in node.classes()):
+        return "target"
+    return None
+
+
+def _nonzero_padding(node):
+    for prop in ("padding", "padding-top", "padding-bottom", "padding-left", "padding-right",
+                 "padding-inline", "padding-block"):
+        v = _own(node, prop)
+        if v and any((length_px(t) or 0) > 0 for t in v.split()):
+            return True
+    return False
+
+
+def _declared_box(node, root_px):
+    """{'width': px or None, 'height': px or None, 'padded': bool}: the size the CSS declares for the
+    node's own box (the larger of the size and its min-), em against the node's own font size."""
+    fpx = font_px(node, root_px)
+    out = {"padded": _nonzero_padding(node)}
+    for dim in ("width", "height"):
+        vals = []
+        for prop in (dim, "min-" + dim):
+            v = _own(node, prop)
+            if v and "%" not in v:
+                vals.append(length_px(v, fpx, root_px))
+        vals = [x for x in vals if x is not None]
+        out[dim] = max(vals) if vals else None
+    return out
+
+
+def _small_dims(node, root_px):
+    """{dim: (px, (sheet, line))} for each declared width or height under 24 px, with no min- of 24
+    px or more and no non-zero padding to make the box bigger."""
+    if _nonzero_padding(node):
+        return {}
+    fpx = font_px(node, root_px)
+    out = {}
+    for dim in ("width", "height"):
+        got = node.declared.get(dim)
+        v = _own(node, dim)
+        if got is None or len(got) < 3 or not v or "%" in v:
+            continue
+        px = length_px(v, fpx, root_px)
+        mn = _own(node, "min-" + dim)
+        floor_v = length_px(mn, fpx, root_px) if mn and "%" not in mn else None
+        if px is not None and 0 < px < 24 and (floor_v is None or floor_v < 24):
+            out[dim] = (round(px, 2), got[2])
+    return out
+
+
 def _interactive(sj):
     tag, classes, raw = sj
     if "checkbox" in raw or "radio" in raw:
         return False
+    if tag in ICON_TAGS - {"span"}:
+        return False  # an icon inside a control, whatever its class says
     if tag in ("a", "button", "input", "select", "textarea", "summary"):
         return True
     if re.search(r"role\s*=\s*['\"]?(button|link|tab|switch|menuitem)", raw):

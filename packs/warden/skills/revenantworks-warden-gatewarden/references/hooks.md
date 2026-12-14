@@ -159,7 +159,11 @@ list on a line that runs no variable. A bash `$VAR` script path set to a literal
 same line (`S=./new.sh; bash $S <slug>`) resolves to that file, so it is read, not left unknown.
 
 **Fail closed.** An `-EncodedCommand` that does not decode, or nesting deeper than four levels, is
-blocked by every command hook. So is a script file on disk the hook cannot read (over 8 MB, or
+blocked by every command hook, with one exception: `hyperv_lock` judges a line nested past four levels
+on its words (observation 0789, 2026-12-14). It reads the line, the deep text and every script that
+text names (up to 64 files); when none of it names a VM, disk, snapshot, checkpoint, Hyper-V cmdlet
+or `Msvm_` class the line passes, and when one does, or a script it reaches cannot be read, it is
+refused under `hyperv_lock.depth`. So is a script file on disk the hook cannot read (over 8 MB, or
 locked): a shell script refuses in `push_gate`, `hyperv_lock` and `golive_block`; a file an
 interpreter runs (`node`, `python`, `perl`) refuses in `hyperv_lock` and `golive_block` only, since
 `push_gate` never reads interpreter source (K7-4-03, V-K8w FP2). The same holds for a script whose
@@ -175,9 +179,17 @@ while arguments remain), `echo` with `-n`, `-e` or `-E`, `cat`, `head` and `tail
 append (`>>`) onto a file whose text is known, and a one-file `cp`, `mv`, `Copy-Item` or `Move-Item`
 of a readable file. Anything else stays hidden and refused: a `printf` conversion other than those,
 `printf -v`, a variable or substitution in a word, a glob, two sources, `cp -r`, a download, a
-decode or another program's output. `hyperv_lock` keeps refusing all of these writes as hidden
-(`expand(..., exact=False)`), and `golive_block` also reads a script's spliced text
-(`'Start' + 'Stream'`) before it passes.
+decode or another program's output. `hyperv_lock` reads the same exact writes since observation 0789
+(2026-12-14), and `golive_block` also reads a script's spliced text (`'Start' + 'Stream'`) before it
+passes.
+
+**Sandboxed sed (`hyperv_lock` only, observation 0824, 2026-12-14).** A `sed` with a regular
+expression (`sed 's/a.c/x/' src.py > b.py && python b.py`) cannot be worked out by reading it, so
+`hyperv_lock` runs it, as `sed --sandbox`, on its one input file when that file is under the work
+tree (the git root, else the folder) and under 8 MB, and checks the text it prints as the script.
+`--sandbox` makes GNU sed refuse its `e`, `r` and `w` commands, so the run reads one file and writes
+nothing. A sed with other flags, a glob, a variable, stdin, two files, a source outside the work tree,
+a non-zero exit, or no GNU sed on the PATH (BSD sed has no `--sandbox`) stays hidden and refused.
 
 **Decode-then-execute (V-K8w2 B1, B2, B8, 2026-10-09).** Three more forms of a script that never
 shows count as code the hooks cannot read, so `push_gate`, `hyperv_lock` and `golive_block` all
@@ -213,6 +225,32 @@ a script piped in from a source the hook cannot read, an unclosed `$(`) is block
 carries that hook's hint words (`push`; a VM, disk, snapshot or checkpoint word beside a remove or
 restore verb; `stream`, `virtualcam`, `hotkey` or `obs`). The test battery in `test_hooks.py`
 (`PushGateBypassTests`, `HyperVBypassTests`, `GoLiveBypassTests`) runs each shape above.
+
+**Stored or printed, not run (observation 0392, 2026-12-14).** Words a command stores or prints are
+not words it runs, so the hint and content-word rules skip them (`hooklib.prose_view` and
+`hooklib.literal_view`, one scanner for all four hooks):
+
+- a single-quoted, or plain double-quoted (no `$` or backtick), argument of a printer or searcher
+  (`echo`, `printf`, `Write-Output`, `Write-Host`, `grep`, `rg`, `Select-String`), when no stage of
+  its pipeline runs a program and it redirects only to a file;
+- the message value of `git commit`/`tag`/`notes`/`merge`/`stash` (`-m`, `--message=`, a short
+  cluster such as `-qm` or `-am`) and of `gh`, and the stdin body of `git commit -F -` (also `-qF -`);
+- a literal string after `return` or `throw`, and a literal array element (`@('a','b')`,
+  `name=(a b)`), but only on a line that runs no stored value (`& $x`, `iex $x`, `eval`,
+  `bash -c "$x"`, `xargs`, a splat `@a`): on such a line they stay read;
+- for `heredoc_guard`'s backtick check, a quoted heredoc body that is a message, data or written to a
+  file, and single-quoted printer or searcher arguments.
+
+Still read: double-quoted text with `$` or a backtick (the shell runs it), an unquoted heredoc, a
+heredoc fed to a shell or interpreter, `bash -c '…'`, `python -c '…'`, `-EncodedCommand`, a printer
+piped into a shell or `xargs`, a program name built at run time (`$G commit -m '… push …'`), and a
+PowerShell here-string (`@'…'@`), which makes the whole line read. `push_gate` also now refuses a git
+subcommand that is a splat or a subexpression (`git @a origin main`, `git (F) origin main`).
+
+**Known limit, by owner decision 2026-11-04 (0352 stands):** `python - <<'EOF'` and `python3 <<'EOF'`
+with a closed, non-empty quoted heredoc stay refused by `heredoc_guard.stdin`; the body is code fed on
+stdin, and the rule refuses stdin-fed Python with or without a full heredoc. Write the script with the
+Write tool and run `python <file>`.
 
 **The shape regression battery.** `scripts/test_hooks_shapes.py` holds one test class per row of the
 2026-10-09 verifier pass (V-K8w2): `B1`, `B2`, `B3`, `B4`, `B5` (with M14e's `B5env` and
@@ -555,6 +593,23 @@ generated from the workflow. When a stamp covers fewer steps than the workflow h
 the push but says so in its note and the owner's line, like an `--excluded` check: "local CI covered
 2 of 5 run: steps in .github/workflows/ci.yml". A hand-picked subset once certified only itself.
 
+**The run's own record (observation 0780, 2026-12-14).** A stamp once read "CI passed" the same with
+and without a skipped step, and `--covers all` took the caller's word ("3 of 3" for a run that did one
+step). Now each `--step` is a step that ran, and the run's own step lines are read from its log in the
+shapes the estate's ci_local scripts print (`NAME: exit 0`, `NAME: SKIPPED (...)`, `NAME: NOT-RUN
+(...)`, `PASS  NAME`, `WARN  NAME`, `SKIP  NAME (...)`, `== NAME`, `ci_local: PASS - NAME`, `ci_local:
+left out - NAME`; only lines that start at the left edge). The verdict line, printed and as the last
+line of `ci-last.log`, names the steps that ran and the steps skipped or not run ("ran 3 steps: lint,
+unit, build; skipped or not run 1: browser"); the stamp keeps them as `steps_ran` and `steps_skipped`.
+A stamp with a skipped step is `partial`, and push_gate names each one ("browser: skipped in the
+stamped run") as it names an `--excluded` check. With `--workflow`, the steps covered come from that
+record: never more than the steps that ran (the `--step` count when there are several, else the step
+lines that ran) and never more than the workflow's steps less the skipped ones; the stamp says
+`covers_source: record`, and when the caller's figure differs the line says "computed from the run's
+record (caller stated 5)" and the stamp keeps `steps_covered_stated`. One command that prints no step
+line has no record: its `--covers` stands as before, the line says "as stated by caller", and the
+stamp says `covers_source: caller`.
+
 **Several steps:** repeat `--step`, one command line each, in order; the first failure stops the run.
 Never wrap them in `bash -c '... && ...'`: on Windows a bare `bash` from Python resolves to
 `bash.exe` in the Windows `System32` folder, the WSL launcher, and with no working distro the run "fails" with
@@ -725,6 +780,18 @@ Write and Edit tools and from shell redirections by the deny rule `harden --add-
 script that opens files itself". The state folder `~/.claude/gatewarden/` stays writable on purpose:
 a controller adds call caps there.
 
+**Refusal texts (observations 0789 and 0824, 2026-12-14).** Every refusal names its rule as
+`rule hyperv_lock.<name>` (`restore`, `remove`, `disk-delete`, `disk-write`, `wmi`, `disk-pipeline`,
+`pins`, `pin`, `purge`, `write-<class>`, `unread`, `unparseable`, `depth`, `runtime`, `budget`,
+`input`) and says what passes: a read (`Get-VM`, `Get-VMSnapshot`), `Checkpoint-VM`, a search that only
+names a cmdlet, `teardown.py plan|list|purge --due`, or, for a script the lock cannot read, "Write the
+script with the Write tool first, then run the file in its own call". The rule ids in modes and the
+event log stay `hyperv_lock`; the sub-rule is in the text only. A script nested past four levels is
+judged on its words, a printf, cat, head, tail, line-address sed or one-file copy is read exactly, and
+a regular-expression sed from a file in the work tree is run sandboxed (see "Fail closed", "Exact
+writes" and "Sandboxed sed" above). Still refused unread, whatever the line names: a script over 8 MB,
+one the hook cannot open, and one decoded, downloaded or printed by another program on the same line.
+
 ## call_cap
 
 Counts each subagent's tool calls (`agent_id` from the event; the main session is never counted).
@@ -887,6 +954,14 @@ Allowed: `obs_ws.py classify <Name>` (prints a tier, sends nothing), read-only s
 a request, listing the profile folder, and every other request (`GetStats` included). obsrunner's own
 allow-list refuses the same requests inside its script; this hook is the second lock for other routes,
 such as an ad-hoc one-liner or an installed OBS MCP server.
+
+**Refusal texts (observation 0789, 2026-12-14).** Every refusal names its rule as
+`rule golive_block.<name>` (`request`, `service-json`, `write`, `mcp`, `hidden-run`, `unread`,
+`unparseable`, `runtime`, `size`, `budget`, `input`), keeps "go-live and stream-key requests are the
+owner's button" where a request or the key is named, and says what passes: `obs_ws.py classify <Name>`,
+a search that only names a request, `GetStats` and the other read-only requests; for a script it cannot
+read, a script file on disk run by name, written with the Write tool first. The rule id in modes and the
+event log stays `golive_block`.
 
 **Limit, stated plainly:** it binds Claude's tool calls, not the owner's. A request name built at run
 time inside a script file the hook never saw is outside its reach; obsrunner's allow-list covers its own.

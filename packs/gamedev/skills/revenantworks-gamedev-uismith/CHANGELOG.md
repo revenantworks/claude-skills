@@ -1,5 +1,9 @@
 # Changelog — revenantworks-gamedev-uismith
 
+## [1.3.6] — 2026-12-14
+
+- probe skips decorative art in clipping boxes, measures against the root box with a reserved scrollbar gutter, names unloaded fonts, adds --view and notes file:// fetch errors; ui_check R19 measures the real control and checkbox labels, and script-built pages report contrast unmeasured (observation 0785)
+
 ## [1.3.5] — 2026-12-14
 
 - references/interaction-checks.md: a visible key hint goes in `<kbd aria-hidden="true">` and the key in `aria-keyshortcuts`. Observation 0830.

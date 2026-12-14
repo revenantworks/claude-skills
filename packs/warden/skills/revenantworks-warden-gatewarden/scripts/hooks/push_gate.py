@@ -1130,7 +1130,10 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
                 ps: bool | None = None, globs: bool = True) -> list[dict]:
     pushes = []
     flat_cmd = hl.despliced(command)
-    named = bool(PUSH_HINT.search(flat_cmd))
+    # Observation 0392: push in text the line only prints, searches, sends as a message, returns or lists
+    # (hooklib.prose_view) does not make it name push. A literal push is still parsed from the full text.
+    view = hl.prose_view(command, hl.is_powershell() if ps is None else ps)
+    named = bool(PUSH_HINT.search(hl.despliced(view)))
     redirected_line = bool(ENV_REDIRECT.search(flat_cmd))
     include_line = bool(INCLUDE_ENV.search(command))
     home_line = bool(CONFIG_HOME_ENV.search(command))
@@ -1141,7 +1144,10 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
     for idx, (_, sep) in enumerate(ops):
         line_of.append(n)
         n += sep != "|"
-    naming = [idx for idx, (s, _) in enumerate(ops) if PUSH_HINT.search(hl.despliced(s))]
+    vops = hl.split_ops(view, ps=ps) if view != command else ops
+    if len(vops) != len(ops):
+        vops = ops
+    naming = [idx for idx, (s, _) in enumerate(vops) if PUSH_HINT.search(hl.despliced(s))]
     pushing = {line_of[idx] for idx in naming}
     # The exemption holds only when every segment naming push is a plain `git …` command: a push word in
     # an assignment (`Y=push; $X $Y`) or any other place keeps the line-wide rule.
@@ -1228,7 +1234,9 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
             if j >= len(toks):
                 continue
             w = hl.word(toks[j])
-            if w == "\x00":
+            # A PowerShell splat (`git @a`) or subexpression (`git (F)`) hands git words from a variable or a
+            # call (observation 0392: an array of strings is data only until it is splatted).
+            if w == "\x00" or re.match(r"^(?:@[A-Za-z_(]|\()", toks[j]):
                 raise PushBlock("push gate: a git subcommand built at run time cannot be checked. Blocked; "
                                 "write the subcommand out.")
             parts = [x for x in re.split(r"[,\s]+", w) if x]
@@ -1449,11 +1457,12 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
         raise PushBlock(f"push gate: a shell script over {hl.BIG // 1000} KB that names push is not parsed "
                         "word by word. Blocked; run the push as a plain `git push` line."
                         + push_quote(*[t for t in ex.big if PUSH_HINT.search(hl.despliced(t))][:1]))
-    named = bool(PUSH_HINT.search(hl.despliced(cmd)))
+    view = hl.prose_view(cmd, hl.is_powershell())  # observation 0392: printed or stored text is not a push
+    named = bool(PUSH_HINT.search(hl.despliced(view)))
     if ex.pending and named:
         raise PushBlock(f"push gate: a script this line writes and runs ({os.path.basename(ex.pending[0])}) "
                         "cannot be read before it runs, on a line that names push. Blocked; write the "
-                        "script in one call and run it in the next." + push_quote(cmd))
+                        "script in one call and run it in the next." + push_quote(view))
     found = []
     # FIX-GW2: every folder the whole line names, nested shells and inline code included.
     texts = [cmd] + [t for t, _ in ex.shells] + [b for b, p in ex.code if not p]
@@ -1514,10 +1523,10 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     if CONFIG_CHANGES and named:  # `git config alias.gp 'push -f' && git gp`: the alias is not set yet
         raise PushBlock(f"push gate: a git config change that can turn a push into a force, mirror or "
                         f"delete push (`{CONFIG_CHANGES[0]}`) shares a line that names push. Blocked; change "
-                        "the setting in its own call (the gate reads it before the next push)." + push_quote(cmd))
+                        "the setting in its own call (the gate reads it before the next push)." + push_quote(view))
     if ex.opaque and named:
         raise PushBlock(f"push gate: {ex.opaque[0]} on a line that names push. Blocked; run the push as "
-                        "a plain `git push` line." + push_quote(cmd))
+                        "a plain `git push` line." + push_quote(view))
     unique, seen = [], set()
     for p in found:
         key = (os.path.normcase(os.path.normpath(p["repo"])), tuple(p["args"]))
@@ -2146,7 +2155,9 @@ def check_push(push: dict) -> dict:
         total = covered = 0
     if total and covered < total:
         short.append(f"local CI covered {covered} of {total} run: steps in {stamp.get('workflow', 'the workflow')}")
-    return {"rows": view, "items": items, "partial": list(stamp.get("excluded") or []) + short,
+    # A step the run itself printed as skipped or not run is partial too (observation 0780, 2026-12-14).
+    skipped = [f"{n}: skipped in the stamped run" for n in stamp.get("steps_skipped") or [] if isinstance(n, str)]
+    return {"rows": view, "items": items, "partial": list(stamp.get("excluded") or []) + skipped + short,
             "ranges": rows, "checked": True, "no_ci": bool(stamp.get("no_ci"))}
 
 
@@ -2410,7 +2421,8 @@ def preflight_main(argv: list[str]) -> int:
     rows = ranges(a.repo, [])
     total = sum(r["count"] for r in rows)
     span = ", ".join(f"{r['remote']}/{r['dst']}..{r['sha'][:12]}" for r in rows)
-    partial = list(stamp.get("excluded") or [])
+    partial = list(stamp.get("excluded") or []) + [f"{n}: skipped in the stamped run" for n in
+                                                    stamp.get("steps_skipped") or [] if isinstance(n, str)]
     if int(stamp.get("workflow_steps") or 0) > int(stamp.get("steps_covered") or 0):
         partial.append(f"{stamp.get('steps_covered')} of {stamp.get('workflow_steps')} workflow steps")
     print(f"preflight: {os.path.basename(os.path.abspath(a.repo))} · {span} · {total} "

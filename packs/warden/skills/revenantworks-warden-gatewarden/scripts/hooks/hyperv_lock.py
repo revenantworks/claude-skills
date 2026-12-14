@@ -52,6 +52,19 @@ are protected by the deny `Edit(~/.claude/hooks/**)` that `perm_audit.py harden 
 concatenation, shell wrappers, -EncodedCommand, script files and piped scripts); a name built from
 variables at run time passes unless the line names a VM, disk, snapshot or checkpoint beside a
 remove or restore verb.
+
+Fewer false refusals (observations 0789 and 0824, 2026-12-14):
+  - Every refusal names its rule (`rule hyperv_lock.<name>`) and one form that passes.
+  - Nesting past hooklib.MAX_DEPTH is judged on its words: a deep line, and every script it reaches
+    by name, that names no VM, disk, snapshot, checkpoint, Hyper-V cmdlet or Msvm_ class passes;
+    one that names any of them, or reaches a script the lock cannot read, is refused (rule depth).
+  - Exact writes: printf, echo, cat, head, tail, a line-address sed and a one-file copy are worked
+    out and their text checked as the script (unit GOLIVEHOOK). A sed with a regular expression
+    that reads one file under the work tree (git root, else the folder) is run with `sed --sandbox`
+    to get the text it writes, so the script it builds is judged on its content; a sed that cannot
+    run sandboxed (no GNU sed, an `e`, `w` or `r` command) stays an unread script and is refused.
+  - Still refused unread, whatever the words: a script over 8 MB, one the hook cannot open, and a
+    script decoded, downloaded or printed by another program on the same line (K7-4-03, K8w2).
 """
 from __future__ import annotations
 
@@ -157,16 +170,41 @@ PIN_CMD = re.compile(r"(?i)hyperv_lock\.py\b.*?(?<![\w-])--pin(?![\w-])")
 CD = re.compile(r"""(?i)^\s*(?:cd|chdir|pushd|set-location|sl)\s+(?:-path\s+)?(?:"([^"]+)"|'([^']+)'|(\S+))\s*$""")
 SCRIPT_EXT = re.compile(r"(?i)\.(ps1|psm1|psd1|bat|cmd|py|sh|vbs|js)$")
 
-REASON = ("hyperv lock: Hyper-V restore and remove commands are not Claude's to run. Removing a VM "
-          "goes through hypervrunner's teardown.py (plan, sha256, the owner's OK, soft delete); a "
-          "restore is an owner command (vmctl.py owner-command --op restore); only the clean-room "
-          "script may revert its own test VM. Hand the owner the teardown or owner-command line.")
-PIN_OWNER_REASON = ("hyperv lock: the script pins are the owner's. Writing or changing "
-                    "hyperv_lock.pins.json, or running `hyperv_lock.py --pin`, is an owner step; hand "
-                    "the owner the command from gatewarden's install walkthrough.")
-PURGE_REASON = ("hyperv lock: `teardown.py purge --entry` is the owner's command. Print it with "
-                "`teardown.py purge-command --entry <GUID>` and hand it over; Claude may run only "
-                "`purge --due` (the owner's purge_after_days).")
+# Observation 0789 (2026-12-14): every refusal names the rule that matched (`rule hyperv_lock.<name>`) and
+# one form that passes, so a unit that hit it on a script with nothing to do with Hyper-V knows what to change.
+OWNER_FIX = "Hand the owner the teardown or owner-command line."
+WRITE_FIRST = "Write the script with the Write tool first, then run the file in its own call."
+CMD_BODY = ("Removing a VM goes through hypervrunner's teardown.py (plan, sha256, the owner's OK); a restore is "
+            "the owner's (vmctl.py owner-command --op restore). What passes: Get-VM, Get-VMSnapshot, Checkpoint-VM, "
+            "a search that only names a cmdlet, and teardown.py plan, list or purge --due.")
+REASON = f"hyperv lock: Hyper-V restore and remove commands are not Claude's to run. {CMD_BODY} {OWNER_FIX}"
+PIN_OWNER_REASON = ("hyperv lock: the script pins are the owner's (rule hyperv_lock.pins). Writing or changing "
+                    "hyperv_lock.pins.json, or running `hyperv_lock.py --pin`, is an owner step. What passes: "
+                    "reading the pin file. Hand the owner the command from gatewarden's install walkthrough.")
+PURGE_REASON = ("hyperv lock: `teardown.py purge --entry` is the owner's command (rule hyperv_lock.purge). "
+                "What passes: `teardown.py purge --due` (the owner's purge_after_days). Print the owner's line "
+                "with `teardown.py purge-command --entry <GUID>` and hand it over.")
+
+
+def class_reason(found: set[str], read: str, extra: str = "") -> str:
+    """A refusal for a Hyper-V command the lock read: what it read and which rule (observation 0789)."""
+    return (f"hyperv lock: `{hl.clip(read, 60)}` matches rule hyperv_lock.{'+'.join(sorted(found))}{extra}; "
+            f"Hyper-V restore and remove commands are not Claude's to run. {CMD_BODY} {OWNER_FIX}")
+
+
+def unread_reason(why: str, cmd: str, rule: str = "unread") -> str:
+    """A refusal for text the lock could not read (observation 0789): what, the rule, what passes."""
+    fix = WRITE_FIRST
+    if why.startswith("a script over"):
+        fix = "Split the script into files under 8 MB, then run them."
+    elif why.startswith("a script the hook cannot open"):
+        fix = "Close what holds the file open, then run it again."
+    named = vm_word(cmd)
+    line = (f" The line names `{named}`." if named else
+            " Nothing on the line was matched as a Hyper-V command, but the lock cannot rule one out.")
+    return (f"hyperv lock: {why} (rule hyperv_lock.{rule}): the lock cannot read it, so it cannot check that "
+            f"no Hyper-V remove or restore runs.{line} What passes: a script file on disk the lock can read, run "
+            f"by name. {fix}")
 
 
 def pins_path() -> str:
@@ -206,18 +244,19 @@ def pin_reason(target: str, cwd: str) -> str | None:
     if script not in PINNED:
         return None
     name = script + ".py"
-    fix = "The owner pins it: python <hooks dir>/hyperv_lock.py --pin <hypervrunner>/scripts"
+    fix = ("What passes: the pinned script at the path the owner pinned. Hand the owner the pin command: "
+           "python <hooks dir>/hyperv_lock.py --pin <hypervrunner>/scripts")
     pins = load_pins()
     if not pins or not pins.get(name):
-        return f"hyperv lock: hypervrunner's {name} is not pinned, so Claude may not run it. {fix}"
+        return f"hyperv lock: hypervrunner's {name} is not pinned (rule hyperv_lock.pin), so Claude may not run it. {fix}"
     try:
         found = sha256_of(full)
     except OSError:
-        return f"hyperv lock: cannot read {name} at that path to check its pin. {fix}"
+        return f"hyperv lock: cannot read {name} at that path to check its pin (rule hyperv_lock.pin). {fix}"
     if found != str(pins[name]).lower():
         return (f"hyperv lock: {name} at that path does not match its pinned sha256 (pinned "
-                f"{str(pins[name])[:12]}, found {found[:12]}). Only the pinned hypervrunner script may "
-                f"run. If the owner updated hypervrunner, the owner re-pins. {fix}")
+                f"{str(pins[name])[:12]}, found {found[:12]}; rule hyperv_lock.pin). Only the pinned hypervrunner "
+                f"script may run; if the owner updated hypervrunner, the owner re-pins. {fix}")
     return None
 
 
@@ -291,7 +330,7 @@ def segment_reason(seg: str, cwd: str = "") -> str | None:
         script = own_script(target)
         if script in MAY_CALL and not (all_classes(m.group("rest")) - {"disk-delete", "disk-write"}):
             return None
-    return REASON
+    return class_reason(found, seg)
 
 
 def view_reason(cmd: str, cwd: str = "") -> str | None:
@@ -308,9 +347,18 @@ def view_reason(cmd: str, cwd: str = "") -> str | None:
         pipe.append(seg)
         if sep != "|":
             if len(pipe) > 1 and pipe_reason(pipe):
-                return REASON + " (a pipeline feeds disk files to a delete, move or clear verb)"
+                return class_reason({"disk-pipeline"}, " | ".join(pipe),
+                                    " (a pipeline feeds disk files to a delete, move or clear verb)")
             pipe = []
     return None
+
+
+def hint_view(cmd: str) -> str:
+    """The line with stored and printed text blanked (observation 0392): a commit message, a printed or
+    searched quoted word, a returned string or a literal array element (hooklib.prose_view). The lock's
+    class checks still read the full text."""
+    ps = hl.is_powershell()
+    return hl.prose_view(hl.data_view(cmd, ps, ("message",)), ps)
 
 
 def hinted(cmd: str) -> bool:
@@ -329,29 +377,108 @@ def hyperv_words(text: str) -> bool:
     return bool(all_classes(text) or hinted(text) or HV_WORD.search(text) or HV_WORD.search(flat))
 
 
+# Observation 0789 (2026-12-14): the words that make a line the lock could not read fully a Hyper-V risk. A VM,
+# disk, snapshot or checkpoint noun, a Hyper-V cmdlet (`*-VM*`, `*-VHD*`), the module, its services and WMI
+# classes, or a blocked class itself. The loose verb-and-noun hint (`hinted`) is not used here: "rm" in
+# "format" and "vm" in "llvm" refused a release rehearsal and a long build script.
+VM_WORD = re.compile(HV_WORD.pattern + r"|(?<![\w-])\w+-vhd\w*|\bvhdx?\b", re.I)
+# A script file a text names: read when the text sits past the nesting limit (observation 0789).
+SCRIPT_NAME = re.compile(r"""[^\s'"`;|&<>(){}=,]+\.(?:ps1|psm1|psd1|sh|bash|zsh|bat|cmd|py|pyw|js|mjs|cjs|ts|pl|rb|php)\b""",
+                         re.I)
+DEEP_FILES = 64  # files followed past the nesting limit before the lock stops and refuses
+
+
+def vm_word(text: str) -> str:
+    """The first Hyper-V word in the text, as written or despliced, or "" (observation 0789)."""
+    found = all_classes(text)
+    if found:
+        return first_hit(text) or sorted(found)[0]
+    for t in (text, hl.despliced(text)):
+        m = VM_WORD.search(t)
+        if m:
+            return m.group(0)
+    return ""
+
+
+def deep_word(cmd: str, ex: "hl.Expanded", cwd: str) -> str:
+    """For a line nested past MAX_DEPTH (observation 0789): the Hyper-V word in anything the line shows or
+    the lock read, the unparsed deep text, and the script files that text names (followed, up to DEEP_FILES).
+    Returns the word, a why-not-read reason prefixed with "unread:", or "" when none of it names Hyper-V."""
+    texts = [cmd, *(t for t, _ in ex.shells), *(b for b, _ in ex.code), *ex.big, *hl.FILES_READ,
+             *(t for t, _ in ex.deep)]
+    queue = list(ex.deep)
+    seen: set[str] = set()
+    while queue:
+        text, where = queue.pop()
+        for m in SCRIPT_NAME.finditer(text):
+            name = re.sub(r"^(?:\$\{?\w+\}?|%\w+%)[\\/]", "", hl.unquote(m.group(0)))
+            for base in dict.fromkeys(b for b in (where, cwd) if b):
+                path = hl.resolve(name, base)
+                key = os.path.normcase(os.path.abspath(path))
+                if key in seen:
+                    continue
+                seen.add(key)
+                if len(seen) > DEEP_FILES:
+                    return "unread:more script files past the nesting limit than the lock follows"
+                body, why = hl.read_script(path)
+                if why:
+                    return "unread:" + why
+                if body is not None:
+                    texts.append(body)
+                    queue.append((body, os.path.dirname(path)))
+    for t in texts:
+        w = vm_word(t)
+        if w:
+            return w
+    return ""
+
+
+SED_WORD = re.compile(r"(?<![\w./-])sed(?:\.exe)?(?![\w-])")
+
+
+def work_tree(cwd: str) -> str:
+    """The git work tree the event runs in, else its folder: where a sed source may sit (observation 0824)."""
+    base = cwd or os.getcwd()
+    try:
+        return hl.run_git(base, "rev-parse", "--show-toplevel") or base
+    except Exception:
+        return base
+
+
 def command_reason(cmd: str, cwd: str = "") -> str | None:
     """Check every shell text and code body the command runs (hooklib.expand)."""
     if len(cmd) > hl.BIG:  # V-K8w F8: a regex scan, never a word-by-word parse
-        if all_classes(cmd):
-            return REASON + " (a command over 256 KB, read as raw text)"
+        found = all_classes(cmd)
+        if found:
+            return class_reason(found, cmd, " (a command over 256 KB, read as raw text)")
         return None
+    # Exact writes (unit GOLIVEHOOK, observation 0789): printf, echo, cat, head, tail, a line-address sed and
+    # a one-file copy are worked out and checked as the script. A sed with a regular expression from a file
+    # under the work tree is run with --sandbox for its text (observation 0824). Text past the nesting limit is
+    # judged on its words below instead of refused unread (observation 0789).
+    ex = hl.Expanded()
+    ex.exact = True
+    ex.deep_soft = True
+    if SED_WORD.search(cmd):
+        ex.sandbox_sed = work_tree(cwd)
     try:
-        ex = hl.expand(cmd, cwd)
+        hl.expand(cmd, cwd, out=ex)
     except hl.Unparseable as exc:
-        if exc.hard or hinted(cmd):
-            return REASON + f" ({exc}: the lock cannot read it, so it is blocked)"
+        if exc.hard or hinted(hint_view(cmd)):
+            return unread_reason(f"this line has {exc}", cmd, "unparseable")
         return None
     # Observation 0384: a script under the Claude scratch root that the line rewrites in place with a
     # visible literal transform and then runs (hooklib.scratch_rewrites) counts as read, not hidden, when
     # neither its current text nor the line carries a Hyper-V word. Every other write-then-run stays
-    # refused: a download, a copy, a decode or a program's output (HiddenScriptTests).
+    # refused: a download, a decode or a program's output (HiddenScriptTests).
     hl.settle_rewrites(ex, cmd, cwd, lambda text: not hyperv_words(cmd + "\n" + text))
     unread = ex.unread + ex.unread_code
     if unread:  # a script on disk the lock could not read: fail closed (K7-4-03, V-K8w FP2)
-        return REASON + f" ({unread[0]}: the lock cannot read it, so it is blocked)"
+        return unread_reason(unread[0], cmd)
     for text in ex.big:  # a script over 256 KB: its text is matched, not parsed
-        if all_classes(text):
-            return REASON + " (a script over 256 KB holds the same command)"
+        found = all_classes(text)
+        if found:
+            return class_reason(found, first_hit(text) or "a script over 256 KB", " (a script over 256 KB holds it)")
     for text, where in ex.shells:
         r = view_reason(text, where or cwd)
         if r:
@@ -359,10 +486,35 @@ def command_reason(cmd: str, cwd: str = "") -> str | None:
     for body, path in ex.code:
         bad = all_classes(body) - MAY_HOLD.get(own_script(path.replace("\\", "/")) or "", set())
         if bad:
-            return REASON + f" The code it runs holds the same command ({', '.join(sorted(bad))})."
-    if ex.opaque and hinted(cmd):
-        return REASON + f" ({ex.opaque[0]} on a line that names a VM or disk: blocked to be safe)"
+            return class_reason(bad, first_hit(body) or os.path.basename(path) or "inline code",
+                                " (the code it runs holds it)")
+    if ex.deep:
+        w = deep_word(cmd, ex, cwd)
+        if w.startswith("unread:"):
+            return unread_reason(w[len("unread:"):], cmd, "depth")
+        if w:
+            return (f"hyperv lock: this line nests scripts or shells more than {hl.MAX_DEPTH} levels deep, past what "
+                    f"the lock parses, and it or a script it reaches names `{hl.clip(w, 40)}` (rule hyperv_lock.depth). "
+                    "What passes: a deep script that names no VM, disk, snapshot, checkpoint or Hyper-V cmdlet, or "
+                    "one within four levels. Run the inner script in a call of its own, so the lock reads it whole.")
+    if ex.opaque and hinted(hint_view(cmd)):
+        return (f"hyperv lock: {ex.opaque[0]} on a line that names a VM, disk, snapshot or checkpoint (rule "
+                "hyperv_lock.runtime), so the lock cannot read what runs. What passes: the same command written "
+                f"out plainly. {WRITE_FIRST}")
     return None
+
+
+def first_hit(text: str) -> str:
+    """The text of the first blocked-class match, for the refusal (observation 0789)."""
+    for r in (RESTORE, REMOVE, WMI):
+        m = r.search(text) or r.search(hl.despliced(text))
+        if m:
+            return m.group(0)
+    m = DISK.search(text)
+    if m:
+        a = max(0, m.start() - 40)
+        return text[a:m.end()].strip()
+    return ""
 
 
 def write_reason(path: str, body: str) -> str | None:
@@ -378,7 +530,10 @@ def write_reason(path: str, body: str) -> str | None:
     bad = all_classes(body) - MAY_HOLD.get(script or "", set())
     if not bad:
         return None
-    return REASON + f" Writing it into a file Claude can run is the same command ({', '.join(sorted(bad))})."
+    names = "+".join(sorted(bad))
+    return (f"hyperv lock: this file would hold a Hyper-V {', '.join(sorted(bad))} command (rule hyperv_lock.write-"
+            f"{names}), and writing it into a file Claude can run is the same command. What passes: a Markdown (.md) "
+            f"note that names the cmdlet, or the hypervrunner script allowed to hold it. {OWNER_FIX}")
 
 
 def main() -> None:
@@ -386,7 +541,8 @@ def main() -> None:
     if hl.stood_down("L2"):
         sys.exit(0)
     cmd = hl.command_of(ev) if ev else ""
-    hl.start_budget("hyperv_lock", REASON, lambda: dangerous(cmd or raw) or hinted(cmd or raw)
+    hl.start_budget("hyperv_lock", "hyperv lock: Hyper-V restore and remove commands are not Claude's to run (rule "
+                    "hyperv_lock.budget).", lambda: dangerous(cmd or raw) or hinted(cmd or raw)
                     or any(dangerous(t) for t in hl.FILES_READ))
     try:
         if ev is None:
@@ -410,7 +566,9 @@ def main() -> None:
         raise
     except Exception:
         if dangerous(raw or "") or hl.budget_hit():
-            hl.block(REASON + " (hook input could not be read; blocked to be safe)", rule="hyperv_lock", hard=True)
+            hl.block("hyperv lock: the hook input could not be read and it names a Hyper-V command (rule "
+                     "hyperv_lock.input), so the call is refused to be safe. Run the command again as one plain "
+                     "tool call.", rule="hyperv_lock", hard=True)
         hl.allow()
 
 

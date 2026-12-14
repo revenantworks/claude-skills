@@ -20,6 +20,11 @@ Independent steps run side by side, at most --jobs at once (default min(6, cpu c
 --jobs 1 runs them one after another as before. Output stays in the fixed step order: each
 step's line prints when it and every step before it have finished.
 
+While a step runs past the heartbeat interval, one line a step per interval goes to stderr,
+`ci_local: warden-suites still running (4m00s)`, so a slow step reads apart from a hung one.
+CI_LOCAL_HEARTBEAT sets the interval in seconds (default 60; 0 turns it off). Stdout, the
+verdict lines, the summary and the exit codes are the same with it on or off.
+
 Exit 0 every step passed; 1 any step failed (or a suite ran 0 tests); 3 nothing failed but a
 step was NOT-RUN; 2 a usage error. --skip names a step deliberately left out (printed SKIPPED,
 not a failure). Stdlib only. Run from anywhere; paths resolve from this file.
@@ -27,11 +32,14 @@ not a failure). Stdlib only. Run from anywhere; paths resolve from this file.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,6 +57,8 @@ TAIL = 25
 PIN = re.compile(r"@anthropic-ai/claude-code@(\d+\.\d+\.\d+)")
 SEMVER = re.compile(r"\b(\d+\.\d+\.\d+)\b")
 VERSION_STEP = "claude-version"
+HEARTBEAT_ENV = "CI_LOCAL_HEARTBEAT"
+HEARTBEAT_DEFAULT = 60.0
 
 
 def pinned_claude(root: Path = ROOT) -> str | None:
@@ -169,6 +179,74 @@ def run_step(step: Step) -> tuple[int, str]:
     return p.returncode, p.stdout.decode("utf-8", "replace")
 
 
+def heartbeat_interval(env=None) -> float:
+    """Seconds between heartbeat lines from CI_LOCAL_HEARTBEAT (default 60; 0 = off).
+    ValueError on a value that is not a finite number at or above 0."""
+    raw = (os.environ if env is None else env).get(HEARTBEAT_ENV, "").strip()
+    if not raw:
+        return HEARTBEAT_DEFAULT
+    v = float(raw)
+    if not math.isfinite(v) or v < 0:
+        raise ValueError(raw)
+    return v
+
+
+def clock(seconds: float) -> str:
+    """4m00s: whole minutes and seconds."""
+    m, s = divmod(int(seconds), 60)
+    return f"{m}m{s:02d}s"
+
+
+class Heartbeat:
+    """Tracks the steps running now and, once per interval a step runs, writes one line for it
+    to stderr. Off (no thread, no line) when the interval is 0. Stdout is never touched."""
+
+    def __init__(self, interval: float, now: Callable[[], float] = time.monotonic):
+        self.interval = interval
+        self.now = now
+        self.lock = threading.Lock()
+        self.running: dict[str, list] = {}   # name -> [start, beats written]; start order
+        self.done = threading.Event()
+        self.thread: threading.Thread | None = None
+
+    def wrap(self, run: Callable) -> Callable:
+        def go(step: Step):
+            with self.lock:
+                self.running[step.name] = [self.now(), 0]
+            try:
+                return run(step)
+            finally:
+                with self.lock:
+                    self.running.pop(step.name, None)
+        return go
+
+    def beat(self) -> None:
+        """Write the line of every running step whose next interval mark has passed."""
+        with self.lock:
+            t = self.now()
+            for name, mark in self.running.items():
+                k = int((t - mark[0]) // self.interval)
+                if k > mark[1]:
+                    mark[1] = k
+                    sys.stderr.write(f"ci_local: {name} still running ({clock(k * self.interval)})\n")
+                    sys.stderr.flush()
+
+    def start(self) -> None:
+        if self.interval > 0:
+            tick = min(1.0, self.interval / 4)
+            self.thread = threading.Thread(target=self._loop, args=(tick,), daemon=True)
+            self.thread.start()
+
+    def _loop(self, tick: float) -> None:
+        while not self.done.wait(tick):
+            self.beat()
+
+    def stop(self) -> None:
+        self.done.set()
+        if self.thread is not None:
+            self.thread.join()
+
+
 def default_jobs() -> int:
     """Steps at once by default: min(6, cpu count)."""
     return min(6, cpus())
@@ -186,6 +264,10 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
     a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     if a.jobs < 1:
         ap.error("--jobs must be at least 1")
+    try:
+        interval = heartbeat_interval()
+    except ValueError:
+        ap.error(f"{HEARTBEAT_ENV} must be a number of seconds, 0 or more (0 = off)")
     steps = plan(root, which, a.jobs)
     known = {s.name for s in steps}
     unknown = [n for n in a.only + a.skip if n not in known]
@@ -198,8 +280,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
     chosen = [s for s in steps if not (a.only and s.name not in a.only)]
     live = [s for s in chosen if s.name not in a.skip and not s.not_run]
     pool = ThreadPoolExecutor(max_workers=a.jobs)
+    heart = Heartbeat(interval)
+    traced = heart.wrap(run) if interval > 0 else run
+    heart.start()
     try:
-        futures = {s.name: pool.submit(run, s) for s in live}   # submitted in plan order
+        futures = {s.name: pool.submit(traced, s) for s in live}   # submitted in plan order
         failed, not_run = [], []
         drift: list[str | None] = []   # [note] once asked: asked only after a validate step fails
 
@@ -247,6 +332,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
             sys.stdout.flush()
     finally:
         pool.shutdown(cancel_futures=True)
+        heart.stop()
     if failed:
         print(f"ci_local: FAIL ({len(failed)}: {', '.join(failed)})"
               + (f"; NOT-RUN: {', '.join(not_run)}" if not_run else "")

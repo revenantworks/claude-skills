@@ -31,9 +31,9 @@ RULE_DIRS = {
     "R31": "r31-browser-surface-unthemed",
 }
 
-# 62 fixture-pair tests + 6 regression + 14 calibration + 4 extras + 3 rule table + 5 CLI + 3 colour
-# + 1 self-check
-EXPECTED_TOTAL = 98
+# 62 fixture-pair tests + 6 regression + 14 calibration + 9 target and script-built (observation
+# 0785) + 4 extras + 3 rule table + 5 CLI + 3 colour + 1 self-check
+EXPECTED_TOTAL = 107
 
 
 def fx(*parts):
@@ -194,6 +194,58 @@ class Calibration(unittest.TestCase):
     def test_width_capped_by_min_max_width_or_media_query_is_quiet(self):
         rep = uc.check([fx("reg-fixed-width-capped")])
         self.assertFalse(hits(rep, "R18"), hits(rep, "R18"))
+
+
+class BuildUnitReadings(unittest.TestCase):
+    """Observation 0785: R19 measured an icon or a drawn box instead of the control, and a page
+    its script builds read as clean contrast. Each test pairs the fix with a case still flagged."""
+
+    def _r19(self, folder):
+        return hits(uc.check([fx(folder)]), "R19")
+
+    def test_em_sized_button_holding_only_an_icon_is_not_small(self):
+        rows = self._r19("reg-target-measured")
+        self.assertFalse([r for r in rows if "line 18 " in r["msg"]], rows)  # 1em at 6rem is 96 px
+
+    def test_icon_and_aria_hidden_control_are_not_targets(self):
+        rows = self._r19("reg-target-measured")
+        self.assertFalse([r for r in rows if r["line"] in (10, 11)], rows)
+
+    def test_a_small_real_button_is_still_flagged(self):
+        rows = self._r19("reg-target-measured")
+        self.assertEqual(sorted((r["line"], r["msg"].split()[2]) for r in rows), [(12, "height"), (12, "width")])
+        self.assertIn("first a <button> on line 20", rows[0]["msg"])
+
+    def test_checkbox_counts_the_label_around_it_and_a_drawn_box_is_not_a_target(self):
+        rows = self._r19("reg-target-checkbox")
+        self.assertFalse([r for r in rows if r["line"] in (10, 11)], rows)
+
+    def test_checkbox_with_an_unsized_label_is_unmeasured_not_a_finding(self):
+        rep = uc.check([fx("reg-target-checkbox")])
+        self.assertFalse([r for r in hits(rep, "R19") if r["line"] == 12])
+        self.assertTrue(any("label's rendered size" in u["reason"] for u in rep.unmeasured), rep.unmeasured)
+
+    def test_checkbox_with_no_label_is_still_flagged(self):
+        rows = self._r19("reg-target-checkbox")
+        self.assertEqual(sorted((r["line"], r["msg"].split()[2]) for r in rows), [(13, "height"), (13, "width")])
+
+    def test_unlinked_sheet_skips_an_icon_tag_but_keeps_a_class_named_button(self):
+        rows = self._r19("reg-target-unlinked-css")
+        self.assertEqual({r["line"] for r in rows}, {2})
+
+    def test_page_built_by_script_is_unmeasured_contrast_not_clean(self):
+        rep = uc.check([fx("reg-script-built")])
+        self.assertFalse(hits(rep, "R11"))
+        self.assertEqual(rep.pairs, [])
+        rows = [u for u in rep.unmeasured if "no text" in u["reason"]]
+        self.assertEqual(len(rows), 1, rep.unmeasured)
+        self.assertIn("script", rows[0]["reason"])
+        self.assertEqual(run_cli(fx("reg-script-built")).returncode, 0)
+
+    def test_page_with_text_gets_no_no_text_note(self):
+        rep = uc.check([fx("r11-contrast-low", "fail")])
+        self.assertTrue(hits(rep, "R11"))
+        self.assertFalse([u for u in rep.unmeasured if "no text" in u["reason"]])
 
 
 class Extras(unittest.TestCase):

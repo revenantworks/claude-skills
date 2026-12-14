@@ -65,6 +65,17 @@ exit 2 and touches neither the log nor the stamp; a lock left by a dead process 
 over. A controller once stamped a unit's tree while the unit's own stamp still ran; both
 wrote ci-last.log and the unit's run went red (observation 0816). The lock is also the
 liveness answer: a unit whose report says "stamp pending" is alive while its lock's pid is.
+The run's own record (observation 0780, 2026-12-14): a stamp that reads "CI passed" the same with and
+without a skipped step hid partial runs. Each `--step` is a step that ran. A run's own step lines are read
+from its log too, in the shapes the estate's ci_local scripts print: `NAME: exit 0`, `NAME: SKIPPED (...)`,
+`NAME: NOT-RUN (...)`, `PASS  NAME`, `WARN  NAME`, `SKIP  NAME (...)`, `== NAME`, `ci_local: PASS - NAME`,
+`ci_local: left out - NAME`. The verdict line and the stamp name the steps that ran (`steps_ran`) and the
+steps skipped or not run (`steps_skipped`); a stamp with a skipped step is partial, and the push gate names
+those steps. With `--workflow`, the steps covered are computed from that record: never more than the steps
+that ran (the `--step` count when there are several, else the step lines that ran), never more than the
+workflow's steps less the skipped ones; the stamp says `covers_source: record` and keeps the caller's
+figure as `steps_covered_stated` when the two differ. A run with no record (one command that prints no step
+line) keeps the caller's `--covers`, and the line says "as stated by caller" (`covers_source: caller`).
 Stdlib only; no window opens.
 """
 from __future__ import annotations
@@ -103,6 +114,59 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # `<drive>:/x` became `<drive>;<Git install folder>\x` (observation 0693). Only a word that starts with the
 # one-letter drive and `;` matches, so a PATH-style list (`<drive>:\a;<drive>:\b`) does not.
 MSYS_MANGLED = re.compile(r"(?<![^\s\"'=])[A-Za-z];[A-Za-z]:[\\/]")
+
+
+# The step lines a run prints about its own steps (observation 0780): a name, then ran or skipped. Only lines
+# at the start of a line count, so a step's indented tail (`    FAIL ...`) is never read as a step.
+STEP_LINES = (
+    (re.compile(r"^(?P<name>\S.{0,80}?): exit 0(?:,|\s|$)"), "ran"),
+    (re.compile(r"^(?P<name>\S.{0,80}?): (?:SKIPPED|NOT-RUN|NOT RUN)\b"), "skipped"),
+    (re.compile(r"^(?:PASS|WARN)[ \t]+(?P<name>[^(\n:]+?)[ \t]*(?:\(|:|$)"), "ran"),
+    (re.compile(r"^SKIP(?:PED)?[ \t]+(?P<name>[^(\n:]+?)[ \t]*(?:\(|:|$)"), "skipped"),
+    (re.compile(r"^== (?P<name>[^\n]+?)[ \t]*$"), "ran"),
+    (re.compile(r"^ci_local: (?:PASS|OK) - (?P<name>.+?)[ \t]*$"), "ran"),
+    (re.compile(r"^ci_local: left out - (?P<name>[^:\n]+)"), "skipped"),
+)
+SHOWN_STEPS = 8  # names on the verdict line; the stamp keeps them all
+
+
+def step_record(text: str) -> tuple[list[str], list[str]]:
+    """(steps that ran, steps skipped or not run) as the run's own log prints them, in order, each once.
+    ci_stamp's and ci_local's own lines (`== ci_stamp: run 1/1`, `ci_local: PASS`) are not steps."""
+    ran: list[str] = []
+    skipped: list[str] = []
+    for line in text.replace("\r", "").splitlines():
+        for rx, kind in STEP_LINES:
+            m = rx.match(line)
+            if not m:
+                continue
+            name = m.group("name").strip()
+            if name and not name.lower().startswith(("ci_stamp", "ci_local")):
+                into = ran if kind == "ran" else skipped
+                if name not in into:
+                    into.append(name)
+            break
+    return ran, [n for n in skipped if n not in ran]
+
+
+def name_list(names: list[str]) -> str:
+    shown = ", ".join(hl.clip(n, 40) for n in names[:SHOWN_STEPS])
+    return shown + (f" and {len(names) - SHOWN_STEPS} more" if len(names) > SHOWN_STEPS else "")
+
+
+def record_cover(workflow, own: list[str], ran: list[str], skipped: list[str]):
+    """The workflow tuple with its covered count computed from the run's record (observation 0780), and
+    where the count came from: "record" or "caller". `own` is the --step list when there are several."""
+    if not workflow:
+        return None, ""
+    wf, total, covered = workflow
+    count = len(own) if len(own) > 1 else len(ran)
+    if not (count or skipped):  # one command that printed no step line: the caller's word stands
+        return workflow, "caller"
+    covered = min(covered, total, count) if count else min(covered, total)
+    if skipped:
+        covered = min(covered, max(0, total - len(skipped)))
+    return (wf, total, max(0, covered)), "record"
 
 
 def missing_tools(text: str) -> list[str]:
@@ -480,22 +544,48 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
               "--excluded \"NAME: REASON\" so the stamp says partial. If a line is text a test printed (a "
               "fixture's own output), not a tool the run needed, report it as a gatewarden false match.\n")
         return 3
+    # The run's own record (observation 0780): the --step list when there are several, the step lines the
+    # log prints, and the skipped or not-run steps among them.
+    own = [" ".join(s) for s in steps] if len(steps) > 1 else []
+    out_ran, skipped = step_record(text)
+    ran = own or out_ran
+    stated = workflow
+    workflow, source = record_cover(workflow, own, out_ran, skipped)
+    partial = bool(a.excluded or skipped)
     stamp = {
         "head": head, "passed_at": time.time(), "seconds": round(time.time() - started, 1),
         "command_sha256": hashlib.sha256(" && ".join(" ".join(s) for s in steps).encode()).hexdigest()[:16],
-        "runs": runs, "excluded": a.excluded, "partial": bool(a.excluded)}
+        "runs": runs, "excluded": a.excluded, "partial": partial,
+        "steps_ran": ran, "steps_skipped": skipped}
     if a.no_ci:
         stamp["no_ci"] = True
     if workflow:
-        stamp.update(workflow=workflow[0], workflow_steps=workflow[1], steps_covered=workflow[2])
+        stamp.update(workflow=workflow[0], workflow_steps=workflow[1], steps_covered=workflow[2],
+                     covers_source=source)
+        if stated and stated[2] != workflow[2]:
+            stamp["steps_covered_stated"] = stated[2]
     hl.write_json_atomic(path, stamp)
-    verdict(log, f"passed for {head[:12]}; stamp written" + (" (PARTIAL)" if a.excluded else ""))
-    cover =f"; covers {workflow[2]} of {workflow[1]} run: steps in {workflow[0]}" if workflow else ""
+    record = ""
+    if ran:
+        record += f"; ran {len(ran)} step{'s' if len(ran) != 1 else ''}: {name_list(ran)}"
+    if skipped:
+        record += f"; skipped or not run {len(skipped)}: {name_list(skipped)}"
+    cover = ""
+    if workflow:
+        cover = f"; covers {workflow[2]} of {workflow[1]} run: steps in {workflow[0]}"
+        if source == "caller":
+            cover += ", as stated by caller (the run printed no step record)"
+        elif stated and stated[2] != workflow[2]:
+            cover += f", computed from the run's record (caller stated {stated[2]})"
+    verdict(log, f"passed for {head[:12]}; stamp written" + (" (PARTIAL)" if partial else "") + record + cover)
     print(f"ci_stamp: {'no-CI baseline' if a.no_ci else 'CI'} passed for {head[:12]}" + (f" ({runs} runs)" if runs > 1 else "") + "; stamp written"
-          + cover + (" (PARTIAL: " + "; ".join(a.excluded) + ")" if a.quiet and a.excluded else ""))
+          + record + cover + (" (PARTIAL: " + "; ".join(a.excluded + [f"{n}: skipped in the run" for n in skipped])
+                              + ")" if a.quiet and partial else ""))
     if not a.quiet:
         for item in a.excluded:
             print(f"ci_stamp: PARTIAL stamp, not run locally: {item}")
+        for name in skipped:
+            print(f"ci_stamp: PARTIAL stamp, skipped or not run in this run: {name}")
     return 0
 
 
