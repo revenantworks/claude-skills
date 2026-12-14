@@ -1,5 +1,9 @@
 # Changelog — revenantworks-gamedev-godotsmith
 
+## [1.1.3] — 2026-12-14
+
+- references/gate-doctrine.md section 5: a green bar held up by a defect. When a fix turns a green bar red, find why it was green first and report the bar as unmasked with that cause, not as a regression. Observation 0829.
+
 ## [1.1.2] — 2026-12-08
 
 - references/ci-guards.md: new section 7, "What a green guard proves", from the 2026-12-06 weekly review: each new guard is seen to fail once, guard values come from the real source, timing figures carry their baseline, and input checks start from the player's own input. Observations 0777, 0778, 0783, 0784.
