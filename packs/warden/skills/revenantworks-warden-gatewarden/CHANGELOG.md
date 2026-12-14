@@ -1,5 +1,10 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.18] — 2026-12-14
+
+- scripts/test_hooks_push_fp.py: regression tests for the two PowerShell lines push_gate once refused (a registry read piped to `Select-Object`, a `Push-Location` loop running `npm audit`), with a twin where a real push after `Push-Location` is still refused. Observation 0820; fixed in 1.1.16 by the hooklib tokenizer, now pinned.
+- Audit of the other hooks for the same tokenizer slip (observation 0823): ci_stamp reads only its own step lines and heredoc_guard uses POSIX shlex, which keeps a quote that opens inside a word; no other hook splits a command line with non-POSIX shlex. No code change.
+
 ## [1.1.17] — 2026-12-10
 
 - golive_block and push_gate: a script the line writes with `printf`, `echo -e`, `cat`, `head`, `tail`, a `sed` line range, `tee`, an append or a one-file copy of a readable file is checked as the text bash would write (`hooklib.expand(..., exact=True)`), not refused as hidden. That refused `printf '...\n' > t.py && python3 t.py`, `cp tools/measure.mjs . && node measure.mjs` and `sed -n '1,5p' src.py > b.py && python3 b.py`, logged across the reset week (unit GOLIVEHOOK). Anything not modelled exactly stays hidden and refused, and hyperv_lock keeps refusing every such write. golive_block also checks a script's spliced text (`'Start' + 'Stream'`), which closes a gap where a script on disk with a split request name and an obsws import passed. Its refusal of a hidden write-then-run now says what to do: write the file with the Write tool, then run it. references/hooks.md documents the exact writes. Tests: 16 in `test_hooks_golive_fp` (each harmless shape beside the go-live and force-push twins that stay refused).

@@ -5,6 +5,39 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.4.2] - 2026-12-14
+
+### Fixed
+
+- gatewarden 1.1.18: tests pin the two PowerShell lines the push gate once refused, with a twin
+  that a real push after `Push-Location` is still refused; an audit found no other hook splitting
+  command lines the old way. Also ships 1.1.17: golive_block and push_gate read a script the line
+  writes with printf, a copy or an append as the text it will hold.
+
+## [gamedev-v1.4.1] - 2026-12-14
+
+### Changed
+
+- godotsmith 1.1.3: report a bar that a fix unmasks as unmasked, with the cause of the old green,
+  never as broken by the fix.
+- slicesmith 1.0.5: each end state has one test that reaches it by the real route; a debug
+  shortcut never stands in for it.
+- uismith 1.3.5: a visible key hint goes in `<kbd aria-hidden="true">` and the key in
+  `aria-keyshortcuts`.
+- Also ships the member releases since gamedev 1.4.0: godotsmith 1.1.1 to 1.1.2, pixelsmith
+  1.0.2, slicesmith 1.0.3 to 1.0.4 and uismith 1.3.1 to 1.3.4 (each member's CHANGELOG).
+
+## [foundation-v1.4.1] - 2026-12-14
+
+### Changed
+
+- dispatchwright 1.2.9: the unit brief carries four rules from a week-long run: a denied step is
+  final, re-read after a compaction, measure a frozen tree, tune on the tree that lands.
+- landwright 1.1.6: a denied land step is final; no second route to the same land.
+- agentwright 1.0.5: a published board has one source, and its sync refuses to overwrite a newer
+  page.
+- Also ships dispatchwright 1.2.8 and skillwright 1.0.2 (each member's CHANGELOG).
+
 ## [warden-v1.4.1] - 2026-12-10
 
 ### Fixed

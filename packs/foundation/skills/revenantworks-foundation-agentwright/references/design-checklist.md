@@ -138,6 +138,15 @@ fast-forward of the local trunk), a named follow-up task that lands `git rev-lis
 origin/main..main`, or a dedicated branch plus a visible flag per commit. The task starts from a
 fetched remote trunk (area 1). Audit flags a commit-but-never-push task with no named lander.
 
+**A published board has one source, and the sync refuses to overwrite a newer page** (added
+2026-12-14, observation 0822). A live page that carries a baked copy of its data (a tracker, a
+dashboard) is a second place to edit. A cloud session edited two rows in a tracker page's baked copy;
+the next sync from the repo's source file republished the page and the edits were gone. The spec names
+the one source file. The sync reads the live page first and refuses, printing the rows that differ,
+when the page is newer than the sync's own last publish and differs from the source. A session that
+cannot write the source writes a proposal line for the controller to fold in, never an edit to the
+page. Audit flags a board whose sync overwrites without that read.
+
 **A dated output key names its time zone** (added 2026-10-16, observation 0386). A first run at 10:40 PM ET keyed its output by the UTC date, a day ahead; every prompt that writes dated output says which zone the date is in.
 
 **Every external write step names the runtime's own tool** (added 2026-10-16, observation 0431). Before a spec includes a step that writes to another system (a pull request, a repo file, a sent message), name the exact tool the target surface will call and confirm it from that surface's own connector or tool list, never from the designing session's tools: a Cowork task was designed to open a pull request through a GitHub connector Cowork does not offer. Where no tool exists, the run prints one block that runs a versioned script on the owner's machine.

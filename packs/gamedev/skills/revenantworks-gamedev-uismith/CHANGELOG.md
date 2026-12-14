@@ -1,5 +1,9 @@
 # Changelog — revenantworks-gamedev-uismith
 
+## [1.3.5] — 2026-12-14
+
+- references/interaction-checks.md: a visible key hint goes in `<kbd aria-hidden="true">` and the key in `aria-keyshortcuts`. Observation 0830.
+
 ## [1.3.4] — 2026-12-08
 
 - Rule R22 from the 2026-12-08 weekly review: read a shared asset's built weight headroom before adding to it, and put a fix only some pages need in its own file (references/artifact-pages.md new Shared assets section; behaviour-shared-asset-headroom, test case 36; lessons.md register row). R19 in references/interaction-checks.md section 8 adds Back to a #fragment page on Linux WebKit at a phone width, over several rounds. Observation 0817.

@@ -125,6 +125,10 @@ tests the default a user actually runs.
   of the real thing. Once per slice that touches a boundary, test across the real one: raw bytes
   on a real socket, a real file held open, a real scene loaded.
 - Assert on intermediate states, not only end states both paths reach anyway.
+- Each end state (a win, a loss, a draw, a game's end screen) has at least one test that reaches
+  it by the real route, the way play does. A debug shortcut that builds the end state directly
+  may speed other tests; it never stands in for that one. A `forceEnd` helper let 31 play-tests
+  pass without one of them reaching the real end screen. (0831)
 - Every test must fail when the fix or guard is deleted, and its name must match what it
   asserts. A test asserting `0 == 0`, or named for a check it never makes, is a defect.
 

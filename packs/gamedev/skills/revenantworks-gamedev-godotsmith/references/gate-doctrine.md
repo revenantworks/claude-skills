@@ -132,6 +132,10 @@ settled.
   poll helper (start the run detached, one foreground call that waits and reads the result) for
   any run that can pass the limit. A runner caps one call at one pool, or sums the per-pool
   budgets before chaining; three ~230 s pools in one call went to the background.
+- **A green bar held up by a defect.** When a fix turns a green bar red, find out why it was
+  green before calling the red a regression. One long play-test passed only because a planner bug
+  idled a seat's army until it died; the fix exposed the real result. Report such a bar as
+  unmasked, with the cause of the old green, never as broken by the fix. (0829)
 - **Treating silence as progress.** An interrupted or rejected call ends every unit running
   under it and nothing announces the stop. Absence of output is unknown state. Re-read the
   ledger and the journals before assuming anything is still running.

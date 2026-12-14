@@ -169,3 +169,7 @@ the owner's go, and never mark a check as not required to get past it.
   `git worktree remove`, and refuse the removal when one will not unlink. Where dispatchwright is
   installed, its `scripts/worktree_remove.py <worktree> --apply` does all of it. Remove only the
   worktrees the cleanup names. (0802)
+- **A denial is final.** When the permission layer denies a commit, push, merge or `gh` call, do not
+  try it again in another form (`git commit -F -` for a denied `-m`), another tool or another
+  session. Stop, keep the work, and report the exact denial text; the fix is the cause (a deny rule,
+  chained calls, an env export), never the form. (0821)
