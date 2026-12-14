@@ -1,9 +1,9 @@
 # claude-skills
 
-**32 Agent Skills for Claude in six packs, plus optional mods. Each skill does one job, shows its
+**33 Agent Skills for Claude in six packs, plus optional mods. Each skill does one job, shows its
 evidence, and works alone.**
 
-[![skills: 32](https://img.shields.io/badge/skills-32-2a78d6)](#the-packs)
+[![skills: 33](https://img.shields.io/badge/skills-33-2a78d6)](#the-packs)
 [![packs: 6](https://img.shields.io/badge/packs-6-2a78d6)](#the-packs)
 [![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
@@ -123,7 +123,7 @@ each one loads only when a request needs it.
 | Pack | Skills | What it covers | Featured | Install |
 |---|---|---|---|---|
 | [**foundation**](packs/foundation/) | 10 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing, platform change | pacewright | `/plugin install foundation@revenantworks` |
-| [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, story canon, knowledge vaults | brandscribe | `/plugin install scribe@revenantworks` |
+| [**scribe**](packs/scribe/) | 6 | Words and knowledge: research verdicts, brands and design systems, messages and docs, story canon, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
 | [**warden**](packs/warden/) | 4 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
 | [**localops**](packs/localops/) | 7 | Local programs, one per runner: LM Studio, ComfyUI, Docker, DuckDB, whisper.cpp, Hyper-V, OBS | whisperrunner | `/plugin install localops@revenantworks` |
 | [**gamedev**](packs/gamedev/) | 5 | Game development: pixel art across zoom bands, Godot build proof, game audio by the numbers, test-first game code, screen direction with a fit probe | pixelsmith | `/plugin install gamedev@revenantworks` |

@@ -1,6 +1,6 @@
 # scribe pack
 
-**Five scribes for words and knowledge: research verdicts, brands, messages, story canon and knowledge vaults.** On
+**Six scribes for words and knowledge: research verdicts, brands, messages, story canon, knowledge vaults and narrated films.** On
 the `-scribe` motif, standard profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
