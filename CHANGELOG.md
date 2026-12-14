@@ -5,6 +5,14 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.4.4] - 2026-12-14
+
+### Fixed
+
+- gatewarden 1.1.22: the in-process hook tests cancel the budget timer when a hook returns. In
+  1.1.21 it could outlive the call and end the whole test run, which turned the warden suites job red
+  on main.
+
 ## [warden-v1.4.3] - 2026-12-14
 
 ### Fixed
