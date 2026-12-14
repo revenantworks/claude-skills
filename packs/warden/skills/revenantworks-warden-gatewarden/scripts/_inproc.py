@@ -16,10 +16,25 @@ import json
 import os
 import runpy
 import sys
+import threading
 import traceback
 from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parent / "hooks"
+
+
+_REAL_TIMER = threading.Timer
+_TIMERS: list = []
+
+
+class _RecordedTimer(_REAL_TIMER):
+    """A Timer the run cancels when the hook returns. hooklib's budget backstop is a daemon Timer
+    that calls os._exit: in a subprocess it dies with the hook, in this process it would end the test
+    run once the budget passed (seen on main after 1.1.21: the suite died at about 57 s, exit 2)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _TIMERS.append(self)
 
 
 def _drop_hook_modules() -> None:
@@ -44,6 +59,7 @@ def run_hook(name: str, data: str, env: dict, argv: tuple = ()) -> tuple[int, st
         sys.path.insert(0, str(HOOKS))
         sys.stdin, sys.stdout, sys.stderr = io.StringIO(data), out, err
         sys.argv = [str(HOOKS / name), *argv]
+        threading.Timer = _RecordedTimer  # the budget backstop must not outlive the call
         try:
             runpy.run_path(str(HOOKS / name), run_name="__main__")
         except SystemExit as exc:
@@ -52,6 +68,9 @@ def run_hook(name: str, data: str, env: dict, argv: tuple = ()) -> tuple[int, st
             err.write(traceback.format_exc())
             code = 1
     finally:
+        threading.Timer = _REAL_TIMER
+        while _TIMERS:
+            _TIMERS.pop().cancel()
         sys.stdin, sys.stdout, sys.stderr, sys.argv, sys.path[:] = saved
         os.environ.clear()
         os.environ.update(saved_env)

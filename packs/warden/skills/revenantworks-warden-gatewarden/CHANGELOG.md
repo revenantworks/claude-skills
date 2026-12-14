@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.22] — 2026-12-14
+
+- In-process hook tests cancel the budget backstop timer when the hook returns, so it can no longer end the test run (the 1.1.21 suite died on main at about 57 s).
+
 ## [1.1.21] — 2026-12-14
 
 - Hook tests run in this process, a subprocess only for time-budget cases and a smoke check of each hook (observation 0725); GATEWARDEN_TEST_SUBPROCESS=1 runs every case as a subprocess.

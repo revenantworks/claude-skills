@@ -93,6 +93,17 @@ class SubprocessSmokeTests(unittest.TestCase):
                     inp = run_hook(name, ev)
                     self.assertEqual(sub[0], inp[0], f"{name}: subprocess {sub} vs in-process {inp}")
 
+    def test_budget_timer_does_not_outlive_an_in_process_run(self):
+        # Positive control for the 1.1.21 break: a 1 s budget's backstop fired os._exit in the test process.
+        tmp = tempfile.mkdtemp(prefix="gw-smoke-")
+        self.addCleanup(force_rmtree, tmp)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GATEWARDEN_")}
+        env.update({"GATEWARDEN_MODE": "guard", "GATEWARDEN_STATE": _STATE, "GATEWARDEN_BUDGET": "1"})
+        code, _, err = _inproc.run_hook("push_gate.py", json.dumps(bash("git push origin main", tmp)), env)
+        self.assertEqual(code, 2, err)  # a push names what the gate guards, so a stray backstop would exit 2
+        time.sleep(2)  # past the budget plus the backstop's 0.5 s: reaching the next line is the test
+        self.assertFalse(_inproc._TIMERS)
+
 
 def run_hook_args(args: list, env: dict | None = None, name: str = "hyperv_lock.py"):
     """Run a hook script with command-line arguments (an owner step such as --pin), no stdin."""
