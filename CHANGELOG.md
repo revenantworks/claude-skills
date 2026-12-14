@@ -13,6 +13,9 @@ member's version.
   passes. hyperv_lock judges a line nested past four levels by its VM words, and reads a script
   the line copies, prints or builds with a sandboxed sed from a file in the work tree. ci_stamp
   names the steps that ran and the ones skipped, and computes `--covers` from the run's record.
+- gatewarden 1.1.20: hooks read printed, searched, returned and commit-message text as data,
+  not commands. Text a line later runs stays read, `git @a` and `git (F)` are now refused, and
+  stdin-fed Python heredocs stay refused.
 
 ## [gamedev-v1.4.2] - 2026-12-14
 
