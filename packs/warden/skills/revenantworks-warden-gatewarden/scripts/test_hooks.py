@@ -3106,7 +3106,7 @@ class HyperVObs0789Tests(InstallDefaultBase):
     def test_deep_chain_that_reaches_a_blocked_command_is_refused_by_the_depth_rule(self):
         # Positive controls: the same chain, ending in a remove, a restore or a disk delete, still refuses.
         for last in (f"{RM_VM} -Name lab -Force", f"{RS_SNAP} -Name base -VMName lab",
-                     f"{RM_ITEM} D:/vms/lab.vhdx"):
+                     f"{RM_ITEM} D:\\vms\\lab.vhdx"):
             with self.subTest(last=last):
                 self.chain(last)
                 code, _, err = self.hook("hyperv_lock.py", "& ./s1.ps1", tool="PowerShell")
