@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.9] — 2026-12-14
+
+- references/unit-brief-template.md: new "Field rules from the reset-week close" section from the observer fold: a denial is final (no other form, tool or unit; the controller fixes the cause), re-read each file after a compaction before editing it (compact_gate), run a long measurement on a frozen copy or detached worktree and name the sha, and join a tuning unit's rule branches into its base before launch (a brief never asks a unit to merge). Observations 0821, 0825, 0827, 0828.
+
 ## [1.2.8] — 2026-12-09
 
 - references/desktop-lanes.md (new): a fan-out of desktop sessions. The flat shape by default (controller plus at most 4 live project lanes, each building its own units; subagents for parallel pieces), the app rules that shape a lane tree (start_session only in a first or user-typed turn, never a cwd, archive and stop limits), ledger-line reports instead of messages, a preflight list for unattended nights (bypass mode, denies beat bypass, per-command tokens, step deadlines, at most 2 stamps, final denials), stamps and takeovers (cut is not red), local versus cloud (cloud only for read-only research, with a source-opening check), and landing steps. SKILL.md's load budget names it. Observations 0818, 0819.

@@ -1007,3 +1007,19 @@ Each line is one line the brief carries, or one check the controller runs before
   checks each target still resolves. It refuses the main worktree and a dirty tree. A link that points
   at a checkout is named: that shape can delete another tree's `.git` file. Touch only the worktrees
   the cleanup list names. (0802)
+
+### Field rules from the reset-week close (observer fold 2026-12-14)
+
+- **A denial is final.** When the permission layer denies an action, the unit does not retry it in
+  another command form, another tool or another unit. It stops, keeps the work and reports the exact
+  denial text. The controller fixes the cause (a deny rule, a chained call, an env export), never the
+  form. Desktop lanes carry the same line (`desktop-lanes.md`). (0821)
+- **Re-read after a compaction.** After a compaction, Read each file again before editing it:
+  gatewarden's compact_gate refuses an Edit or Write to a file not read since the compaction, scratch
+  reports included, and each refusal costs a call. (0825)
+- **Measure a frozen tree.** A long measurement (an end-to-end run, a soak, a benchmark, a dev server
+  a probe reads) runs on a frozen copy or a detached worktree at a named commit, never on the tree the
+  unit is still editing. The report names the sha it measured. (0827)
+- **Tune on the tree that lands.** Before a tuning or scoring unit launches, the controller joins every
+  rule branch it depends on into the unit's base, so its figure describes the tree that will land, not a
+  scratch merge. A brief never asks a unit to merge; joins stay the controller's. (0828)
