@@ -86,8 +86,8 @@ For each width and theme, after the page settles (load, network quiet for a URL,
 
 | Check | Measure | Finding when |
 |---|---|---|
-| Page width | the document's scroll width against the viewport width | the document is wider than the viewport by 1 px or more (sideways scroll) |
-| Past the right edge | each visible element's right edge | it passes the viewport's right edge, outside a container that scrolls or clips sideways on purpose |
+| Page width | the document's scroll width against the viewport width (the root element's own box when the root sets `scrollbar-gutter`, so a reserved gutter neither hides nor invents an overflow) | the document is wider than the viewport by 1 px or more (sideways scroll) |
+| Past the right edge | each visible element's right edge | it passes the viewport's right edge, outside a container that scrolls or clips sideways on purpose. Decorative art (`aria-hidden="true"`, or no text and `role` `presentation` or `none`) inside any box that clips it, `<body>` and `<html>` included, is skipped: it paints nothing past that box |
 | Off the left edge | each visible element's left edge | it sits left of 0 |
 | Clipped text | a box with text anywhere inside it (its own or a child's, such as a cell's `<span>`) whose content is wider or taller than the box while its overflow is hidden or clipped | text is cut by 1 px sideways or 2 px vertically (a 1 px line-height overhang is not); an ellipsis or a `line-clamp` is reported separately as truncated, a note rather than a finding |
 | Spilled text | a table cell (`td`, `th`) or grid item with text whose content is wider than the box while its overflow is visible, such as a `nowrap` cell in a fixed-layout table | it is wider by 1 px or more: the text paints over its neighbour though nothing scrolls or clips. Listed in the Clipped column as `<selector> spills` |
@@ -96,6 +96,7 @@ For each width and theme, after the page settles (load, network quiet for a URL,
 | Empty sections | each rendered `main`, `section`, `article`, open `details`, `role=main`, `role=region` or `role=tabpanel`, plus each `--section SELECTOR` | it, and everything inside it, draws nothing: no visible text; no visible image, `svg`, `canvas`, video, audio, frame or form control; no background colour or image; no visible border; no `::before` or `::after` content |
 | Named sections | each `--section SELECTOR` | it matches nothing rendered or in a fold, or is not a valid selector |
 | Console errors' source | the URL the browser gives with each console error | appended to the error text, so a failed request says which one |
+| Fonts | the first font family each visible text element names, against the page's own faces (`document.fonts`) | no face of it loaded and one failed, or it has no `@font-face` and the machine does not draw it (a canvas width test). Listed in the Errors column as `font:` |
 | Screenshot | full-page PNG | always written, named `<width>-<theme>.png`, and `<width>-<theme>-open.png` for the folds-open state |
 
 Each finding row names the element by a short selector, the pixels past the edge, and the
@@ -129,6 +130,14 @@ As loaded, a closed fold's body is skipped by every check, though its `summary` 
 still lays that body out, and its boxes would otherwise read as visible. An error thrown while the
 folds open is charged to the folds-open state. A page with no closed fold is measured once.
 
+**Views.** An app that shows one screen at a time hides the rest from a first-screen probe. Each
+`--view SPEC` (repeat it) is loaded fresh in the row's own browser context, at the same width and
+theme, and measured as one more state with its own report line and screenshot
+(`<width>-<theme>-view<N>.png`): `hash:ROUTE` loads the page at `#ROUTE`, `click:SELECTOR` clicks
+that element after load. A bare value starting `#/` or `#!` is a hash route; any other bare value,
+`#id` included, is a selector to click. A view that will not load or click gets one retry, then its
+line is NOT-RUN and the row fails. Without `--view`, nothing changes.
+
 ## 4. Evidence check
 
 Before a row is judged, it must be non-blank (at least one visible element painted), at the
@@ -150,7 +159,8 @@ width against viewport, elements past the right edge and off the left, clipped a
 empty and missing sections, page and console errors, status, screenshot path. Error text is page
 data: each is cut to one line of 300 characters, at most 20 per row. A `--json` form carries the same
 rows: `result` for the page as loaded and `folds_open` (`folds`, `result`, `screenshot`) when it has
-folds; `folds_open` also counts toward the row's `status`.
+folds; `folds_open` also counts toward the row's `status`, as does each entry of `views` (`view`,
+`status`, `result` or `reason`, `screenshot`). Top-level `notes` holds the file:// note (section 6).
 
 | Exit | Meaning |
 |---|---|
@@ -164,10 +174,14 @@ folds; `folds_open` also counts toward the row's `status`.
 - **Feature traps.** When the page uses a stand-in (stub, fake or mock), an iframe or an evaluate
   whose result is unused, run the matching check from the one trap list in `artifact-pages.md`
   ("Probe traps", R21).
-- **Interaction states are not reached, beyond folds.** The probe measures the page as it loads and
-  with its `details` open. Any other state reached only by clicking (an open menu, an inactive tab,
+- **Interaction states are not reached, beyond folds and named views.** The probe measures the page
+  as it loads, with its `details` open, and at each `--view`. Any other state reached only by clicking (an open menu, an inactive tab,
   an error after submit) is listed from the brief as not probed, for the user's own capture. A
   hidden tab panel is neither measured nor called empty; `--section` naming one reports it missing.
+- **A file:// copy cannot make its own requests.** The browser blocks fetch, XHR and module scripts
+  from a local file, so each row carries those console errors. They stay findings; the report adds
+  a note to serve the folder over local http (`python3 -m http.server`, run in that folder) and
+  probe the `http://localhost` URL.
 - **Errors are seen until the row ends.** One thrown later (a timer, a late response on a local file,
   where the probe does not wait for the network) is not seen.
 - **An empty section can be on purpose.** A results panel waiting for a search reads as empty; hide

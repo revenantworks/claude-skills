@@ -4,7 +4,8 @@
 Usage:
     python probe.py <file-or-url> [--widths 320,375,768,1024,1440] [--themes auto]
                     [--theme-attr data-theme] [--theme-class dark] [--vscode]
-                    [--section SELECTOR ...] [--out DIR] [--height 900] [--json] [--bare]
+                    [--section SELECTOR ...] [--view SPEC ...] [--out DIR] [--height 900]
+                    [--json] [--bare]
 
 Loads one local HTML file or one URL the user names, in a headless Chromium (never a window),
 at each width and theme. Chromium also fetches whatever that page itself requests and follows
@@ -13,7 +14,9 @@ visible elements past the right edge or left of 0, and text clipped by its own b
 console errors and uncaught page errors, and names every section left visibly empty. It measures
 twice when the page has closed `details` folds: as loaded, then with every fold open. Each state
 writes a full-page screenshot to the output folder (`<width>-<theme>.png`, then
-`<width>-<theme>-open.png`). The contract is `references/probe.md`.
+`<width>-<theme>-open.png`). Each `--view` (a hash route or a selector to click) is loaded fresh and
+measured as its own state (`<width>-<theme>-view<N>.png`). It also names a font family the page
+uses on visible text that has no loaded face. The contract is `references/probe.md`.
 
 Exit codes: 0 every row ran and passed · 1 at least one finding or NOT-RUN row ·
 2 Playwright or its browser is missing (a plain message names the install lines) or the browser
@@ -114,8 +117,18 @@ JS_MEASURE = """(maxElements) => {
     clientWidth: de.clientWidth,
     scrollWidth: Math.max(de.scrollWidth, document.body ? document.body.scrollWidth : 0),
     visible: 0,
+    decorative: 0,
     elements: []
   };
+  // A reserved scrollbar gutter (scrollbar-gutter: stable) moves the usable edge: measure against the
+  // root element's own box then, never the client width alone.
+  out.gutter = String(getComputedStyle(de).scrollbarGutter || 'auto');
+  const rootBox = de.getBoundingClientRect ? de.getBoundingClientRect() : null;
+  out.rootLeft = rootBox ? rootBox.left : 0;
+  out.rootRight = rootBox ? rootBox.right : out.clientWidth;
+  const reserved = out.gutter !== 'auto' && !!rootBox;
+  const refLeft = reserved ? out.rootLeft : 0;
+  const refRight = reserved ? out.rootRight : out.clientWidth;
   const sel = el => {
     let s = el.tagName.toLowerCase();
     if (el.id) s += '#' + el.id;
@@ -134,6 +147,17 @@ JS_MEASURE = """(maxElements) => {
   const clippedAway = (cs, r) => (r.width <= 1 && r.height <= 1) ||
     /rect\\(\\s*0(px)?[\\s,]+0(px)?[\\s,]+0(px)?[\\s,]+0(px)?\\s*\\)/.test(cs.clip || '') ||
     /inset\\(\\s*50%/.test(cs.clipPath || '');
+  // Any ancestor, <body> and <html> included, that clips what paints past it.
+  const inClipBox = el => {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const pc = getComputedStyle(p);
+      if (clips(pc.overflowX) || clips(pc.overflowY)) return true;
+    }
+    return false;
+  };
+  // Decorative: aria-hidden on it or an ancestor, or no text and role presentation or none.
+  const decorative = (el, hasText) => !!el.closest('[aria-hidden="true"]') ||
+    (!hasText && /^(presentation|none)$/i.test(((el.getAttribute && el.getAttribute('role')) || '').trim()));
   if (!document.body) return out;
   for (const el of document.body.querySelectorAll('*')) {
     const cs = getComputedStyle(el);
@@ -149,10 +173,12 @@ JS_MEASURE = """(maxElements) => {
     out.visible++;
     if (clippedAway(cs, r)) continue;
     // A whole box off-screen inside aria-hidden or inert is a closed drawer, not a break.
-    const parked = (r.right <= 0 || r.left >= out.clientWidth) && !!el.closest('[aria-hidden="true"],[inert]');
+    const parked = (r.right <= refLeft || r.left >= refRight) && !!el.closest('[aria-hidden="true"],[inert]');
     // Text anywhere inside the box counts: a clipping cell's text usually sits in a child span.
     const hasText = !!(el.textContent && el.textContent.trim());
-    const edge = !parked && (r.right > out.clientWidth || r.left < 0);
+    let edge = !parked && (r.right > refRight || r.left < refLeft);
+    // Decorative art inside a box that clips it paints nothing past that box: not an element past the edge.
+    if (edge && decorative(el, hasText) && inClipBox(el)) { edge = false; out.decorative++; }
     // A box of no height or width shows nothing at all, so no text in it reads as cut.
     const cut = hasText && r.width > 0 && r.height > 0 && (clips(cs.overflowX) || clips(cs.overflowY)) &&
       (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
@@ -300,6 +326,65 @@ JS_OPEN_FOLDS = """() => {
 }"""
 
 
+# Each font family a visible text element names first, with the status of every face the page
+# declared for it (document.fonts), and, for a family with no declared face, whether the machine
+# draws it at all (a canvas width test against three generic families). Raw data; judged in Python.
+JS_FONTS = """() => {
+  const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif',
+    'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong', '-apple-system',
+    'blinkmacsystemfont', 'inherit', 'initial', 'unset']);
+  const out = {families: []};
+  if (!document.body) return out;
+  const bare = t => String(t || '').trim().replace(/^['"]|['"]$/g, '');
+  const sel = el => {
+    let s = el.tagName.toLowerCase();
+    if (el.id) s += '#' + el.id;
+    const c = (typeof el.className === 'string' ? el.className : '').trim().split(/\\s+/).filter(Boolean).slice(0, 2);
+    if (c.length) s += '.' + c.join('.');
+    return s;
+  };
+  const seen = new Map();
+  for (const el of document.body.querySelectorAll('*')) {
+    if (!el.closest || el.closest('svg,script,style,template')) continue;
+    let own = false;
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { own = true; break; }
+    if (!own) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility !== 'visible') continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const first = bare(String(cs.fontFamily || '').split(',')[0]);
+    if (!first || GENERIC.has(first.toLowerCase()) || seen.has(first)) continue;
+    seen.set(first, el);
+  }
+  const faces = new Map();
+  if (document.fonts) for (const f of document.fonts) {
+    const fam = bare(f.family).toLowerCase();
+    if (!faces.has(fam)) faces.set(fam, []);
+    faces.get(fam).push(f.status);
+  }
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext ? canvas.getContext('2d') : null;
+  const drawn = fam => {
+    if (!ctx) return null;
+    const text = 'mmmmmmmmmmlli1WQ@#';
+    return ['monospace', 'serif', 'sans-serif'].some(g => {
+      ctx.font = '72px ' + g;
+      const plain = ctx.measureText(text).width;
+      ctx.font = '72px "' + fam.replace(/"/g, '') + '", ' + g;
+      return ctx.measureText(text).width !== plain;
+    });
+  };
+  for (const [fam, el] of seen) {
+    const st = faces.get(fam.toLowerCase()) || [];
+    out.families.push({family: fam, sel: sel(el), faces: st, installed: st.length ? null : drawn(fam)});
+  }
+  return out;
+}"""
+
+VIEW_PREFIXES = ("hash:", "click:")
+
+
 class UsageError(Exception):
     """A bad argument; exit 3."""
 
@@ -326,6 +411,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--section", action="append", default=[], metavar="SELECTOR",
                    help="a CSS selector that must match a section holding content; repeat it. Added to "
                         "the defaults: main, section, article, details and the matching ARIA roles")
+    p.add_argument("--view", action="append", default=[], metavar="SPEC",
+                   help="another view of an app to load fresh and probe at every width and theme; "
+                        "repeat it. hash:ROUTE visits the page at #ROUTE, click:SELECTOR clicks that "
+                        "element after load; a bare value starting #/ or #! is a hash route, any other "
+                        "bare value a selector to click")
     p.add_argument("--out", default=None, help="screenshot folder (default: a fresh temp folder, printed)")
     p.add_argument("--height", type=int, default=900, help="viewport height in CSS px (default 900)")
     p.add_argument("--json", action="store_true", help="print the report as JSON")
@@ -358,6 +448,32 @@ def parse_themes(text: str) -> list[str] | None:
     if bad or not themes:
         raise UsageError(f"theme(s) {bad or text!r} not one of auto, {', '.join(KNOWN_THEMES)}")
     return list(dict.fromkeys(themes))
+
+
+def parse_view(text: str) -> tuple[str, str]:
+    """('hash', route) or ('click', selector) from one --view value."""
+    raw = (text or "").strip()
+    for prefix in VIEW_PREFIXES:
+        if raw.lower().startswith(prefix):
+            kind, value = prefix[:-1], raw[len(prefix):].strip()
+            break
+    else:
+        kind, value = ("hash", raw) if raw.startswith(("#/", "#!")) else ("click", raw)
+    if kind == "hash":
+        value = value.lstrip("#")
+    if not value:
+        raise UsageError(f"view {text!r} names no hash route or selector")
+    return kind, value
+
+
+def view_label(view: tuple[str, str]) -> str:
+    kind, value = view
+    return f"#{value}" if kind == "hash" else f"click {value}"
+
+
+def view_url(url: str, route: str) -> str:
+    """The page's URL with its fragment replaced by the route."""
+    return url.split("#", 1)[0] + "#" + route.lstrip("#")
 
 
 def parse_target(text: str) -> tuple[str, Path | None]:
@@ -455,20 +571,56 @@ def themes_for(mech: dict, requested: list[str] | None) -> tuple[list[str], str]
     return ["light"], "one theme found: the source shows no theme mechanism, so light only"
 
 
+def reference(m: dict) -> tuple[float, float, str | None]:
+    """(left edge, right edge, note) the fit is measured against (probe.md section 3).
+
+    The client width, unless the root reserves a scrollbar gutter (scrollbar-gutter: stable): then
+    the root element's own box, so the gutter neither hides nor invents an overflow.
+    """
+    gutter = str(m.get("gutter") or "auto").strip().lower()
+    if gutter != "auto" and m.get("rootRight") is not None:
+        return float(m.get("rootLeft") or 0), float(m["rootRight"]), f"root box (scrollbar-gutter: {gutter})"
+    return 0.0, float(m["clientWidth"]), None
+
+
+def missing_fonts(fonts) -> list[str]:
+    """Font families used on visible text with no loaded face (probe.md section 3).
+
+    A family with declared faces is missing when none loaded and one failed; one with no declared
+    face is missing when the machine does not draw it either. Still loading, or not known: not named.
+    """
+    out = []
+    for f in (fonts or {}).get("families", []) if isinstance(fonts, dict) else []:
+        faces = list(f.get("faces") or [])
+        if faces:
+            if "loaded" in faces or "error" not in faces:
+                continue
+            why = "its @font-face failed to load"
+        elif f.get("installed") is False:
+            why = "no @font-face and not installed here"
+        else:
+            continue
+        out.append(f"{f.get('family')} ({why}; first on {f.get('sel')})")
+    return out
+
+
 def judge(m: dict, tol: int = TOLERANCE_PX) -> dict:
     """The overflow judgement from the raw numbers JS_MEASURE returns (probe.md section 3)."""
-    vw = m["clientWidth"]
-    res = {"viewport": vw, "doc_width": m["scrollWidth"], "page_over": 0,
+    left_ref, right_ref, ref_note = reference(m)
+    vw = right_ref - left_ref
+    res = {"viewport": round(vw), "doc_width": m["scrollWidth"], "page_over": 0,
            "past_right": [], "off_left": [], "clipped": [], "truncated": [], "spills": []}
+    if ref_note:
+        res["reference"] = ref_note
     if m["scrollWidth"] - vw >= tol:
-        res["page_over"] = m["scrollWidth"] - vw
+        res["page_over"] = round(m["scrollWidth"] - vw)
     for e in m.get("elements", []):
         if e.get("off_edge", True) and not e.get("in_scroller"):
-            over = e["right"] - vw
+            over = e["right"] - right_ref
             if over >= tol:
                 res["past_right"].append({"sel": e["sel"], "px": round(over)})
-            if -e["left"] >= tol:
-                res["off_left"].append({"sel": e["sel"], "px": round(-e["left"])})
+            if left_ref - e["left"] >= tol:
+                res["off_left"].append({"sel": e["sel"], "px": round(left_ref - e["left"])})
         if e.get("has_text"):
             cut_x = e.get("overflow_x") in CLIPS and e["scroll_w"] - e["client_w"] >= tol
             cut_y = e.get("overflow_y") in CLIPS and e["scroll_h"] - e["client_h"] >= max(tol, TOLERANCE_Y_PX)
@@ -486,10 +638,11 @@ def judge(m: dict, tol: int = TOLERANCE_PX) -> dict:
     res["missing_sections"] = list(sections.get("missing", []))
     res["console_errors"] = list(m.get("console_errors", []))
     res["page_errors"] = list(m.get("page_errors", []))
+    res["fonts_missing"] = missing_fonts(m.get("fonts"))
     res["finding"] = bool(res["page_over"] or res["past_right"] or res["off_left"] or res["clipped"]
                           or res["spills"]
                           or res["empty_sections"] or res["missing_sections"]
-                          or res["console_errors"] or res["page_errors"])
+                          or res["console_errors"] or res["page_errors"] or res["fonts_missing"])
     return res
 
 
@@ -533,7 +686,8 @@ def _spilled(j: dict) -> list[dict]:
 
 def _state_cells(state: str, j: dict, screenshot: str) -> str:
     sections = _plain(j["empty_sections"] + [f"{s} (missing)" for s in j["missing_sections"]])
-    errors = _plain([f"page: {e}" for e in j["page_errors"]] + [f"console: {e}" for e in j["console_errors"]])
+    errors = _plain([f"page: {e}" for e in j["page_errors"]] + [f"console: {e}" for e in j["console_errors"]]
+                    + [f"font: {f}" for f in j.get("fonts_missing", [])])
     return (f"{state} | {j['doc_width']} / {j['viewport']} | {_names(j['past_right'])} | "
             f"{_names(j['off_left'])} | {_names(j['clipped'] + _spilled(j))} | {_names(j['truncated'])} | "
             f"{sections} | {errors} | {'FINDING' if j['finding'] else 'PASS'} | {screenshot} |")
@@ -553,7 +707,31 @@ def _sections_checked(row):
     return row["result"]["sections_checked"] or opened.get("sections_checked")
 
 
-def format_report(target: str, note: str, out_dir: Path, rows: list[dict]) -> str:
+FETCH_ERROR = re.compile(r"fetch|XMLHttpRequest|CORS|cross[- ]origin|origin 'null'|Failed to load resource|"
+                         r"net::ERR_|module script|Not allowed to load local resource", re.I)
+
+
+def file_copy_note(url: str, rows: list[dict]) -> str | None:
+    """A note when a file:// page's own requests fail: the browser blocks them there, not the page.
+
+    The errors stay findings (nothing is allowed away); the note says how to measure the page as
+    it would be served.
+    """
+    if not (url or "").lower().startswith("file:"):
+        return None
+    for r in rows:
+        states = [r.get("result")] + [(r.get("folds_open") or {}).get("result")] + \
+            [v.get("result") for v in r.get("views", [])]
+        for res in states:
+            if res and any(FETCH_ERROR.search(e) for e in res.get("console_errors", [])):
+                return ("this is a file:// copy, and the browser blocks a page's own requests from file:// "
+                        "(fetch, XHR, module scripts). Serve the page's folder over local http "
+                        "(python3 -m http.server, run in that folder) and probe the http://localhost URL; "
+                        "these console errors stay findings until then.")
+    return None
+
+
+def format_report(target: str, note: str, out_dir: Path, rows: list[dict], notes: list[str] = ()) -> str:
     lines = [f"uismith probe: {target}", f"Themes: {note}", f"Screenshots: {out_dir}", ""]
     for theme in dict.fromkeys(r["theme"] for r in rows):
         lines += [f"Theme: {theme}", "",
@@ -569,7 +747,16 @@ def format_report(target: str, note: str, out_dir: Path, rows: list[dict]) -> st
             if opened:
                 state = f"{opened['folds']} folds open"
                 lines.append(f"| {r['width']} | " + _state_cells(state, opened["result"], opened["screenshot"]))
+            for v in r.get("views", []):
+                state = f"view {v['view']}"
+                if v["status"] == "not-run":
+                    lines.append(f"| {r['width']} | {state} | - | - | - | - | - | - | - | "
+                                 f"NOT-RUN: {v['reason']} | - |")
+                else:
+                    lines.append(f"| {r['width']} | " + _state_cells(state, v["result"], v["screenshot"]))
         lines.append("")
+    for n in notes:
+        lines += [f"Note: {n}", ""]
     ran = [r for r in rows if r["status"] != "not-run"]
     if ran and not any(_sections_checked(r) for r in ran):
         lines += ["Sections: none found to check, so an empty region was not ruled out. "
@@ -577,8 +764,10 @@ def format_report(target: str, note: str, out_dir: Path, rows: list[dict]) -> st
     verdict = {EXIT_PASS: "PASS", EXIT_FINDING: "FINDINGS or NOT-RUN rows"}[exit_code(rows)]
     if exit_code(rows) == EXIT_PASS and not any(_sections_checked(r) for r in ran):
         verdict = "PASS (empty sections not checked)"
-    lines.append(f"Verdict: {verdict}. Interaction states (open menus, inactive tabs, errors after submit) "
-                 "are not probed.")
+    views = max((len(r.get("views", [])) for r in rows), default=0)
+    beyond = f", beyond the {views} named view(s)," if views else ""
+    lines.append(f"Verdict: {verdict}. Interaction states (open menus, inactive tabs, errors after submit)"
+                 f"{beyond} are not probed.")
     return "\n".join(lines)
 
 
@@ -633,6 +822,7 @@ def _measure(page, opts: dict) -> dict:
     page.evaluate(JS_SETTLE)
     m = page.evaluate(JS_MEASURE, MAX_ELEMENTS)
     m["sections"] = page.evaluate(JS_SECTIONS, opts.get("sections", []))
+    m["fonts"] = page.evaluate(JS_FONTS)
     return m
 
 
@@ -657,12 +847,7 @@ def _probe_row(browser, url: str, width: int, height: int, theme: str, opts: dic
     try:
         page = ctx.new_page()
         seen = _watch_errors(page)
-        resp = page.goto(url, wait_until="load", timeout=30000)
-        if url.lower().startswith(("http://", "https://")):
-            try:
-                page.wait_for_load_state("networkidle", timeout=10000)
-            except Exception:  # a page that never goes quiet is still measured
-                pass
+        resp = _load(page, url)
         if opts["attr"] or opts["class"] or opts["vscode"]:
             page.evaluate(JS_APPLY_THEME, [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"]])
         m = _measure(page, opts)
@@ -679,18 +864,64 @@ def _probe_row(browser, url: str, width: int, height: int, theme: str, opts: dic
         counts = len(seen["console"]), len(seen["page"])
         m["console_errors"], m["page_errors"] = list(seen["console"]), list(seen["page"])
         folds, stayed = _open_folds(page)
-        if not folds:
-            return got
-        open_shot = shot.with_name(f"{shot.stem}-open{shot.suffix}")
-        opened = _measure(page, opts)
-        page.screenshot(path=str(open_shot), full_page=True)
-        got["problem"] = evidence_problem(opened, width, status, page.url, open_shot) if stayed else \
-            "the closed folds would not stay open, so the page was not measured with them open"
-        opened["console_errors"], opened["page_errors"] = seen["console"][counts[0]:], seen["page"][counts[1]:]
-        got["open"] = {"m": opened, "folds": folds, "screenshot": str(open_shot)}
+        if folds:
+            open_shot = shot.with_name(f"{shot.stem}-open{shot.suffix}")
+            opened = _measure(page, opts)
+            page.screenshot(path=str(open_shot), full_page=True)
+            got["problem"] = evidence_problem(opened, width, status, page.url, open_shot) if stayed else \
+                "the closed folds would not stay open, so the page was not measured with them open"
+            opened["console_errors"], opened["page_errors"] = seen["console"][counts[0]:], seen["page"][counts[1]:]
+            got["open"] = {"m": opened, "folds": folds, "screenshot": str(open_shot)}
+        if got["problem"] is None and opts.get("views"):
+            got["views"] = [_view(ctx, url, i, view, width, theme, opts, shot)
+                            for i, view in enumerate(opts["views"], 1)]
         return got
     finally:
         ctx.close()
+
+
+def _load(page, url: str):
+    resp = page.goto(url, wait_until="load", timeout=30000)
+    if url.lower().startswith(("http://", "https://")):
+        try:
+            page.wait_for_load_state("networkidle", timeout=10000)
+        except Exception:  # a page that never goes quiet is still measured
+            pass
+    return resp
+
+
+def _view_once(ctx, url, view, width, theme, opts, vshot) -> dict:
+    """One view on a fresh page in the row's context: load, theme, the view's own step, measure."""
+    page = ctx.new_page()
+    try:
+        seen = _watch_errors(page)
+        kind, value = view
+        resp = _load(page, view_url(url, value) if kind == "hash" else url)
+        if opts["attr"] or opts["class"] or opts["vscode"]:
+            page.evaluate(JS_APPLY_THEME, [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"]])
+        if kind == "click":
+            page.click(value, timeout=5000)
+        m = _measure(page, opts)
+        page.screenshot(path=str(vshot), full_page=True)
+        status = resp.status if resp is not None else None
+        m["console_errors"], m["page_errors"] = list(seen["console"]), list(seen["page"])
+        return {"m": m, "problem": evidence_problem(m, width, status, page.url, vshot)}
+    finally:
+        page.close()
+
+
+def _view(ctx, url, index, view, width, theme, opts, shot) -> dict:
+    """A view's result, or its NOT-RUN reason after one retry (probe.md section 4)."""
+    vshot = shot.with_name(f"{shot.stem}-view{index}{shot.suffix}")
+    got = {"problem": None}
+    for _ in range(2):
+        try:
+            got = _view_once(ctx, url, view, width, theme, opts, vshot)
+        except Exception as err:
+            got = {"problem": f"the view did not load or its step failed: {_first_line(err)}"}
+        if got["problem"] is None:
+            break
+    return {"view": view_label(view), "screenshot": str(vshot), **got}
 
 
 def _attempt(browser, url, width, height, theme, opts, shot, ref_look) -> dict:
@@ -725,7 +956,8 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
             finally:
                 ctx.close()
             opts = {"attr": args.theme_attr or mech["attr"], "class": args.theme_class or mech["class"],
-                    "vscode": args.vscode or mech["vscode"], "on": mech["on"], "sections": args.section}
+                    "vscode": args.vscode or mech["vscode"], "on": mech["on"], "sections": args.section,
+                    "views": [parse_view(v) for v in getattr(args, "view", [])]}
             themes, note = themes_for({**mech, "vscode": opts["vscode"]}, requested)
             rows, light_look = [], {}
             for theme in themes:
@@ -749,6 +981,15 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
                             row["folds_open"] = {"folds": got["open"]["folds"], "result": opened,
                                                  "screenshot": got["open"]["screenshot"]}
                             found = found or opened["finding"]
+                        for v in got.get("views", []):
+                            entry = {"view": v["view"], "screenshot": v["screenshot"]}
+                            if v["problem"]:
+                                entry.update(status="not-run", reason=v["problem"])
+                            else:
+                                vres = judge(v["m"])
+                                entry.update(status="finding" if vres["finding"] else "pass", result=vres)
+                            row.setdefault("views", []).append(entry)
+                            found = found or entry["status"] != "pass"  # a view nobody measured never passes
                         row["status"] = "finding" if found else "pass"
                     rows.append(row)
         finally:
@@ -756,10 +997,11 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
     finally:
         manager.__exit__(None, None, None)
     code = exit_code(rows)
+    notes = [n for n in (file_copy_note(url, rows),) if n]
     if args.json:
         return code, json.dumps({"target": args.target, "themes": note, "out": str(out_dir),
-                                 "rows": rows, "exit": code}, indent=2)
-    return code, format_report(args.target, note, out_dir, rows)
+                                 "rows": rows, "notes": notes, "exit": code}, indent=2)
+    return code, format_report(args.target, note, out_dir, rows, notes)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -768,6 +1010,8 @@ def main(argv: list[str] | None = None) -> int:
         parse_widths(args.widths)
         parse_themes(args.themes)
         url, path = parse_target(args.target)
+        for v in args.view:
+            parse_view(v)
         if args.height < 1:
             raise UsageError("height must be at least 1 CSS px")
     except UsageError as err:

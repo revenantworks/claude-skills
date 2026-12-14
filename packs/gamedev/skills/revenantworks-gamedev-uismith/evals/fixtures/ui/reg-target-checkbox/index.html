@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture</title>
+<style>
+body { background: #ffffff; color: #1a1a1a; }
+.opt { display: flex; min-height: 44px; min-width: 44px; }
+.opt input { width: 16px; height: 16px; }
+.toggle-box { width: 16px; height: 16px; }
+.loose { width: 18px; height: 18px; }
+.alone { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+<main>
+<label class="opt"><input type="checkbox" name="a"> Wrapped by a 44 px label</label>
+<label class="opt"><input type="checkbox" name="b" style="opacity: 0"><span class="toggle-box"></span> A drawn box</label>
+<input type="radio" id="c" name="c" class="loose"><label for="c">A label with no declared size</label>
+<input type="checkbox" name="d" class="alone" aria-label="No label at all">
+</main>
+</body>
+</html>
