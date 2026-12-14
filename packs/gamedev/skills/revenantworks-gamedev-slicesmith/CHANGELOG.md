@@ -3,6 +3,10 @@
 All notable changes to this skill are recorded here. The format follows Keep a Changelog and the
 version follows Semantic Versioning.
 
+## [1.0.5] — 2026-12-14
+
+- references/slice-and-test.md Seams: each end state has at least one test that reaches it by the real route; a debug shortcut never stands in for it. Observation 0831.
+
 ## [1.0.4] — 2026-12-08
 
 - references/slice-and-test.md: each commit holds only the slice's files (check the staged list, stage a deletion by path in its own commit), and a new test file's name is never one letter away from an existing one. Observation 0810.
