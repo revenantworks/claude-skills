@@ -851,6 +851,13 @@ class Expanded:
         self.running: list[str] = []              # script files being expanded, outermost first (B2)
         self.read: set[str] = set()               # files already expanded: a script that names itself
                                                   # (a usage comment) is read once, not to MAX_DEPTH
+        self.deep_soft = False                    # True: text past MAX_DEPTH lands in `deep` and the
+                                                  # line is read on, instead of raising (observation
+                                                  # 0789: hyperv_lock judges it on its words)
+        self.deep: list[tuple[str, str]] = []     # (text, cwd) of each text past MAX_DEPTH, unparsed
+        self.sandbox_sed = ""                     # a work-tree root: a sed that writes a script from a
+                                                  # file under it is run with --sandbox to learn the
+                                                  # exact text (observation 0824); "" = off
 
 
 QUOTED_VALUE = re.compile(r"""^[\w.:-]+=(['"])(.*)\1$""", re.S)
@@ -1342,6 +1349,9 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
         out.files = files
         out.exact = exact
     if depth > MAX_DEPTH:
+        if out.deep_soft:  # observation 0789: the caller judges the unparsed text itself; the line reads on
+            out.deep.append((command, cwd))
+            return out
         raise Unparseable(f"commands nested more than {MAX_DEPTH} levels deep", script=(out.running or [""])[0],
                           depth=depth)
     check_budget()
@@ -1417,6 +1427,8 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                 printed = sed_derive(toks, progs, cur, out.written)
                 if printed is None and out.exact:
                     printed = printed_text(toks, progs, cur, out, bool(ps))
+                if printed is None and out.sandbox_sed:
+                    printed = sed_sandboxed(toks, progs, cur, out, bool(ps))
             elif progs and progs[0] == "tee":
                 printed = fed
             copied = copy_derive(toks, progs, cur, out) if out.exact else None
@@ -1977,6 +1989,88 @@ def printed_text(toks: list[str], progs: list[str], cwd: str, out: "Expanded", p
     if p in ("head", "tail"):
         return _head_tail(p, words, read)
     return _sed_lines(words, read)
+
+
+# Observation 0824 (2026-12-14): `sed -e 's/a.c/x/' tools/src.py > b.py && python b.py` writes a script from
+# a file on disk with a regular expression the hook cannot apply exactly itself (sed_derive takes literal
+# `s` commands only). A hook that opts in (Expanded.sandbox_sed, hyperv_lock only) runs that sed for real,
+# with --sandbox (GNU sed refuses its e, r, R, w and W commands, so it runs and writes nothing else), on the
+# one source file, and checks its output as the script. Only when: the line is bash (in PowerShell sed is
+# another program's quoting); every word is plain (shell_word); the options are the ones below; one input
+# file, under the work-tree root, on disk now and not written earlier on the line; no input redirection.
+# Anything else, a sed without --sandbox (BSD sed), a non-zero exit or output over MAX_FILE: None, and the
+# file stays hidden, as before.
+SED_SANDBOX_LONG = {"--quiet", "--silent", "--regexp-extended", "--posix", "--unbuffered", "--null-data",
+                    "--separate", "--sandbox"}
+SED_SANDBOX_SHORT = set("nEruzs")
+
+
+def sed_sandboxed(toks: list[str], progs: list[str], cwd: str, out: "Expanded", ps: bool) -> str | None:
+    """The exact text a sed writes from one file under the work-tree root, learnt by running it with
+    --sandbox (observation 0824). None when the segment is anything else or the run gives no answer."""
+    import shutil
+    root = out.sandbox_sed
+    if ps or not root or not toks or progs[0] != "sed" or shell_word(toks[0]) != toks[0]:
+        return None
+    raw = _plain_args(toks)
+    if raw is None:
+        return None
+    words = [shell_word(t) for t in raw]
+    if any(w is None for w in words):
+        return None
+    flags, scripts, files, i = [], [], [], 0
+    while i < len(words):
+        w = words[i]
+        if w in ("-e", "--expression"):
+            if i + 1 >= len(words):
+                return None
+            scripts.append(words[i + 1])
+            i += 2
+            continue
+        if w.startswith("--expression="):
+            scripts.append(w.split("=", 1)[1])
+        elif w.startswith("--"):
+            if w not in SED_SANDBOX_LONG:
+                return None
+            flags.append(w)
+        elif w.startswith("-") and len(w) > 1:
+            if not set(w[1:]) <= SED_SANDBOX_SHORT:
+                return None
+            flags.append(w)
+        else:
+            files.append(w)
+        i += 1
+    if not scripts:
+        if not files:
+            return None
+        scripts.append(files.pop(0))
+    if len(files) != 1 or files[0] == "-" or re.search(r"[*?\[{~$`]", files[0]):
+        return None
+    path = resolve(files[0], cwd)
+    key = os.path.normcase(os.path.abspath(path))
+    if key in out.written or not _under(key, os.path.normcase(os.path.abspath(root))):
+        return None
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) > MAX_FILE:
+            return None
+    except OSError:
+        return None
+    sed = shutil.which("sed")
+    if not sed:
+        return None
+    args = [sed, "--sandbox", *[f for f in flags if f != "--sandbox"]]
+    for script in scripts:
+        args += ["-e", script]
+    try:
+        p = subprocess.run(args + ["--", path], cwd=cwd or None, capture_output=True, stdin=subprocess.DEVNULL,
+                           timeout=budget_timeout(10), creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if p.returncode != 0 or len(p.stdout) > MAX_FILE:
+        return None
+    text = p.stdout.decode("utf-8", errors="replace")
+    FILES_READ.append(text)
+    return text
 
 
 COPY_PROGS = {"cp", "mv", "copy-item", "cpi", "move-item", "mi"}

@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.19] — 2026-12-14
+
+- hyperv_lock and golive_block refusals name their rule and a form that passes; hyperv_lock judges over-deep lines by VM words and reads copied, printed and sandboxed-sed scripts (observations 0789, 0824); ci_stamp names ran and skipped steps and computes --covers from the run's record (observation 0780)
+
 ## [1.1.18] — 2026-12-14
 
 - scripts/test_hooks_push_fp.py: regression tests for the two PowerShell lines push_gate once refused (a registry read piped to `Select-Object`, a `Push-Location` loop running `npm audit`), with a twin where a real push after `Push-Location` is still refused. Observation 0820; fixed in 1.1.16 by the hooklib tokenizer, now pinned.

@@ -92,8 +92,27 @@ def hint_outside_literals(cmd: str) -> bool:
     return bool(HINT.search(hl.despliced(INERT_LITERAL.sub("''", cmd)))) or text_hits(cmd)
 
 
-REASON = ("go-live block: go-live and stream-key requests are the owner's button; obsrunner never "
-          "sends them. Tell the owner what to press in OBS instead.")
+# Every refusal names its rule (`rule golive_block.<name>`) and one form that passes (observation 0789,
+# 2026-12-14): a unit that hits the block learns which check fired and how to go on without guessing.
+PASSES = ("What passes: `obs_ws.py classify <Name>`, a search that only names a request, GetStats and the other "
+          "read-only requests.")
+OWNER_FIX = "Tell the owner what to press in OBS instead."
+REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.request); "
+          f"obsrunner never sends them. {PASSES} {OWNER_FIX}")
+SERVICE_REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.service-json): "
+                  "an OBS profile's service.json holds the stream key. What passes: listing the profile folder (ls, "
+                  "Get-ChildItem) and reading the profile's other files. Tell the owner to open the file if it is "
+                  "needed.")
+WRITE_REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.write): "
+                "writing one into a script file is the same request. What passes: a Markdown (.md) note that names "
+                f"the request, or obsrunner's own scripts. {OWNER_FIX}")
+MCP_REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.mcp): this "
+              "MCP tool starts, stops or keys a stream. What passes: an OBS MCP tool that only reads, such as stats "
+              f"or scenes. {OWNER_FIX}")
+UNREAD_REASON = ("go-live block: {why} (rule golive_block.{rule}): the block cannot read it, so it cannot check "
+                 "that no go-live request is sent. What passes: a script file on disk the block can read, run by "
+                 "name. {fix}")
+WRITE_FIRST = "Write the script with the Write tool first, then run the file in its own call."
 
 
 def segment_blocked(seg: str) -> str:
@@ -110,18 +129,34 @@ def segment_blocked(seg: str) -> str:
 
 # A line that writes a script from text the hook cannot work out and runs it names no request: say so, and
 # say how to go on, so the refusal does not read as a go-live attempt (B1B, SWBACK, unit GOLIVEHOOK).
-HIDDEN_RUN = ("go-live block: {why}, then runs it, so the hook cannot check that it sends no go-live "
-              "request. Nothing on the line names a go-live request or an OBS client. Write the file with the Write tool (or in a "
-              "command of its own), then run it in the next call.")
+HIDDEN_RUN = ("go-live block: {why}, then runs it (rule golive_block.hidden-run), so the hook cannot check that it "
+              "sends no go-live request. Nothing on the line names a go-live request or an OBS client. Write the "
+              "file with the Write tool (or in a command of its own), then run it in the next call.")
 
 
-def reason(why: str, cmd: str = "") -> str:
+def reason(why: str, cmd: str = "", kind: str = "request") -> str:
+    """The refusal text for what command_blocked found. kind: request, service-json, unread, unparseable,
+    runtime or size (observation 0789: the rule and a form that passes, every time)."""
     if not why:
         return REASON
     if why.startswith("a script this line writes from content the hook cannot see") and not (
             text_hits(cmd) or hint_outside_literals(cmd) or CLIENT.search(cmd)):
         return HIDDEN_RUN.format(why=why.replace("a script this line writes", "this line writes a script", 1))
-    return REASON.replace("the owner's button;", f"the owner's button (read: `{hl.clip(why, 60)}`);", 1)
+    if kind == "service-json":
+        return SERVICE_REASON.replace("(rule ", f"(read: `{hl.clip(why, 60)}`, rule ", 1)
+    if kind in ("unread", "unparseable", "runtime"):
+        fix = WRITE_FIRST
+        if why.startswith("a script over"):
+            fix = "Split the script into files under 8 MB, then run them."
+        elif why.startswith("a script the hook cannot open"):
+            fix = "Close what holds the file open, then run it again."
+        text = UNREAD_REASON.format(why=hl.clip(why, 120), rule=kind, fix=fix)
+        if kind == "runtime":
+            text = text.replace("a script file on disk the block can read, run by name.",
+                                "the same command written out plainly.", 1)
+        return text
+    rule = "size" if kind == "size" else "request"
+    return REASON.replace("(rule golive_block.request)", f"(read: `{hl.clip(why, 60)}`, rule golive_block.{rule})", 1)
 
 
 # A wildcard under an OBS profiles folder can match service.json (`cat …/profiles/p/s*e.json`).
@@ -146,23 +181,26 @@ def text_hits(text: str) -> bool:
     return any(NAMES.search(t) or CLI.search(t) or SERVICE_JSON.search(t) for t in (text, hl.despliced(text)))
 
 
-def command_blocked(cmd: str, cwd: str = "") -> str:
+def command_blocked(cmd: str, cwd: str = "") -> tuple[str, str]:
     """Check every shell text and code body the command runs (hooklib.expand). Returns what it matched
-    or why it could not read the line (observation 0410), or "" when the line passes."""
+    or why it could not read the line (observation 0410), with the kind of finding (request,
+    service-json, unread, unparseable, runtime, size; observation 0789), or ("", "") when the line passes."""
     if len(cmd) > hl.BIG:  # V-K8w F8: a regex scan, never a word-by-word parse
-        return "a command over the size limit" if text_hits(cmd) or PROFILE_GLOB.search(cmd) else ""
+        return ("a command over the size limit", "size") if text_hits(cmd) or PROFILE_GLOB.search(cmd) else ("", "")
     try:
         ex = hl.expand(cmd, cwd, exact=True)
     except hl.Unparseable as exc:
-        return str(exc) if exc.hard or hint_outside_literals(cmd) or CLIENT_RUN.search(cmd) else ""
+        if exc.hard or hint_outside_literals(cmd) or CLIENT_RUN.search(cmd):
+            return f"this line has {exc}", "unparseable"
+        return "", ""
     # A scratch script rewritten in place and run (observation 0384) counts as read when neither its text
     # nor the line holds a request name, a go-live flag, service.json, a go-live word or an OBS client.
     hl.settle_rewrites(ex, cmd, cwd, lambda text: not (text_hits(cmd + "\n" + text) or HINT.search(
         hl.despliced(cmd + "\n" + text)) or CLIENT.search(text)))
     if ex.unread or ex.unread_code:  # a script on disk the block could not read: fail closed (K7-4-03)
-        return (ex.unread + ex.unread_code)[0]
+        return (ex.unread + ex.unread_code)[0], "unread"
     if any(text_hits(t) for t in ex.big):
-        return "a script over the size limit"
+        return "a script over the size limit", "size"
     for text, where in ex.shells:
         cur = where or cwd
         for s in hl.segments(text):
@@ -172,25 +210,29 @@ def command_blocked(cmd: str, cwd: str = "") -> str:
                 continue
             why = segment_blocked(s)
             if why:
-                return why
+                return why, kind_of(why)
             if path_blocked(s, cur) or (PROFILE_GLOB.search(s) and not LISTING.search(s)):
-                return s
+                return s, "service-json"
         # The bash reading of the same text (observation 0410): `grep a\" f; obs-cmd …` runs obs-cmd in
         # bash, though the plain split keeps it inside the grep segment. Extra segments only add checks.
         for s, _ in hl.split_ops(text, escapes=True):
             why = segment_blocked(s)
             if why:
-                return why
+                return why, kind_of(why)
     for body, path in ex.code:
         # Despliced too (unit GOLIVEHOOK): `send('Start' + 'Stream')` in a script on disk or a derived text
         # is the same request, as it already was on the line itself.
         m = next((x for t in (body, hl.despliced(body))
                   for x in (NAMES.search(t), CLI.search(t), SERVICE_JSON.search(t)) if x), None)
         if m and not (path and own_file(path)):
-            return m.group(0)
+            return m.group(0), kind_of(m.group(0))
     if ex.opaque and (hint_outside_literals(cmd) or CLIENT_RUN.search(cmd)):
-        return ex.opaque[0]
-    return ""
+        return f"{ex.opaque[0]} on a line that names a go-live word or an OBS client", "runtime"
+    return "", ""
+
+
+def kind_of(matched: str) -> str:
+    return "service-json" if SERVICE_JSON.search(matched) else "request"
 
 
 def mcp_blocked(tool: str, ti) -> bool:
@@ -207,7 +249,8 @@ def main() -> None:
     if hl.stood_down("L2"):
         sys.exit(0)
     cmd = hl.command_of(ev) if ev else ""
-    hl.start_budget("golive_block", REASON, lambda: text_hits(cmd or raw) or bool(HINT.search(cmd or raw))
+    hl.start_budget("golive_block", "go-live block: go-live and stream-key requests are the owner's button "
+                    "(rule golive_block.budget).", lambda: text_hits(cmd or raw) or bool(HINT.search(cmd or raw))
                     or any(text_hits(t) for t in hl.FILES_READ))
     try:
         if ev is None:
@@ -215,15 +258,15 @@ def main() -> None:
         tool = str(ev.get("tool_name") or "")
         ti = ev.get("tool_input") or {}
         if tool in hl.SHELL_TOOLS:
-            why = command_blocked(hl.command_of(ev), str(ev.get("cwd") or ""))
+            why, kind = command_blocked(hl.command_of(ev), str(ev.get("cwd") or ""))
             if why:
-                hl.block(reason(why, hl.command_of(ev)), rule="golive_block", hard=True)
+                hl.block(reason(why, hl.command_of(ev), kind), rule="golive_block", hard=True)
         elif tool.startswith("mcp__"):
             if mcp_blocked(tool, ti):
-                hl.block(REASON, rule="golive_block", hard=True)
+                hl.block(MCP_REASON, rule="golive_block", hard=True)
         elif tool == "Read":
             if SERVICE_JSON.search(str(ti.get("file_path") or "")):
-                hl.block(REASON + " service.json holds the stream key.", rule="golive_block", hard=True)
+                hl.block(SERVICE_REASON, rule="golive_block", hard=True)
         elif tool in ("Write", "Edit", "MultiEdit"):
             path = str(ti.get("file_path") or "")
             body = " ".join(str(ti.get(k) or "") for k in ("content", "new_string"))
@@ -232,13 +275,16 @@ def main() -> None:
             flat = hl.despliced(body)
             if path and not own_file(path) and SCRIPT_EXT.search(path) \
                     and (NAMES.search(body) or CLI.search(body) or SERVICE_JSON.search(body) or NAMES.search(flat)):
-                hl.block(REASON + " Writing it into a script file is the same request.", rule="golive_block", hard=True)
+                hl.block(WRITE_REASON, rule="golive_block", hard=True)
         hl.allow()
     except SystemExit:
         raise
     except Exception:
         if NAMES.search(raw or "") or SERVICE_JSON.search(raw or "") or hl.budget_hit():
-            hl.block(REASON + " (hook input could not be read; blocked to be safe)", rule="golive_block", hard=True)
+            hl.block("go-live block: the hook input could not be read and it names a go-live request or "
+                     "service.json (rule golive_block.input), so the call is refused to be safe; go-live and "
+                     "stream-key requests are the owner's button. Run the command again as one plain tool call.",
+                     rule="golive_block", hard=True)
         hl.allow()
 
 

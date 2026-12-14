@@ -2146,7 +2146,9 @@ def check_push(push: dict) -> dict:
         total = covered = 0
     if total and covered < total:
         short.append(f"local CI covered {covered} of {total} run: steps in {stamp.get('workflow', 'the workflow')}")
-    return {"rows": view, "items": items, "partial": list(stamp.get("excluded") or []) + short,
+    # A step the run itself printed as skipped or not run is partial too (observation 0780, 2026-12-14).
+    skipped = [f"{n}: skipped in the stamped run" for n in stamp.get("steps_skipped") or [] if isinstance(n, str)]
+    return {"rows": view, "items": items, "partial": list(stamp.get("excluded") or []) + skipped + short,
             "ranges": rows, "checked": True, "no_ci": bool(stamp.get("no_ci"))}
 
 
@@ -2410,7 +2412,8 @@ def preflight_main(argv: list[str]) -> int:
     rows = ranges(a.repo, [])
     total = sum(r["count"] for r in rows)
     span = ", ".join(f"{r['remote']}/{r['dst']}..{r['sha'][:12]}" for r in rows)
-    partial = list(stamp.get("excluded") or [])
+    partial = list(stamp.get("excluded") or []) + [f"{n}: skipped in the stamped run" for n in
+                                                    stamp.get("steps_skipped") or [] if isinstance(n, str)]
     if int(stamp.get("workflow_steps") or 0) > int(stamp.get("steps_covered") or 0):
         partial.append(f"{stamp.get('steps_covered')} of {stamp.get('workflow_steps')} workflow steps")
     print(f"preflight: {os.path.basename(os.path.abspath(a.repo))} · {span} · {total} "
