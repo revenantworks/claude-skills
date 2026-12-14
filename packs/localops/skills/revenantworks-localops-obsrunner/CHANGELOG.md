@@ -1,5 +1,9 @@
 # Changelog — revenantworks-localops-obsrunner
 
+## [1.0.2] — 2026-12-14
+
+- references/gpu-seam.md: the Contents list names every section, the new Release verbs section included (shared source, observation 0636). No behaviour change.
+
 ## [1.0.1] — 2026-11-13
 
 - `obs_ws.py status` (observation 0615): a replay buffer that is off (obs-websocket code 604)

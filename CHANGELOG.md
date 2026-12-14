@@ -5,6 +5,19 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [localops-v1.0.5] - 2026-12-14
+
+### Improved
+
+- **comfyrunner** 1.0.3: a Prompt nouns section for distilled models at cfg 1, and the torch pin
+  is marked temporary with the condition that removes it.
+- **dockerrunner** 1.0.2: a `docker commit` of a CI runner's container is run with no network, a
+  read-only mount and a temporary tag, never pushed or saved, and removed in the same session.
+- **whisperrunner** 1.0.3, **obsrunner** 1.0.2: the shared GPU reference lists every section in its
+  Contents, the Release verbs section included. No behaviour change.
+- **comfyrunner**, **lmstudiorunner**: the eval files carry the same names as every other member's.
+  No behaviour change.
+
 ## [warden-v1.4.4] - 2026-12-14
 
 ### Fixed
