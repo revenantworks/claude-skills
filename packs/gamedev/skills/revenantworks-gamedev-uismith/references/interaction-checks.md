@@ -28,6 +28,10 @@ and input" row names gets its own driven check.
   matches `[role=dialog]:not([aria-modal="false"])`. A role picked for a screen reader is read by
   the app's logic too: a bottom-bar pop-up built as `role=dialog` once disabled keyboard shortcuts,
   auto-select and auto end turn while it was open.
+- **[web] A key hint is shown, not read twice.** A visible hint such as "A" on a button goes in
+  `<kbd aria-hidden="true">`, and the key itself goes in the control's `aria-keyshortcuts`. A hint
+  left in the text makes a screen reader read the name with the letter stuck on, and a hint shown
+  only by `aria-keyshortcuts` is invisible to sighted keyboard users (observation 0830).
 - **[web] Drive real touch events** (Playwright `page.touchscreen.tap`, or CDP
   `Input.dispatchTouchEvent` touchStart and touchEnd) for every overlay opened from a touch handler.
   A mouse `click()` does not reproduce the synthesized click.
