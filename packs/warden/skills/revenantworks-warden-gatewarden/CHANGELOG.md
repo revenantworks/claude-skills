@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.20] — 2026-12-14
+
+- hooks read printed, searched, returned and commit-message text as data, not commands (observation 0392); stored values a line runs stay read; git @a and git (F) are now refused; stdin-fed Python heredocs stay refused (owner, 2026-11-04)
+
 ## [1.1.19] — 2026-12-14
 
 - hyperv_lock and golive_block refusals name their rule and a form that passes; hyperv_lock judges over-deep lines by VM words and reads copied, printed and sandboxed-sed scripts (observations 0789, 0824); ci_stamp names ran and skipped steps and computes --covers from the run's record (observation 0780)

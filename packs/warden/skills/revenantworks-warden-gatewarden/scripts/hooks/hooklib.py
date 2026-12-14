@@ -1271,6 +1271,8 @@ def _git_reads_message(words: list[str]) -> bool:
     if j >= len(plain) or plain[j] not in ("commit", "tag", "notes"):
         return False
     rest = plain[j + 1:]
+    # a short cluster of flags that take no value, ending in F (`-qF -`, `-aF-`), reads stdin too (0392)
+    rest = [re.sub(r"^-[aqvsnepz]+F", "-F", t) for t in rest]
     return any(t in GIT_STDIN_FILE or (t in ("-F", "--file") and k + 1 < len(rest) and rest[k + 1] in ("-", "/dev/stdin"))
                for k, t in enumerate(rest))
 
@@ -1335,6 +1337,348 @@ def data_view(text: str, ps: bool = False, kinds: tuple[str, ...] = ("code", "me
         if kind in kinds:
             text = text[:a] + "''" + text[b:]
     return text
+
+
+# ------------------------------------------------------------ stored or printed, not run (observation 0392)
+# Words a command stores or prints are not words it runs. The content-word rules (push_gate's "names push",
+# golive_block's go-live hint, hyperv_lock's VM hint, heredoc_guard's substitution scan) read a view of the
+# line in which literal data is blanked; the parse that finds a real push, request or VM call still reads
+# the full text. Blanked, as spaces inside the quotes (length and line count kept, so segments still line up):
+#   prose_view   - an inert quoted argument of a printer or searcher (echo, printf, Write-Output, grep, rg,
+#                  Select-String ...) at the top of the line, whose pipeline runs only printers, searchers
+#                  and sinks (head, sort, Select-Object ...) and writes no file; a literal git commit/tag/
+#                  notes `-m` value and a gh `--body`/`--title` value under the same terms. Then, only on a
+#                  line that runs no stored text (stored_run): an inert string after `return` or `throw`,
+#                  and an inert element of a literal array (`@('a', 'b')`, `a=('x' 'y')`).
+#   literal_view - for the substitution scan: the content of every single-quoted argument of a printer or
+#                  searcher (or a git/gh message value) at the top of the line whose pipeline feeds no
+#                  runner (a backtick there is a character, not a command), and the body of a quoted
+#                  heredoc that heredoc_kinds names code, message or data.
+# Fail closed: a string assigned to a variable is never blanked, so `$a = "..."; & $g $a` still names what
+# it runs; neither is anything inside a substitution, a pipe into a runner, or a redirect (`echo 'x' > f`,
+# `>&3`). stored_run (a variable, splat or opaque run: `& $g $a`, `iex $a`, `bash -c "$a"`, `eval`, `@a`)
+# turns the return and array rules off for the whole line.
+PRINTERS = {"echo", "printf", "write-output", "write-host", "write", "write-information", "write-verbose",
+            "write-warning", "write-error", "write-debug"}
+SEARCHERS = {"grep", "egrep", "fgrep", "rg", "ag", "ack", "findstr", "select-string", "sls"}
+PROSE_SINKS = {"head", "tail", "wc", "sort", "uniq", "cut", "tr", "column", "nl", "less", "more", "select-object",
+               "select", "measure-object", "measure", "format-table", "ft", "format-list", "fl", "out-null",
+               "out-string", "out-host", "sort-object", "get-unique"}
+SAFE_REDIRECT = re.compile(r"""(?i)^(?:\d|&|\*)?>>?(?:&[12]|/dev/null|\$null|nul)$""")
+RETURN_BEFORE = re.compile(r"(?i)(?:^|[\s{;(])(?:return|throw)\s+$")
+STORED_RUN_WORDS = {"eval", "iex", "invoke-expression", "source", "invoke-command", "icm", "start-process",
+                    "saps", "xargs", "parallel"}
+SPLAT = re.compile(r"(?<![\w@$`])@[A-Za-z_]\w*")
+
+
+class _Layout:
+    def __init__(self):
+        self.segs: list[tuple[int, int, str]] = []   # depth-0 simple commands: (start, end, separator after)
+        self.quotes: list[tuple[int, int, str, str]] = []  # (content start, end, quote char, frame at open)
+        self.breaks: set[int] = set()                # depth-0 blanks outside quotes: where words split
+        self.bodies: list[tuple[int, int]] = []      # heredoc bodies as (first line, end line)
+        self.ok = True                               # False: a quote or frame left open, read nothing
+
+
+def _layout(text: str, ps: bool) -> _Layout:
+    """One pass over the line, the way bash (or PowerShell) reads quotes, escapes, comments, `$( )`,
+    `( )`, `{ }`, backticks and heredoc bodies. Separators split segments only at depth 0."""
+    lay = _Layout()
+    if ps and re.search(r"@['\"][ \t]*$", text, re.M):
+        lay.ok = False  # a PowerShell here-string: its quotes are not read here
+        return lay
+    if ps:
+        text = re.sub(r"<#.*?(?:#>|\Z)", lambda m: m.group(0).replace("#", " "), text, flags=re.S)
+    n, i, quote, stack, start = len(text), 0, None, [], 0
+    heredocs: list[str] = []
+    qstart, qframe = 0, ""
+    while i < n:
+        ch = text[i]
+        if quote == "'":
+            if ch == "'":
+                if ps and text.startswith("''", i):
+                    i += 2
+                    continue
+                lay.quotes.append((qstart, i, "'", qframe))
+                quote = None
+            i += 1
+            continue
+        if quote == '"':
+            if (not ps and ch == "\\") or (ps and ch == "`"):
+                i += 2
+                continue
+            if ch == '"':
+                lay.quotes.append((qstart, i, '"', qframe))
+                quote = None
+            elif text.startswith("$(", i):
+                stack.append(("sub", quote, qstart, qframe))
+                quote = None
+                i += 2
+                continue
+            elif ch == "`" and not ps:
+                stack.append(("bt", quote, qstart, qframe))
+                quote = None
+            i += 1
+            continue
+        # outside quotes
+        if (not ps and ch == "\\") or (ps and ch == "`"):
+            i += 2
+            continue
+        if ch == "#" and (i == 0 or text[i - 1] in " \t\n;|&("):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        if ch == "'" and not ps and i and text[i - 1] == "$":  # ANSI-C $'...': escapes, never inert
+            m = re.compile(r"(?:\\.|[^'\\])*'", re.S).match(text, i + 1)
+            if not m:
+                lay.ok = False
+                return lay
+            i = m.end()
+            continue
+        if ch in "'\"":
+            quote, qstart, qframe = ch, i + 1, (stack[-1][0] if stack else "")
+            i += 1
+            continue
+        if not ps and text.startswith("<<", i) and not text.startswith("<<<", i) and (i == 0 or text[i - 1] != "<"):
+            m = HEREDOC_MARK.match(text, i)
+            if m:
+                heredocs.append(m.group(3))
+                i = m.end()
+                continue
+        if ch == "`" and not ps:
+            if stack and stack[-1][0] == "bt":
+                _, quote, qstart, qframe = stack.pop()
+            else:
+                stack.append(("bt", None, 0, ""))
+            i += 1
+            continue
+        if text.startswith(("$(", "<(", ">("), i) or (ps and text.startswith("@(", i)):
+            stack.append(("array" if text[i] == "@" else "sub", None, 0, ""))
+            i += 2
+            continue
+        if ch == "(":
+            array = not ps and i > 0 and text[i - 1] == "=" and re.search(r"[A-Za-z_]\w*\+?=$", text[:i])
+            stack.append(("array" if array else "paren", None, 0, ""))
+            i += 1
+            continue
+        if ch == "{":
+            stack.append(("brace", None, 0, ""))
+            i += 1
+            continue
+        if stack and ((ch == "}" and stack[-1][0] == "brace") or (ch == ")" and stack[-1][0] in ("sub", "paren", "array"))):
+            _, quote, qstart, qframe = stack.pop()
+            i += 1
+            continue
+        if not stack and ch in " \t\r":
+            lay.breaks.add(i)
+        if ch == "\n" and heredocs:
+            if not stack:
+                lay.segs.append((start, i, "\n"))
+            j = text.count("\n", 0, i) + 1
+            lines = text.split("\n")
+            for name in heredocs:
+                a = j
+                while j < len(lines) and lines[j].strip() != name:
+                    j += 1
+                if j == len(lines):
+                    lay.ok = False
+                    return lay
+                lay.bodies.append((a, j))
+                j += 1
+            heredocs = []
+            i = sum(len(x) + 1 for x in lines[:j])
+            if not stack:
+                start = i
+            continue
+        if not stack:
+            sep = ""
+            if text.startswith(("&&", "||"), i):
+                sep = text[i:i + 2]
+            elif ch in ";|\n":
+                sep = ch
+            if sep:
+                lay.segs.append((start, i, sep))
+                i += len(sep)
+                start = i
+                continue
+        i += 1
+    if quote or stack or heredocs:
+        lay.ok = False
+        return lay
+    lay.segs.append((start, n, ""))
+    lay.segs = [(a, b, s) for a, b, s in lay.segs if text[a:b].strip()]
+    return lay
+
+
+def _seg_words(text: str, lay: _Layout, a: int, b: int) -> list[tuple[int, int]]:
+    """Word spans of the depth-0 segment text[a:b]: split only at depth-0 blanks outside quotes."""
+    words, cur = [], None
+    for k in range(a, b):
+        if k in lay.breaks:
+            if cur is not None:
+                words.append((cur, k))
+                cur = None
+        elif cur is None:
+            cur = k
+    if cur is not None:
+        words.append((cur, b))
+    return words
+
+
+def _inert(text: str, q: tuple[int, int, str, str], ps: bool) -> bool:
+    """A quoted span the shell expands nothing in: single quotes, or double quotes with no `$`, backtick
+    (or, in bash, backslash) inside."""
+    a, b, ch, _ = q
+    if ch == "'":
+        return True
+    body = text[a:b]
+    return not re.search(r"[$`]" if ps else r"[$`\\]", body)
+
+
+def _blank(chars: list[str], a: int, b: int) -> None:
+    for k in range(a, b):
+        if chars[k] != "\n":
+            chars[k] = " "
+
+
+def _redirects(word: str) -> bool:
+    """True when the word (quotes removed) redirects output anywhere but null or the other std stream."""
+    bare = re.sub(r"'[^']*'|\"[^\"]*\"", "", word)
+    return ">" in bare and not SAFE_REDIRECT.match(bare)
+
+
+def _message_values(words: list[str]) -> list[int]:
+    """Indexes of the words that are a git commit/tag/notes/merge/stash or gh message value."""
+    if not words:
+        return []
+    p = prog(words[0])
+    out, j = [], 1
+    if p == "git":
+        while j < len(words) and words[j].startswith("-"):
+            j += 2 if words[j] in ("-C", "-c") else 1
+        if j >= len(words) or unquote(words[j]) not in MESSAGE_SUBS:
+            return []
+    elif p == "gh":
+        if len(words) > 1 and unquote(words[1]) == "alias":
+            return []
+    else:
+        return []
+    for k in range(j, len(words)):
+        w = words[k]
+        # `-m`, `--message` and the like, or a git short-flag cluster that ends in m (`-am`, `-qm`)
+        if (w in MESSAGE_FLAGS or (p == "git" and re.fullmatch(r"-[A-Za-z]+m", w))) and k + 1 < len(words):
+            out.append(k + 1)
+        elif re.match(r"^(?:-m|--message=|--body=|--title=)['\"]", w):
+            out.append(k)
+    return out
+
+
+def _prose_group_ok(text: str, lay: _Layout, group: list[tuple[int, int, str]]) -> bool:
+    """Every stage of the pipeline prints, searches, sends a message or is a sink, and none writes a file."""
+    for a, b, _ in group:
+        words = [text[x:y] for x, y in _seg_words(text, lay, a, b)]
+        if not words or any(_redirects(w) for w in words):
+            return False
+        p = prog(words[0])
+        if word(words[0]) == "\x00" or not (p in PRINTERS or p in SEARCHERS or p in PROSE_SINKS
+                                              or _message_values(words) or p in ("git", "gh")):
+            return False
+    return True
+
+
+def stored_run(text: str, ps: bool = False) -> bool:
+    """True when the line may run text it holds: a variable or argument run (runs_variable), an opaque run
+    (`& $x`, `iex $x`, `[scriptblock]::Create`), a PowerShell splat (`git @a`), or eval, source, xargs and
+    the like anywhere on it. The return and array rules of prose_view stay off on such a line."""
+    try:
+        if runs_variable(text, ps) or OPAQUE.search(text) or (ps and SPLAT.search(text)):
+            return True
+        return any(prog(t) in STORED_RUN_WORDS for s in segments(text, ps) for t in tokens(s))
+    except Exception:
+        return True
+
+
+def prose_view(text: str, ps: bool = False) -> str:
+    """The text with stored and printed data blanked for content-word rules (see the block above)."""
+    lay = _layout(text, ps)
+    if not lay.ok or not lay.quotes:
+        return text
+    chars = list(text)
+    by_start = {q[0] - 1: q for q in lay.quotes}
+    groups, cur = [], []
+    for seg in lay.segs:
+        cur.append(seg)
+        if seg[2] != "|":
+            groups.append(cur)
+            cur = []
+    if cur:
+        groups.append(cur)
+    for group in groups:
+        if not _prose_group_ok(text, lay, group):
+            continue
+        for a, b, _ in group:
+            spans = _seg_words(text, lay, a, b)
+            words = [text[x:y] for x, y in spans]
+            p = prog(words[0])
+            picks = range(1, len(words)) if (p in PRINTERS or p in SEARCHERS) else _message_values(words)
+            for k in picks:
+                x, y = spans[k]
+                for qa in range(x, y):
+                    q = by_start.get(qa)
+                    if q and q[1] == y - 1 and _inert(text, q, ps) and \
+                            (qa == x or re.fullmatch(r"-m|--message=|--body=|--title=", text[x:qa])):
+                        _blank(chars, q[0], q[1])
+                        break
+    if not stored_run(text, ps):
+        for q in lay.quotes:
+            if not _inert(text, q, ps):
+                continue
+            line_start = text.rfind("\n", 0, q[0] - 1) + 1
+            if q[3] == "array" or RETURN_BEFORE.search(text[line_start:q[0] - 1]):
+                _blank(chars, q[0], q[1])
+    return "".join(chars)
+
+
+def literal_view(text: str, ps: bool = False) -> str:
+    """The text with literal content blanked for the substitution scan: single-quoted words of a printer,
+    searcher, git or gh segment at the top of the line whose pipeline feeds no runner, and the bodies of
+    quoted heredocs that heredoc_kinds names code, message or data (see the block above)."""
+    lay = _layout(text, ps)
+    chars = list(text)
+    if not ps and "<<" in text:
+        lines = text.split("\n")
+        offsets = [0]
+        for line in lines:
+            offsets.append(offsets[-1] + len(line) + 1)
+        for a, b, _, _ in heredoc_kinds(text):
+            _blank(chars, offsets[a], offsets[b])
+    if not lay.ok:
+        return "".join(chars)
+    by_start = {q[0] - 1: q for q in lay.quotes}
+    groups, cur = [], []
+    for seg in lay.segs:
+        cur.append(seg)
+        if seg[2] != "|":
+            groups.append(cur)
+            cur = []
+    if cur:
+        groups.append(cur)
+    for group in groups:
+        heads = [prog(text[a:b].split()[0]) if text[a:b].split() else "" for a, b, _ in group]
+        if any(h in RUNS or h in EXECUTORS for h in heads[1:]):
+            continue
+        for (a, b, _), head in zip(group, heads):
+            if not (head in PLAIN_PROGS or head in PRINTERS or head in SEARCHERS or head in ("git", "gh")):
+                continue
+            spans = _seg_words(text, lay, a, b)
+            # git and gh: message values only (`git -c 'alias.x=!…'` runs its value)
+            picks = _message_values([text[x:y] for x, y in spans]) if head in ("git", "gh") else range(1, len(spans))
+            for k in picks:
+                x, y = spans[k]
+                q = by_start.get(x)
+                if q and q[2] == "'" and q[1] == y - 1:
+                    _blank(chars, q[0], q[1])
+    return "".join(chars)
 
 
 def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = None,

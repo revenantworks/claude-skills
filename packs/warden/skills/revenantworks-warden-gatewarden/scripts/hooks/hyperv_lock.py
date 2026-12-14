@@ -353,6 +353,14 @@ def view_reason(cmd: str, cwd: str = "") -> str | None:
     return None
 
 
+def hint_view(cmd: str) -> str:
+    """The line with stored and printed text blanked (observation 0392): a commit message, a printed or
+    searched quoted word, a returned string or a literal array element (hooklib.prose_view). The lock's
+    class checks still read the full text."""
+    ps = hl.is_powershell()
+    return hl.prose_view(hl.data_view(cmd, ps, ("message",)), ps)
+
+
 def hinted(cmd: str) -> bool:
     flat = hl.despliced(cmd)
     return bool(HINT_VERB.search(flat) and HINT_NOUN.search(flat)) or dangerous(flat)
@@ -456,7 +464,7 @@ def command_reason(cmd: str, cwd: str = "") -> str | None:
     try:
         hl.expand(cmd, cwd, out=ex)
     except hl.Unparseable as exc:
-        if exc.hard or hinted(cmd):
+        if exc.hard or hinted(hint_view(cmd)):
             return unread_reason(f"this line has {exc}", cmd, "unparseable")
         return None
     # Observation 0384: a script under the Claude scratch root that the line rewrites in place with a
@@ -489,7 +497,7 @@ def command_reason(cmd: str, cwd: str = "") -> str | None:
                     f"the lock parses, and it or a script it reaches names `{hl.clip(w, 40)}` (rule hyperv_lock.depth). "
                     "What passes: a deep script that names no VM, disk, snapshot, checkpoint or Hyper-V cmdlet, or "
                     "one within four levels. Run the inner script in a call of its own, so the lock reads it whole.")
-    if ex.opaque and hinted(cmd):
+    if ex.opaque and hinted(hint_view(cmd)):
         return (f"hyperv lock: {ex.opaque[0]} on a line that names a VM, disk, snapshot or checkpoint (rule "
                 "hyperv_lock.runtime), so the lock cannot read what runs. What passes: the same command written "
                 f"out plainly. {WRITE_FIRST}")

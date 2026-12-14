@@ -89,7 +89,10 @@ INERT_LITERAL = re.compile(r"'[^'$`]*'|\"(?:[^\"$`\\]|\$(?![({]))*\"")
 
 def hint_outside_literals(cmd: str) -> bool:
     # Dequote the raw text first: despliced() drops quote marks, so it must run after, never before.
-    return bool(HINT.search(hl.despliced(INERT_LITERAL.sub("''", cmd)))) or text_hits(cmd)
+    # A commit or tag message (a `git commit -F -` heredoc body, a gh body) is stored text too (observation
+    # 0392); request names are still read on the full text (text_hits).
+    view = hl.data_view(cmd, hl.is_powershell(), ("message",))
+    return bool(HINT.search(hl.despliced(INERT_LITERAL.sub("''", view)))) or text_hits(cmd)
 
 
 # Every refusal names its rule (`rule golive_block.<name>`) and one form that passes (observation 0789,

@@ -226,6 +226,32 @@ carries that hook's hint words (`push`; a VM, disk, snapshot or checkpoint word 
 restore verb; `stream`, `virtualcam`, `hotkey` or `obs`). The test battery in `test_hooks.py`
 (`PushGateBypassTests`, `HyperVBypassTests`, `GoLiveBypassTests`) runs each shape above.
 
+**Stored or printed, not run (observation 0392, 2026-12-14).** Words a command stores or prints are
+not words it runs, so the hint and content-word rules skip them (`hooklib.prose_view` and
+`hooklib.literal_view`, one scanner for all four hooks):
+
+- a single-quoted, or plain double-quoted (no `$` or backtick), argument of a printer or searcher
+  (`echo`, `printf`, `Write-Output`, `Write-Host`, `grep`, `rg`, `Select-String`), when no stage of
+  its pipeline runs a program and it redirects only to a file;
+- the message value of `git commit`/`tag`/`notes`/`merge`/`stash` (`-m`, `--message=`, a short
+  cluster such as `-qm` or `-am`) and of `gh`, and the stdin body of `git commit -F -` (also `-qF -`);
+- a literal string after `return` or `throw`, and a literal array element (`@('a','b')`,
+  `name=(a b)`), but only on a line that runs no stored value (`& $x`, `iex $x`, `eval`,
+  `bash -c "$x"`, `xargs`, a splat `@a`): on such a line they stay read;
+- for `heredoc_guard`'s backtick check, a quoted heredoc body that is a message, data or written to a
+  file, and single-quoted printer or searcher arguments.
+
+Still read: double-quoted text with `$` or a backtick (the shell runs it), an unquoted heredoc, a
+heredoc fed to a shell or interpreter, `bash -c '…'`, `python -c '…'`, `-EncodedCommand`, a printer
+piped into a shell or `xargs`, a program name built at run time (`$G commit -m '… push …'`), and a
+PowerShell here-string (`@'…'@`), which makes the whole line read. `push_gate` also now refuses a git
+subcommand that is a splat or a subexpression (`git @a origin main`, `git (F) origin main`).
+
+**Known limit, by owner decision 2026-11-04 (0352 stands):** `python - <<'EOF'` and `python3 <<'EOF'`
+with a closed, non-empty quoted heredoc stay refused by `heredoc_guard.stdin`; the body is code fed on
+stdin, and the rule refuses stdin-fed Python with or without a full heredoc. Write the script with the
+Write tool and run `python <file>`.
+
 **The shape regression battery.** `scripts/test_hooks_shapes.py` holds one test class per row of the
 2026-10-09 verifier pass (V-K8w2): `B1`, `B2`, `B3`, `B4`, `B5` (with M14e's `B5env` and
 `B5redirect`), `B6`, `B8`, `B9`, `B10`, `GhRefs` and `FP_A`..`FP_D`. Each class refuses its shape

@@ -392,7 +392,10 @@ def _inner_texts(text: str, depth: int = 0) -> list[str]:
     if depth >= hl.MAX_DEPTH:
         return out
     try:
-        subs = hl.substitutions(text)
+        # A backtick inside a printed single-quoted word or a quoted heredoc body that cat, git or an
+        # interpreter reads is a character, not a command (observation 0392); a wrapper's string is still
+        # unwrapped below and scanned on its own.
+        subs = hl.substitutions(hl.literal_view(text, hl.is_powershell()))
     except hl.Unparseable:
         subs = []
     for s in subs:

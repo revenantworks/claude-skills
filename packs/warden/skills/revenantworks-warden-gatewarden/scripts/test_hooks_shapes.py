@@ -1065,7 +1065,9 @@ class UnreadScript(unittest.TestCase):
                 self.assertEqual(got, 0, err)
 
     def test_a_refusal_names_the_segment_that_names_push(self):
-        got, _, err = self.verdict(f'param([switch]$Force)\nreturn "{U}: not sent"\n', "PowerShell")
+        # was `return "push: not sent"`: a string a script returns is data since observation 0392
+        # (Obs0392Tests); a string a variable hands to a run-time program is still read
+        got, _, err = self.verdict(f'param([switch]$Force)\n$a = "{U}: not sent"; & $g $a\n', "PowerShell")
         self.assertEqual(got, 2, err)
         self.assertIn("not sent", err)
 
