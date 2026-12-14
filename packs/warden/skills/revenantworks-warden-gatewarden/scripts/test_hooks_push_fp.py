@@ -111,3 +111,19 @@ class HeredocCommentGlob(PushShapeBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+P = U.capitalize()
+
+
+class PowerShellCmdlets(PushShapeBase):
+    """Observation 0820: PowerShell lines with no git in them read as pushes before the hooklib tokenizer."""
+
+    def test_registry_and_location_cmdlets_pass(self):
+        self.expect(0, ["Get-ItemProperty HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* "
+                        "| Select-Object DisplayName",
+                        f"foreach ($d in $dirs) {{ {P}-Location $g\\$d; npm audit; Pop-Location }}"],
+                    tool="PowerShell")
+
+    def test_push_after_a_location_cmdlet_still_refused(self):
+        self.expect(2, [f"{P}-Location C:\\x; {G} {U} origin main"], tool="PowerShell")
