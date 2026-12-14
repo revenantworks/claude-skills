@@ -16,6 +16,9 @@ member's version.
 - gatewarden 1.1.20: hooks read printed, searched, returned and commit-message text as data,
   not commands. Text a line later runs stays read, `git @a` and `git (F)` are now refused, and
   stdin-fed Python heredocs stay refused.
+- gatewarden 1.1.21: the hook tests run in the test process, keeping a subprocess only for
+  time-budget cases and one smoke check per hook, so the slowest local CI step runs about twice
+  as fast.
 
 ## [gamedev-v1.4.2] - 2026-12-14
 
