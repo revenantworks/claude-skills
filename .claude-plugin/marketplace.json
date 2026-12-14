@@ -49,7 +49,7 @@
       "displayName": "Revenantworks Localops",
       "source": "./packs/localops",
       "description": "Skills for running work on this machine, one program per runner. Seven members: lmstudiorunner (local LM Studio models, verified), comfyrunner (ComfyUI renders behind GPU guards), dockerrunner (Docker Desktop and WSL), duckrunner (DuckDB over a repo's data files), whisperrunner (local transcripts with whisper.cpp), hypervrunner (Hyper-V VMs and Windows Sandbox), obsrunner (OBS Studio, read-only by default, and FFmpeg post-processing). Each routes on its own description and works alone.",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -74,7 +74,7 @@
       "displayName": "Revenantworks Scribe",
       "source": "./packs/scribe",
       "description": "Skills on the -scribe motif for words and knowledge. Six members: researchscribe (graded research verdicts, playbooks and reports), brandscribe (brand definitions, design systems and voice files), commscribe (messages and docs shaped to their channel, with a fact check), lorescribe (a fiction project's story bible and canon checks), vaultscribe (an LLM-maintained knowledge vault with lint checks), filmscribe (narrated map and 3D film pages). Each routes on its own description and works alone.",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -126,7 +126,7 @@
       "name": "whisperrunner",
       "source": "./featured/whisperrunner",
       "description": "Transcribes local audio and video to txt, srt, vtt and json with timestamps using whisper.cpp, and proves which backend ran. Trigger to transcribe, caption or subtitle a recording, meeting, podcast or video locally; to pick a Whisper model for this GPU or estimate a batch; when a transcript is empty, cut short or repeating; when Whisper ran on the CPU or a pasted log must prove the GPU ran; when it shares the GPU with LM Studio or ComfyUI; or say /rw-whisperrunner (audit, check, plan, run, status, refresh). Never a cloud API or a download. Voice-overs are comfyrunner's; clips and burned-in captions obsrunner's; game audio soundsmith's; summarising transcripts lmstudiorunner's.",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
