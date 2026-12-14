@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.21] — 2026-12-14
+
+- Hook tests run in this process, a subprocess only for time-budget cases and a smoke check of each hook (observation 0725); GATEWARDEN_TEST_SUBPROCESS=1 runs every case as a subprocess.
+
 ## [1.1.20] — 2026-12-14
 
 - hooks read printed, searched, returned and commit-message text as data, not commands (observation 0392); stored values a line runs stay read; git @a and git (F) are now refused; stdin-fed Python heredocs stay refused (owner, 2026-11-04)

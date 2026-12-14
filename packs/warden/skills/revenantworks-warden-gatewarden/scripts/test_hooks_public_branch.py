@@ -36,6 +36,7 @@ sys.path.insert(0, str(HOOKS))
 import push_gate  # noqa: E402
 from _scratch import force_rmtree  # noqa: E402
 from _load import budget_env, run_git  # noqa: E402
+import _inproc
 
 
 def git(cwd, *args):
@@ -95,6 +96,8 @@ class PublicBranchBase(unittest.TestCase):
         budget_env(full)  # load tolerance (_load.py)
         ev = {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Bash",
               "tool_input": {"command": cmd}, "cwd": self.work}
+        if os.environ.get("GATEWARDEN_TEST_SUBPROCESS") != "1":
+            return _inproc.run_hook("push_gate.py", json.dumps(ev), full)  # in this process (observation 0725)
         p = subprocess.run([PY, str(HOOKS / "push_gate.py")], input=json.dumps(ev), capture_output=True,
                            text=True, encoding="utf-8", env=full, timeout=60, creationflags=NO_WINDOW)
         return p.returncode, p.stdout, p.stderr

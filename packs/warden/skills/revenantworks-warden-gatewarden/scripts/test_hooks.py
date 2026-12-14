@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Tests for gatewarden's six PreToolUse hooks and ci_stamp.py (stdlib unittest).
 
-Every hook is run as a subprocess with a JSON event on stdin, the way Claude Code
-runs it. Exit 0 allows, exit 2 blocks. State and data files go to temp folders
+Every hook gets a JSON event on stdin, the way Claude Code runs it: in this process through
+_inproc.py (observation 0725), or as a subprocess for a case that tests the time budget, for
+SubprocessSmokeTests, and for every case when GATEWARDEN_TEST_SUBPROCESS=1. Exit 0 allows, exit 2 blocks. State and data files go to temp folders
 through the GATEWARDEN_* environment overrides, so no test touches a live file.
 
 Run: python -m unittest discover -s scripts -p "test_*.py"
@@ -22,6 +23,7 @@ import unittest
 from pathlib import Path
 from _scratch import force_rmtree
 from _load import budget_env, run_git
+import _inproc
 
 HERE = Path(__file__).resolve().parent
 HOOKS = HERE / "hooks"
@@ -45,9 +47,51 @@ def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = 
     for k in [k for k, v in full_env.items() if k.startswith("GATEWARDEN_") and v is None]:
         del full_env[k]
     data = raw if raw is not None else json.dumps(event)
+    if _in_process(env):
+        return _inproc.run_hook(name, data, full_env)
     p = subprocess.run([PY, str(HOOKS / name)], input=data, capture_output=True, text=True,
                        encoding="utf-8", env=full_env, timeout=timeout, creationflags=NO_WINDOW)
     return p.returncode, p.stdout, p.stderr
+
+
+def _in_process(env: dict | None) -> bool:
+    """Run the case in this process (observation 0725), unless it tests the time budget.
+
+    A case that sets GATEWARDEN_BUDGET tests the budget, whose backstop is os._exit, so it keeps its
+    own process. GATEWARDEN_TEST_SUBPROCESS=1 runs every case as a subprocess, the way Claude Code
+    runs a hook; SubprocessSmokeTests proves each hook's real entry point either way.
+    """
+    if os.environ.get("GATEWARDEN_TEST_SUBPROCESS") == "1":
+        return False
+    return not (env and "GATEWARDEN_BUDGET" in env)
+
+
+class SubprocessSmokeTests(unittest.TestCase):
+    """Each hook gives the same verdict as a subprocess and in this process (observation 0725)."""
+
+    HOOK_CASES = {
+        "push_gate.py": ["git status", "git push origin main"],
+        "heredoc_guard.py": ["ls", "python3 - <<'EOF'\nprint(1)\nEOF"],
+        "golive_block.py": ["ls", "gh repo edit --visibility public"],
+        "hyperv_lock.py": ["ls", "powershell Remove-VM -Name lab -Force"],
+        "call_cap.py": ["ls"],
+        "work_guard.py": ["ls"],
+        "launch_throttle.py": ["ls"],
+        "outbound_text_guard.py": ["ls"],
+    }
+
+    def test_same_verdict_both_ways(self):
+        tmp = tempfile.mkdtemp(prefix="gw-smoke-")
+        self.addCleanup(force_rmtree, tmp)
+        for name, cmds in self.HOOK_CASES.items():
+            if not (HOOKS / name).exists():
+                continue
+            for cmd in cmds:
+                with self.subTest(hook=name, cmd=cmd):
+                    ev = bash(cmd, tmp)
+                    sub = run_hook(name, ev, env={"GATEWARDEN_BUDGET": "60"})
+                    inp = run_hook(name, ev)
+                    self.assertEqual(sub[0], inp[0], f"{name}: subprocess {sub} vs in-process {inp}")
 
 
 def run_hook_args(args: list, env: dict | None = None, name: str = "hyperv_lock.py"):
