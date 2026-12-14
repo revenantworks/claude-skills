@@ -5,7 +5,8 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import redirect_stdout
+from unittest import mock
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -382,6 +383,85 @@ class Slow(Fake):
         with self.lock:
             self.now -= 1
         return super().__call__(step)
+
+
+class Heartbeat(unittest.TestCase):
+    """A step running past the interval gets a stderr line; stdout and the verdict never change."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        make_tree(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def go(self, argv, fake, interval):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(ci_local.os.environ, {ci_local.HEARTBEAT_ENV: interval}), \
+                redirect_stdout(out), redirect_stderr(err):
+            rc = ci_local.main(argv, root=self.root, run=fake, which=lambda n: n)
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_a_slow_step_prints_a_heartbeat_to_stderr(self):
+        rc, out, err = self.go(["--only", "build-check", "tools-tests"],
+                               Slow(slow={"build-check": 0.4}), "0.1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ci_local: build-check still running (0m00s)", err)
+        self.assertNotIn("tools-tests still running", err)
+        self.assertNotIn("still running", out)
+
+    def test_the_verdict_and_summary_are_the_same_on_or_off(self):
+        argv = ["--only", "build-check", "tools-tests", "--jobs", "2"]
+        _, on, err_on = self.go(argv, Slow(slow={"build-check": 0.4}), "0.1")
+        _, off, err_off = self.go(argv, Slow(slow={"build-check": 0.4}), "0")
+        self.assertTrue(err_on)
+        self.assertEqual(on, off)
+        self.assertIn("build-check: exit 0, 3 tests, 0 failures\n", on)
+        self.assertTrue(on.endswith("ci_local: PASS\n"))
+
+    def test_interval_0_prints_none(self):
+        rc, out, err = self.go(["--only", "build-check"], Slow(slow={"build-check": 0.3}), "0")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(err, "")
+
+    def test_parallel_names_each_running_step(self):
+        rc, out, err = self.go(["--only", "build-check", "warden-suites", "--jobs", "2"],
+                               Slow(slow={"build-check": 0.4, "warden-suites": 0.4}), "0.1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ci_local: build-check still running", err)
+        self.assertIn("ci_local: warden-suites still running", err)
+
+    def test_a_bad_value_is_a_usage_error(self):
+        for bad in ("abc", "-1", "nan"):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                self.go(["--only", "build-check"], Fake(), bad)
+
+    def test_interval_from_the_environment(self):
+        self.assertEqual(ci_local.heartbeat_interval({}), 60.0)
+        self.assertEqual(ci_local.heartbeat_interval({ci_local.HEARTBEAT_ENV: " "}), 60.0)
+        self.assertEqual(ci_local.heartbeat_interval({ci_local.HEARTBEAT_ENV: "0"}), 0.0)
+        self.assertEqual(ci_local.heartbeat_interval({ci_local.HEARTBEAT_ENV: "2.5"}), 2.5)
+        for bad in ("abc", "-1", "nan", "inf"):
+            with self.assertRaises(ValueError):
+                ci_local.heartbeat_interval({ci_local.HEARTBEAT_ENV: bad})
+
+    def test_one_line_per_interval_mark_with_minutes_and_seconds(self):
+        t = [0.0]
+        heart = ci_local.Heartbeat(60, now=lambda: t[0])
+        err = io.StringIO()
+
+        def run(step):
+            for t[0] in (59.0, 240.0, 250.0, 300.0):
+                heart.beat()
+            return 0, ""
+
+        with redirect_stderr(err):
+            heart.wrap(run)(ci_local.Step("warden-suites", [], self.root))
+            heart.beat()   # finished: no line
+        self.assertEqual(err.getvalue().splitlines(),
+                         ["ci_local: warden-suites still running (4m00s)",
+                          "ci_local: warden-suites still running (5m00s)"])
 
 
 if __name__ == "__main__":
