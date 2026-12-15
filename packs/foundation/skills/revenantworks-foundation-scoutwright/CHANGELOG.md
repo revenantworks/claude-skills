@@ -1,5 +1,10 @@
 # Changelog — revenantworks-foundation-scoutwright
 
+## [1.0.3] — 2026-12-15
+
+- Source map O10 (Claude apps release notes) reads `claude.com/changelog`. The support article now redirects there
+  across hosts, which the probe rule records and never follows, so two weekly passes in a row left the apps group unread.
+
 ## [1.0.2] — 2026-11-24
 
 - Description neighbour list cut to the nearest siblings (SK1a trim list); no behaviour change.
