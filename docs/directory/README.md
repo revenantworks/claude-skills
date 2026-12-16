@@ -32,7 +32,6 @@ File counts are `git ls-files <folder> | wc -l`, counted 2026-12-04. Count again
 | 3 | `featured/trustwarden` | Hold for the maintainer's call | Users may rely on it for install safety (liability), and it runs scanners. Ready on the file rules. |
 | 4 | `featured/pixelsmith` | Hold | Writes briefs for image generators; the policy generally bars generative image tools. Needs a clear "it directs, it does not generate" line first. |
 | 5 | `featured/whisperrunner` | Hold for the maintainer's call | Drives a local program (whisper.cpp) the user installs; local-tool liability. |
-| 6 | `featured/faretender` | Not now | Money and claim letters sit in the policy's high-risk areas (finance, legal), which need extra review. |
 | - | packs (`scribe`, `foundation`, others) | Not now | `scribe` (921 files) and `foundation` (811) exceed the 512-file limit, which holds them for a reviewer; generic names such as `scribe` and `foundation` risk "Name may be confused with an existing listing"; and a pack beside its featured plugin lists one skill twice. |
 
 ## Listings
