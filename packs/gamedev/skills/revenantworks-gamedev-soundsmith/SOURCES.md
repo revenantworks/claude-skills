@@ -22,6 +22,19 @@ Last verified: 2026-10-01. The research pass for this build ran 2026-09-28 (the 
 | AudioCraft: code MIT; model weights CC-BY-NC 4.0 | github.com/facebookresearch/audiocraft README (fetched 2026-10-01) |
 | ElevenLabs sound effects: duration 0.5 to 30 s (the research report's 22 s figure is superseded); loop flag on the v2 model; prompt influence 0 to 1, default 0.3; PCM up to 48 kHz | elevenlabs.io/docs, text-to-sound-effects convert reference (fetched 2026-10-01) |
 
+## Brand and website music (brand-music.md)
+
+| Claim | Source |
+|---|---|
+| Audible autoplay is blocked before a gesture; an audio context starts suspended | developer.chrome.com/blog/autoplay; MDN, Autoplay guide (fetched 2026-12-15) |
+| Audio over 3 s that starts by itself needs a pause, a stop or its own volume | W3C, WCAG 2.2, Understanding 1.4.2 (fetched 2026-12-15) |
+| Lyrics impair reading comprehension, instrumental music about zero | Vasilev and others, 2018 (search summary, 2026-12-16; paper not read in full) |
+| Faster background music raises arousal in online shopping; no effect on conversion in a field test | Ding and Lin, 2012; Lehr, thesis, University of Gloucestershire, 2023 (search summaries, 2026-12-16) |
+| Prompts alone do not make a work protectable; a person's perceptible contribution is protected | US Copyright Office, NewsNet 1060, 2025-01-29 (fetched 2026-12-15) |
+| Apache-2.0 has no clause on output | apache.org/licenses/LICENSE-2.0.txt (fetched 2026-12-15) |
+| Disclosure of AI music | support.google.com/youtube/answer/14328491; partner.steamgames.com content survey (fetched 2026-12-15) |
+| -14 LUFS, at most -1 dBTP | support.spotify.com/artists loudness normalization (fetched 2026-12-15); other venues only reported |
+
 ## Parity register (dated 2026-10-01; 90-day cadence)
 
 | Incumbent | Licence / origin | Covers | Checked |

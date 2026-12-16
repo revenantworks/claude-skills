@@ -180,6 +180,19 @@ A row is added only from a finished run's `/history` wall time, with its date, s
 decode settings. The test run (media-budgets.md section 6) is the measurement; a projection is
 never written here as a measured time.
 
+### Music with ACE-Step: what one long run taught (2026-12-15, about 50 renders of 110 s)
+
+- **Re-render a track** (audio to audio): `LoadAudio` → `VAEEncodeAudio` in place of `EmptyAceStepLatentAudio`, and `denoise` under 1 on the
+  KSampler. 0.50 to 0.55 stays recognisably the same track; 0.65 to 0.70 changes more. It never becomes a different piece: for a new sound, start from
+  an empty latent with new tags.
+- **The guard reads "unmeasured"** there, because the length comes from the file and not from a `seconds` value. Read the file's length yourself, check
+  it against the audio budget, tell the user, then submit with `--confirmed`.
+- **Save the node list again after each upload.** `LoadAudio`'s options hold the uploaded names, as `LoadImage`'s do.
+- **A tempo in the tags is a wish.** Ask for "120 bpm" and measure: the takes held a steady tempo, not always the one asked for. Nothing it makes loops
+  by itself. Cutting and levelling are soundsmith's (`brand-music.md`).
+- **Other tags at one seed give sisters, not strangers.** For a set that must differ, change genre, tempo, metre and lead instrument together.
+- Keep the graph JSON beside every render that is kept: seed, tags and settings make the same file again on the same setup.
+
 ## 4. Thumbnail brief
 
 For a video thumbnail generated in ComfyUI (obsrunner grabs frames from a recording; this is

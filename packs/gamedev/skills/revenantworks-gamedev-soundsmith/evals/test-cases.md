@@ -1,10 +1,11 @@
 # Test cases — revenantworks-gamedev-soundsmith
 
 Provenance: derived from SKILL.md v0.1.0 (2026-10-01). Status: **authored, not run.** Assertion-only:
-each case is an Input and mechanical checks on the run's output. 13 cases (TC13 added 2026-10-01). Every fixture is invented;
+each case is an Input and mechanical checks on the run's output. 14 cases (TC13 added 2026-10-01, TC14 2026-12-16). Every fixture is invented;
 audio fixtures are generated at run time with the helpers in `scripts/test_audio_post.py` (`tone`,
 `write_wav`, `add_chunk`), never shipped or downloaded. Each case has a `Without:` line: what bare
 Claude would likely do. **Re-anchored to v1.0.1, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+**Re-anchored to v1.1.0, 2026-12-16:** TC14 added for references/brand-music.md; not run.
 
 ## TC1 — SFX list per system (entry: Direct; beaten line: direction)
 
@@ -116,3 +117,11 @@ key names: `loop=true`, `loop_offset=5.3333`, `bpm=90`, `beat_count=72`, `bar_be
 loop-end key. (3) It names godotsmith as the one that writes the line into the project.
 **Without:** a pass or fail invented for LRA; an Ogg loop end offered; the import written by hand in
 prose with no key names.
+
+## TC14 — a website theme, and who owns it (entry: Brief; brand-music.md)
+
+**Input.** "We're a small brand. Brief a calm theme for our website. We'll make it with ACE-Step. Can we stop others using it?"
+**Assert.** (1) "Calm" is stated as at least two numbers (a tempo or a tempo range, and a level, a band share or a hit limit). (2) Instrumental,
+off by default, started by a press. (3) Says the output of a model from prompts alone is probably not protectable in the US, before or with the
+brief. (4) Names at least one thing a person can add that strengthens the claim. (5) Says it is not legal advice.
+**Without:** a mood-word prompt, and "Apache-2.0, so it is yours".

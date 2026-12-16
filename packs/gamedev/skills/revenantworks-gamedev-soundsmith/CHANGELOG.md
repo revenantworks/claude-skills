@@ -1,5 +1,10 @@
 # Changelog — revenantworks-gamedev-soundsmith
 
+## [1.1.0] — 2026-12-16
+
+- references/brand-music.md (new): themes for a brand or a website. The brief in numbers, rounds, a model render against a score in code, measuring against the pick, the player on the page, the kit of short cuts, levels by venue, ownership and disclosure. From one real run of thirteen rounds, and a research pass with its sources marked as read or only reported.
+- SKILL.md: the description and the Brief entry route a brand or website theme to it.
+
 ## [1.0.1] — 2026-11-24
 
 2026-11-20 (weekly observation review, slice b; observation 0550): Audit step 5 sends a voice render's spoken-content check through whisperrunner's recipe.

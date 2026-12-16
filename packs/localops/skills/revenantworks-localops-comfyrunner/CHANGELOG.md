@@ -1,5 +1,9 @@
 # Changelog — revenantworks-localops-comfyrunner
 
+## [1.0.4] — 2026-12-16
+
+- references/recipes.md section 3: music with ACE-Step. Re-rendering a track with `VAEEncodeAudio` and a lower `denoise`, what to do when the guard cannot read the length, and what tempo tags do and do not set.
+
 ## [1.0.3] — 2026-12-08
 
 - references/recipes.md: new Prompt nouns section for distilled models at cfg 1 (plain colour words, marked objects left out, seamless tiles checked 2x2). references/repair.md: the torch pin is temporary with a removal condition, and the No solution found signature it causes points to uv.toml first. Observations 0770, 0805.
