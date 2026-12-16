@@ -2,6 +2,10 @@
 
 All notable changes to this skill are recorded here. Format: Keep a Changelog. Versions: SemVer.
 
+## [1.0.2] — 2026-12-16
+
+- references/claim-rules.md: the Contents entry for EU261 carries the section's full name. No behaviour change. The change was made on 2026-11-26 without a version of its own.
+
 ## [1.0.1] — 2026-11-24
 
 - Description trimmed from 911 to 670 chars (SK1a/SK1r P1 listing trim); triggers and seams kept

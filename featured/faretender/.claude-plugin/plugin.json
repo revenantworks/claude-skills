@@ -1,7 +1,7 @@
 {
   "name": "faretender",
   "displayName": "Revenantworks Faretender",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Finds the real cost of a trip and catches price drops after booking. One all-in total per hotel, flight or rental car with every tax, resort fee and parking added; money-only complaints from recent reviews; a drop check on a booked refundable stay or fare (rebook first, cancel second); trip dates on the calendar; EU261, UK261 and US DOT claims for a delayed flight. Trigger on compare these hotels, real total, hidden fees, did my hotel get cheaper, my flight was delayed, or say faretender (compare, fees, watch, calendar, claim). Never books, cancels or pays. Points and miles are travel-hacking-toolkit's; schedules agentwright's; vetting a connector trustwarden's.",
   "author": {
     "name": "Revenantworks"

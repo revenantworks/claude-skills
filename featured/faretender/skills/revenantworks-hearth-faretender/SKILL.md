@@ -4,7 +4,7 @@ description: Finds the real cost of a trip and catches price drops after booking
 license: Apache-2.0
 compatibility: Standard profile. Reads travel connectors when connected (Brek, Tripadvisor, Booking.com, Expedia) and web search; Gmail to read confirmations; Google Calendar to add events after a yes. Each absent connector is skipped and named in the output; with none, asks for a pasted quote or confirmation. Ships no scripts. Writes only calendar events the user approves and claim drafts as text. Stores nothing between runs.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
   profile: standard
   pack: hearth
   brand: revenantworks
