@@ -231,7 +231,7 @@ class LivePackEvals(unittest.TestCase):
         in PACK_EVAL_DIR/, no name twice, and the count equals the member case count."""
         text = build.registry_text()
         packs = [p for p in build.registry_packs(text) if (build.PACKS / p).is_dir()]
-        self.assertEqual(len(packs), 6)
+        self.assertEqual(sorted(packs), sorted(p.name for p in build.PACKS.iterdir() if (p / "skills").is_dir()))  # every pack there is, never a typed number
         for pack in packs:
             pdir = build.PACKS / pack
             roster = [m for m, _, _ in build.pack_members(text, pack)]

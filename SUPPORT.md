@@ -20,7 +20,7 @@ dates for every version are listed here.
 
 | Line | Covers | Security fixes until | Status |
 |---|---|---|---|
-| 1.x | every pack (`foundation`, `scribe`, `warden`, `localops`, `gamedev`, `hearth`) and every featured plugin in `featured/` | 2027-11-23 | supported |
+| 1.x | every pack (`foundation`, `scribe`, `warden`, `localops`, `gamedev`) and every featured plugin in `featured/` | 2027-11-23 | supported |
 
 A new major version gets its own row and its own date, set when it ships. The date may be renewed
 for a line that is still maintained; it is never shortened for a release already out.
