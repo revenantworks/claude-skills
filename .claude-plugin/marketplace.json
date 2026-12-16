@@ -94,7 +94,7 @@
       "displayName": "Revenantworks Warden",
       "source": "./packs/warden",
       "description": "Skills that guard what Claude writes or manages. Four members: shieldwarden (leak and injection scans, naming and identity policy, names that advertise secrets, gated history rewrites that never push), trustwarden (pre-install vets of third-party code), keywarden (credential lifecycle, fingerprints only), gatewarden (runtime permission policy, owner-installed hooks, a settings map, and disk space and Claude's reach from evidence). Each routes on its own description and works alone.",
-      "version": "1.4.4",
+      "version": "1.4.5",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -202,7 +202,7 @@
       "name": "vigil",
       "source": "./mods/vigil",
       "description": "Revenantworks dashboard mod for Claude Code 2.1.287+: which skills are enabled and how each fires (slash or automatic), failures, likely misroutes, tokens and cost by skill; the 5-hour, weekly, context and cache meters on the status line; health (mods loaded, hook drift, gatewarden's event counts); background tasks; optional research, GPU-lease, Godot and PR panels; and a suggestion queue that proposes, never builds. /rw-vigil opens it; Claude reads it only through vigil_read. Counts only, never text; counts stay in this session until /rw-vigil records on.",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -213,36 +213,6 @@
       ],
       "repository": "https://github.com/revenantworks/claude-skills",
       "displayName": "Revenantworks Vigil"
-    },
-    {
-      "name": "hearth",
-      "displayName": "Revenantworks Hearth",
-      "source": "./packs/hearth",
-      "description": "Personal and household life skills. First member: faretender, the real cost of a trip and price drops after booking.",
-      "version": "1.0.4",
-      "license": "Apache-2.0",
-      "category": "productivity",
-      "keywords": [
-        "agent-skills",
-        "skills",
-        "pack"
-      ],
-      "repository": "https://github.com/revenantworks/claude-skills"
-    },
-    {
-      "name": "faretender",
-      "displayName": "Revenantworks Faretender",
-      "source": "./featured/faretender",
-      "description": "Finds the real cost of a trip and catches price drops after booking. One all-in total per hotel, flight or rental car with every tax, resort fee and parking added; money-only complaints from recent reviews; a drop check on a booked refundable stay or fare (rebook first, cancel second); trip dates on the calendar; EU261, UK261 and US DOT claims for a delayed flight. Trigger on compare these hotels, real total, hidden fees, did my hotel get cheaper, my flight was delayed, or say faretender (compare, fees, watch, calendar, claim). Never books, cancels or pays. Points and miles are travel-hacking-toolkit's; schedules agentwright's; vetting a connector trustwarden's.",
-      "version": "1.0.2",
-      "license": "Apache-2.0",
-      "category": "productivity",
-      "keywords": [
-        "agent-skills",
-        "skills",
-        "featured"
-      ],
-      "repository": "https://github.com/revenantworks/claude-skills"
     }
   ],
   "renames": {

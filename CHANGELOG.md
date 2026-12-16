@@ -5,12 +5,32 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.4.5] - 2026-12-16
+
+### Improved
+
+- All four skills: the list of neighbouring skills no longer names faretender, which is withdrawn. No behaviour
+  change.
+
+## [mods: vigil 1.0.9] - 2026-12-16
+
+### Changed
+
+- The short command `/rw-faretender` is gone with its skill. The other 32 stay.
+
+## The hearth pack is withdrawn - 2026-12-16
+
+The pack with one skill, `faretender`, is no longer offered. An installed copy keeps working and gets no
+more updates. To remove it: `/plugin uninstall hearth@revenantworks`, or `faretender@revenantworks` if you took the
+skill alone. The repo now holds 32 skills in five packs.
+
 ## [scribe-v1.7.3] - 2026-12-16
 
 ### Improved
 
 - **brandscribe** 1.1.5: a brand definition can hold an optional Sound section: the mood in numbers, the
   instruments, the hook, the themes and who owns them. soundsmith takes it from there for the brief.
+- The list of neighbouring skills no longer names faretender, which is withdrawn.
 
 ## [localops-v1.0.6] - 2026-12-16
 
@@ -18,13 +38,6 @@ member's version.
 
 - **comfyrunner** 1.0.4: a music recipe for ACE-Step. How to render a track again from itself with a
   lower denoise, what to do when the guard cannot read the length, and what tempo tags do and do not set.
-
-## [hearth-v1.0.4] - 2026-12-16
-
-### Improved
-
-- **faretender** 1.0.2: the claim rules list EU261 under its full name, EU Regulation 261/2004, so the
-  entry matches its section. No behaviour change.
 
 ## [gamedev-v1.5.0] - 2026-12-16
 
@@ -40,6 +53,7 @@ member's version.
 
 - **scoutwright** 1.0.3: the release notes of the Claude apps are read from `claude.com/changelog`. The old
   address now redirects, and two weekly sweeps in a row had missed that group.
+- The list of neighbouring skills no longer names faretender, which is withdrawn.
 
 ## [scribe-v1.7.2] - 2026-12-14
 
