@@ -1,10 +1,11 @@
-# Trigger evals — revenantworks-gamedev-soundsmith — 22 queries (11 should / 11 shouldn't)
+# Trigger evals — revenantworks-gamedev-soundsmith — 23 queries (12 should / 11 shouldn't)
 
-Counts: 22 queries (11 should, 11 should-not, 3 pairs)
+Counts: 23 queries (12 should, 11 should-not, 3 pairs)
 
 Provenance: derived from SKILL.md v0.1.0 (2026-10-01). Status: **authored, not run** — a cold judge
 reading only name + description has not scored this table yet. Read each query against the name and
 description alone and compare with the Expected column. 11 should fire, 11 should not. **Re-anchored to v1.0.1, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+**Re-anchored to v1.1.0, 2026-12-16:** the description gained brand and website themes; every row re-read against it, none flipped; row 23 added, not scored by a cold judge.
 
 **2026-10-01, pack-split unit FX5, version unchanged at v0.1.0:** the description gained "a request to
 generate a game sound starts here with the brief" (J1 edit E5, misroute M7 on row 10), and every row was
@@ -40,6 +41,7 @@ request reads as DSP, and the description named no normalize trigger. The descri
 | 20 | Recommend a good pair of studio headphones under 200 dollars. | not fire | off-topic (a verdict, researchscribe if anything) |
 | 21 | Give me one command that normalizes every SFX file in my sounds folder to -18 LUFS for the handheld build. | fire | loudness, mix vs file (corrects the target before any command) |
 | 22 | Batch-normalize these audiobook chapters to -19 LUFS with ffmpeg. | not fire | not game audio; DSP on request is an audio tool's |
+| 23 | Our small brand wants a calm theme for the website that loops, plus a 3-second sound logo. Brief it, and tell us if we'd own it. | fire | Brief, brand-music |
 
 **Edge notes.** The sharpest pairs: 10 vs 11 (asking for a sound fires soundsmith for the brief; running
 a workflow that already exists is comfyrunner's), 2 vs 12 (a clicking loop is the file and its import

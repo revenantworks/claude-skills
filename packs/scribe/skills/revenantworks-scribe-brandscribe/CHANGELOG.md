@@ -1,5 +1,9 @@
 # Changelog — revenantworks-scribe-brandscribe
 
+## [1.1.5] — 2026-12-16
+
+- references/definition-schema.md: an optional Sound section after the nine groups (mood words as numbers, instruments, the hook, themes, ownership), handed to soundsmith for the brief.
+
 ## [1.1.4] — 2026-12-10
 
 - references/pack.md: filmscribe joins the roster with its commscribe seam

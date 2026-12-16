@@ -79,6 +79,11 @@ Every value row carries a `source` cell (section 4).
    graphics 3:1 unless stricter), focus visibility, motion reduction, state never by colour alone.
 9. **Peers and co-occurrence** — which brands may appear with this one, where, and in what form.
 
+**Sound** (optional, after the groups): what the brand sounds like, so a music brief starts from the definition and not from a guess. Mood words from
+the voice group, each with a number (tempo range, how much may sit above 5 kHz, level); instruments wanted and banned; one hook, by file; the themes
+in use, each with its own beat; who made each and what may be claimed. The brief, the files and their measuring are soundsmith's (gamedev); a brand
+with no music leaves the section out.
+
 **Applications** (optional, after the groups): Design Systems and repo files cut from this brand,
 each with the definition version it was cut from, and a gate threshold for `gate` mode (default:
 any P1 fails).
