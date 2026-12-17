@@ -465,5 +465,106 @@ class DesignationGrant(unittest.TestCase):
         self.assertFalse(any(s["used"] for s in self.only_grant()["slots"]))
 
 
+class GuardEventLog(unittest.TestCase):
+    """Every refusal the guard prints also writes one line to the gatewarden event log (run
+    2026-12-17-permission-review W4, Fix 2): rule id and unit id, never the command text. A logging
+    failure never changes the verdict. The malformed-row message lists the allowed status words."""
+
+    HEAD = DesignationGrant.HEAD
+    V2_HEAD = (
+        "| unit_id | task | class | model | effort | surface | estimated_tokens | actual | harness_tokens "
+        "| ci_green | bar_met | round_reason | dispatch_ts | commit_ts | push_ts | done_ts | status |\n"
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = load_hook()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.root = self.dir / "proj"
+        self.run = self.root / ".dispatch" / "runs" / "r"
+        self.run.mkdir(parents=True)
+        self.ktmp = self.dir / "guard"
+        self.ktmp.mkdir()
+        self.events = self.dir / "events.jsonl"
+
+    def ledger(self, rows):
+        (self.run / "ledger.md").write_text(self.HEAD + "\n".join(rows) + "\n", encoding="utf-8")
+
+    @staticmethod
+    def row(uid, model="Claude Fable 5", notes="n"):
+        return (f"| {uid} | t | judgment | {model} | high | subagent (background) | — | — | 150k | | "
+                f"{notes} | dispatched |")
+
+    def launch(self, unit, agent="fable-high", flag=True, events=None):
+        payload = {"tool_name": "Agent", "session_id": "s1", "cwd": str(self.root),
+                   "tool_input": {"description": "u", "prompt": f"You are unit {unit} of the run.",
+                                  "subagent_type": agent}}
+        env = {"DISPATCH_BUDGET_FILE": str(self.dir / "no-budget.json"),
+               "DISPATCH_RIG_GATE": str(self.ktmp / "no-gate.py"),
+               "GATEWARDEN_EVENTS": str(events or self.events)}
+        f = {"session_id": "s1", "ts": time.time()} if flag else None
+        return self.g._run_guard_full(payload, f, self.ktmp, env)
+
+    def lines(self):
+        if not self.events.exists():
+            return []
+        return [json.loads(x) for x in self.events.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+    def test_a_refusal_writes_one_log_line(self):
+        self.ledger([self.row("S8")])
+        code, _, err = self.launch("S8")
+        self.assertEqual(code, 2, err)
+        got = self.lines()
+        self.assertEqual(len(got), 1, got)
+        ev = got[0]
+        self.assertEqual(ev["hook"], "dispatch_ledger_guard")
+        self.assertEqual(ev["rule"], "dispatch_ledger_guard.top-tier")
+        self.assertEqual(ev["unit"], "S8")
+        self.assertEqual(ev["outcome"], "blocked")
+        raw = self.events.read_text(encoding="utf-8")
+        self.assertNotIn("You are unit", raw)
+
+    def test_an_outside_dispatch_refusal_names_its_rule(self):
+        self.ledger([self.row("S8")])
+        code, _, _ = self.launch("S8", flag=False)
+        self.assertEqual(code, 2)
+        got = self.lines()
+        self.assertEqual([e["rule"] for e in got], ["dispatch_ledger_guard.top-tier-outside"])
+
+    def test_a_pass_writes_no_line(self):
+        self.ledger([self.row("B2", model="Claude Opus 5.5")])
+        code, _, err = self.launch("B2", agent="opus-high")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.lines(), [])
+
+    def test_a_log_failure_keeps_the_verdict(self):
+        blocker = self.dir / "a-file"
+        blocker.write_text("x", encoding="utf-8")
+        bad = blocker / "sub" / "events.jsonl"
+        self.ledger([self.row("S8"), self.row("B2", model="Claude Opus 5.5")])
+        code, _, err = self.launch("S8", events=bad)
+        self.assertEqual(code, 2)
+        self.assertIn("top tier", err)
+        self.assertNotIn("guard itself failed", err)
+        code, _, err = self.launch("B2", agent="opus-high", events=bad)
+        self.assertEqual(code, 0, err)
+
+    def test_the_malformed_row_message_lists_the_status_words(self):
+        (self.run / "ledger.md").write_text(
+            "# Ledger\n\nledger: v2\n\n" + self.V2_HEAD
+            + "| U1 | thing | vibes | Claude Opus 5.5 | medium | subagent (background) | 4000 | — | — | — "
+              "| — | — | 2026-10-01 14:02Z | | | | dispatched |\n", encoding="utf-8")
+        code, _, err = self.launch("U1", agent="opus-medium")
+        self.assertEqual(code, 2, err)
+        self.assertIn("malformed", err)
+        for word in self.g.V2_VALUED["status"]:
+            self.assertIn(word, err)
+        self.assertEqual([e["rule"] for e in self.lines()], ["dispatch_ledger_guard.malformed-v2"])
+
+
 if __name__ == "__main__":
     unittest.main()

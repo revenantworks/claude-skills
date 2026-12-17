@@ -3,6 +3,7 @@
 ## [1.2.11] — 2026-12-17
 
 - The designation grant. The user's own start message that names a run's prompt file under `.dispatch/runs/` and says `Fable review on` (or `Fable on`) as a sentence of its own makes `dispatch_gate.py` write `dispatch-grant.json` beside the budget file: session, prompt file and SHA-256, one slot per `fable-*` entry in the prompt's tier table, a 24-hour expiry and the quoted message. A path alone, a pasted terminal or a harness block never grants; a second message replaces and never widens. In dispatch mode `dispatch_ledger_guard.py` opens one `fable-*` launch per slot for the same session, while the prompt file is unchanged, for a row whose notes say `designated: <prompt id>`; outside dispatch mode nothing changes, and the owner-word path (budget file plus `owner-called`) is unchanged. The top-tier refusal names both ways. SKILL.md §7, references/tier-routing.md and references/ledger-schema.md say so, including that the grant is a spend control, not tamper-proof, and that a routine's pointer prompt must never carry the phrase.
+- `dispatch_ledger_guard.py` keeps a record of its refusals. Each one also writes one line to the gatewarden event log (`~/.claude/gatewarden/events.jsonl`, or `GATEWARDEN_EVENTS`), in the gatewarden hooks' shape: rule id (`dispatch_ledger_guard.<rule>`), unit id, tool, session prefix and a short fixed reason, never the prompt or command text. Writing the line is best effort and never changes the verdict. The malformed v2 row refusal now lists the allowed status words.
 
 ## [1.2.10] — 2026-12-17
 
