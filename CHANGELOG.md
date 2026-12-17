@@ -5,7 +5,31 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
-## [mods: shroud 1.1.0] - Unreleased
+## [warden-v1.4.6] - 2026-12-17
+
+### Fixed
+
+- **gatewarden** 1.1.23: the hooks reference no longer says both mods never block. shroud 1.1.0 refuses
+  one thing, and no hook covers it. No hook changed.
+
+## [foundation-v1.4.3] - 2026-12-17
+
+### Fixed
+
+- **dispatchwright** 1.2.10 and **skillwright** 1.0.3: their mods references no longer say mods never
+  block. shroud 1.1.0 refuses one thing, a placeholder written over a real secret.
+
+## [repo hook: usage meter] - 2026-12-17
+
+### Fixed
+
+- `.claude/hooks/usage_windows.py`, which pacewright reads: two sessions could overwrite each other's
+  reading, so the usage file showed 56% after 97% for the same week. Usage cannot fall inside one window,
+  so for two hours the hook keeps the higher reading for the same reset time, and an older window never
+  replaces a newer one. After two hours, or once the window resets, the new figure is believed.
+  `--selftest` covers all five cases.
+
+## [mods: shroud 1.1.0] - 2026-12-17
 
 ### Added
 

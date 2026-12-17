@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.10] — 2026-12-17
+
+- references/mods.md: mods are no longer described as never blocking. Since shroud 1.1.0, shroud refuses one thing, a save or shell write that would put a placeholder over a real secret. Reference only; body and description unchanged.
+
 ## [1.2.9] — 2026-12-14
 
 - references/unit-brief-template.md: new "Field rules from the reset-week close" section from the observer fold: a denial is final (no other form, tool or unit; the controller fixes the cause), re-read each file after a compaction before editing it (compact_gate), run a long measurement on a frozen copy or detached worktree and name the sha, and join a tuning unit's rule branches into its base before launch (a brief never asks a unit to merge). Observations 0821, 0825, 0827, 0828.
