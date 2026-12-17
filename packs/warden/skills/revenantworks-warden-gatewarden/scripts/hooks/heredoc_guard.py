@@ -8,12 +8,18 @@ collapses `\\\\` and a mixed quoting habit loses escapes, so a regex such as
 writes bytes exactly. This hook blocks a heredoc whose target is Python
 (`python`, `python3`, `py`, or `cat > *.py`) when its body holds a backslash
 escape outside a raw string literal, and says to use the Write tool (rule `heredoc_guard`, soft).
+A quoted delimiter (`<<'EOF'`, `<<"EOF"`) the shell itself reads keeps the body byte for byte, so it
+passes (owner 2026-12-17); inside an outer string (`bash -c "..."`, backticks) or another heredoc's
+body it is refused as before.
 
-It also refuses Python told to read its program from standard input (rule `heredoc_guard.stdin`,
-hard): a dash, `/dev/stdin`, `/dev/fd/0` or `/proc/self/fd/0` where the script name goes, for any
-Python name (python, python3.12t, python2, pythonw, pypy3, py, a full Windows path), with a heredoc
-or without one, also inside `sh -c`, `bash -c`, `eval`, `pwsh -Command` strings and after a line
-continuation or `${IFS}`. A Python REPL started with no script, `-c` or `-m` (bare `python`,
+It also refuses Python told to read its program from standard input when nothing feeds it (rule
+`heredoc_guard.stdin`, hard): a dash, `/dev/stdin`, `/dev/fd/0` or `/proc/self/fd/0` where the
+script name goes, for any Python name (python, python3.12t, python2, pythonw, pypy3, py, a full
+Windows path), also inside `sh -c`, `bash -c`, `eval`, `pwsh -Command` strings and after a line
+continuation or `${IFS}`. A pipe from another command, a `<` file, a `<<<` here-string or a closed
+heredoc with a body feeds the call, and it passes (owner 2026-12-17); no feed, `< /dev/null`, an
+empty or unclosed heredoc, or a pipe from a bare `cat` or `tee` that is itself unfed is refused.
+The raw-text fallback below still refuses every shape. A Python REPL started with no script, `-c` or `-m` (bare `python`,
 `python -u`, `python -i`), at the start of a command, is the same hang unless a pipe, a `<` file or a
 `<<<` here-string feeds it; so are `ipython`, `python -m code` and `winpty python` (V-K8w2 B10). The
 same rule covers bare `node`, `node -`, `node -i`, a bare `sh`/`bash`/`zsh`, `bash -s`, `bash -i` and
@@ -676,10 +682,10 @@ def unbounded_follow(cmd: str, cwd: str = "", depth: int = 0) -> str:
     return ""
 
 
-STDIN_REASON = ("heredoc guard: `{slip}` makes Python read its program from standard input. This rule "
-                "refuses that in every form, a full heredoc included: an empty or missing heredoc, or no "
-                "input at all, leaves the call waiting until it times out (observation 0352). Write "
-                "the script with the Write tool and run `python <file>`, or use `python -c`.")
+STDIN_REASON = ("heredoc guard: `{slip}` makes Python read its program from standard input, and nothing "
+                "this hook can see feeds it: no pipe, no `<` file, no closed heredoc with a body. An empty, "
+                "unclosed or missing heredoc, or `< /dev/null`, leaves the call waiting until it times out "
+                "(observation 0352). Write the script with the Write tool, then run `python <file>`.")
 OTHER_REASON = ("heredoc guard: `{slip}` starts a shell or REPL that reads standard input, and nothing feeds "
                 "it; the call waits until it times out. Run a script file, pass the code inline (`-c`, `-e`, "
                 "`-Command \"...\"`), or pipe the input in.")
