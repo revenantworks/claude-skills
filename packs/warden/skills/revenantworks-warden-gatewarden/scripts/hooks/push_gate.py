@@ -1377,10 +1377,85 @@ def prose_program(toks: list[str]) -> bool:
     return j < len(toks) and hl.word(toks[j]) in GIT_PROSE
 
 
+# Observation 0850: a searcher prints lines of what it reads, never its pattern, so a pattern that names
+# `git push` is text even when a pipe carries the output on to a program that is not a printer
+# (`grep -rn 'git push' . | python x.py`). Only flags known to shape the search count; any other flag
+# (only-matching, replace, a label or separator, input on the line) keeps the loose count. Per program:
+# short flags that take no value, and flags that take the next word (`-e` and `-Pattern` take the pattern).
+SEARCHERS = {
+    "grep": (set("rRnilvcEFGPwxsHhqLIZ"), {"-e", "--regexp", "-m", "--max-count", "-A", "-B", "-C",
+                                           "--include", "--exclude", "--exclude-dir"}),
+    "rg": (set("nilvcFwxsHqLSUPu."),{"-e", "--regexp", "-g", "--glob", "-t", "--type", "-T", "--type-not",
+                                       "-m", "--max-count", "-A", "-B", "-C"}),
+    "select-string": (set(), {"-pattern", "-path", "-literalpath", "-encoding", "-context", "-include",
+                              "-exclude"}),
+}
+SEARCHERS.update(egrep=SEARCHERS["grep"], fgrep=SEARCHERS["grep"], sls=SEARCHERS["select-string"])
+SEARCH_LONG = {"--recursive", "--line-number", "--ignore-case", "--count", "--files-with-matches",
+               "--files-without-match", "--extended-regexp", "--fixed-strings", "--perl-regexp", "--word-regexp",
+               "--line-regexp", "--no-messages", "--with-filename", "--no-filename", "--quiet", "--invert-match",
+               "--hidden", "--no-ignore", "--smart-case", "--case-sensitive", "--no-heading", "--heading",
+               "-simplematch", "-casesensitive", "-allmatches", "-notmatch", "-list", "-quiet", "-raw",
+               "-noemphasis"}
+PATTERN_OPTS = {"-e", "--regexp", "-pattern"}
+
+
+def search_pattern_blanked(seg: str) -> str:
+    """The segment with its search pattern's quoted words blanked, when the segment is a searcher whose
+    words are all read: grep, egrep, fgrep, rg or Select-String, every flag from SEARCHERS or SEARCH_LONG, no
+    variable where a flag could stand, no input given on the line (here-string, heredoc, process or command
+    substitution), no output to a file a shell may run. Otherwise the segment unchanged (observation 0850)."""
+    if write_redirect(seg) or re.search(r"<<|<\(|\$\(|`", seg):
+        return seg
+    toks = hl.tokens(seg)
+    k = command_index(toks)
+    if k is None or hl.prog(toks[k]) not in SEARCHERS:
+        return seg
+    ps = hl.prog(toks[k]) in {"select-string", "sls"}
+    shorts, valued = SEARCHERS[hl.prog(toks[k])]
+    pattern, positional, j, ended = None, [], k + 1, False
+    while j < len(toks):
+        t, w = toks[j], hl.despliced(toks[j])
+        flag = w.lower() if ps else w
+        if t.startswith("@") or (hl.word(t) == "\x00" and not ps):
+            return seg  # a splat or a variable may stand for a flag
+        if ended or not w.startswith("-") or w == "-":
+            positional.append(j)
+        elif w == "--":
+            ended = True
+        elif flag in valued:
+            if j + 1 >= len(toks):
+                return seg
+            if flag in PATTERN_OPTS:
+                if pattern is not None:
+                    return seg
+                pattern = j + 1
+            j += 1
+        elif flag in SEARCH_LONG or (not w.startswith("--") and not ps and
+                                     (set(w[1:]) <= shorts or re.fullmatch(r"-[ABCm]\d+", w))):
+            pass
+        else:
+            return seg  # a flag the gate does not know may print or run the searcher's own words
+        j += 1
+    if pattern is None:
+        if not positional:
+            return seg
+        pattern = positional[0]
+    out, at = [], 0
+    for n, t in enumerate(toks):
+        pos = seg.find(t, at)
+        if pos < 0:
+            return seg  # the words were rewritten while splitting: keep the line as written
+        out.append(seg[at:pos] + (blank_quotes(t) if n == pattern else t))
+        at = pos + len(t)
+    return "".join(out) + seg[at:]
+
+
 def detect_count(cmd: str) -> int:
     """How many `git … push` the text holds, read loosely. A pipeline of prose commands (echo, grep,
     rg, git commit -m, gh; head, sort and the like after a pipe) with no output written to a file
-    has its quoted phrases blanked first (V-K8w FP1): `git commit -m "explain git push"` prints."""
+    has its quoted phrases blanked first (V-K8w FP1): `git commit -m "explain git push"` prints. In any
+    other pipeline a searcher's own pattern is blanked (search_pattern_blanked, observation 0850)."""
     groups, cur = [], []
     for seg, sep in hl.split_ops(cmd):
         cur.append(seg)
@@ -1393,7 +1468,7 @@ def detect_count(cmd: str) -> int:
     for group in groups:
         prose = all(prose_program(hl.tokens(s)) and not write_redirect(s) for s in group)
         for s in group:
-            for m in DETECT.finditer(hl.despliced(blank_quotes(s) if prose else s).lower()):
+            for m in DETECT.finditer(hl.despliced(blank_quotes(s) if prose else search_pattern_blanked(s)).lower()):
                 words, prev, sub = m.group(0).split()[1:-1], "", False
                 for w in words:
                     if not w.startswith("-") and (prev in VALUELESS or "=" in prev):
