@@ -281,6 +281,15 @@ export const restore = (text: string, vault: Vault, path: string, gitignored: bo
   return { text: out, refused }
 }
 
+/** True when text still holds a stand-in, whole or damaged. */
+export const hasPlaceholder = (text: string): boolean => /\[REDACTED:/.test(text)
+
+/** How many real secrets in a file today are gone from the text about to replace it. Counts only. */
+export const lostSecrets = (before: string, after: string, vault: Vault, opts: FindOptions = {}): number => {
+  const held = new Set(findSecrets(before, opts).map(h => h.value))
+  for (const v of Object.values(vault)) if (before.includes(v.value)) held.add(v.value)
+  return [...held].filter(v => !after.includes(v)).length
+}
 
 /** W3 at the transcript door: mask each content block with the path of the Read that produced it
  * (null for anything else), so a placeholder can only go back into the file its value came from. */

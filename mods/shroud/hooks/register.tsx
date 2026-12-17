@@ -1,11 +1,12 @@
 // shroud: secrets are masked before Claude reads them, stream secrets too, and outside content
 // and received messages are marked as data. Owner 2026-10-08: kept apart from vigil so safety never
 // depends on the dashboard. Every `$` use lives in this one file; pure logic sits in shroud-logic.ts.
-// Nothing here blocks work: it rewrites what Claude reads, and notes it.
+// It rewrites what Claude reads, and notes it. It refuses one thing: a whole-file Write that would save a
+// stand-in over a real secret.
 import type { EngineInterface, Register } from 'claude-code'
 
 import {
-  UNTRUSTED_TOOLS, contentShape, findSecrets, instructionShapedLines, isForeignOrigin, isObsCall, kindOf, maskBlocks, maskStream,
+  UNTRUSTED_TOOLS, contentShape, findSecrets, hasPlaceholder, instructionShapedLines, isForeignOrigin, isObsCall, kindOf, lostSecrets, maskBlocks, maskStream,
   maskStrong, newNonce, parseRotateList, parseWords, receivedWrap, redact, restore, resultText, rotateFingerprint, rotateFingerprintOld, rotatePrompt, standIns, untrustedContext,
   type FindOptions, type Vault,
 } from './shroud-logic'
@@ -197,6 +198,12 @@ export const register: Register = on => {
           input = { ...e, old_string: a.text, new_string: b.text }
         } else {
           const b = restore(e.content, pvVault, filePath, ignored)
+          // The one thing shroud refuses: a whole-file save that would put a stand-in over a real secret,
+          // because a gitignored file has no copy to recover it from (audit M1-01, owner 2026-12-16).
+          if (hasPlaceholder(b.text) && (await $.fs.exists(filePath))) {
+            const lost = lostSecrets(await $.fs.read(filePath), b.text, pvVault, pvFind())
+            if (lost > 0) return { deny: `shroud: this would replace ${lost} real secret(s) in ${pvRel(filePath)} with a placeholder. Nothing was saved. Use Edit on the other lines, or ask the user to change the file.` }
+          }
           if (b.refused.length > 0) await pvSay($, note(b.refused.length))
           input = { ...e, content: b.text }
         }
@@ -216,6 +223,10 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => {
     pvCaught += 1
+    // Unchecked, a Write with a stand-in could destroy a key, so it waits. A Write that already ran is not refused.
+    if (!next.called && e.tool === 'Write' && hasPlaceholder(e.content)) {
+      return { deny: 'shroud: could not check whether this save would replace a real secret with a placeholder. Nothing was saved. Use Edit on the other lines, or ask the user to change the file.' }
+    }
     pvNotes.push('shroud: a check failed on a tool call this turn; its result may be unmarked or a placeholder unrestored.')
     return next(e)
   })

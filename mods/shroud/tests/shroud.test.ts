@@ -290,6 +290,7 @@ const world = (on: On, files: Record<string, string>, env: Record<string, string
     if (text !== undefined) return { value: text }
     throw new Error('ENOENT')
   })
+  on('fs.exists', async ($, e) => ({ value: files[key(e.path)] !== undefined }))
   on('fs.write', async ($, e) => {
     files[key(e.path)] = e.text
     return { value: undefined }
@@ -465,6 +466,49 @@ describe('hooks', () => {
     await append($, { type: 'user', content: { odd: true } }, /content is not an array of blocks/)
     const res = await $.turn.complete({ answer: 'done', durationMs: 10, isAborted: false, turnId: 't1', reason: 'answer' })
     expect(JSON.stringify(res)).toMatch(/unexpected shape \(object\)/)
+  })
+  // Audit M1-01 (2026-12-16): a whole-file Write over a masked file saved the placeholder over the real key.
+  const saves = (on: On): string[] => {
+    const wrote: string[] = []
+    on('tool.call', { tool: 'Write' }, async ($, e) => {
+      wrote.push(e.content)
+      return { result: { type: 'update' as const, filePath: e.file_path, content: e.content, structuredPatch: [], originalFile: null } }
+    })
+    return wrote
+  }
+  const PH = '[REDACTED:GITHUB#d928c605]'
+  for (const file of ['/r/.env', '/r/.mcp.json', '/r/settings.json', '/r/src/a.ts']) {
+    test(`a Write that would lose the real key in ${file} is refused, and the reason never shows it`, async ($, on) => {
+      world(on, { [file]: `GITHUB_TOKEN=${GH}\nPORT=1\n` })
+      const wrote = saves(on)
+      const ran = await $.tool.call({ tool: 'Write', file_path: file, content: `GITHUB_TOKEN=${PH}\nPORT=2\n` })
+      expect(ran.deny).toMatch(/would replace 1 real secret/)
+      expect(ran.deny).not.toContain(GH)
+      expect(wrote).toEqual([])
+    })
+  }
+  test('a Write with a placeholder goes through when no secret is lost: a new file, or one that holds none', async ($, on) => {
+    world(on, { '/r/notes.md': 'no key here' })
+    const wrote = saves(on)
+    for (const file of ['/r/new.md', '/r/notes.md']) {
+      const ran = await $.tool.call({ tool: 'Write', file_path: file, content: `see ${PH}` })
+      expect(ran.deny).toBe(undefined)
+    }
+    expect(wrote.length).toBe(2)
+  })
+  test('a Write with no placeholder is never refused, whatever the file holds', async ($, on) => {
+    world(on, { '/r/.env': `GITHUB_TOKEN=${GH}` })
+    const wrote = saves(on)
+    const ran = await $.tool.call({ tool: 'Write', file_path: '/r/.env', content: 'PORT=1' })
+    expect(ran.deny).toBe(undefined)
+    expect(wrote).toEqual(['PORT=1'])
+  })
+  test('when the file cannot be checked, a Write with a placeholder is refused, not risked', async ($, on) => {
+    world(on, {}, {}, ['session.id'])
+    const wrote = saves(on)
+    const ran = await $.tool.call({ tool: 'Write', file_path: '/r/.env', content: `A=${PH}` })
+    expect(ran.deny).toMatch(/could not check/)
+    expect(wrote).toEqual([])
   })
   test('a masking failure is said out loud, not only counted', async ($, on) => {
     // Setup fails on the first hook (session.append), so the masker never runs; the hook fails open, said out loud.
