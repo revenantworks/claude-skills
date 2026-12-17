@@ -24,7 +24,8 @@ Two jobs, in order:
         "spend_limit": {...} | null}
      A payload with NO window (before the first API response, or an API-key
      session) leaves the file alone: several sessions refresh the same file and
-     a windowless refresh must not blank a good reading from another one.
+     a windowless refresh must not blank a good reading from another one. A
+     session that repeats an older figure is refused the same way (is_stale).
   2. Print ONE compact line for the status bar:
        <model display name> | ctx <n>% | 5h <n>% (resets HH:MM) | 7d <n>% (resets Day HH:MM)
      Absent fields print nothing rather than a placeholder — a session before
@@ -173,6 +174,34 @@ def has_window(record: dict) -> bool:
     return any(record.get(k) for k in WINDOW_KEYS)
 
 
+# How long a higher stored reading outranks a lower one. Usage only falls inside a window when the
+# provider gives some back; past this age the lower figure is believed.
+HOLD_S = 2 * 3600
+
+
+def is_stale(record: dict, path: Path) -> bool:
+    """True when another session already wrote a later reading. Each session repeats the figure of its
+    own last API response, so an idle one can write 56% over a true 97%. Usage only grows until the
+    reset: a lower percent for the same reset, or an earlier reset, is the older reading."""
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        age = record["written_at"] - stored["written_at"]
+        if not 0 <= age <= HOLD_S:
+            return False
+        for key in WINDOW_KEYS:
+            new, old = record.get(key), _window(stored.get(key))
+            if not new or not old or new["resets_at"] is None or old["resets_at"] is None:
+                continue
+            if old["resets_at"] <= record["written_at"]:
+                continue  # that window is over; any new reading is the later one
+            gap = new["resets_at"] - old["resets_at"]
+            if gap < -60 or (gap <= 60 and new["used_percentage"] < old["used_percentage"]):
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def write_atomic(path: Path, record: dict) -> bool:
     """Temp file beside the target, then os.replace — a reader never sees a
     half-written file. Returns False (and writes nothing) on any fault."""
@@ -317,6 +346,30 @@ def selftest() -> int:
         if line.strip() != "Sonnet":
             problems.append(f"a windowless payload should print only the model name, got {line!r}")
 
+        # --- an idle session's older figure never replaces a later one -------
+        now = int(time.time())
+
+        def week(pct, resets):
+            return {"rate_limits": {"seven_day": {"used_percentage": pct, "resets_at": resets}}}
+
+        def kept(stored_pct, stored_reset, new_pct, new_reset, age=60):
+            f = tmp / "race.json"
+            f.write_text(json.dumps({"written_at": now - age, "seven_day": {"used_percentage": stored_pct, "resets_at": stored_reset}}), encoding="utf-8")
+            _run(week(new_pct, new_reset), f)
+            return json.loads(f.read_text(encoding="utf-8"))["seven_day"]["used_percentage"]
+
+        soon = now + 9000
+        for label, args, want in (
+            ("a lower figure for the same reset", (97, soon, 56, soon), 97),
+            ("a higher figure for the same reset", (56, soon, 97, soon), 97),
+            ("a figure from an earlier window", (3, soon + 604800, 97, soon), 3),
+            ("the first figure after a reset", (97, now - 60, 1, now + 604740), 1),
+            ("a lower figure when the stored one is hours old", (97, soon, 56, soon, 3 * 3600), 56),
+        ):
+            got = kept(*args)
+            if got != want:
+                problems.append(f"{label}: the file says {got}, expected {want}")
+
         # --- absent fields print nothing, never a placeholder -----------------
         bare = {"rate_limits": {"five_hour": {"used_percentage": 50}}}
         code, line = _run(bare, tmp / "bare.json")
@@ -433,7 +486,7 @@ def main() -> int:
         ci = ci_segment(ci_path())
         if ci:
             line = f"{line} | {ci}" if line else ci
-        if has_window(record):
+        if has_window(record) and not is_stale(record, out_path()):
             write_atomic(out_path(), record)
     except Exception:
         pass
