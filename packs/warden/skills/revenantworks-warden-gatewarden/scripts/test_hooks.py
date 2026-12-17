@@ -1398,7 +1398,8 @@ class HeredocGuardTests(unittest.TestCase):
     BS = "\\"
 
     def test_python_heredoc_with_escape_is_blocked(self):
-        cmd = f"python3 - <<'EOF'\nprint('a{self.BS}nb')\nEOF"
+        # Owner 2026-12-17: unquoted delimiter; a quoted one keeps the body as typed and passes.
+        cmd = f"python3 - <<EOF\nprint('a{self.BS}nb')\nEOF"
         code, _, err = run_hook("heredoc_guard.py", bash(cmd))
         self.assertEqual(code, 2)
         self.assertIn("Write tool", err)
@@ -1819,7 +1820,7 @@ class GoLiveBypassTests(unittest.TestCase):
 class ModeTests(unittest.TestCase):
     """Install is watch: soft rules log and let the call run; hard rules guard from day one."""
 
-    HEREDOC = "cat > fix.py <<'EOF'\nprint('a\\nb')\nEOF"
+    HEREDOC = "cat > fix.py <<EOF\nprint('a\\nb')\nEOF"  # unquoted: a soft refusal (owner 2026-12-17)
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -1907,7 +1908,7 @@ class ModeTests(unittest.TestCase):
 # (K7-4-01..07). Every case below runs with the mode unset: a hard rule must refuse in every mode.
 
 PAD = "echo ok\n" * 1_050_000  # about 8.4 MB: past hooklib.MAX_FILE (8 MB since V-K8w FP2)
-HEREDOC_ESC = "cat > fix.py <<'EOF'\nprint('a" + "\\" + "nb')\nEOF"
+HEREDOC_ESC = "cat > fix.py <<EOF\nprint('a" + "\\" + "nb')\nEOF"  # unquoted (owner 2026-12-17)
 
 
 class InstallDefaultBase(unittest.TestCase):

@@ -49,8 +49,73 @@ RAW_STR = re.compile(r"[rR][bB]?(\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|\"[^\"\n]*\
 ESCAPE = re.compile(r"\\[abfnrtv0xuUNdDsSwWbB\\'\"]")
 
 
+def _outer_quoted(text: str) -> bool:
+    """True when `text` ends inside a quote (', $', ", or a backtick): a heredoc opened there sits in
+    a string some other shell will read, so its own quotes do not keep the body as typed."""
+    state, i, word_start = "", 0, True
+    while i < len(text):
+        c = text[i]
+        if state == "'":
+            if c == "'":
+                state = ""
+        elif state == "$'":
+            if c == "\\":
+                i += 1
+            elif c == "'":
+                state = ""
+        elif state in ('"', "`"):
+            if c == "\\":
+                i += 1
+            elif c == state:
+                state = ""
+        elif c == "\\":
+            i += 1
+        elif c == "#" and word_start:
+            nl = text.find("\n", i)
+            i = len(text) if nl == -1 else nl
+            continue
+        elif c == "$" and text.startswith("$'", i):
+            state, i = "$'", i + 1
+        elif c in ("'", '"', "`"):
+            state = c
+        word_start = c in " \t\r\n;&|()<>"
+        i += 1
+    return bool(state)
+
+
+def _head_lines(lines: list[str]) -> set[int]:
+    """Indices of the lines the shell reads as commands: not a heredoc body, not its end line."""
+    heads, pending = set(), []
+    for n, line in enumerate(lines):
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+            continue
+        heads.add(n)
+        pending = [m.group(2) for m in HEREDOC.finditer(line)]
+    return heads
+
+
+def _literal_heredoc(cmd: str, m: re.Match, lines: list[str], heads: set[int]) -> bool:
+    """Owner 2026-12-17: a quoted delimiter (<<'EOF', <<"EOF") the shell itself reads keeps the body
+    byte for byte. Not when the heredoc sits in another heredoc's body or inside an outer string
+    (`bash -c "..."`, backticks): that text passes through one more round of escape handling."""
+    if not m.group(1):
+        return False
+    n = cmd.count("\n", 0, m.start())
+    if n not in heads:
+        return False
+    col = m.start() - (cmd.rfind("\n", 0, m.start()) + 1)
+    before = [lines[k] for k in sorted(heads) if k < n] + [lines[n][:col]]
+    return not _outer_quoted("\n".join(before))
+
+
 def offending(cmd: str) -> bool:
+    lines = cmd.split("\n")
+    heads = _head_lines(lines)
     for m in HEREDOC.finditer(cmd):
+        if _literal_heredoc(cmd, m, lines, heads):
+            continue
         head = cmd[:m.start()].splitlines()[-1] if cmd[:m.start()].splitlines() else ""
         line_end = cmd.find("\n", m.end())
         head += cmd[m.end():line_end if line_end != -1 else len(cmd)]
