@@ -2,7 +2,7 @@ import type { CommandRunInput, On, PromptSubmitInput } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 
 import {
-  LEAK_WINDOW, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, kindOf, luhn,
+  LEAK_WINDOW, WITHHELD, isPerson, parseOverride, allStrings, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, isUntrustedTool, kindOf, luhn, shellSpoils, withhold,
   maskBlocks, maskStream, maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, hmacSha256, hmacSha256Noble, rotateFingerprint, rotateFingerprintOld, rotatePrompt, standIns,
   type Vault,
 } from '../hooks/shroud-logic'
@@ -159,10 +159,24 @@ describe('the gitleaks rule set', () => {
     expect(findLeaks('password = xxxxxxxxxxxxxxxxxxxx')).toEqual([])
   })
   test('a long result costs keyword hits, not its length', () => {
-    const big = `${'a'.repeat(200_000)} key = ${'b9'.repeat(30_000)} ${'secret '.repeat(200)}`
-    const t = Date.now()
-    findSecrets(big)
-    expect(Date.now() - t).toBeLessThan(3000)
+    // Scale, not a wall bar (a fixed limit goes red under ci_local's parallel load, as vigil's did):
+    // doubling the filler must not much more than double the time; the ceiling only catches a hang.
+    // Fastest of three: load only ever adds time, so the minimum is the cleanest sample.
+    const timed = (filler: number) => {
+      const big = `${'a'.repeat(filler)} key = ${'b9'.repeat(30_000)} ${'secret '.repeat(200)}`
+      let best = Infinity
+      for (let i = 0; i < 3; i++) {
+        const t = performance.now()
+        findSecrets(big)
+        best = Math.min(best, performance.now() - t)
+      }
+      return best
+    }
+    timed(20_000)
+    const half = timed(200_000)
+    const full = timed(400_000)
+    expect(full).toBeLessThan(3 * half + 50)
+    expect(full).toBeLessThan(10_000)
     expect(LEAK_WINDOW.perRule).toBeLessThanOrEqual(40)
   })
   test('kinds fold rule ids for counting', () => {
@@ -243,6 +257,49 @@ describe('C12 and C12b markers', () => {
     expect(w.split('[received n1]').length).toBe(2)
     expect(escapeMarker('[untrusted x]')).toBe('[(untrusted) x]')
   })
+  test('every MCP server is outside unless it is on the short local list; a connector named by a bare id too', () => {
+    for (const t of ['WebFetch', 'WebSearch', 'mcp__43a7b0eb-ea65-4a2a-9a54-996ea188b859__get_message', 'mcp__linear__get_issue', 'mcp__claude-artifacts__read_artifact', 'mcp__plugin_docs_github__get_file'])
+      expect(isUntrustedTool(t)).toBe(true)
+    for (const t of ['Read', 'Bash', 'mcp__terminal__read_terminal', 'mcp__ccd_session_mgmt__get_usage', 'mcp__plugin_gamedev_godot__godot_status'])
+      expect(isUntrustedTool(t)).toBe(false)
+  })
+})
+
+describe('a placeholder never lands on the secret it stands for', () => {
+  const held = (path: string | null): { vault: Vault; ph: string } => {
+    const vault: Vault = {}
+    redact(GH, standIns(1), vault, path)
+    return { vault, ph: Object.keys(vault)[0]! }
+  }
+  test('a shell command that writes it into the file it came from is caught, in both shells', () => {
+    const { vault, ph } = held('/r/config/local.ini')
+    for (const c of [`echo "K=${ph}" > config/local.ini`, `printf x${ph} | tee config/local.ini`, `sed -i 's/a/${ph}/' config/local.ini`, `Set-Content config\\local.ini "K=${ph}"`, `python -c "open('local.ini','w').write('${ph}')" && echo 1 > local.ini`])
+      expect(shellSpoils(c, vault)).toBe('local.ini')
+  })
+  test('a read, an append, another file or an unknown placeholder passes', () => {
+    const { vault, ph } = held('/r/config/local.ini')
+    for (const c of [`grep -c '${ph}' config/local.ini 2>/dev/null`, `grep '${ph}' config/local.ini 2>&1`, `echo '${ph}' >> config/local.ini`, `echo '${ph}' > notes.md`, 'echo x > config/local.ini', `echo '[REDACTED:GITHUB#00000000]' > config/local.ini`])
+      expect(shellSpoils(c, vault)).toBe(null)
+    const typed = held(null)
+    expect(shellSpoils(`echo ${typed.ph} > config/local.ini`, typed.vault)).toBe(null)
+  })
+  test('a secret read from two files goes back into either one, and no third', () => {
+    const vault: Vault = {}
+    const ids = standIns(1)
+    for (const f of ['/r/a.ini', '/r/b.ini', '/r/b.ini']) redact(GH, ids, vault, f)
+    const ph = Object.keys(vault)[0]!
+    expect(restore(ph, vault, '/r/a.ini', true).text).toBe(GH)
+    expect(restore(ph, vault, '/r/b.ini', true).text).toBe(GH)
+    expect(restore(ph, vault, '/r/c.ini', true).refused).toEqual([ph])
+    expect(vault[ph]!.also).toEqual(['/r/b.ini'])
+  })
+  test('the last resort holds back tool results only, and keeps their ids', () => {
+    const rows = [{ type: 'tool_result', tool_use_id: 't1', content: GH }, { type: 'text', text: 'hello' }]
+    expect(withhold(rows)).toEqual([{ type: 'tool_result', tool_use_id: 't1', content: WITHHELD }, { type: 'text', text: 'hello' }])
+  })
+  test('raw strings keep their quotes, and image bytes are skipped', () => {
+    expect(allStrings([{ type: 'text', text: 'k = "v"' }, { type: 'image', source: { type: 'base64', data: 'AAAA' } }])).toEqual(['text', 'k = "v"', 'image', 'base64'])
+  })
 })
 
 describe('catalog', () => {
@@ -272,7 +329,7 @@ const world = (on: On, files: Record<string, string>, env: Record<string, string
   const appended: Array<{ content?: unknown }> = []
   const once = new Set(failOnce)
   mock.store(on)
-  mock.clock(on, { now: Date.UTC(2026, 9, 8, 12) })
+  const clock = mock.clock(on, { now: Date.UTC(2026, 9, 8, 12) })
   on('env.get', async ($, e) => ({ value: e.name === 'HOME' || e.name === 'USERPROFILE' ? '/u/t' : env[e.name] }))
   on('session.id', async () => {
     if (once.delete('session.id')) throw new Error('setup down')
@@ -290,13 +347,14 @@ const world = (on: On, files: Record<string, string>, env: Record<string, string
     if (text !== undefined) return { value: text }
     throw new Error('ENOENT')
   })
+  on('fs.exists', async ($, e) => ({ value: files[key(e.path)] !== undefined }))
   on('fs.write', async ($, e) => {
     files[key(e.path)] = e.text
     return { value: undefined }
   })
   on('process.run', async () => ({ value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('command.register', async ($, e) => ({ value: { command: e.name } }))
-  return appended
+  return Object.assign(appended, { clock })
 }
 
 // Older hosts (2.1.288-2.1.291) store nothing beneath a test and refuse a hook that answers
@@ -465,6 +523,137 @@ describe('hooks', () => {
     await append($, { type: 'user', content: { odd: true } }, /content is not an array of blocks/)
     const res = await $.turn.complete({ answer: 'done', durationMs: 10, isAborted: false, turnId: 't1', reason: 'answer' })
     expect(JSON.stringify(res)).toMatch(/unexpected shape \(object\)/)
+  })
+  // Audit M1-01 (2026-12-16): a whole-file Write over a masked file saved the placeholder over the real key.
+  const saves = (on: On): string[] => {
+    const wrote: string[] = []
+    on('tool.call', { tool: 'Write' }, async ($, e) => {
+      wrote.push(e.content)
+      return { result: { type: 'update' as const, filePath: e.file_path, content: e.content, structuredPatch: [], originalFile: null } }
+    })
+    return wrote
+  }
+  const PH = '[REDACTED:GITHUB#d928c605]'
+  for (const file of ['/r/.env', '/r/.mcp.json', '/r/settings.json', '/r/src/a.ts']) {
+    test(`a Write that would lose the real key in ${file} is refused, and the reason never shows it`, async ($, on) => {
+      world(on, { [file]: `GITHUB_TOKEN=${GH}\nPORT=1\n` })
+      const wrote = saves(on)
+      const ran = await $.tool.call({ tool: 'Write', file_path: file, content: `GITHUB_TOKEN=${PH}\nPORT=2\n` })
+      expect(ran.deny).toMatch(/would replace 1 real secret/)
+      expect(ran.deny).not.toContain(GH)
+      expect(wrote).toEqual([])
+    })
+  }
+  test('a Write with a placeholder goes through when no secret is lost: a new file, or one that holds none', async ($, on) => {
+    world(on, { '/r/notes.md': 'no key here' })
+    const wrote = saves(on)
+    for (const file of ['/r/new.md', '/r/notes.md']) {
+      const ran = await $.tool.call({ tool: 'Write', file_path: file, content: `see ${PH}` })
+      expect(ran.deny).toBe(undefined)
+    }
+    expect(wrote.length).toBe(2)
+  })
+  test('a Write with no placeholder is never refused, whatever the file holds', async ($, on) => {
+    world(on, { '/r/.env': `GITHUB_TOKEN=${GH}` })
+    const wrote = saves(on)
+    const ran = await $.tool.call({ tool: 'Write', file_path: '/r/.env', content: 'PORT=1' })
+    expect(ran.deny).toBe(undefined)
+    expect(wrote).toEqual(['PORT=1'])
+  })
+  test('when the file cannot be checked, a Write with a placeholder is refused, not risked', async ($, on) => {
+    world(on, {}, {}, ['session.id'])
+    const wrote = saves(on)
+    const ran = await $.tool.call({ tool: 'Write', file_path: '/r/.env', content: `A=${PH}` })
+    expect(ran.deny).toMatch(/could not check/)
+    expect(wrote).toEqual([])
+  })
+  test('W3b fires on a pasted key, though the message is masked', async ($, on) => {
+    world(on, { '/u/t/.claude/revenantworks/rotate.txt': 'e42725146b68\n' }, { SHIELD_SALT: 'fixture-salt' })
+    on('prompt.submit', async ($, e) => ({ text: e.text }))
+    await $.prompt.submit(submit({ text: `is ${GH} live?`, origin: { kind: 'composer' } }))
+    expect((await $.command.run(cmd('rw-shroud'))).text).toMatch(/1 rotate alert\(s\)/)
+  })
+  test('W3b fires on a value in double quotes', async ($, on) => {
+    const value = 'Zk7' + 'Qw9xLp2Vb8Nm4Rt6Yc1'
+    const fp = await rotateFingerprint('fixture-salt', value)
+    world(on, { '/u/t/.claude/revenantworks/rotate.txt': `${fp}\n` }, { SHIELD_SALT: 'fixture-salt' })
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `api_key = "${value}"` }] })
+    expect((await $.command.run(cmd('rw-shroud'))).text).toMatch(/1 rotate alert\(s\)/)
+  })
+  test('when setup fails, a tool result is still masked on the built-in rules', async ($, on) => {
+    const appended = world(on, {}, {}, ['session.id'])
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `token ${GH}` }] })
+    expect(JSON.stringify(appended)).not.toContain(GH)
+    expect(JSON.stringify(appended)).toMatch(/\[REDACTED:GITHUB#/)
+  })
+  test('when setup fails, a typed secret is still masked', async ($, on) => {
+    world(on, {}, {}, ['session.id'])
+    let seen = ''
+    on('prompt.submit', async ($, e) => {
+      seen = e.text
+      return { text: e.text }
+    })
+    await $.prompt.submit(submit({ text: `use ${GH}`, origin: { kind: 'composer' } }))
+    expect(seen).toMatch(/^use \[REDACTED:GITHUB#/)
+  })
+  test('a shell write over the file a secret came from is refused before it runs', async ($, on) => {
+    const appended = world(on, {})
+    let ran = 0
+    on('tool.call', { tool: 'Bash' }, async () => {
+      ran++
+      return { result: { stdout: '', stderr: '', interrupted: false } }
+    })
+    on('tool.call', { tool: 'Read' }, async ($, e) => ({ result: { type: 'text' as const, file: { filePath: e.file_path, content: '', numLines: 1, startLine: 1, totalLines: 1 } } }))
+    await $.tool.call({ tool: 'Read', file_path: '/r/local.ini', tool_use_id: 't1' } as never)
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `K=${GH}` }] })
+    const ph = /\[REDACTED:[^\]]+\]/.exec(JSON.stringify(appended))![0]
+    const res = await $.tool.call({ tool: 'Bash', command: `echo "K=${ph}" > local.ini` })
+    expect(res.deny).toMatch(/over the real secret/)
+    expect(ran).toBe(0)
+  })
+  test('/rw-shroud off pauses masking for the time given, then it comes back by itself', async ($, on) => {
+    const w = world(on, {})
+    const row = { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `token ${GH}` }] }
+    expect((await $.command.run(cmd('rw-shroud', 'off 5'))).text).toMatch(/paused for 5 minute/)
+    await append($, row)
+    expect(JSON.stringify(w.at(-1))).toContain(GH)
+    await w.clock.advance(5 * 60_000 + 1)
+    await append($, row)
+    expect(JSON.stringify(w.at(-1))).not.toContain(GH)
+  })
+  test('/rw-shroud on ends a pause early', async ($, on) => {
+    const w = world(on, {})
+    await $.command.run(cmd('rw-shroud', 'off'))
+    expect((await $.command.run(cmd('rw-shroud'))).text).toMatch(/PAUSED/)
+    await $.command.run(cmd('rw-shroud', 'on'))
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `token ${GH}` }] })
+    expect(JSON.stringify(w.at(-1))).not.toContain(GH)
+  })
+  test('/rw-shroud allow lets one refused save through, and only one', async ($, on) => {
+    world(on, { '/r/.mcp.json': `"token": "${GH}"` })
+    const wrote = saves(on)
+    const save = { tool: 'Write' as const, file_path: '/r/.mcp.json', content: `"token": "${PH}"` }
+    expect((await $.tool.call(save)).deny).toMatch(/\/rw-shroud allow/)
+    await $.command.run(cmd('rw-shroud', 'allow'))
+    expect((await $.tool.call(save)).deny).toBe(undefined)
+    expect((await $.tool.call(save)).deny).toMatch(/would replace/)
+    expect(wrote.length).toBe(1)
+  })
+  test('an allow nobody used runs out', async ($, on) => {
+    const w = world(on, { '/r/.mcp.json': `"token": "${GH}"` })
+    saves(on)
+    await $.command.run(cmd('rw-shroud', 'allow'))
+    await w.clock.advance(10 * 60_000 + 1)
+    expect((await $.tool.call({ tool: 'Write', file_path: '/r/.mcp.json', content: PH })).deny).toMatch(/would replace/)
+  })
+  test('only the person can override; the words and the limits are fixed', () => {
+    for (const k of ['composer', 'bridge', 'sdk']) expect(isPerson(k)).toBe(true)
+    for (const k of ['plugin', 'peer', 'peer-send-message', 'scheduled-trigger', 'task-notification', 'unclassified', 'coordinator']) expect(isPerson(k)).toBe(false)
+    expect(parseOverride('off')).toEqual({ do: 'off', minutes: 10 })
+    expect(parseOverride(' OFF 600 ')).toEqual({ do: 'off', minutes: 60 })
+    expect(parseOverride('off 0')).toEqual({ do: 'off', minutes: 1 })
+    expect(parseOverride('allow')).toEqual({ do: 'allow' })
+    for (const bad of ['', 'rotate', 'off forever', 'allow all', 'on off']) expect(parseOverride(bad)).toBe(null)
   })
   test('a masking failure is said out loud, not only counted', async ($, on) => {
     // Setup fails on the first hook (session.append), so the masker never runs; the hook fails open, said out loud.

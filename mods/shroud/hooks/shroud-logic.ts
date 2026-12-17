@@ -223,7 +223,12 @@ export const kindOf = (cls: string): string => {
   return 'other'
 }
 
-export type Vault = Record<string, { value: string; path: string | null; cls: SecretClass }>
+/** `path` is where a secret was first seen (null: a message or a command's output); `also` the other files it was read from. */
+export type Vault = Record<string, { value: string; path: string | null; cls: SecretClass; also?: string[] }>
+
+/** True when the secret was read from this file. */
+const cameFrom = (v: Vault[string], path: string): boolean =>
+  [v.path, ...(v.also ?? [])].some(p => p !== null && normPath(p) === normPath(path))
 
 const hex8 = (n: number): string => (n >>> 0).toString(16).padStart(8, '0')
 const random32 = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!
@@ -259,7 +264,9 @@ export const redact = (text: string, ids: StandIns, vault: Vault, path: string |
     if (h.index < at) continue
     const ph = `[REDACTED:${h.cls.toUpperCase()}#${ids(h.value)}]`
     if (byClass) byClass[kindOf(h.cls)] = (byClass[kindOf(h.cls)] ?? 0) + 1
-    if (!vault[ph]) vault[ph] = { value: h.value, path, cls: h.cls }
+    const known = vault[ph]
+    if (!known) vault[ph] = { value: h.value, path, cls: h.cls }
+    else if (path !== null && !cameFrom(known, path)) known.also = [...(known.also ?? []), path]
     out += text.slice(at, h.index) + ph
     at = h.index + h.value.length
   }
@@ -274,13 +281,59 @@ export const restore = (text: string, vault: Vault, path: string, gitignored: bo
   const out = text.replace(/\[REDACTED:[A-Z0-9-]+#[0-9a-f]{8}\]/g, ph => {
     const e = vault[ph]
     if (!e) return ph
-    if (e.path !== null && normPath(e.path) === normPath(path) && gitignored && !NO_RESTORE.test(normPath(path))) return e.value
+    if (cameFrom(e, path) && gitignored && !NO_RESTORE.test(normPath(path))) return e.value
     refused.push(ph)
     return ph
   })
   return { text: out, refused }
 }
 
+/** True when text still holds a stand-in, whole or damaged. */
+export const hasPlaceholder = (text: string): boolean => /\[REDACTED:/.test(text)
+
+/** How many real secrets in a file today are gone from the text about to replace it. Counts only. */
+export const lostSecrets = (before: string, after: string, vault: Vault, opts: FindOptions = {}): number => {
+  const held = new Set(findSecrets(before, opts).map(h => h.value))
+  for (const v of Object.values(vault)) if (before.includes(v.value)) held.add(v.value)
+  return [...held].filter(v => !after.includes(v)).length
+}
+
+/** Output sent nowhere, or to another stream: not a write. */
+const NOT_A_WRITE = /\d?>{1,2}\s*(?:&\d|\/dev\/null|\$null|NUL\b)/gi
+const SHELL_WRITE = /(?<![>\-=<])>(?![>&=])|\btee\b|\bsed\b[^|;]*\s-[a-z]*i|\b(?:Set-Content|Out-File|WriteAll\w+|write_text|write_bytes|writeFile\w*)\b/i
+
+/** The file a shell command would spoil: it writes, holds a stand-in, and names the file that secret was read from.
+ * Null otherwise. A command that builds the path, or runs a script that writes, is out of reach. */
+export const shellSpoils = (command: string, vault: Vault): string | null => {
+  if (!hasPlaceholder(command) || !SHELL_WRITE.test(command.replace(NOT_A_WRITE, ''))) return null
+  const low = command.toLowerCase()
+  for (const [ph, v] of Object.entries(vault)) {
+    if (!command.includes(ph)) continue
+    for (const p of [v.path, ...(v.also ?? [])]) {
+      const name = p === null ? '' : normPath(p).split('/').pop()!
+      if (name && low.includes(name)) return name
+    }
+  }
+  return null
+}
+
+/** Every string inside a message, raw: JSON text would hide a quoted value behind backslashes. Image bytes are skipped. */
+export const allStrings = (value: unknown, acc: string[] = []): string[] => {
+  if (typeof value === 'string') acc.push(value)
+  else if (Array.isArray(value)) for (const v of value) allStrings(v, acc)
+  else if (value && typeof value === 'object') {
+    const isBytes = (value as { type?: unknown }).type === 'base64'
+    for (const [k, v] of Object.entries(value)) if (!(isBytes && k === 'data')) allStrings(v, acc)
+  }
+  return acc
+}
+
+export const WITHHELD = '[shroud held this result back: it could not be checked for secrets. Ask the user to look at it, or run the step again.]'
+
+/** The last resort when masking itself fails: tool results are held back, their ids kept so the chat stays valid.
+ * The person's and Claude's own text passes, or one fault would end the session. */
+export const withhold = <B extends object>(blocks: readonly B[]): B[] =>
+  blocks.map(b => ((b as { type?: unknown }).type === 'tool_result' ? { ...b, content: WITHHELD } : b))
 
 /** W3 at the transcript door: mask each content block with the path of the Read that produced it
  * (null for anything else), so a placeholder can only go back into the file its value came from. */
@@ -310,6 +363,24 @@ export const contentShape = (content: unknown): ContentShape => {
   if (content === undefined || content === null) return { kind: 'none', blocks: [] }
   return { kind: 'other', type: typeof content }
 }
+
+// ---------- the person's override ----------
+
+export const PAUSE = { usual: 10, most: 60 }
+
+export type Override = { do: 'off'; minutes: number } | { do: 'on' | 'allow' }
+
+/** `off [minutes]`, `on` or `allow`; null for anything else. A pause is always timed, so nobody has to remember to end it. */
+export const parseOverride = (args: string): Override | null => {
+  const m = /^(on|allow|off(?:\s+(\d{1,4}))?)$/i.exec(args.trim())
+  if (!m) return null
+  const verb = m[1]!.toLowerCase()
+  if (verb === 'on' || verb === 'allow') return { do: verb }
+  return { do: 'off', minutes: Math.min(PAUSE.most, Math.max(1, m[2] ? Number(m[2]) : PAUSE.usual)) }
+}
+
+/** Only the person overrides shroud. A plugin, a schedule, another session or an unproven sender cannot. */
+export const isPerson = (kind: string): boolean => kind === 'composer' || kind === 'bridge' || kind === 'sdk'
 
 /** Kinds a rotation makes no sense for: personal data and the user's own words. */
 const NOT_KEYS = new Set(['email', 'phone', 'card', 'ssn', 'word'])
@@ -423,7 +494,12 @@ const INSTRUCTION_SHAPES = [
 export const instructionShapedLines = (text: string): number =>
   text.split('\n').filter(l => INSTRUCTION_SHAPES.some(re => re.test(l))).length
 
-export const UNTRUSTED_TOOLS = /^(WebFetch|WebSearch|mcp__.*(gmail|drive|calendar|fetch|browser|chrome|search|slack|notion|github).*)$/i
+/** MCP servers that only report on this machine or this app. Every other one may carry someone else's text: a
+ * connector can be named by a bare id, so a list of outside names would miss it. */
+const LOCAL_MCP = /^mcp__(?:ccd_\w+|terminal|scheduled-tasks|visualize|plugin_gamedev_godot)__/
+
+export const isUntrustedTool = (tool: string): boolean =>
+  tool === 'WebFetch' || tool === 'WebSearch' || (tool.startsWith('mcp__') && !LOCAL_MCP.test(tool))
 
 /** Every string inside a tool result, joined (bounded), for counting only. */
 export const resultText = (value: unknown, depth = 0, acc: string[] = []): string[] => {

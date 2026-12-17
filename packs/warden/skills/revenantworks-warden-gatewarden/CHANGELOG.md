@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.23] — 2026-12-17
+
+- references/hooks.md, "Mods that stand in for these hooks": vigil never blocks; shroud 1.1.0 refuses one thing, a save or shell write that would put a placeholder over a real secret, which no hook here covers. Reference only; no hook changed.
+
 ## [1.1.22] — 2026-12-14
 
 - In-process hook tests cancel the budget backstop timer when the hook returns, so it can no longer end the test run (the 1.1.21 suite died on main at about 57 s).

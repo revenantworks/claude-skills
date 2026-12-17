@@ -2,16 +2,19 @@
 
 **Two optional Claude Code plugins around the skills: `vigil`, one dashboard that counts how the
 skills are used and suggests what to change, and `shroud`, which masks secrets before Claude
-reads them. No mod blocks your work. No mod keeps a record on disk or contacts a service until
-you say yes.**
+reads them. No mod contacts a service. Until you say yes, the only thing kept on disk about a
+session is a small health file of counts and times. shroud refuses one thing, and you can
+overrule it.**
 
 A skill tells Claude how to do a job. A mod adds what only a plugin can: a meter on the status
 line, a pane, a read tool for Claude, or a secret masked before Claude reads it. Mods are
 function-hook plugins: each one registers TypeScript hooks on Claude Code events. They change no
 skill, and every skill works without them.
 
-**Mods never block** (owner decisions, 2026-10-06 and 2026-10-08). Blocking lives in hooks and
-permissions, never in skills or mods: your shell hooks (`heredoc_guard.py`, `push_gate.py`,
+**Mods block one thing only** (owner decisions, 2026-10-06 and 2026-10-08; the exception since
+shroud 1.1.0, 2026-12-17). shroud refuses a save or shell write that would put a placeholder over a
+real secret (see "shroud" below). All other blocking lives in hooks and permissions, never in skills
+or mods: your shell hooks (`heredoc_guard.py`, `push_gate.py`,
 `launch_throttle.py`, `hyperv_lock.py`) and gatewarden's hooks hold a command, a push or an edit.
 
 **The dashboard suggests; it never builds.** When the counts show a pattern (a permission prompt
@@ -176,8 +179,8 @@ the pack registry (`mods/vigil/hooks/rw-skills.ts`), and `build.py --check` fail
 The hand-off shows the long command once in the transcript. Mod commands run in Claude Code only:
 a message relayed from the app is refused them.
 
-**The board.** `/rw-vigil` opens on a board of seven tiles: usage, context, inbox, spend mode,
-spend, skills and health. Tiles sit in an even grid (one, two or four across, by the pane's width).
+**The board.** `/rw-vigil` opens on a board of eight tiles: usage, context, inbox, spend mode,
+spend, skills, health and privacy. Tiles sit in an even grid (one, two or four across, by the pane's width).
 Each holds its name, one figure, one short line and, where it adds something, a picture: a drawing
 on desktop, VS Code and mobile, glyphs (`▰▱`, `▁▅█`) in the terminal. Press a tile's name for its
 detail. **Arrange** under the grid lists every tile with Pin, Fold, Up and Down; a folded tile moves
@@ -252,8 +255,24 @@ automatic fire flags that skill, once. A slash fire is you choosing, so it is ne
 | received-marker | C12b | privacy | Received-message marker | on | Automatic on messages from routines and other sessions |
 
 A masked value becomes a placeholder such as `[REDACTED:GITHUB#d928c605]`. It is restored only
-into the gitignored file it came from, and only by the Read that produced it; a value it cannot
-restore stays a placeholder. The number counts secrets in the order they appeared, from a random
+into the gitignored file it came from, and only by the Read that produced it. It is never restored
+into `.env` (or `.env.<name>`), `.mcp.json`, `settings.json`, `settings.local.json` or
+`.claude.json`. A value it cannot restore stays a placeholder.
+
+**The one refusal.** Claude reads a file with a masked key, then rewrites the whole file. That save
+would put the placeholder over the real key, so shroud refuses it, and refuses a shell command that
+would write the placeholder into the file the key came from. Only you can overrule it, by typing a
+command; it lasts for the session you type it in:
+
+- `/rw-shroud allow` lets the next refused save through, once. It writes the placeholder, so the real
+  value in that file is lost.
+- `/rw-shroud off` pauses masking for 10 minutes (`/rw-shroud off 30` for 30, 60 at most). Claude can
+  then read the file again with its real values and save it whole. Rotate alerts and outside-content
+  markers stay on.
+- `/rw-shroud on` ends a pause early.
+
+shroud cannot see a script that does its own writing, so a script Claude runs can still write a
+placeholder over a key. The number counts secrets in the order they appeared, from a random
 start: the same secret keeps its number until shroud reloads, and the number says nothing about the
 value. `/rw-shroud` shows what was masked or marked this session, as counts
 only.
@@ -299,10 +318,11 @@ and times to `health/shroud.json`, never a value.
 | `/rw-vigil on\|off <name>` | Turns one or more features on or off, by name or id |
 | `/rw-vigil off` · `/rw-vigil on` | Kill switch: stops every mod at once, then back to your switches |
 | `/rw-vigil records on\|off` | Lets every feature that keeps a local record keep it, or none |
-| `/rw-vigil purge` | Deletes everything the mods wrote |
+| `/rw-vigil purge` | Deletes the `vigil/` records folder, your own tiles in it included, and the old `dash/` one; settings and `health/` stay |
 | `/rw-vigil help` | Every command |
 | `/rw` · `/rw-<skill> [what you want]` | List the Revenantworks skills, or run one by its short name |
 | `/rw-shroud` | What shroud masked or marked this session (counts only) |
+| `/rw-shroud off [minutes]` · `on` · `allow` | Pause masking (10 minutes, 60 at most), end the pause, or let one refused save through |
 
 Only you can change a switch or purge, by typing the command yourself. A tool call that would
 write the switch file is refused; any other edit goes through. A feature switch beats the shipped
@@ -339,7 +359,7 @@ twice. Claude reads the same list through `vigil_read` (`view: "suggest"`).
 ## Records
 
 **Records.** A record is anything a mod keeps on disk about your work. Until you say yes, the
-dashboard counts this session only and writes nothing. Each record stays on this machine, and
+dashboard counts this session only and writes no record beyond its health file. Each record stays on this machine, and
 `/rw-vigil purge` deletes them all.
 
 | Feature | Without a yes | With a yes, it keeps |

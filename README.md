@@ -239,15 +239,19 @@ the dashboard in its status bar.
 
 | Plugin | Holds | At install |
 |---|---|---|
-| `vigil` | Skill fires (slash or automatic), failures, likely misroutes, tokens and cost by skill; the 5-hour, weekly, context and cache meters; health; background tasks; research, GPU, Godot and PR panels; a suggestion queue that proposes, never builds | On; records and PR reads opt-in |
+| `vigil` | Skill fires (slash or automatic), failures, likely misroutes, tokens and cost by skill; the 5-hour, weekly, context and cache meters; health; background tasks; short `/rw-<skill>` commands; a suggestion queue that proposes, never builds | On; records opt-in |
 | `shroud` | Secret and stream-key masking, the rotate tripwire, untrusted-content and received-message markers | On |
 
 **Installing a mod is the opt-in.** Its features run from install, as with any Claude Code plugin;
-`/rw-vigil off <name>` turns any off and `/rw-vigil off` stops them all. No mod blocks your work: blocking
-lives in hooks and permissions. No mod sends your data anywhere, and no mod keeps a record of your
+`/rw-vigil off <name>` turns any off and `/rw-vigil off` stops them all. Blocking lives in hooks and
+permissions, with one exception: `shroud` refuses a save or shell write that would put a placeholder
+over a real secret. You can overrule it by typing a command; Claude cannot. `/rw-shroud allow` lets the
+next refused save through, once, and the real value in that file is lost. `/rw-shroud off` pauses
+masking for 10 minutes (`off 30` for 30, 60 at most), so Claude can read the real value and keep it;
+`/rw-shroud on` ends the pause. shroud cannot see a script that does its own writing. No mod sends your data anywhere, and no mod keeps a record of your
 work on disk until you say yes: the dashboard asks once, and `/rw-vigil records on` answers it. Its
 records hold counts, names, hashes and shapes, never prompt or command text. No mod contacts GitHub
-until you say yes (`/rw-vigil network on`); the read then runs only when you act, never on a timer.
+or any other service.
 
 ```
 /plugin install vigil@revenantworks
@@ -262,7 +266,7 @@ the surfaces, and the files the mods write. Each skill a mod feeds carries `refe
 
 ## Capstones
 
-A **capstone** is a ready-made run card that chains every skill in one pack through one real job,
+A **capstone** is a ready-made run card that chains the skills of one pack through one real job,
 start to finish, in a set order. Each skill alone does one step well; the capstone makes them
 hand work to each other, and says where it stopped if a skill is missing.
 
@@ -362,7 +366,7 @@ CONTRIBUTING.md                   # contributor setup: arm the PII hook in every
 
 ## Licence
 
-> **No warranty.** This software is free and provided "AS IS", without warranty of any kind, under the Apache
+> **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache
 > License 2.0 (sections 7 and 8). You use it at your own risk. Nothing here promises support, updates or
 > fitness for any purpose.
 

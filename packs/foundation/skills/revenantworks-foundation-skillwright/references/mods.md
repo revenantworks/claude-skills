@@ -18,4 +18,4 @@ only after `/rw-vigil records on` (or `/rw-vigil on <name>`), so its file may be
 deletes everything the mods wrote.
 
 Retired 2026-10-08: the per-pack mod plugins, the `all-mods` bundle and the `/mods` command gave
-way to `vigil` and `shroud`. Dropped with nothing carrying them on: F5's description-length deny (mods never block), F2b (cache-cost note).
+way to `vigil` and `shroud`. Dropped with nothing carrying them on: F5's description-length deny (no mod enforces a skill rule; shroud's one refusal, since 1.1.0, guards a real secret), F2b (cache-cost note).

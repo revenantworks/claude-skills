@@ -1,7 +1,7 @@
 # pixelsmith
 
 **Pixel art that reads at every zoom.** A one-skill plugin: `revenantworks-gamedev-pixelsmith`
-from the gamedev pack, version 1.0.0.
+from the gamedev pack.
 
 ```
 /plugin marketplace add revenantworks/claude-skills

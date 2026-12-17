@@ -1,6 +1,6 @@
 # foundation pack
 
-**Nine wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
+**Ten wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
 standalone profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```

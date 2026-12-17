@@ -16,7 +16,8 @@ describe what it does by hand.
 `--list` names the steps, `--only`/`--skip` pick them). Exit 0 all passed, 1 a
 step failed, 3 a step was NOT-RUN (its tool is absent; never a pass). Steps run
 side by side (`--jobs N`, default min(6, cpu count); `--jobs 1` is serial) and
-print in the fixed order. A step still running after a minute writes one stderr
+print in the fixed order. A red step prints each failing test's `(fail)` line and the assertion under
+it before its last 25 lines, so the name survives a long suite. A step still running after a minute writes one stderr
 line a minute, `ci_local: warden-suites still running (4m00s)`, so a slow step
 reads apart from a hung one; `CI_LOCAL_HEARTBEAT=<seconds>` sets the interval and
 `0` turns it off (stdout and the exit codes do not change). `tools/warden_suites.py` runs the four warden suites in

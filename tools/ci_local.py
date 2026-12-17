@@ -53,6 +53,7 @@ PY = sys.executable
 NOT_RUN = 3
 RAN = re.compile(r"(?m)^Ran (\d+) tests?\b")
 FAILED = re.compile(r"(?m)^FAILED \(([^)]*)\)")
+BUN_FAILED = re.compile(r"(?m)^\s*(\d+) fail\s*$")
 TAIL = 25
 PIN = re.compile(r"@anthropic-ai/claude-code@(\d+\.\d+\.\d+)")
 SEMVER = re.compile(r"\b(\d+\.\d+\.\d+)\b")
@@ -81,13 +82,27 @@ class Step:
 
 
 def counts(log: str) -> tuple[int | None, int]:
-    """(tests ran or None, failures + errors) from unittest's closing lines."""
+    """(tests ran or None, failures + errors) from unittest's closing lines, or bun's ` N fail`
+    summary (a plugin test step: it read 0 failures on a red vigil run, 2026-12-17)."""
     ran = RAN.findall(log)
     bad = 0
     m = FAILED.findall(log)
     if m:
         bad = sum(int(n) for n in re.findall(r"\b(?<!expected )(?:failures|errors)=(\d+)", m[-1]))
+    elif b := BUN_FAILED.findall(log):
+        bad = int(b[-1])
     return (int(ran[-1]) if ran else None), bad
+
+
+def failure_lines(log: str, after: int = 6) -> list[str]:
+    """Each bun `(fail)` line with the assertion under it, so a red step names its failing test
+    even when the tail shows only passes (observation 0840: the name was lost twice)."""
+    lines = log.splitlines()
+    out: list[str] = []
+    for i, ln in enumerate(lines):
+        if ln.lstrip().startswith("(fail)"):
+            out.extend(lines[i:i + 1 + after])
+    return out
 
 
 def cpus() -> int:
@@ -324,6 +339,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
             note = drift_note(s.cmd) if not ok and s.name.startswith(("validate:", "test:")) else None
             print(line + ("" if ok else " -> FAIL" + (" (0 tests)" if zero and rc == 0 else "")
                           + (f" ({note})" if note else "")))
+            if not ok and not a.verbose:
+                for ln in failure_lines(out):
+                    print(f"    {ln}")
             if a.verbose or not ok:
                 for ln in out.rstrip().splitlines()[-TAIL if not a.verbose else None:]:
                     print(f"    {ln}")

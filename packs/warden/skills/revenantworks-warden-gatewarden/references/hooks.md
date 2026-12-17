@@ -1060,8 +1060,9 @@ and still writes from the summary passes. The gate makes the read happen, not it
 
 ## Mods that stand in for these hooks
 
-None, since 2026-10-08. The two mods (`vigil` and `shroud`) never block, so no mod stands in for a
-hook here and no shipped mod sets `RW_MOD_<ID>=1`; the stand-down check in `hooklib.py` stays inert.
+None, since 2026-10-08. Neither mod stands in for a hook here. `vigil` never blocks. `shroud` refuses
+one thing since 1.1.0, a save or shell write that would put a placeholder over a real secret, and no
+hook here covers that. No shipped mod sets `RW_MOD_<ID>=1`; the stand-down check in `hooklib.py` stays inert.
 If `RW_MOD_W1`, `RW_MOD_W2` or `RW_MOD_L2` is ever set to `1` in Claude Code's own environment, that
 hook stands down entirely, hard rules included; a command's own prefix (`RW_MOD_W2=1 git push`) cannot
 set it, since the hook reads the environment Claude Code started it with (V-K8w F16).

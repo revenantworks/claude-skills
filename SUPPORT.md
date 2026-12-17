@@ -25,6 +25,6 @@ dates for every version are listed here.
 A new major version gets its own row and its own date, set when it ships. The date may be renewed
 for a line that is still maintained; it is never shortened for a release already out.
 
-These projects are free and provided "AS IS" under the Apache License 2.0 (sections 7 and 8).
+These projects are provided "AS IS" under the Apache License 2.0 (sections 7 and 8).
 Support here means the channels above and the security fixes in this period, nothing more. No
 response time, update, or fitness for any purpose is promised.

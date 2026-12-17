@@ -1,7 +1,7 @@
 # pacewright
 
 **Spend a Claude subscription on purpose.** A one-skill plugin: `revenantworks-foundation-pacewright`
-from the foundation pack, version 1.0.1.
+from the foundation pack.
 
 ```
 /plugin marketplace add revenantworks/claude-skills
@@ -60,7 +60,7 @@ Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills
 public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
 [`SECURITY.md`](SECURITY.md).
 
-> **No warranty.** This software is free and provided "AS IS", without warranty of any kind, under the Apache
+> **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache
 > License 2.0 (sections 7 and 8). You use it at your own risk. Nothing here promises support, updates or
 > fitness for any purpose.
 

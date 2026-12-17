@@ -17,5 +17,5 @@ latest release in that line gets fixes. After that date it gets no fixes of any 
 end-of-life. Feature updates are not promised. End-of-life dates for every version are listed in
 the repository's [`SUPPORT.md`](https://github.com/revenantworks/claude-skills/blob/main/SUPPORT.md).
 
-This plugin is free and provided "AS IS" under the Apache License 2.0 (sections 7 and 8). No
+This plugin is provided "AS IS" under the Apache License 2.0 (sections 7 and 8). No
 response time, update, or fitness for any purpose is promised.

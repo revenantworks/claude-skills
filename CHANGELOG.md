@@ -5,6 +5,77 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.4.6] - 2026-12-17
+
+### Fixed
+
+- **gatewarden** 1.1.23: the hooks reference no longer says both mods never block. shroud 1.1.0 refuses
+  one thing, and no hook covers it. No hook changed.
+
+## [foundation-v1.4.3] - 2026-12-17
+
+### Fixed
+
+- **dispatchwright** 1.2.10 and **skillwright** 1.0.3: their mods references no longer say mods never
+  block. shroud 1.1.0 refuses one thing, a placeholder written over a real secret.
+
+## [mods: vigil 1.0.10] - 2026-12-17
+
+### Fixed
+
+- **vigil**: its description no longer offers the research, GPU, Godot and PR panels, retired on 2026-11-02,
+  and the switches view no longer says they stay there. It now says that `vigil_read`'s tasks view shows
+  each task's name and last output line, the one place it gives text rather than counts.
+- **vigil**: the test that a long run of flags is checked in linear time compared a fixed 1000 ms limit.
+  It took 715 to 885 ms on the rig and failed once at 1034 ms under the full local CI. It now checks scale:
+  twice the flags may take at most about twice the time.
+
+## [docs] - 2026-12-17
+
+### Fixed
+
+- The foundation pack README says ten wrights. The featured READMEs drop the version they no longer kept
+  up with, and trustwarden's names model weights. The support pages no longer call the software free.
+- The foundation marketplace entry gets its missing space.
+- `tools/ci_local.py`: a red plugin test step counted bun's failures as 0 and printed only its last 25
+  lines, so the failing test's name was lost twice. It now counts them and prints each `(fail)` line with
+  its assertion first.
+
+## [repo hook: usage meter] - 2026-12-17
+
+### Fixed
+
+- `.claude/hooks/usage_windows.py`, which pacewright reads: two sessions could overwrite each other's
+  reading, so the usage file showed 56% after 97% for the same week. Usage cannot fall inside one window,
+  so for two hours the hook keeps the higher reading for the same reset time, and an older window never
+  replaces a newer one. After two hours, or once the window resets, the new figure is believed.
+  `--selftest` covers all five cases.
+
+## [mods: shroud 1.1.0] - 2026-12-17
+
+### Added
+
+- **shroud**: You can overrule it. `/rw-shroud off` pauses masking for 10 minutes (`off 30` for 30, 60 at
+  most), then it comes back by itself. `/rw-shroud on` ends a pause early. `/rw-shroud allow` lets the next
+  refused save through, once. Only you can do this, by typing it. It lasts for the session you type it in.
+
+### Fixed
+
+- **shroud**: Claude reads a file with a masked key, then rewrites the whole file. Shroud used to let the
+  placeholder land on top of the real key. It now refuses that save, and a shell command that would write
+  the placeholder into the file the key came from. This is the one thing shroud refuses. It cannot see a
+  script that does its own writing.
+- **shroud**: You paste a key that keywarden marked for rotation. The alert now fires. It also fires on a
+  key inside double quotes.
+- **shroud**: Results from every MCP connector are marked as outside content, also a connector whose name
+  is only an id. A short list of local tools stays unmarked.
+- **shroud**: When its setup fails, shroud still masks with its built-in rules. If those fail too, it holds
+  the tool result back and says so.
+- **shroud**: A secret that sits in two files can go back into either one.
+- **shroud**: Its description says it keeps a health file of counts and times, which it always did.
+- **shroud**: The test that a long result costs keyword hits, not length, checks scale instead of a fixed
+  3000 ms limit, which a loaded machine could cross.
+
 ## [warden-v1.4.5] - 2026-12-16
 
 ### Improved

@@ -1,7 +1,7 @@
 # trustwarden
 
 **Vet it before it runs.** A one-skill plugin: `revenantworks-warden-trustwarden` from the warden
-pack, version 1.0.0.
+pack.
 
 ```
 /plugin marketplace add revenantworks/claude-skills
@@ -10,7 +10,7 @@ pack, version 1.0.0.
 
 ## What it does
 
-trustwarden vets third-party skills, plugins, MCP servers and GitHub Actions before they are
+trustwarden vets third-party skills, plugins, MCP servers, GitHub Actions and model weights before they are
 installed, and ends with a verdict (PASS, CONDITIONAL, HOLD or FAIL) and the terms to install under,
 never a bare score. It never installs or runs the candidate.
 
