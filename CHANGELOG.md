@@ -5,6 +5,20 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [warden-v1.4.7] - 2026-12-17
+
+### Security
+
+- **gatewarden** 1.1.24: push_gate, golive_block and hyperv_lock no longer read `+ ? ( ) { } |` as literal
+  characters in a `sed -E` script. Before, `sed -E 's/Q+/u/' src > f.sh && bash f.sh` looked like it wrote
+  the source unchanged and passed while sed wrote a push. A small, fuzz-checked regex subset is now applied
+  exactly; anything else stays hidden and refused.
+
+### Fixed
+
+- **gatewarden** 1.1.24: ci_stamp keeps a quote that opens inside a word on Windows, so a step such as
+  `--msg='a b'` is no longer split at the blank.
+
 ## [warden-v1.4.6] - 2026-12-17
 
 ### Fixed

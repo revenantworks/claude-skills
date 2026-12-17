@@ -750,6 +750,39 @@ def tokens(segment: str) -> list[str]:
         return segment.split()
 
 
+def argv_words(text: str) -> list[str]:
+    """The words a program receives from a command line, for a Windows step with backslash paths: blanks
+    split, quotes group and are removed, a quote inside a word quotes too (`--msg='a b'` is `--msg=a b`),
+    and a backslash stays as it is (no escapes). An open quote splits as shlex does in non-POSIX mode,
+    with a whole-quoted word unquoted (observation 0823)."""
+    out, cur, quote, word = [], [], "", False
+    for ch in text:
+        if quote:
+            if ch == quote:
+                quote = ""
+            else:
+                cur.append(ch)
+        elif ch in "'\"":
+            quote, word = ch, True
+        elif ch in " \t\r\n":
+            if word:
+                out.append("".join(cur))
+                cur, word = [], False
+        else:
+            cur.append(ch)
+            word = True
+    if quote:
+        import shlex
+        try:
+            words = shlex.split(text, posix=False)
+        except ValueError:
+            words = text.split()
+        return [w[1:-1] if len(w) >= 2 and w[0] == w[-1] and w[0] in "\"'" else w for w in words]
+    if word:
+        out.append("".join(cur))
+    return out
+
+
 def resolve(path: str, cwd: str) -> str:
     path = os.path.expanduser(unquote(path.strip()))
     m = re.match(r"^/([a-zA-Z])(/.*)?$", path)
@@ -1974,7 +2007,6 @@ def _write_kinds(seg: str, toks: list[str], progs: list[str], fed_visibly: bool,
 # follow (an input file there was never read), and an append (`>>`) is never derived.
 SED_SUB = re.compile(r"^s([^\\\n\w\s])((?:(?!\1)[^\n])*)\1((?:(?!\1)[^\n])*)\1([g0-9]*)$")
 SED_FLAGS = {"-e", "--expression", "-E", "-r", "--regexp-extended", "--posix", "-u", "--unbuffered"}
-SED_META = set("\\.[]*^$+?(){}|")
 SED_OUT = re.compile(r"^\d*>(?![>&])\|?(.*)$")
 
 
@@ -1987,7 +2019,7 @@ def sed_derive(toks: list[str], progs: list[str], cwd: str, written: dict | None
     segment is anything else, or when the hook cannot be sure what sed writes."""
     if not toks or progs[0] != "sed":
         return None
-    scripts, words, i, explicit = [], [], 1, False
+    scripts, words, opts, i, explicit = [], [], set(), 1, False
     while i < len(toks):
         t = toks[i]
         if re.match(r"^\d*[<>&]", t):
@@ -2014,6 +2046,7 @@ def sed_derive(toks: list[str], progs: list[str], cwd: str, written: dict | None
         if t.startswith("-"):
             if t not in SED_FLAGS:
                 return None
+            opts.add(t)
         else:
             words.append(t)
         i += 1
@@ -2023,36 +2056,174 @@ def sed_derive(toks: list[str], progs: list[str], cwd: str, written: dict | None
         scripts.append(unquote(words.pop(0)))
     if not scripts or len(words) != 1 or re.search(r"[$`*?\[{~]", words[0]):
         return None
-    subs = []
-    for s in scripts:
-        m = SED_SUB.match(s.strip())
-        flags = re.fullmatch(r"(g?)([1-9][0-9]*)?(g?)", m.group(4)) if m else None
-        if not m or not flags or (flags.group(1) and flags.group(3)) or not m.group(2) or \
-                not _sed_literal(m.group(2), SED_META) or not _sed_literal(m.group(3), {"\\", "&"}):
-            return None
-        subs.append((m.group(2), m.group(3), int(flags.group(2) or 1), bool(flags.group(1) or flags.group(3))))
+    subs = _sed_subs(scripts, bool(opts & {"-E", "-r", "--regexp-extended"}), "--posix" in opts)
+    if subs is None:
+        return None
     path = resolve(unquote(words[0]), cwd)
     if written is not None and os.path.normcase(os.path.abspath(path)) in written:
         return None  # this line writes the source first: its disk copy is stale
     text, why = read_script(path)
     if text is None or why:
         return None
+    if any(not plain for *_, plain in subs) and not SED_TEXT.fullmatch(text):
+        return None  # a regex over tabs and printable ASCII only: locales and line ends cannot differ
     return "\n".join(_sed_line(line, subs) for line in text.split("\n"))
 
 
-def _sed_line(line: str, subs: list[tuple[str, str, int, bool]]) -> str:
-    """One line through literal `s` commands in order: the nth match, or the nth and every later one with g."""
-    for pat, rep, nth, every in subs:
+# Observation 0824: a regex pattern is applied too, from a subset where Python's first match is the match
+# GNU sed picks (leftmost-longest): characters, `.`, bracket lists (same-class ranges, a few [:class:]
+# names), `*` and ERE `+ ?` (GNU BRE `\+ \?`) on one atom, `^` first and `$` last, `&` in the replacement.
+# Anything else keeps the file hidden: groups, back-references, alternation, intervals, `\w` and other
+# escapes, a pattern that can match nothing, and (for a regex) a source with other than tabs and
+# printable ASCII. GNU BRE reads `*` first, `^` inside and `$` inside as literals; --posix does not, so
+# those return None there.
+SED_TEXT = re.compile(r"[\t\n -~]*")
+SED_CLASSES = {"digit": "0-9", "alpha": "A-Za-z", "alnum": "0-9A-Za-z", "upper": "A-Z", "lower": "a-z",
+               "xdigit": "0-9A-Fa-f", "blank": r" \t", "space": r" \t\n\r\f\v"}
+SED_RANGES = ("0123456789", "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+SED_ESC = {False: set(".*[]^$\\/"), True: set(".*[]^$\\/+?(){}|")}
+
+
+def _sed_bracket(pat: str, i: int) -> tuple[str, int] | None:
+    """A bracket list at pat[i] == "[" as a Python class, and the index after it."""
+    j, items, neg = i + 1, [], False
+    if pat[j:j + 1] == "^":
+        neg, j = True, j + 1
+    first = True
+    while True:
+        if j >= len(pat):
+            return None
+        c = pat[j]
+        if c == "]" and not first:
+            return "[" + ("^" if neg else "") + "".join(items) + "]", j + 1
+        first = False
+        if c == "\\" or pat.startswith(("[.", "[="), j):
+            return None
+        if pat.startswith("[:", j):
+            k = pat.find(":]", j + 2)
+            if k < 0 or pat[j + 2:k] not in SED_CLASSES:
+                return None
+            items.append(SED_CLASSES[pat[j + 2:k]])
+            j = k + 2
+        elif j + 2 < len(pat) and pat[j + 1] == "-" and pat[j + 2] != "]":
+            lo, hi = c, pat[j + 2]
+            if lo > hi or not any(lo in r and hi in r for r in SED_RANGES):
+                return None
+            items.append(lo + "-" + hi)
+            j += 3
+        else:
+            items.append(re.escape(c))
+            j += 1
+
+
+def _sed_regex(pat: str, ere: bool, posix: bool) -> tuple[str, bool] | None:
+    """A sed pattern from the exact subset as (Python regex, plain: no regex construct at all), or None."""
+    if not pat or not _sed_literal(pat, set()):
+        return None
+    atoms, i, start, end, plain = [], 0, False, False, True
+    if pat[0] == "^":
+        start, i, plain = True, 1, False
+    while i < len(pat):
+        c = pat[i]
+        if c == "$" and i == len(pat) - 1:
+            end, plain = True, False
+        elif c == "\\":
+            d = pat[i + 1:i + 2]
+            if not ere and d in ("+", "?"):
+                if posix or not atoms or atoms[-1][1]:
+                    return None
+                atoms[-1][1], plain = d, False
+            elif d and d in SED_ESC[ere]:
+                atoms.append([re.escape(d), ""])
+            else:
+                return None
+            i += 1
+        elif c == "*" or (ere and c in "+?"):
+            if not atoms and not ere and not posix:
+                atoms.append([re.escape(c), ""])  # GNU BRE: a leading `*` is a literal
+            elif not atoms or atoms[-1][1]:
+                return None
+            else:
+                atoms[-1][1], plain = c, False
+        elif c == ".":
+            atoms.append([".", ""])
+            plain = False
+        elif c == "[":
+            got = _sed_bracket(pat, i)
+            if got is None:
+                return None
+            atoms.append([got[0], ""])
+            plain, i = False, got[1] - 1
+        elif c in "^$":
+            if ere or posix:
+                return None
+            atoms.append([re.escape(c), ""])  # GNU BRE: `^` inside and `$` inside are literals
+        elif ere and c in "(){}|":
+            return None
+        else:
+            atoms.append([re.escape(c), ""])
+        i += 1
+    if not atoms or all(q in ("*", "?") for _, q in atoms):
+        return None  # it can match nothing, where sed and Python step on differently
+    return ("\\A" if start else "") + "".join(a + q for a, q in atoms) + ("\\Z" if end else ""), plain
+
+
+def _sed_rep(rep: str) -> list[str | None] | None:
+    """A replacement as text parts, None standing for the match (`&`); only `\\&` and `\\\\` escapes."""
+    parts, buf, i = [], [], 0
+    if not _sed_literal(rep, set()):
+        return None
+    while i < len(rep):
+        c = rep[i]
+        if c == "\\":
+            if rep[i + 1:i + 2] not in ("\\", "&"):
+                return None
+            buf.append(rep[i + 1])
+            i += 2
+            continue
+        if c == "&":
+            parts += ["".join(buf), None]
+            buf = []
+        else:
+            buf.append(c)
+        i += 1
+    return parts + ["".join(buf)]
+
+
+def _sed_subs(scripts: list[str], ere: bool, posix: bool) -> list[tuple] | None:
+    """The `s` scripts as (regex, replacement parts, nth, every, plain), or None for anything else."""
+    subs = []
+    for s in scripts:
+        m = SED_SUB.match(s.strip())
+        flags = re.fullmatch(r"(g?)([1-9][0-9]*)?(g?)", m.group(4)) if m else None
+        if not m or not flags or (flags.group(1) and flags.group(3)):
+            return None
+        rx, rep = _sed_regex(m.group(2), ere, posix), _sed_rep(m.group(3))
+        if rx is None or rep is None:
+            return None
+        subs.append((re.compile(rx[0]), rep, int(flags.group(2) or 1), bool(flags.group(1) or flags.group(3)),
+                     rx[1]))
+    return subs
+
+
+def sed_apply(scripts: list[str], ere: bool, line: str, posix: bool = False) -> str | None:
+    """One line through sed `s` scripts, or None when a script is outside the exact subset."""
+    subs = _sed_subs(scripts, ere, posix)
+    return None if subs is None else _sed_line(line, subs)
+
+
+def _sed_line(line: str, subs: list[tuple]) -> str:
+    """One line through `s` commands in order: the nth match, or the nth and every later one with g. No
+    pattern in the subset matches nothing, so each search goes on where the last match ended, as in sed."""
+    for rx, rep, nth, every, _ in subs:
         out, pos, count = [], 0, 0
-        while True:
-            j = line.find(pat, pos)
-            if j < 0:
-                break
+        for m in rx.finditer(line):
             count += 1
-            hit = count == nth or (every and count > nth)
-            out.append(line[pos:j] + (rep if hit else pat))
-            pos = j + len(pat)
-            if count >= nth and not every:
+            if count < nth:
+                continue
+            out.append(line[pos:m.start()] + "".join(m.group(0) if p is None else p for p in rep))
+            pos = m.end()
+            if not every:
                 break
         out.append(line[pos:])
         line = "".join(out)

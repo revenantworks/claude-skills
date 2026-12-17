@@ -1203,8 +1203,8 @@ class CaseKeyword0392R1(PushShapeBase):
 
 class SedResult0392R1(DirectShapeBase):
     """R1 must-fix 2: the hook checks what sed writes, not the source and the replacement apart. Only
-    literal patterns and replacements are applied; anything after the first redirection but a redirection,
-    and an append, keep the file hidden."""
+    patterns in the exact regex subset (1.1.24) and plain replacements are applied; anything after the
+    first redirection but a redirection, and an append, keep the file hidden."""
 
     HOOKS = {"push_gate.py": FORCE, "golive_block.py": f'req = "{REQ}"', "hyperv_lock.py": "Remove-VM -Name lab"}
     SPLIT = {"push_gate.py": (f"{G} pXsh --force origin main", "u"),

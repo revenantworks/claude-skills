@@ -189,11 +189,12 @@ def resolve_exe(argv0: str, repo: str) -> str:
 def split_step(step: str, nt: bool = os.name == "nt") -> list[str]:
     """One --step line split like a shell line. On Windows a backslash is a path separator, not an
     escape, so a step that holds one is split without escapes and keeps its paths (observation 0688:
-    `V:\\x\\check.py` reached python as `V:xcheck.py`). One pair of outer quotes is removed per word."""
+    `V:\\x\\check.py` reached python as `V:xcheck.py`). Quotes group and are removed, one that opens
+    inside a word too: `--msg='a b'` is one word, `--msg=a b` (observation 0823; shlex in non-POSIX mode
+    split it at the blank)."""
     if not (nt and "\\" in step):
         return shlex.split(step)
-    words = shlex.split(step, posix=False)
-    return [w[1:-1] if len(w) >= 2 and w[0] == w[-1] and w[0] in "\"'" else w for w in words]
+    return hl.argv_words(step)
 
 
 def msys_mangled(words: list[str]) -> str:

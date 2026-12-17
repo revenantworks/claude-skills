@@ -183,6 +183,18 @@ decode or another program's output. `hyperv_lock` reads the same exact writes si
 (2026-12-14), and `golive_block` also reads a script's spliced text (`'Start' + 'Stream'`) before it
 passes.
 
+**Sed substitutions (1.1.24, 2026-12-17).** All three hooks apply a `sed` `s` command from one
+readable file exactly when it sits in a small regex subset that GNU sed and the hook agree on: plain
+characters, `.`, bracket expressions, `*`, `\+` and `\?` (GNU BRE, not under `--posix`), `+` and `?`
+under `-E` or `-r`, and `^` and `$` anchors; a replacement of plain text, `&`, `\&` and `\\`; flags
+`g` and a count. A regex substitution needs source text of tabs and printable ASCII. Anything else
+stays hidden and refused: groups, back-references, alternation, intervals, `\n`, case escapes, or a
+pattern that can match nothing (`hyperv_lock` then tries its sandbox, below). This closes a hole:
+before 1.1.24, under `-E` the characters `+ ? ( ) { } |` were read as literals, so
+`sed -E 's/Q+/u/' src > f.sh && bash f.sh` derived the source unchanged and passed while sed wrote a
+push. A fuzz of 600 random subset patterns per seed against GNU sed 4.9 (three seeds, 211,093 lines,
+script passed with `sed -f`) found no difference.
+
 **Sandboxed sed (`hyperv_lock` only, observation 0824, 2026-12-14).** A `sed` with a regular
 expression (`sed 's/a.c/x/' src.py > b.py && python b.py`) cannot be worked out by reading it, so
 `hyperv_lock` runs it, as `sed --sandbox`, on its one input file when that file is under the work
@@ -616,7 +628,9 @@ Never wrap them in `bash -c '... && ...'`: on Windows a bare `bash` from Python 
 `execvpe(/bin/bash)` and writes no stamp (observation 0346). `run` refuses a bare `bash`, `sh` or
 `wsl` that resolves there and names the `--step` form. Each step is split like a shell line; on
 Windows a step that holds a backslash is split without escapes, so `<drive>:\x\check.py` stays a path
-(observation 0688: it once reached python as `V:xcheck.py`). `push_gate.py preflight --step` hands
+(observation 0688: it once reached python as `V:xcheck.py`); quotes there still group and are removed,
+also one that opens inside a word, so `--msg='a b'` stays one word (observation 0823, 1.1.24: the
+non-POSIX split broke it at the blank). `push_gate.py preflight --step` hands
 its steps to the same split.
 
 **From Git Bash, turn path conversion off.** Git Bash rewrites an argument that looks like a POSIX
