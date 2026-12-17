@@ -24,6 +24,7 @@ escape exists; **low** means noise or a dead line.
 | `param-primary-ignored` | high | `Tool(param:value)` on the tool's primary field | write the plain form, e.g. `Bash(rm *)` |
 | `allow-under-deny` | low | an allow a deny already covers | delete the allow, or narrow the deny |
 | `blanket-allow` | high | bare `Bash`/`PowerShell` or `(*)` in allow | replace with named commands |
+| `wildcard-allow-destructive` | high | an allow whose `*` reaches a command with destructive flags: git `push`, `reset`, `clean`, `rm`, `branch`, `checkout`, `restore`; gh `api`, `repo`, `release`; `rm`, `Remove-Item` and its aliases. `Bash(git push:*)` and `Bash(git *)` both raise it | a deny list cannot fence a wildcard allow: flag clusters (`-fv`), shortened options (`--forc`), `+` refspecs and `-C` slip past it. Allow exact lines; `perm_attack.py` lists what a staged allow lets through |
 | `bypass-no-sandbox` | high | `defaultMode: bypassPermissions` and no sandbox | never recommend bypass on a machine with no sandbox |
 | `ask-in-tracked` | high | an `ask` rule in a git-tracked settings file | harden moves it to deny; see below |
 | `mcpservers-in-settings` | medium | an `mcpServers` key in a settings file | move servers to `.mcp.json` |
