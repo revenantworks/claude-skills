@@ -2,7 +2,7 @@ import type { CommandRunInput, On, PromptSubmitInput } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 
 import {
-  LEAK_WINDOW, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, kindOf, luhn,
+  LEAK_WINDOW, WITHHELD, allStrings, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, isUntrustedTool, kindOf, luhn, shellSpoils, withhold,
   maskBlocks, maskStream, maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, hmacSha256, hmacSha256Noble, rotateFingerprint, rotateFingerprintOld, rotatePrompt, standIns,
   type Vault,
 } from '../hooks/shroud-logic'
@@ -242,6 +242,49 @@ describe('C12 and C12b markers', () => {
     expect(w).toMatch(/instruction-shaped/)
     expect(w.split('[received n1]').length).toBe(2)
     expect(escapeMarker('[untrusted x]')).toBe('[(untrusted) x]')
+  })
+  test('every MCP server is outside unless it is on the short local list; a connector named by a bare id too', () => {
+    for (const t of ['WebFetch', 'WebSearch', 'mcp__43a7b0eb-ea65-4a2a-9a54-996ea188b859__get_message', 'mcp__linear__get_issue', 'mcp__claude-artifacts__read_artifact', 'mcp__plugin_docs_github__get_file'])
+      expect(isUntrustedTool(t)).toBe(true)
+    for (const t of ['Read', 'Bash', 'mcp__terminal__read_terminal', 'mcp__ccd_session_mgmt__get_usage', 'mcp__plugin_gamedev_godot__godot_status'])
+      expect(isUntrustedTool(t)).toBe(false)
+  })
+})
+
+describe('a placeholder never lands on the secret it stands for', () => {
+  const held = (path: string | null): { vault: Vault; ph: string } => {
+    const vault: Vault = {}
+    redact(GH, standIns(1), vault, path)
+    return { vault, ph: Object.keys(vault)[0]! }
+  }
+  test('a shell command that writes it into the file it came from is caught, in both shells', () => {
+    const { vault, ph } = held('/r/config/local.ini')
+    for (const c of [`echo "K=${ph}" > config/local.ini`, `printf x${ph} | tee config/local.ini`, `sed -i 's/a/${ph}/' config/local.ini`, `Set-Content config\\local.ini "K=${ph}"`, `python -c "open('local.ini','w').write('${ph}')" && echo 1 > local.ini`])
+      expect(shellSpoils(c, vault)).toBe('local.ini')
+  })
+  test('a read, an append, another file or an unknown placeholder passes', () => {
+    const { vault, ph } = held('/r/config/local.ini')
+    for (const c of [`grep -c '${ph}' config/local.ini 2>/dev/null`, `grep '${ph}' config/local.ini 2>&1`, `echo '${ph}' >> config/local.ini`, `echo '${ph}' > notes.md`, 'echo x > config/local.ini', `echo '[REDACTED:GITHUB#00000000]' > config/local.ini`])
+      expect(shellSpoils(c, vault)).toBe(null)
+    const typed = held(null)
+    expect(shellSpoils(`echo ${typed.ph} > config/local.ini`, typed.vault)).toBe(null)
+  })
+  test('a secret read from two files goes back into either one, and no third', () => {
+    const vault: Vault = {}
+    const ids = standIns(1)
+    for (const f of ['/r/a.ini', '/r/b.ini', '/r/b.ini']) redact(GH, ids, vault, f)
+    const ph = Object.keys(vault)[0]!
+    expect(restore(ph, vault, '/r/a.ini', true).text).toBe(GH)
+    expect(restore(ph, vault, '/r/b.ini', true).text).toBe(GH)
+    expect(restore(ph, vault, '/r/c.ini', true).refused).toEqual([ph])
+    expect(vault[ph]!.also).toEqual(['/r/b.ini'])
+  })
+  test('the last resort holds back tool results only, and keeps their ids', () => {
+    const rows = [{ type: 'tool_result', tool_use_id: 't1', content: GH }, { type: 'text', text: 'hello' }]
+    expect(withhold(rows)).toEqual([{ type: 'tool_result', tool_use_id: 't1', content: WITHHELD }, { type: 'text', text: 'hello' }])
+  })
+  test('raw strings keep their quotes, and image bytes are skipped', () => {
+    expect(allStrings([{ type: 'text', text: 'k = "v"' }, { type: 'image', source: { type: 'base64', data: 'AAAA' } }])).toEqual(['text', 'k = "v"', 'image', 'base64'])
   })
 })
 
@@ -509,6 +552,50 @@ describe('hooks', () => {
     const ran = await $.tool.call({ tool: 'Write', file_path: '/r/.env', content: `A=${PH}` })
     expect(ran.deny).toMatch(/could not check/)
     expect(wrote).toEqual([])
+  })
+  test('W3b fires on a pasted key, though the message is masked', async ($, on) => {
+    world(on, { '/u/t/.claude/revenantworks/rotate.txt': 'e42725146b68\n' }, { SHIELD_SALT: 'fixture-salt' })
+    on('prompt.submit', async ($, e) => ({ text: e.text }))
+    await $.prompt.submit(submit({ text: `is ${GH} live?`, origin: { kind: 'composer' } }))
+    expect((await $.command.run(cmd('rw-shroud'))).text).toMatch(/1 rotate alert\(s\)/)
+  })
+  test('W3b fires on a value in double quotes', async ($, on) => {
+    const value = 'Zk7' + 'Qw9xLp2Vb8Nm4Rt6Yc1'
+    const fp = await rotateFingerprint('fixture-salt', value)
+    world(on, { '/u/t/.claude/revenantworks/rotate.txt': `${fp}\n` }, { SHIELD_SALT: 'fixture-salt' })
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `api_key = "${value}"` }] })
+    expect((await $.command.run(cmd('rw-shroud'))).text).toMatch(/1 rotate alert\(s\)/)
+  })
+  test('when setup fails, a tool result is still masked on the built-in rules', async ($, on) => {
+    const appended = world(on, {}, {}, ['session.id'])
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `token ${GH}` }] })
+    expect(JSON.stringify(appended)).not.toContain(GH)
+    expect(JSON.stringify(appended)).toMatch(/\[REDACTED:GITHUB#/)
+  })
+  test('when setup fails, a typed secret is still masked', async ($, on) => {
+    world(on, {}, {}, ['session.id'])
+    let seen = ''
+    on('prompt.submit', async ($, e) => {
+      seen = e.text
+      return { text: e.text }
+    })
+    await $.prompt.submit(submit({ text: `use ${GH}`, origin: { kind: 'composer' } }))
+    expect(seen).toMatch(/^use \[REDACTED:GITHUB#/)
+  })
+  test('a shell write over the file a secret came from is refused before it runs', async ($, on) => {
+    const appended = world(on, {})
+    let ran = 0
+    on('tool.call', { tool: 'Bash' }, async () => {
+      ran++
+      return { result: { stdout: '', stderr: '', interrupted: false } }
+    })
+    on('tool.call', { tool: 'Read' }, async ($, e) => ({ result: { type: 'text' as const, file: { filePath: e.file_path, content: '', numLines: 1, startLine: 1, totalLines: 1 } } }))
+    await $.tool.call({ tool: 'Read', file_path: '/r/local.ini', tool_use_id: 't1' } as never)
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `K=${GH}` }] })
+    const ph = /\[REDACTED:[^\]]+\]/.exec(JSON.stringify(appended))![0]
+    const res = await $.tool.call({ tool: 'Bash', command: `echo "K=${ph}" > local.ini` })
+    expect(res.deny).toMatch(/over the real secret/)
+    expect(ran).toBe(0)
   })
   test('a masking failure is said out loud, not only counted', async ($, on) => {
     // Setup fails on the first hook (session.append), so the masker never runs; the hook fails open, said out loud.

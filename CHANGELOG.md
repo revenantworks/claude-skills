@@ -5,6 +5,22 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [mods: shroud 1.1.0] - Unreleased
+
+### Fixed
+
+- **shroud**: Claude reads a file with a masked key, then rewrites the whole file. Shroud used to let the
+  placeholder land on top of the real key. It now refuses that save, and a shell command that would write
+  the placeholder into the file the key came from. This is the one thing shroud refuses. It cannot see a
+  script that does its own writing.
+- **shroud**: You paste a key that keywarden marked for rotation. The alert now fires. It also fires on a
+  key inside double quotes.
+- **shroud**: Results from every MCP connector are marked as outside content, also a connector whose name
+  is only an id. A short list of local tools stays unmarked.
+- **shroud**: When its setup fails, shroud still masks with its built-in rules. If those fail too, it holds
+  the tool result back and says so.
+- **shroud**: A secret that sits in two files can go back into either one.
+
 ## [warden-v1.4.5] - 2026-12-16
 
 ### Improved
