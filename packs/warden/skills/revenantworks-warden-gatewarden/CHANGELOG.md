@@ -1,5 +1,11 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.24] — 2026-12-17
+
+- push_gate, golive_block and hyperv_lock: a `sed` `s` command in a small regex subset (`.`, brackets, `*`, `\+`, `\?`, `+` and `?` under `-E`, anchors; `&` in the replacement) is applied exactly instead of read as literal text. This closes a bypass: under `-E`, `+ ? ( ) { } |` used to count as literal characters, so `sed -E 's/Q+/u/' src > f.sh && bash f.sh` derived the source unchanged and passed while sed wrote a push. Anything outside the subset stays hidden and refused (hyperv_lock then tries its sandbox). Fuzzed against GNU sed: 211,093 lines, no difference.
+- ci_stamp: on Windows a step that holds a backslash keeps a quote that opens inside a word, so `--msg='a b'` stays one word (observation 0823; the 1.1.18 audit had missed it). New `hooklib.argv_words`.
+- scripts/test_hooks_tokens_audit.py (new, 17 tests): the subset against sed's own output, the `-E` bypass, hidden shapes per hook, and the argv split.
+
 ## [1.1.23] — 2026-12-17
 
 - references/hooks.md, "Mods that stand in for these hooks": vigil never blocks; shroud 1.1.0 refuses one thing, a save or shell write that would put a placeholder over a real secret, which no hook here covers. Reference only; no hook changed.
