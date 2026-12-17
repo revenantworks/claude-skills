@@ -1,7 +1,7 @@
 # whisperrunner
 
 **Transcripts that prove where they ran.** A one-skill plugin: `revenantworks-localops-whisperrunner`
-from the localops pack, version 1.0.0.
+from the localops pack.
 
 ```
 /plugin marketplace add revenantworks/claude-skills

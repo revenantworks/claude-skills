@@ -159,10 +159,19 @@ describe('the gitleaks rule set', () => {
     expect(findLeaks('password = xxxxxxxxxxxxxxxxxxxx')).toEqual([])
   })
   test('a long result costs keyword hits, not its length', () => {
-    const big = `${'a'.repeat(200_000)} key = ${'b9'.repeat(30_000)} ${'secret '.repeat(200)}`
-    const t = Date.now()
-    findSecrets(big)
-    expect(Date.now() - t).toBeLessThan(3000)
+    // Scale, not a wall bar (a fixed limit goes red under ci_local's parallel load, as vigil's did):
+    // doubling the filler must not much more than double the time; the ceiling only catches a hang.
+    const timed = (filler: number) => {
+      const big = `${'a'.repeat(filler)} key = ${'b9'.repeat(30_000)} ${'secret '.repeat(200)}`
+      const t = performance.now()
+      findSecrets(big)
+      return performance.now() - t
+    }
+    timed(20_000)
+    const half = timed(200_000)
+    const full = timed(400_000)
+    expect(full).toBeLessThan(3 * half + 50)
+    expect(full).toBeLessThan(10_000)
     expect(LEAK_WINDOW.perRule).toBeLessThanOrEqual(40)
   })
   test('kinds fold rule ids for counting', () => {

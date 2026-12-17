@@ -46,7 +46,7 @@ import {
 } from './tiles-logic'
 
 const PLUGIN = 'vigil'
-const VERSION = '1.0.9'
+const VERSION = '1.0.10'
 const MIN_CLAUDE = '2.1.287'
 const FLUSH_MS = 5 * 60_000
 
@@ -465,7 +465,6 @@ async function dsBoardTree($: EngineInterface, table: Table, onPress: OnPress, c
             <Button key={`switch:${x.name}`} label={dsOn(x.id) ? 'Turn off' : 'Turn on'} plain dimColor onPress={onPress({ kind: 'switch', command: dsOn(x.id) ? x.off : x.on })} />
           </Box>
         ))}
-        <Text dimColor>Panels for GPU, Godot and PRs stay on /rw-vigil switches for now.</Text>
       </Box>
     )
   }
@@ -1024,7 +1023,7 @@ async function dsSetup($: EngineInterface): Promise<void> {
     try {
       await $.tool.register({
         name: 'vigil_read',
-        description: 'Read the vigil feed on demand: skills fired (slash or automatic), failures, likely misroutes, tokens by skill, the 5-hour and weekly meters, context, cache, background tasks, health and the suggestion queue. Read-only; counts only, never text.',
+        description: 'Read the vigil feed on demand: skills fired (slash or automatic), failures, likely misroutes, tokens by skill, the 5-hour and weekly meters, context, cache, background tasks, health and the suggestion queue. Read-only; counts only, never text, except the tasks view: each task's name and last output line.',
         inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['overview', 'skills', 'meters', 'health', 'tasks', 'suggest'] } } },
       })
     } catch {

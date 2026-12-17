@@ -19,6 +19,25 @@ member's version.
 - **dispatchwright** 1.2.10 and **skillwright** 1.0.3: their mods references no longer say mods never
   block. shroud 1.1.0 refuses one thing, a placeholder written over a real secret.
 
+## [mods: vigil 1.0.10] - 2026-12-17
+
+### Fixed
+
+- **vigil**: its description no longer offers the research, GPU, Godot and PR panels, retired on 2026-11-02,
+  and the switches view no longer says they stay there. It now says that `vigil_read`'s tasks view shows
+  each task's name and last output line, the one place it gives text rather than counts.
+- **vigil**: the test that a long run of flags is checked in linear time compared a fixed 1000 ms limit.
+  It took 715 to 885 ms on the rig and failed once at 1034 ms under the full local CI. It now checks scale:
+  twice the flags may take at most about twice the time.
+
+## [docs] - 2026-12-17
+
+### Fixed
+
+- The foundation pack README says ten wrights. The featured READMEs drop the version they no longer kept
+  up with, and trustwarden's names model weights. The support pages no longer call the software free.
+- The foundation marketplace entry gets its missing space.
+
 ## [repo hook: usage meter] - 2026-12-17
 
 ### Fixed
@@ -50,6 +69,9 @@ member's version.
 - **shroud**: When its setup fails, shroud still masks with its built-in rules. If those fail too, it holds
   the tool result back and says so.
 - **shroud**: A secret that sits in two files can go back into either one.
+- **shroud**: Its description says it keeps a health file of counts and times, which it always did.
+- **shroud**: The test that a long result costs keyword hits, not length, checks scale instead of a fixed
+  3000 ms limit, which a loaded machine could cross.
 
 ## [warden-v1.4.5] - 2026-12-16
 

@@ -110,10 +110,20 @@ describe('the same work is one row (bug: 187 open rows, each a chain variant)', 
     expect(mergeSuggestions(stale, [], NOW + 1000)).toEqual([])
   })
   test('a long run of flags is checked in linear time (CodeQL: no backtracking)', () => {
-    const shape = `py -${' -- -'.repeat(5000)} job`
-    const start = Date.now()
-    expect(keys(cmd(shape, 200, 9))).toEqual([`command:${shape}`])
-    expect(Date.now() - start).toBeLessThan(1000)
+    // Scale, not a wall bar: a fixed 1000 ms limit went red at 1034 ms under ci_local's parallel load
+    // while the check stayed linear. Doubling the flags must not much more than double the time
+    // (quadratic would quadruple it); the ceiling only catches a hang.
+    const timed = (n: number) => {
+      const shape = `py -${' -- -'.repeat(n)} job`
+      const start = performance.now()
+      expect(keys(cmd(shape, 200, 9))).toEqual([`command:${shape}`])
+      return performance.now() - start
+    }
+    timed(500)
+    const half = timed(2500)
+    const full = timed(5000)
+    expect(full).toBeLessThan(3 * half + 50)
+    expect(full).toBeLessThan(10000)
   })
   test('the queue the owner saw heals itself: old chain rows leave, settled rows stay', () => {
     const old = ['command:cd ; git add ; git commit -m -q', 'command:cd ; python -m unittest ; tail', 'command:seq ; for ; grep -q', 'allow:bash cd ; sed -n', 'slim:task-observer', 'unused:quiet'].map((k, i) => row(k, 'command', 'new', 100 - i))
