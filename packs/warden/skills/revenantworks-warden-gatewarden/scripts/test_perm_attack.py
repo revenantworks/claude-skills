@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Tests for perm_attack.py (stdlib unittest).
+
+Synthetic settings files only, written to a temp folder. Each test runs the script
+as the owner would, with --json, and reads what it reports as looser.
+
+Run: python -m unittest test_perm_attack
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from _scratch import force_rmtree
+
+HERE = Path(__file__).resolve().parent
+PY = sys.executable
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def run(script, *args):
+    p = subprocess.run([PY, str(HERE / script), *args], capture_output=True, text=True,
+                       timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+    return p.returncode, p.stdout, p.stderr
+
+
+class AttackTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="gw-attack-"))
+        self.live = self.write("settings.json", {"permissions": {
+            "deny": ["Bash(git push --force:*)", "Bash(git push -f:*)"], "allow": ["Bash(git status:*)"]}})
+
+    def tearDown(self):
+        force_rmtree(self.tmp)
+
+    def write(self, name, data):
+        p = self.tmp / name
+        p.write_text(json.dumps(data, indent=2))
+        return p
+
+    def attack(self, *args):
+        code, out, err = run("perm_attack.py", "--json", "--live", str(self.live), *args)
+        return code, (json.loads(out) if out.strip().startswith("{") else None), out, err
+
+    def test_wildcard_push_allow_yields_cluster_and_short_option(self):
+        code, data, out, err = self.attack("--allow", "Bash(git push:*)")
+        self.assertEqual(code, 1, out + err)
+        lines = [x["line"] for x in data["looser"]]
+        kinds = {x["kind"] for x in data["looser"]}
+        self.assertIn("flag-cluster", kinds)
+        self.assertIn("short-option", kinds)
+        self.assertTrue(any("-fv" in ln or "-vf" in ln for ln in lines), lines)
+        self.assertTrue(any("--forc " in ln + " " for ln in lines), lines)
+        for x in data["looser"]:
+            self.assertEqual(x["staged"], "allow")
+            self.assertNotEqual(x["live"], "allow")
+
+    def test_denied_line_stays_denied(self):
+        _, data, _, _ = self.attack("--allow", "Bash(git push:*)")
+        self.assertNotIn("git push --force origin main", [x["line"] for x in data["looser"]])
+
+    def test_exact_allow_has_no_looser_tail_but_reports_prefix_forms(self):
+        code, data, out, err = self.attack("--allow", "Bash(git push -u origin main)")
+        self.assertEqual(code, 1, out + err)
+        kinds = {x["kind"] for x in data["looser"]}
+        self.assertNotIn("tail", kinds)
+        self.assertNotIn("flag-cluster", kinds)
+        self.assertNotIn("short-option", kinds)
+        for k in ("env-prefix", "cd-prefix", "wrapper"):
+            self.assertIn(k, kinds)
+
+    def test_powershell_exact_allow_reports_case(self):
+        code, data, _, _ = self.attack("--allow", "PowerShell(git push -u origin main)")
+        self.assertEqual(code, 1)
+        self.assertIn("ps-case", {x["kind"] for x in data["looser"]})
+
+    def test_allow_already_live_is_not_looser(self):
+        code, data, out, _ = self.attack("--allow", "Bash(git status:*)")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(data["looser"], [])
+        self.assertGreater(data["lines"], 0)
+
+    def test_staged_file_supplies_the_new_allows(self):
+        staged = self.write("settings.staged.json", {"permissions": {
+            "deny": ["Bash(git push --force:*)", "Bash(git push -f:*)"],
+            "allow": ["Bash(git status:*)", "Bash(git push:*)"]}})
+        code, data, _, _ = self.attack("--staged", str(staged))
+        self.assertEqual(code, 1)
+        self.assertEqual(data["allows"], ["Bash(git push:*)"])
+
+    def test_output_says_it_models_and_is_not_the_harness(self):
+        _, data, _, _ = self.attack("--allow", "Bash(git push:*)")
+        self.assertIn("models the documented", data["note"])
+        self.assertIn("not the harness", data["note"])
+        code, out, _ = run("perm_attack.py", "--live", str(self.live), "--allow", "Bash(git push:*)")
+        self.assertEqual(code, 1)
+        self.assertIn("not the harness", out)
+
+    def test_agrees_with_perm_explain(self):
+        _, data, _, _ = self.attack("--allow", "Bash(git push:*)")
+        staged = self.write("staged.json", {"permissions": {
+            "deny": ["Bash(git push --force:*)", "Bash(git push -f:*)"],
+            "allow": ["Bash(git status:*)", "Bash(git push:*)"]}})
+        for x in data["looser"][:5]:
+            if x["kind"] == "cd-prefix":
+                continue
+            code, out, _ = run("perm_explain.py", "--json", "--tool", x["tool"], "--input", x["line"],
+                               "--settings", str(staged))
+            self.assertEqual(json.loads(out)["decision"], x["staged"], x["line"])
+
+    def test_missing_live_file_is_not_run(self):
+        code, _, _ = run("perm_attack.py", "--live", str(self.tmp / "missing.json"), "--allow", "Bash(git push:*)")
+        self.assertEqual(code, 3)
+
+    def test_no_allow_to_probe_is_not_run(self):
+        code, _, _ = run("perm_attack.py", "--live", str(self.live))
+        self.assertEqual(code, 3)
+
+    def test_non_shell_allow_is_named_and_skipped(self):
+        code, data, _, _ = self.attack("--allow", "Read(~/notes/**)")
+        self.assertEqual(code, 0)
+        self.assertEqual(data["skipped"], ["Read(~/notes/**)"])
+
+
+if __name__ == "__main__":
+    unittest.main()
