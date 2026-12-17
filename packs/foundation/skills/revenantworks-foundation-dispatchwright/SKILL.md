@@ -57,8 +57,7 @@ fan-out, say so in one line and stop — recommend the main conversation, a suba
 If it is, run Decompose, Tier and the fit (§6), write the ledger, and end on **one table** per
 wave — `unit | class | model | effort | est. tokens | est. wall | window` — a **meters** line
 (reading, this wave's cost, room left, per meter) and **one confirmation line** saying what runs
-now and what waits; it asks once for the top-tier word a first or final review row needs
-(tier-routing.md). Ask for the go under that table, in the same reply: a file path is a pointer,
+now and what waits; it carries any top-tier review ask or suggestion (tier-routing.md). Ask for the go under that table, in the same reply: a file path is a pointer,
 never the thing approved (#0359). Then **stop**. Nothing launches until the user says go. A declined plan is
 handed back as the ledger file.
 

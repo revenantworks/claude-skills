@@ -155,7 +155,13 @@ runs at `medium`, set once at the start of the run.
   review has one top-tier row: the final one. The rule places the top tier and never opens it:
   each row still needs the user's word or a designated slot (Raise effort before tier, SKILL.md
   §7), the plan table shows the rows, and the confirmation line asks for the tier word once when
-  the start message did not carry it. It adds no top-tier review to a run that has none.
+  the start message did not carry it. A run planned with no top-tier review gets no top-tier
+  row; when it has at least one review row, its confirmation line suggests once a final top-tier
+  review of the joined result, with its estimated tokens and the tier word that adds it. The
+  suggestion never gates: nothing waits on it, the run proceeds on the table's tiers, and a row is
+  added only on that word or a designated slot. A suggestion passed over is not repeated in that
+  run (replan or reconcile) unless the user raises it. No suggestion for a run with no review row
+  or one that already has a top-tier final review.
 - **A change that touches a safety check, a suppression or an allowlist gets an adversarial
   verifier unit as standard** (observation 0333): read-only, fresh context, briefed with the
   defect classes and asked for a concrete failing input per finding (`unit-brief-template.md`,
