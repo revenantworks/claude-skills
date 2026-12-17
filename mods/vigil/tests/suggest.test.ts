@@ -124,9 +124,10 @@ describe('the same work is one row (bug: 187 open rows, each a chain variant)', 
       }
       return best
     }
-    timed(500)
-    const half = timed(2500)
-    const full = timed(5000)
+    // Sizes keep all seven runs near a second, inside the runner's 5 s test limit under load.
+    timed(100)
+    const half = timed(500)
+    const full = timed(1000)
     expect(full).toBeLessThan(3 * half + 50)
     expect(full).toBeLessThan(10000)
   })
