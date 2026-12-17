@@ -74,7 +74,8 @@ class HeredocGuardQuotedWords(DirectShapeBase):
                                             f"X='a b' {PYN} x.py", f"X='a b' {PYN} -c 'print(1)'"])
 
     def test_python_on_stdin_behind_a_quoted_assignment_is_still_refused(self):
-        self.expect("heredoc_guard.py", 2, [f"X='a b' {PYN} -", f"X='a b c' {PYN} - <<'EOF'\nprint(1)\nEOF",
+        # Owner 2026-12-17: a closed heredoc with a body feeds the call, so the refused heredoc twin is empty.
+        self.expect("heredoc_guard.py", 2, [f"X='a b' {PYN} -", f"X='a b c' {PYN} - <<'EOF'\nEOF",
                                             f"A=\"x y\" B='p q' {PYN}"])
 
 

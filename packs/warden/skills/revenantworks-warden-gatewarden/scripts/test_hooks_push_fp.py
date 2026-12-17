@@ -184,9 +184,11 @@ class Obs0392Tests(PushShapeBase):
             f"{G} -c 'alias.x=!{self.BASH}' x",
             "claude -p \"list files\" --allowedTools \"Bash(ls:*)\" && bash"])
 
-    def test_stdin_fed_python_with_a_full_heredoc_stays_refused(self):
-        # owner decision 2026-11-04 (0352 stands): kept refused, a known limit in references/hooks.md
-        self.verdicts(2, "heredoc_guard.py", [f"{self.PYN}3 - <<'EOF'\nprint(1)\nEOF"])
+    def test_stdin_fed_python_with_a_full_heredoc_passes(self):
+        # owner 2026-11-04 kept this refused (0352); owner 2026-12-17 reversed it: a closed heredoc with a
+        # body feeds the call. The empty heredoc still hangs, so it stays refused.
+        self.verdicts(0, "heredoc_guard.py", [f"{self.PYN}3 - <<'EOF'\nprint(1)\nEOF"])
+        self.verdicts(2, "heredoc_guard.py", [f"{self.PYN}3 - <<'EOF'\nEOF"])
 
     # push_gate: printed, searched, returned or stored text that names push is data
     def test_printed_searched_returned_or_stored_push_words_pass(self):
