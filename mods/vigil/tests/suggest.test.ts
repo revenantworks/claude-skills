@@ -113,11 +113,16 @@ describe('the same work is one row (bug: 187 open rows, each a chain variant)', 
     // Scale, not a wall bar: a fixed 1000 ms limit went red at 1034 ms under ci_local's parallel load
     // while the check stayed linear. Doubling the flags must not much more than double the time
     // (quadratic would quadruple it); the ceiling only catches a hang.
+    // Fastest of three: load only ever adds time, so the minimum is the cleanest sample.
     const timed = (n: number) => {
       const shape = `py -${' -- -'.repeat(n)} job`
-      const start = performance.now()
-      expect(keys(cmd(shape, 200, 9))).toEqual([`command:${shape}`])
-      return performance.now() - start
+      let best = Infinity
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now()
+        expect(keys(cmd(shape, 200, 9))).toEqual([`command:${shape}`])
+        best = Math.min(best, performance.now() - start)
+      }
+      return best
     }
     timed(500)
     const half = timed(2500)

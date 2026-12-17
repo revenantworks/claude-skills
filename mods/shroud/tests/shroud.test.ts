@@ -161,11 +161,16 @@ describe('the gitleaks rule set', () => {
   test('a long result costs keyword hits, not its length', () => {
     // Scale, not a wall bar (a fixed limit goes red under ci_local's parallel load, as vigil's did):
     // doubling the filler must not much more than double the time; the ceiling only catches a hang.
+    // Fastest of three: load only ever adds time, so the minimum is the cleanest sample.
     const timed = (filler: number) => {
       const big = `${'a'.repeat(filler)} key = ${'b9'.repeat(30_000)} ${'secret '.repeat(200)}`
-      const t = performance.now()
-      findSecrets(big)
-      return performance.now() - t
+      let best = Infinity
+      for (let i = 0; i < 3; i++) {
+        const t = performance.now()
+        findSecrets(big)
+        best = Math.min(best, performance.now() - t)
+      }
+      return best
     }
     timed(20_000)
     const half = timed(200_000)
