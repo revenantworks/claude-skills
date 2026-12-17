@@ -103,16 +103,49 @@ def raw_reads_stdin(text: str) -> bool:
     return bool(RAW_STDIN.search(hl.IFS.sub(" ", hl.join_lines(text or "", ps=True))))
 
 
-def _without_heredoc_bodies(cmd: str) -> str:
-    """The command with every heredoc body (and its end line) removed; head lines stay."""
+# Owner 2026-12-17: a closed heredoc with a body feeds the call. The stdin view marks each such heredoc
+# with this token right after its delimiter; a NUL never comes from a typed command, and any copy in the
+# text is removed first, so only the marker step can make one.
+FED_MARK = "\x00fed\x00"
+MARK_END = re.compile(r"$|[\s;&|<>()]")
+
+
+def _fed_heredocs(lines: list[str], h: int, names: list[str]) -> list[bool]:
+    """For the heredocs opened on head line h, in order: True when the closing line is there and the
+    body between holds a non-blank line. Bodies follow one another, as the shell reads them."""
+    out, k = [], h + 1
+    for name in names:
+        body, closed = False, False
+        while k < len(lines):
+            line = lines[k]
+            k += 1
+            if line.strip() == name:
+                closed = True
+                break
+            body = body or bool(line.strip())
+        out.append(closed and body)
+    return out
+
+
+def _without_heredoc_bodies(cmd: str, mark: bool = False) -> str:
+    """The command with every heredoc body (and its end line) removed; head lines stay. With `mark`, a
+    heredoc that is closed and holds a body gets FED_MARK after its delimiter (the stdin rule's feed)."""
+    if mark:
+        cmd = cmd.replace(FED_MARK, " ")
+    lines = cmd.split("\n")
     out, pending = [], []
-    for line in cmd.split("\n"):
+    for h, line in enumerate(lines):
         if pending:
             if line.strip() == pending[0]:
                 pending.pop(0)
             continue
+        found = list(HEREDOC.finditer(line))
+        pending = [m.group(2) for m in found]
+        if mark and found:
+            for m, fed in reversed(list(zip(found, _fed_heredocs(lines, h, pending)))):
+                if fed and MARK_END.match(line, m.end()):
+                    line = line[:m.end()] + " " + FED_MARK + " " + line[m.end():]
         out.append(line)
-        pending = [m.group(2) for m in HEREDOC.finditer(line)]
     return "\n".join(out)
 
 
@@ -161,6 +194,77 @@ def _fed(toks: list[str], i: int, j: int) -> bool:
     return False
 
 
+SEG_END = {";", "|", "|&", "||", "&&", "&", "\n", "(", ")"}
+NULL_INPUTS = {"null", "nul", "con", "$null", "-"}
+# A pipe source that reads its own stdin when it names no file: `cat | python -` still waits.
+STDIN_PASS = {"cat", "tac", "head", "tail", "sort", "uniq", "more", "less", "rev", "nl", "fold", "fmt"}
+STDIN_ALWAYS = {"tee", "tr"}
+
+
+def _segment(toks: list[str], i: int) -> tuple[int, int]:
+    """The bounds [a, b) of the simple command that holds toks[i]."""
+    a = i
+    while a > 0 and toks[a - 1] not in SEG_END:
+        a -= 1
+    b = i
+    while b < len(toks) and toks[b] not in SEG_END:
+        b += 1
+    return a, b
+
+
+def _null_input(word: str) -> bool:
+    """True for a `<` file that gives nothing: /dev/... and /proc/..., NUL, CON, $null, `-`, or a
+    word the hook cannot read (a variable or substitution)."""
+    w = word.strip("'\"")
+    if not w or "$" in w or "`" in w or set(w) <= OPERATORS:
+        return True
+    low = w.replace("\\", "/").lower()
+    return low.lstrip("/").startswith(("dev/", "proc/")) or low.rsplit("/", 1)[-1].rstrip(":") in NULL_INPUTS
+
+
+def _stdin_fed(toks: list[str], i: int) -> bool:
+    """Owner 2026-12-17: True when something the hook can see feeds the stdin of the command at toks[i].
+    The last stdin redirect of the command decides: a `<` file (not /dev/null and the like), a `<<<`
+    word, or a heredoc the stdin view marked as closed with a body. With no redirect, a pipe from
+    another command feeds it, unless that command is itself a bare stdin reader (`cat |`) left unfed.
+    A redirect on a numbered descriptor (`3<<EOF`) is not stdin."""
+    a, b = _segment(toks, i)
+    verdict = None
+    for k in range(a, b):
+        t = toks[k]
+        if t not in ("<", "<<", "<<<"):
+            continue
+        if k > a and toks[k - 1].isdigit() and toks[k - 1] != "0":
+            continue
+        nxt = toks[k + 1] if k + 1 < b else ""
+        if t == "<":
+            verdict = not _null_input(nxt)
+        elif t == "<<<":
+            verdict = bool(nxt) and not set(nxt) <= OPERATORS
+        else:
+            verdict = k + 2 < b and toks[k + 2] == FED_MARK
+    if verdict is not None:
+        return verdict
+    if a == 0 or toks[a - 1] not in ("|", "|&"):
+        return False
+    s = a - 1
+    while s > 0 and toks[s - 1] not in SEG_END:
+        s -= 1
+    src = [t for t in toks[s:a - 1] if not SH_ASSIGN.match(t)]
+    while src and src[0].lower() in LAUNCH:
+        src = src[1:]
+    if not src:
+        return False
+    prog = re.sub(r"(?i)\.exe$", "", re.split(r"[\\/]", src[0])[-1]).lower()
+    if prog not in STDIN_PASS and prog not in STDIN_ALWAYS:
+        return True
+    if prog in STDIN_ALWAYS or any(t in ("<", "<<", "<<<") for t in src):
+        return _stdin_fed(toks, s)
+    named = [w for k, w in enumerate(src[1:], 1) if not w.startswith("-") and not w.isdigit()
+             and not set(w) <= OPERATORS and not set(src[k - 1]) <= OPERATORS]
+    return True if named else _stdin_fed(toks, s)
+
+
 SH_ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
 
 
@@ -172,14 +276,20 @@ def _check_tokens(toks: list[str]) -> str:
         runtime = tok.startswith("$") and "py" in tok.lower()  # $PY -, ${PYTHON} -
         if not (PY_NAME.match(name) or runtime):
             continue
-        j, script, info, interactive = i + 1, False, False, False
+        j, script, info, interactive, fed = i + 1, False, False, False, False
         while j < len(toks) and not set(toks[j]) <= OPERATORS:
             a = toks[j]
             if a in STDIN_ARGS:
-                return f"{name} {a}"
+                if not _stdin_fed(toks, i):
+                    return f"{name} {a}"
+                fed = True
+                break
             if a == "--":
                 if j + 1 < len(toks) and toks[j + 1] in STDIN_ARGS:
-                    return f"{name} -- {toks[j + 1]}"
+                    if not _stdin_fed(toks, i):
+                        return f"{name} -- {toks[j + 1]}"
+                    fed = True
+                    break
                 script = j + 1 < len(toks) and not set(toks[j + 1]) <= OPERATORS
                 break
             if a == "-m" and j + 1 < len(toks) and toks[j + 1] in REPL_MODULES and \
@@ -194,7 +304,7 @@ def _check_tokens(toks: list[str]) -> str:
             if not a.startswith("--") and a[1:2] not in ("W", "X", "Q") and "i" in a[1:]:
                 interactive = True
             j += 2 if a in OPT_WITH_VALUE else 1
-        if runtime or not _command_start(toks, i):
+        if fed or runtime or not _command_start(toks, i):
             continue
         if ((not script and not info) or interactive) and not _fed(toks, i, j):
             return f"{name} (an interactive Python with no script)"
@@ -311,7 +421,7 @@ def _views(text: str) -> list[str]:
     (C:\\Python313\\python.exe)."""
     t = hl.IFS.sub(" ", hl.join_lines(text))
     t = ANSI_C.sub(lambda m: "'" + m.group(2) + "'", t)
-    t = _without_heredoc_bodies(hl.strip_comments(t))
+    t = _without_heredoc_bodies(hl.strip_comments(t), mark=True)
     t = QUOTED_ASSIGN.sub(lambda m: m.group(1) + "_q_", _resolve_runtime_vars(t))
     # B1 (observation 0392): a quoted element of a literal array or list (`@('dash', 'privacy')`) is a
     # value. After `@(` or a comma, or before a comma, no shell runs it as a program.
