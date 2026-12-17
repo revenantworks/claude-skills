@@ -1063,6 +1063,116 @@ def is_top_tier_launch(data: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# The designation grant (dispatchwright 1.2.11). dispatch_gate.py writes it beside the budget file
+# when the owner's own start message names a run's prompt file and says `Fable review on`. Read here
+# in dispatch mode only: it opens one `fable-*` launch per slot, for the same session, while the
+# prompt file is unchanged, for a unit whose row says `designated: <prompt id>`. A spend control,
+# not a tamper-proof one: a shell can write the file, as it can the budget file.
+# ---------------------------------------------------------------------------
+GRANT_FILE_NAME = "dispatch-grant.json"
+GRANT_WAYS = (
+    "Two ways open it: (1) the user's quoted word -- the budget file's top_tier_open "
+    "(dispatch_budget_write.py --top-open --owner-word \"<quote>\") plus `owner-called` in this unit's "
+    "own ledger row; (2) a designated slot -- the user's own start message names the run's prompt file "
+    "under .dispatch/runs/ and says `Fable review on` as a sentence of its own, the prompt's tier table "
+    "lists this agent type for this unit, and the unit's row says `designated: <prompt id>`."
+)
+
+
+def grant_path() -> Path:
+    return budget_path().parent / GRANT_FILE_NAME
+
+
+def _read_grant_file() -> dict:
+    try:
+        data = json.loads(grant_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) and isinstance(data.get("grants"), dict) else {}
+
+
+def _slot_covers(slot_unit, unit: str) -> bool:
+    """A slot with no unit covers any unit; `RV*` covers units that start RV; else the same id."""
+    if not slot_unit:
+        return True
+    su = str(slot_unit)
+    if su.endswith("*"):
+        prefix = _unit_cell(su[:-1])
+        return bool(prefix) and _unit_cell(unit).startswith(prefix)
+    return _unit_cell(su) == _unit_cell(unit)
+
+
+def designation_slot(data: dict, row: dict | None, unit: str | None, session_id: str,
+                     now: float | None = None):
+    """((grant key, slot index), "") for the live grant slot that opens this launch, else (None, why)."""
+    now = time.time() if now is None else now
+    ti = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    agent = str(ti.get("subagent_type") or "").strip().lower()
+    if not agent.startswith("fable-"):
+        return None, "a grant opens a `fable-*` agent type, and this launch names none"
+    if not session_id or session_id == "unknown-session":
+        return None, "the launch carries no session id"
+    if not unit or row is None:
+        return None, "no ledger row is bound to this launch"
+    grants = _read_grant_file().get("grants") or {}
+    if not grants:
+        return None, "no grant is on file"
+    why = []
+    for key, g in grants.items():
+        if not isinstance(g, dict):
+            continue
+        if g.get("session") != session_id:
+            why.append("the grant on file is another session's")
+            continue
+        try:
+            expires = float(g.get("expires"))
+        except (TypeError, ValueError):
+            expires = 0.0
+        if not (expires == expires and expires > now and expires != float("inf")):
+            why.append("the grant on file has expired")
+            continue
+        pid = str(g.get("prompt_id") or "")
+        if not pid or not re.search(rf"(?i)\bdesignated:\s*`?{re.escape(pid)}(?![A-Za-z0-9])", row.get("_raw", "")):
+            why.append(f"this unit's row does not say `designated: {pid or '?'}`")
+            continue
+        try:
+            sha = hashlib.sha256(Path(str(g.get("prompt_file"))).read_bytes()).hexdigest()
+        except Exception:
+            why.append("the granted prompt file cannot be read")
+            continue
+        if sha != g.get("sha256"):
+            why.append("the granted prompt file changed since the owner's message")
+            continue
+        slots = [(i, s) for i, s in enumerate(g.get("slots") or []) if isinstance(s, dict)]
+        # A slot that names this unit is spent before a slot that names none.
+        for i, s in sorted(slots, key=lambda t: 0 if t[1].get("unit") else 1):
+            if (not s.get("used") and str(s.get("agent") or "").lower() == agent
+                    and _slot_covers(s.get("unit"), unit)):
+                return (key, i), ""
+        why.append(f"no unused {agent} slot covers unit {unit}")
+    return None, "; ".join(dict.fromkeys(why)) or "no grant is on file"
+
+
+def spend_designation_slot(slot, unit: str) -> bool:
+    """Mark one slot used, re-reading the file first. False when it cannot be marked."""
+    key, idx = slot
+    path = grant_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        s = data["grants"][key]["slots"][idx]
+        if s.get("used"):
+            return False
+        s.update(used=True, used_by=unit, used_at=time.time())
+        fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1)
+        os.replace(tmp, path)
+        return True
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
 # Usage windows (dispatchwright 1.3.0, pacewright's references/window-fit.md). The reader
 # is duplicated in dispatch_gate.py on purpose: each hook installs alone into
 # ~/.claude/hooks/ and imports nothing beside itself.
@@ -2143,6 +2253,11 @@ def selftest() -> int:
     except Exception as e:  # a missing helper is a failure by name, not a crash
         problems.append(f"rig-aware turbo cases could not run: {type(e).__name__}: {e}")
         rt_cases = 0
+    try:
+        gr_cases = _selftest_grant(problems)
+    except Exception as e:  # a missing helper is a failure by name, not a crash
+        problems.append(f"designation-grant cases could not run: {type(e).__name__}: {e}")
+        gr_cases = 0
 
     if problems:
         for p in problems:
@@ -2165,9 +2280,88 @@ def selftest() -> int:
         "the pct_at_dispatch cell write, and argv fixture mode; plus the 1.4.0 lookup-order, "
         f"pointer-file and status-lint cases; plus {hk_cases} records-header and ledger-v2 "
         f"row-validation cases; plus {len(bind_cases)} unit-row binding cases, observation 0425; plus "
-        f"{b4_cases} B4 row-reading and launch-history cases)"
+        f"{b4_cases} B4 row-reading and launch-history cases; plus {gr_cases} designation-grant cases)"
     )
     return 0
+
+
+def _selftest_grant(problems: list) -> int:
+    """The designation grant (dispatchwright 1.2.11): a hand-written grant file beside a temp budget
+    file opens one `fable-*` launch per slot, in dispatch mode, for the same session, while the prompt
+    file is unchanged, for a row that says `designated: <id>`; nothing else changes. Real exit codes.
+    Appends to `problems`; returns the case count."""
+    cases = 0
+
+    def check(cond: bool, msg: str) -> None:
+        nonlocal cases
+        cases += 1
+        if not cond:
+            problems.append(msg)
+
+    head = ("| unit_id | task | class | model | effort | surface | repo | worktree | est. tokens | lane | "
+            "notes | status |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+
+    def row(uid, notes="designated: P4"):
+        return (f"| {uid} | t | judgment | Claude Fable 5 | high | subagent (background) | — | — | 120k | "
+                f"| {notes} | dispatched |")
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        bdir = tmp / "bdir"
+        bdir.mkdir()
+        budget_file = bdir / "budget-decision.json"
+        prompt = tmp / "P4-redteam.md"
+        prompt.write_text("| id | task | agent |\n|---|---|---|\n| S8 | review | `fable-high` |\n",
+                          encoding="utf-8")
+        sha = hashlib.sha256(prompt.read_bytes()).hexdigest()
+        n = [0]
+
+        def grant(session="abc", expires_in=3600.0, slots=None):
+            g = {"session": session, "prompt_id": "P4", "prompt_file": str(prompt), "sha256": sha,
+                 "expires": time.time() + expires_in,
+                 "slots": slots if slots is not None else [{"agent": "fable-high", "unit": "S8", "used": False}]}
+            (bdir / GRANT_FILE_NAME).write_text(json.dumps({"grants": {os.path.normcase(str(prompt)): g}}),
+                                                encoding="utf-8")
+
+        def launch(unit, notes="designated: P4", agent="fable-high", flag=True):
+            n[0] += 1
+            d = tmp / f"g{n[0]}"
+            (d / ".dispatch" / "runs" / "r1").mkdir(parents=True)
+            (d / ".dispatch" / "runs" / "r1" / "ledger.md").write_text(head + row(unit, notes) + "\n",
+                                                                         encoding="utf-8")
+            payload = {"tool_name": "Agent", "session_id": "abc", "cwd": str(d),
+                       "tool_input": {"description": "u", "prompt": f"You are unit {unit} of the run.",
+                                      "subagent_type": agent}}
+            return _run_guard_full(payload, {"session_id": "abc", "ts": time.time()} if flag else None,
+                                   tmp, {"DISPATCH_BUDGET_FILE": str(budget_file)})
+
+        grant()
+        code, _, err = launch("S8")
+        check(code == 0, f"G1: a live grant slot refused its designated unit ({code}: {err[:200]!r})")
+        code, _, err = launch("S8")
+        check(code == 2, f"G2: a used grant slot opened a second launch ({code})")
+        grant()
+        prompt.write_text(prompt.read_text(encoding="utf-8") + "\n| B9 | more | `fable-high` |\n",
+                          encoding="utf-8")
+        code, _, err = launch("S8")
+        check(code == 2, f"G3: a changed prompt file still opened the slot ({code})")
+        prompt.write_text("| id | task | agent |\n|---|---|---|\n| S8 | review | `fable-high` |\n",
+                          encoding="utf-8")
+        grant(session="other")
+        code, _, err = launch("S8")
+        check(code == 2, f"G4: another session's grant opened the slot ({code})")
+        grant(expires_in=-60)
+        code, _, err = launch("S8")
+        check(code == 2, f"G5: an expired grant opened the slot ({code})")
+        grant()
+        code, _, err = launch("S8", agent="fable-medium")
+        check(code == 2, f"G6: a wrong agent type used the slot ({code})")
+        code, _, err = launch("S8", notes="n")
+        check(code == 2 and "Fable review on" in err,
+              f"G7: a row without `designated:` opened the slot, or the refusal named one way ({code})")
+        code, _, err = launch("S8", flag=False)
+        check(code == 2, f"G8: outside dispatch mode a grant opened the top tier ({code})")
+    return cases
 
 
 def _test_stamp(body: dict) -> dict:
@@ -3328,8 +3522,10 @@ def _guard(data: dict) -> int:
                 "dispatch_ledger_guard: this launch asks for the top tier (a fable model or agent type), "
                 "and the top tier is closed without the user's word: outside dispatch mode it needs the "
                 "budget file's top_tier_open with the user's quoted word (dispatch_budget_write.py "
-                "--top-open --owner-word \"<quote>\"). An escalation may propose the top tier; only the "
-                "user opens it (dispatchwright SKILL.md section 7).",
+                "--top-open --owner-word \"<quote>\"). A designated slot from the user's start message "
+                "(`Fable review on`) works only in dispatch mode, for a unit with its own ledger row. An "
+                "escalation may propose the top tier; only the user opens it (dispatchwright SKILL.md "
+                "section 7).",
                 file=sys.stderr,
             )
             return 2
@@ -3419,20 +3615,25 @@ def _guard(data: dict) -> int:
 
     # The top tier (owner 2026-10-20: "hold Fable till I call it"; dispatchwright SKILL.md section 7).
     row = launch_row(ledger, unit)
+    grant_slot = None
     if is_top_tier_launch(data):
         top_open = top_tier_open()
         called = bool(row and "owner-called" in row.get("_raw", "").lower())
         if not (top_open and called):
-            missing = [w for w, ok in (("the budget file's top_tier_open with the user's quoted word "
-                                        "(dispatch_budget_write.py --top-open --owner-word \"<quote>\")", top_open),
-                                       ("`owner-called` in this unit's own ledger row", called)) if not ok]
-            print(
-                "dispatch_ledger_guard: this launch asks for the top tier (a fable model or agent type), "
-                f"and the top tier is closed without the user's word: missing {' and '.join(missing)}. "
-                "An escalation may propose the top tier; only the user opens it (SKILL.md section 7).",
-                file=sys.stderr,
-            )
-            return 2
+            # The owner-word path is unchanged above; a designated slot is the second way.
+            grant_slot, grant_why = designation_slot(data, row, unit, session_id)
+            if grant_slot is None:
+                missing = [w for w, ok in (("the budget file's top_tier_open with the user's quoted word "
+                                            "(dispatch_budget_write.py --top-open --owner-word \"<quote>\")", top_open),
+                                           ("`owner-called` in this unit's own ledger row", called)) if not ok]
+                print(
+                    "dispatch_ledger_guard: this launch asks for the top tier (a fable model or agent type), "
+                    f"and the top tier is closed without the user's word: missing {' and '.join(missing)}; "
+                    f"no designated slot opens it ({grant_why}). " + GRANT_WAYS + " An escalation may "
+                    "propose the top tier; only the user opens it (SKILL.md section 7).",
+                    file=sys.stderr,
+                )
+                return 2
 
     open_count = open_unit_count(ledger)
     cap = concurrent_cap()   # never None: 12 in a stamped turbo file, else 6 or a numeric ceiling
@@ -3542,6 +3743,18 @@ def _guard(data: dict) -> int:
     if code == 2:
         print(reason, file=sys.stderr)
         return 2
+    # Every other check passed: spend the designated slot now, one slot for one unit.
+    if grant_slot is not None and not spend_designation_slot(grant_slot, unit):
+        print(
+            f"dispatch_ledger_guard: the designated slot for unit {unit} could not be marked used in "
+            f"{grant_path()} (spent by another launch, or the file is unwritable), so the top tier stays "
+            "closed for this launch. " + GRANT_WAYS,
+            file=sys.stderr,
+        )
+        return 2
+    if grant_slot is not None:
+        context = (context + " " if context else "") + (
+            f"dispatch_ledger_guard: unit {unit} spent one designated top-tier slot of the owner's grant.")
     notes = ledger_warnings(ledger)
     if notes:
         context = (context + " " if context else "") + " ".join(notes)

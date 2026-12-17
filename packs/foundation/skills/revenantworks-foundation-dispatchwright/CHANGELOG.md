@@ -1,5 +1,9 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.11] — 2026-12-17
+
+- The designation grant. The user's own start message that names a run's prompt file under `.dispatch/runs/` and says `Fable review on` (or `Fable on`) as a sentence of its own makes `dispatch_gate.py` write `dispatch-grant.json` beside the budget file: session, prompt file and SHA-256, one slot per `fable-*` entry in the prompt's tier table, a 24-hour expiry and the quoted message. A path alone, a pasted terminal or a harness block never grants; a second message replaces and never widens. In dispatch mode `dispatch_ledger_guard.py` opens one `fable-*` launch per slot for the same session, while the prompt file is unchanged, for a row whose notes say `designated: <prompt id>`; outside dispatch mode nothing changes, and the owner-word path (budget file plus `owner-called`) is unchanged. The top-tier refusal names both ways. SKILL.md §7, references/tier-routing.md and references/ledger-schema.md say so, including that the grant is a spend control, not tamper-proof, and that a routine's pointer prompt must never carry the phrase.
+
 ## [1.2.10] — 2026-12-17
 
 - references/mods.md: mods are no longer described as never blocking. Since shroud 1.1.0, shroud refuses one thing, a save or shell write that would put a placeholder over a real secret. Reference only; body and description unchanged.

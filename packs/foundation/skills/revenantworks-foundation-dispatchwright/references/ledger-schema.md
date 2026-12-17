@@ -235,7 +235,8 @@ writing `done` at queue time frees a slot while the check still waits. **Writer 
 that writes a repo) count again on their own against 6, in every mode. **In turbo every row
 carries a numeric `estimated_tokens`** (a base sha is not one), and an optional `lane` cell
 (`heavy` or `light`) says whether the launch meets the rig gate; without it a writer row is
-heavy and a read-only row light. A top-tier row carries `owner-called` in its notes. The writer
+heavy and a read-only row light. A top-tier row carries `owner-called` in its notes, or
+`designated: <prompt id>` when the user's start message opened a slot for it (SKILL.md §7). The writer
 count bounds writer launches only: a read-only launch runs beside six writers, even while a
 refused writer's row still reads `dispatched`. Two notes tokens reach the rig gate (review
 RV-SKILLS-WF F6, F7), read only from the row a launch binds (How a brief names its unit, below): `kind: join` or `kind: land` marks a launch that brings unlanded WIP down,
@@ -297,7 +298,7 @@ lowercase letter); a lowercase word after the phrase that is no row's id names n
 headed `id` reads as `unit_id` (observation 0463). An id names one row: a launch whose id has
 two rows is refused, and the guard warns with their line numbers, so a re-run takes a suffix
 (`-R2`, observation 0529). Only a bound launch has its row's cells read:
-`kind:`, `fixer-of:`, `lane`, `owner-called` and the read-only test reach the rig gate and the
+`kind:`, `fixer-of:`, `lane`, `owner-called`, `designated:` and the read-only test reach the rig gate and the
 writer cap through that row, and a launch that binds no row is gated as a heavy writer build.
 So a brief names its own unit, and only its own, with `Ledger row <id>` in its prompt.
 `Unit <id>` at the start of a line binds too (observation 0627: `Unit W2-KES (read-only ...)`

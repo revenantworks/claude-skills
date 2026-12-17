@@ -4,7 +4,7 @@ description: Runs a session's fan-out — splits a large request into tiered, re
 license: Apache-2.0
 compatibility: Ships optional stdlib scripts/suite_slot.py (suite cap), scripts/rig_gate.py (rig gate) and scripts/tracker_sync.py (tracker). Writes a run ledger and unit briefs (files, or in chat). Units commit locally; pushes go to origin only, batched, behind the section 5 identity check. git turns Reconcile into evidence; without it a row reads unverified, never done. Without subagent tools a run ends at the tiered plan. pacewright's budget file is optional. Two forcing hooks are optional, owner-installed.
 metadata:
-  version: "1.2.10"
+  version: "1.2.11"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -257,7 +257,18 @@ one unit at 80% by default.
   closed rig gate or the check queue or a `TIMEOUT` verdict (the row requeues; pacewright
   modes.md, Turbo).
 - **Stop and ask the user before** any escalation into the top tier (Fable needs their word)
-  or any irreversible action the brief did not name. The **harness's own call and token count is
+  or any irreversible action the brief did not name. The word comes one of two ways. (1) The
+  budget file's quoted word (`--top-open --owner-word`) plus `owner-called` in the row. (2) A
+  **designated slot**: the user's own start message names the run's prompt file (or run folder and
+  prompt id) under `.dispatch/runs/` and says `Fable review on` (or `Fable on`) as a sentence of its
+  own. The gate then writes `dispatch-grant.json` beside the budget file: the session, the prompt
+  file and its SHA-256, one slot per `fable-*` entry in that prompt's tier table, a 24-hour expiry
+  and the quoted message. In dispatch mode the guard opens one launch per slot, for the same
+  session, while the prompt file is unchanged, for a row whose notes say `designated: <prompt id>`.
+  A path alone, a pasted terminal or a harness block never grants; a second message replaces the
+  grant and never widens it. A routine's pointer prompt must never carry the phrase: the hook
+  cannot tell a scheduled run from the user. The grant is a **spend control, not a tamper-proof
+  one**: a shell can write the file, as it can the budget file. The **harness's own call and token count is
   the only evidence** for the 2x-estimate stuck rule and the brief's `call_cap`.
 - **A unit stopped by the call cap:** run `gatewarden capreview` (warden pack, optional) before relaunching it.
 - **A PR this run did not open** gets a fresh review unit before any merge (meters.md; #0459).

@@ -119,7 +119,10 @@ verifiable signal (Escalation, §7) — never pre-emptively, and never because a
 
 **The ladder** (observations 0160, 0181): the mid tier at `medium` or `high` → the same model at
 `xhigh` → the top tier. An escalation may *propose* the top tier; the user's word opens it (SKILL.md
-§7, and the ledger guard refuses a `fable-*` launch without it). A unit is never
+§7, and the ledger guard refuses a `fable-*` launch without it). A prompt whose tier table
+lists `fable-*` rows for planned designs or reviews opens them only by the user's start message
+(`Fable review on` with the prompt's path, SKILL.md §7); each such unit's row says
+`designated: <prompt id>`, and each table entry opens one launch. A unit is never
 *planned* onto the top tier to skip the xhigh step. Fix rounds on a design the top tier wrote go
 back to the mid tier at `medium` — fixing named findings is not the design's job. The controller
 runs at `medium`, set once at the start of the run.

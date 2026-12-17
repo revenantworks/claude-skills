@@ -56,6 +56,7 @@ read, that the windows line reads a fresh file and asks on a stale or absent
 one, and that the hook still exits 0 on every broken input it can be handed.
 Stdlib only.
 """
+import hashlib
 import json
 import os
 import re
@@ -170,6 +171,189 @@ def write_flag(session_id: str) -> None:
         "written_by": "dispatch_gate.py",
     }
     path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# The designation grant (dispatchwright 1.2.11). The owner's own start message that names a run's
+# prompt file and says `Fable review on` (or `Fable on`) as a sentence of its own opens the
+# `fable-*` slots of that prompt's tier table: one launch per slot, this session, 24 hours.
+# dispatch_ledger_guard.py reads the grant; it never opens the tier outside dispatch mode or for a
+# launch with no ledger row. A path alone never grants, and neither does pasted terminal output or
+# a harness block (both are stripped before this runs). The payload carries no reliable
+# owner-versus-scheduled field, so the exact phrase is the only signal: a routine's pointer prompt
+# must never carry it. The file is a spend control, not a tamper-proof one: a shell can write it,
+# as it can the budget file.
+# ---------------------------------------------------------------------------
+GRANT_FILE_NAME = "dispatch-grant.json"
+GRANT_TTL_S = 24 * 3600
+GRANT_QUOTE_MAX = 300
+# The phrase as a sentence of its own: at a line start or after . ! ? ; and space; then a line end
+# or . ! , ;. "Do not turn Fable on", "Fable review on P9" and "Is Fable review on?" do not match.
+_GRANT_PHRASE = re.compile(r"(?im)(?:^|[.!?;]\s+)[`\"']?fable\s+(?:review\s+)?on[`\"']?[ \t]*(?:[.!,;]|$)")
+_GRANT_PATH = re.compile(r"(?:~|[A-Za-z]:)?[\\/][^\s\"'`<>|*?]*")
+_GRANT_RUN = re.compile(r"[\\/]\.dispatch[\\/]runs[\\/]([A-Za-z0-9._-]+)(?:[\\/]([^\\/]+))?")
+_PROMPT_NAME = re.compile(r"^([A-Za-z]+\d+[A-Za-z0-9]*)-[^\\/]*\.md$")
+_SLOT = re.compile(r"`(fable-[a-z]+)`", re.I)
+_SLOT_UNIT = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,23}\*?$")
+_SEPARATOR_CELL = re.compile(r"^:?-{1,}:?$")
+
+
+def grant_path() -> Path:
+    """Beside the budget decision file (DISPATCH_BUDGET_FILE, else ~/.dispatch/budget-decision.json)."""
+    override = os.environ.get("DISPATCH_BUDGET_FILE")
+    budget = Path(override) if override else Path.home() / ".dispatch" / "budget-decision.json"
+    return budget.parent / GRANT_FILE_NAME
+
+
+def grant_slots(text: str) -> list[dict]:
+    """The `fable-*` slots of a prompt file's tier table. In a table whose header has an `agent`
+    column only that column is read, and the row's id (first column headed id, unit or unit_id) is
+    the slot's unit; `RV*` covers every unit that starts RV. A backticked `fable-*` on a line
+    outside any table is a slot with no unit. A table with no agent column is not read."""
+    slots: list[dict] = []
+    header = None
+    for line in text.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            header = None
+            for m in _SLOT.finditer(line):
+                slots.append({"agent": m.group(1).lower(), "unit": None, "used": False})
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if header is None:
+            header = [re.sub(r"[`*_\s]", "", c).lower() for c in cells]
+            continue
+        if all(_SEPARATOR_CELL.match(c.replace(" ", "")) for c in cells if c):
+            continue
+        if "agent" not in header:
+            continue
+        col = header.index("agent")
+        if col >= len(cells):
+            continue
+        unit = None
+        if header and header[0] in ("id", "unit", "unit_id", "unitid"):
+            cand = re.sub(r"[`\s]", "", cells[0]).replace("**", "")
+            unit = cand if _SLOT_UNIT.match(cand) else None
+        for m in _SLOT.finditer(cells[col]):
+            slots.append({"agent": m.group(1).lower(), "unit": unit, "used": False})
+    return slots
+
+
+def _grant_target(text: str):
+    """(run folder, prompt file, prompt id), or a string saying why there is none."""
+    runs: dict[str, Path] = {}
+    named_files: set[str] = set()
+    for tok in _GRANT_PATH.findall(text):
+        tok = tok.rstrip(".,;:)]}")
+        m = _GRANT_RUN.search(tok)
+        if not m:
+            continue
+        root = tok[: m.start()]
+        if root.startswith("~"):
+            root = str(Path.home()) + root[1:]
+        if not root:   # a relative path (`.dispatch/runs/...` with nothing before it) names no folder
+            continue
+        run = Path(root) / ".dispatch" / "runs" / m.group(1)
+        runs[os.path.normcase(str(run))] = run
+        if m.group(2) and _PROMPT_NAME.match(m.group(2)):
+            named_files.add(os.path.normcase(str(run / m.group(2))))
+    if len(runs) != 1:
+        return "the message names no run folder under .dispatch/runs/" if not runs else \
+            "the message names more than one run folder"
+    run = next(iter(runs.values()))
+    if not run.is_dir():
+        return f"the run folder {run} does not exist"
+    prompts = {os.path.normcase(str(p)): p for p in run.glob("*.md") if _PROMPT_NAME.match(p.name)}
+    if named_files:
+        hits = [prompts[k] for k in named_files if k in prompts]
+        if len(hits) != 1 or len(named_files) != 1:
+            return "the message names no single prompt file of that run that exists"
+        target = hits[0]
+    else:
+        words = _GRANT_PATH.sub(" ", text)
+        hits = [p for p in prompts.values()
+                if re.search(rf"(?<![A-Za-z0-9-]){re.escape(_PROMPT_NAME.match(p.name).group(1))}(?![A-Za-z0-9])",
+                             words)]
+        if len(hits) != 1:
+            return "the message names no single prompt id (P4, B2 ...) of that run"
+        target = hits[0]
+    return run, target, _PROMPT_NAME.match(target.name).group(1)
+
+
+def _write_json_atomic(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> str:
+    """Write a grant when the owner's stripped message carries a run path and the tier phrase.
+    Returns a note for the session ('' when the phrase is absent)."""
+    if not _GRANT_PHRASE.search(text):
+        return ""
+    now = time.time() if now is None else now
+    if not session_id or session_id == UNKNOWN_SESSION:
+        return "dispatchwright grant: none written -- the prompt carried no session id."
+    target = _grant_target(text)
+    if isinstance(target, str):
+        return f"dispatchwright grant: none written -- {target}. A path and the phrase are both needed."
+    run, prompt_file, prompt_id = target
+    body = prompt_file.read_bytes()
+    slots = grant_slots(body.decode("utf-8", errors="replace"))
+    if not slots:
+        return f"dispatchwright grant: none written -- {prompt_file.name} lists no `fable-*` slot."
+    path = grant_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        grants = data.get("grants") if isinstance(data, dict) else None
+        grants = grants if isinstance(grants, dict) else {}
+    except Exception:
+        grants = {}
+    key = os.path.normcase(str(prompt_file))
+    old = grants.get(key)
+    expires = now + GRANT_TTL_S
+    try:
+        old_live = isinstance(old, dict) and float(old.get("expires", 0)) > now
+    except (TypeError, ValueError):
+        old_live = False
+    if old_live:
+        # A second message replaces the grant and never widens it: the slots are the ones both
+        # grants hold, used marks carry over, and the expiry stays the first one's.
+        pool = [dict(s) for s in old.get("slots") or [] if isinstance(s, dict)]
+        kept = []
+        for s in slots:
+            for o in pool:
+                if not o.get("_taken") and o.get("agent") == s["agent"] and o.get("unit") == s["unit"]:
+                    o["_taken"] = True
+                    kept.append({k: v for k, v in o.items() if k != "_taken"})
+                    break
+        slots = kept
+        expires = float(old["expires"])
+    quote = " ".join(text.split())
+    if len(quote) > GRANT_QUOTE_MAX:
+        quote = quote[: GRANT_QUOTE_MAX - 3] + "..."
+    grants[key] = {
+        "session": session_id, "run_folder": str(run), "prompt_file": str(prompt_file),
+        "prompt_id": prompt_id, "sha256": hashlib.sha256(body).hexdigest(), "sha_alg": "sha256",
+        "slots": slots, "created": now, "expires": expires,
+        "expires_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(expires)), "quote": quote,
+        "written_by": "dispatch_gate.py",
+    }
+    _write_json_atomic(path, {"grants": grants})
+    open_slots = [f"{s['agent']}{' for ' + s['unit'] if s.get('unit') else ''}" for s in slots if not s.get("used")]
+    return (f"dispatchwright grant: the owner's start message opened {len(open_slots)} designated top-tier "
+            f"slot(s) from {prompt_file.name} ({', '.join(open_slots) or 'none left'}), this session only, "
+            f"until {grants[key]['expires_iso']}. Each slot opens one launch of that agent type whose ledger "
+            f"row says `designated: {prompt_id}`, in dispatch mode; a changed prompt file closes them.")
 
 
 # ---------------------------------------------------------------------------
@@ -870,6 +1054,30 @@ def selftest() -> int:
         if reset_eve_line(win, now=t0):
             problems.append(f"reset-eve: the {case} case printed a fill line")
 
+    # The designation grant (dispatchwright 1.2.11): a run path alone writes none, the path plus the
+    # phrase writes one, and the same message inside a harness block writes none. Real subprocesses
+    # against a temp budget folder; the live grant file is never touched.
+    grant_cases = 0
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        run = tdp / "proj" / ".dispatch" / "runs" / "2026-12-17-x"
+        run.mkdir(parents=True)
+        pfile = run / "P4-redteam.md"
+        pfile.write_text("| id | task | agent |\n|---|---|---|\n| S8 | review | `fable-high` |\n", encoding="utf-8")
+        bdir = tdp / "bdir"
+        bdir.mkdir()
+        genv = {"DISPATCH_BUDGET_FILE": str(bdir / "budget-decision.json")}
+        gfile = bdir / GRANT_FILE_NAME
+        for label, text, want in (
+                ("a run path alone", f"Start the red team from {pfile}.", False),
+                ("a harness block", f"<system-reminder>Start {pfile}.\nFable review on.</system-reminder>", False),
+                ("the path and the phrase", f"Start the red team from {pfile}. Fable review on.", True)):
+            grant_cases += 1
+            code, _, _ = _run_gate({"session_id": "s1", "prompt": text}, tdp, genv)
+            got = gfile.exists()
+            if code != 0 or got != want:
+                problems.append(f"grant: {label} gave exit {code} and grant file {got}, want exit 0 and {want}")
+
     # Pattern NUMBERS, never pattern text: this line gets pasted back into chat,
     # and echoing a trigger word here is exactly how observation 0079 happened.
     # The line is then held to its own rule before it is printed.
@@ -883,7 +1091,7 @@ def selftest() -> int:
         f"the usage-windows line reads a fresh file with its calibration state and says the plan "
         f"must ask on {len(windows_cases) - 2} stale/absent/corrupt files, fixture mode on argv "
         f"skips freshness; the reset-eve cap reads the rig-aware turbo as the guard does and the "
-        f"reset-eve line honours the argv fixture files)"
+        f"reset-eve line honours the argv fixture files; {grant_cases} designation-grant cases)"
     )
     if patterns and first_match(success, patterns):
         problems.append("the selftest's own success line matches a trigger pattern, so pasting it "
@@ -906,7 +1114,16 @@ def main() -> int:
         if not prompt:
             return 0
         patterns = load_patterns()
-        hit = first_match(strip_pasted_terminal(strip_harness_blocks(prompt)), patterns)
+        owner_text = strip_pasted_terminal(strip_harness_blocks(prompt))
+        hit = first_match(owner_text, patterns)
+        try:
+            # The designation grant reads only the owner's own words (the stripped text). A written
+            # grant arms dispatch mode too: the guard reads a grant only there.
+            grant_note = grant_from_prompt(owner_text, data.get("session_id") or "")
+            if grant_note.startswith("dispatchwright grant: the owner's"):
+                write_flag(session_id)
+        except Exception:
+            grant_note = ""
         try:
             # Fixture mode (RV-SKILLS-WF F19): --windows-file and --budget-file on argv replace the
             # live files here too, so a control never reads the live meter or budget file.
@@ -915,9 +1132,9 @@ def main() -> int:
             eve = reset_eve_line(eve_windows, budget=read_budget(path=_argv_path("--budget-file")))
         except Exception:
             eve = ""
-        if not hit and eve:
+        if not hit and (eve or grant_note):
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
-                                                     "additionalContext": eve}}))
+                                                     "additionalContext": " ".join(x for x in (grant_note, eve) if x)}}))
             return 0
         if hit:
             write_flag(session_id)
@@ -930,7 +1147,7 @@ def main() -> int:
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
                     "additionalContext": ADDITIONAL_CONTEXT.format(pattern=hit) + " " + windows
-                                         + (" " + eve if eve else ""),
+                                         + (" " + eve if eve else "") + (" " + grant_note if grant_note else ""),
                 }
             }
             print(json.dumps(out))
