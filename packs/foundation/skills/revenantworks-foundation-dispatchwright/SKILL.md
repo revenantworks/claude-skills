@@ -57,7 +57,8 @@ fan-out, say so in one line and stop — recommend the main conversation, a suba
 If it is, run Decompose, Tier and the fit (§6), write the ledger, and end on **one table** per
 wave — `unit | class | model | effort | est. tokens | est. wall | window` — a **meters** line
 (reading, this wave's cost, room left, per meter) and **one confirmation line** saying what runs
-now and what waits. Ask for the go under that table, in the same reply: a file path is a pointer,
+now and what waits; it asks once for the top-tier word a first or final review row needs
+(tier-routing.md). Ask for the go under that table, in the same reply: a file path is a pointer,
 never the thing approved (#0359). Then **stop**. Nothing launches until the user says go. A declined plan is
 handed back as the ledger file.
 
@@ -245,7 +246,8 @@ one unit at 80% by default.
 - **Escalate only on a verifiable signal** — a failed check or test, a contract violation, a
   verifier's refutation. **One escalation per unit**; a second is a decomposition problem.
 - **Every writer unit gets a two-stage review in a fresh context (required)** — spec conformance,
-  then quality (`references/unit-review.md`; reviewer rules: tier-routing.md); a join review may
+  then quality (`references/unit-review.md`; reviewer rules: tier-routing.md, where a run's
+  top-tier review sits at the first and the final review); a join review may
   stand in for its rows' reviews when every line is read once by a skilled review. Work longer than
   one session keeps a decision map (same file).
 - **A fix unit proves its new test fails on the unfixed code.** No test is deleted and no assert

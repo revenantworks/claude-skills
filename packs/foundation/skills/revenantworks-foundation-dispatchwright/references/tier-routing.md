@@ -147,6 +147,15 @@ runs at `medium`, set once at the start of the run.
   loading with every wall joint open), both in new sim logic with a save path. The sample is
   small: on a join, a view lane, a re-pin or a harness, drop a tier; on the first review of
   a new rule that touches saves, do not.
+- **A run that uses a top-tier review puts it at both ends.** The first review (of the plan,
+  design or first draft) and the final review (of the joined result, after the last fix round)
+  are top-tier rows; writers, fix rounds and any interim review take their tier from the table.
+  The final review reads the whole joined change in a fresh context, and its fix round is
+  followed by a check of only what that round changed, on the table's tier. A small run with one
+  review has one top-tier row: the final one. The rule places the top tier and never opens it:
+  each row still needs the user's word or a designated slot (Raise effort before tier, SKILL.md
+  §7), the plan table shows the rows, and the confirmation line asks for the tier word once when
+  the start message did not carry it. It adds no top-tier review to a run that has none.
 - **A change that touches a safety check, a suppression or an allowlist gets an adversarial
   verifier unit as standard** (observation 0333): read-only, fresh context, briefed with the
   defect classes and asked for a concrete failing input per finding (`unit-brief-template.md`,
