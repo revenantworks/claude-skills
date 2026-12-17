@@ -1023,7 +1023,7 @@ async function dsSetup($: EngineInterface): Promise<void> {
     try {
       await $.tool.register({
         name: 'vigil_read',
-        description: 'Read the vigil feed on demand: skills fired (slash or automatic), failures, likely misroutes, tokens by skill, the 5-hour and weekly meters, context, cache, background tasks, health and the suggestion queue. Read-only; counts only, never text, except the tasks view: each task's name and last output line.',
+        description: 'Read the vigil feed on demand: skills fired (slash or automatic), failures, likely misroutes, tokens by skill, the 5-hour and weekly meters, context, cache, background tasks, health and the suggestion queue. Read-only; counts only, never text, except the tasks view: each task name and its last output line.',
         inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['overview', 'skills', 'meters', 'health', 'tasks', 'suggest'] } } },
       })
     } catch {

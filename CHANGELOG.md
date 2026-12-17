@@ -37,6 +37,9 @@ member's version.
 - The foundation pack README says ten wrights. The featured READMEs drop the version they no longer kept
   up with, and trustwarden's names model weights. The support pages no longer call the software free.
 - The foundation marketplace entry gets its missing space.
+- `tools/ci_local.py`: a red plugin test step counted bun's failures as 0 and printed only its last 25
+  lines, so the failing test's name was lost twice. It now counts them and prints each `(fail)` line with
+  its assertion first.
 
 ## [repo hook: usage meter] - 2026-12-17
 

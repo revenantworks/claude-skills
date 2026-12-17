@@ -120,6 +120,18 @@ class Parse(unittest.TestCase):
         self.assertEqual(ci_local.counts("Ran 1 test in 0s\n\nOK\n"), (1, 0))
         self.assertEqual(ci_local.counts("check: clean\n"), (None, 0))
 
+    def test_bun_failures_count(self):
+        log = "(pass) a [1ms]\n(fail) b > c [1034ms]\n  AssertionError: x\n\n 206 pass\n 1 fail\nRan 207 tests across 10 files. [21s]\n"
+        self.assertEqual(ci_local.counts(log), (207, 1))
+        self.assertEqual(ci_local.counts(" 207 pass\n 0 fail\nRan 207 tests across 10 files.\n"), (207, 0))
+
+    def test_failure_lines_name_the_failing_test(self):
+        log = "\n".join(["(pass) a"] * 40 + ["(fail) b > c [1034ms]", "  AssertionError: x", "  Expected: < 1000"] + ["(pass) d"] * 40)
+        got = ci_local.failure_lines(log)
+        self.assertEqual(got[0], "(fail) b > c [1034ms]")
+        self.assertIn("  Expected: < 1000", got)
+        self.assertEqual(ci_local.failure_lines("(pass) a\nRan 1 test\n"), [])
+
     def test_expected_failures_are_not_failures(self):
         log = "Ran 5 tests in 0s\n\nFAILED (failures=1, expected failures=2)\n"
         self.assertEqual(ci_local.counts(log), (5, 1))
