@@ -49,6 +49,58 @@ HOOK_SET = [("Bash|PowerShell", "push_gate.py"), ("Bash|PowerShell|Write|Edit|Mu
             ("Bash|PowerShell|Read|Write|Edit|MultiEdit|mcp__.*", "golive_block.py"),
             ("Bash|PowerShell|mcp__.*", "outbound_text_guard.py"), ("Bash|PowerShell", "work_guard.py"),
             ("Write|Edit|MultiEdit|NotebookEdit", "compact_gate.py")]
+# Commands whose flags or arguments can destroy work or publish it. A wildcard allow on one of them
+# lets every flag through (--force, -rf, --mirror, a method), and a deny list cannot name them all.
+# perm_friction and perm_attack import this table, so the three agree on what "destructive" means.
+DESTRUCTIVE = [("git", "push"), ("git", "reset"), ("git", "clean"), ("git", "rm"), ("git", "branch"),
+               ("git", "checkout"), ("git", "restore"), ("gh", "api"), ("gh", "repo"), ("gh", "release"),
+               ("rm",), ("rmdir",), ("del",), ("erase",), ("rd",), ("ri",), ("remove-item",)]
+_EXE = re.compile(r"(?i)\.(exe|cmd|bat)$")
+
+
+def head_words(text: str) -> list[str]:
+    """Lowercased words of a command, the program reduced to its bare name (path and .exe dropped)."""
+    words = text.split()
+    if words:
+        words[0] = _EXE.sub("", re.split(r"[\\/]", words[0])[-1])
+    return [w.lower() for w in words]
+
+
+def destructive_head(text: str, partial_last: bool = False) -> tuple | None:
+    """The DESTRUCTIVE entry a command (or a rule's literal prefix) can reach, or None.
+
+    The words and the entry are compared up to the shorter of the two, so `git` reaches git push,
+    and `git push origin` is git push. partial_last: the last word was cut by a `*` (`git pu*`)."""
+    words = head_words(text)
+    if not words:
+        return None
+    for head in DESTRUCTIVE:
+        n = min(len(words), len(head))
+        ok = True
+        for i in range(n):
+            w = words[i]
+            if partial_last and i == len(words) - 1:
+                ok = head[i].startswith(w)
+            else:
+                ok = w == head[i]
+            if not ok:
+                break
+        if ok:
+            return head
+    return None
+
+
+def wildcard_destructive(tool: str, spec: str | None) -> tuple | None:
+    """For a shell rule with a `*`: the destructive command its wildcard reaches, else None.
+    A bare tool or a spec of only `*` is blanket-allow's finding, not this one."""
+    if tool not in pc.SHELL_FAMILY or not spec or "*" not in spec:
+        return None
+    literal = spec[:spec.index("*")]
+    if literal.endswith(":"):
+        literal = literal[:-1]
+    if not literal.strip():
+        return None
+    return destructive_head(literal, partial_last=not literal[-1:].isspace())
 
 
 def platform_of(arg: str | None) -> str:
@@ -129,6 +181,12 @@ def audit(files: list[dict], platform: str, ask_rule: bool) -> tuple[list, list,
                                        "a script that opens the file itself"))
                 if kind == "allow" and tool in pc.SHELL_FAMILY and (spec is None or spec.strip() in ("", "*")):
                     out.append(finding(f, "blanket-allow", "high", ptr, r, "the whole shell tool is allowed"))
+                if kind == "allow" and wildcard_destructive(tool, spec):
+                    head = " ".join(wildcard_destructive(tool, spec))
+                    out.append(finding(f, "wildcard-allow-destructive", "high", ptr, r,
+                                       f"the wildcard lets every flag of `{head}` through; a deny list cannot "
+                                       "fence a wildcard allow (it cannot name every flag cluster, shortened "
+                                       "option or refspec). Allow exact lines"))
                 if kind == "allow" and spec:
                     for df, _, dr in all_deny:
                         dt, ds = pc.parse_rule(dr)

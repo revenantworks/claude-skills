@@ -169,6 +169,24 @@ class AuditTests(Base):
             _, out, _ = self.audit(p)
             self.assertIn("blanket-allow", self.rule_ids(out), rule)
 
+    def test_wildcard_destructive_allow_is_raised(self):
+        for rule in ("Bash(git push:*)", "Bash(git push origin main *)", "Bash(rm -rf *)", "Bash(git *)",
+                     "Bash(git reset *)", "Bash(git clean:*)", "Bash(gh api *)", "PowerShell(Remove-Item *)",
+                     "PowerShell(remove-item.exe -Recurse *)"):
+            p = self.settings({"permissions": {"allow": [rule]}})
+            _, out, _ = self.audit(p)
+            ids = self.rule_ids(out)
+            self.assertIn("wildcard-allow-destructive", ids, rule)
+            row = [f for f in json.loads(out)["findings"] if f["rule_id"] == "wildcard-allow-destructive"][0]
+            self.assertIn("deny list cannot fence", row["reason"])
+
+    def test_exact_or_harmless_allow_is_not_wildcard_destructive(self):
+        for rule in ("Bash(git push -u origin main)", "Bash(git status:*)", "Bash(gh pr view *)",
+                     "PowerShell(Get-ChildItem *)", "Bash(rmdir-report *)", "Read"):
+            p = self.settings({"permissions": {"allow": [rule]}})
+            _, out, _ = self.audit(p)
+            self.assertNotIn("wildcard-allow-destructive", self.rule_ids(out), rule)
+
     def test_bypass_mode_without_sandbox_is_raised(self):
         p = self.settings({"permissions": {"defaultMode": "bypassPermissions"}})
         _, out, _ = self.audit(p)
