@@ -2,7 +2,7 @@ import type { CommandRunInput, On, PromptSubmitInput } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 
 import {
-  LEAK_WINDOW, WITHHELD, allStrings, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, isUntrustedTool, kindOf, luhn, shellSpoils, withhold,
+  LEAK_WINDOW, WITHHELD, isPerson, parseOverride, allStrings, contentShape, escapeMarker, findLeaks, findPii, findSecrets, findWords, instructionShapedLines, isForeignOrigin, isObsCall, isUntrustedTool, kindOf, luhn, shellSpoils, withhold,
   maskBlocks, maskStream, maskStrong, parseRotateList, parseWords, receivedWrap, redact, restore, hmacSha256, hmacSha256Noble, rotateFingerprint, rotateFingerprintOld, rotatePrompt, standIns,
   type Vault,
 } from '../hooks/shroud-logic'
@@ -315,7 +315,7 @@ const world = (on: On, files: Record<string, string>, env: Record<string, string
   const appended: Array<{ content?: unknown }> = []
   const once = new Set(failOnce)
   mock.store(on)
-  mock.clock(on, { now: Date.UTC(2026, 9, 8, 12) })
+  const clock = mock.clock(on, { now: Date.UTC(2026, 9, 8, 12) })
   on('env.get', async ($, e) => ({ value: e.name === 'HOME' || e.name === 'USERPROFILE' ? '/u/t' : env[e.name] }))
   on('session.id', async () => {
     if (once.delete('session.id')) throw new Error('setup down')
@@ -340,7 +340,7 @@ const world = (on: On, files: Record<string, string>, env: Record<string, string
   })
   on('process.run', async () => ({ value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('command.register', async ($, e) => ({ value: { command: e.name } }))
-  return appended
+  return Object.assign(appended, { clock })
 }
 
 // Older hosts (2.1.288-2.1.291) store nothing beneath a test and refuse a hook that answers
@@ -596,6 +596,50 @@ describe('hooks', () => {
     const res = await $.tool.call({ tool: 'Bash', command: `echo "K=${ph}" > local.ini` })
     expect(res.deny).toMatch(/over the real secret/)
     expect(ran).toBe(0)
+  })
+  test('/rw-shroud off pauses masking for the time given, then it comes back by itself', async ($, on) => {
+    const w = world(on, {})
+    const row = { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `token ${GH}` }] }
+    expect((await $.command.run(cmd('rw-shroud', 'off 5'))).text).toMatch(/paused for 5 minute/)
+    await append($, row)
+    expect(JSON.stringify(w.at(-1))).toContain(GH)
+    await w.clock.advance(5 * 60_000 + 1)
+    await append($, row)
+    expect(JSON.stringify(w.at(-1))).not.toContain(GH)
+  })
+  test('/rw-shroud on ends a pause early', async ($, on) => {
+    const w = world(on, {})
+    await $.command.run(cmd('rw-shroud', 'off'))
+    expect((await $.command.run(cmd('rw-shroud'))).text).toMatch(/PAUSED/)
+    await $.command.run(cmd('rw-shroud', 'on'))
+    await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: `token ${GH}` }] })
+    expect(JSON.stringify(w.at(-1))).not.toContain(GH)
+  })
+  test('/rw-shroud allow lets one refused save through, and only one', async ($, on) => {
+    world(on, { '/r/.mcp.json': `"token": "${GH}"` })
+    const wrote = saves(on)
+    const save = { tool: 'Write' as const, file_path: '/r/.mcp.json', content: `"token": "${PH}"` }
+    expect((await $.tool.call(save)).deny).toMatch(/\/rw-shroud allow/)
+    await $.command.run(cmd('rw-shroud', 'allow'))
+    expect((await $.tool.call(save)).deny).toBe(undefined)
+    expect((await $.tool.call(save)).deny).toMatch(/would replace/)
+    expect(wrote.length).toBe(1)
+  })
+  test('an allow nobody used runs out', async ($, on) => {
+    const w = world(on, { '/r/.mcp.json': `"token": "${GH}"` })
+    saves(on)
+    await $.command.run(cmd('rw-shroud', 'allow'))
+    await w.clock.advance(10 * 60_000 + 1)
+    expect((await $.tool.call({ tool: 'Write', file_path: '/r/.mcp.json', content: PH })).deny).toMatch(/would replace/)
+  })
+  test('only the person can override; the words and the limits are fixed', () => {
+    for (const k of ['composer', 'bridge', 'sdk']) expect(isPerson(k)).toBe(true)
+    for (const k of ['plugin', 'peer', 'peer-send-message', 'scheduled-trigger', 'task-notification', 'unclassified', 'coordinator']) expect(isPerson(k)).toBe(false)
+    expect(parseOverride('off')).toEqual({ do: 'off', minutes: 10 })
+    expect(parseOverride(' OFF 600 ')).toEqual({ do: 'off', minutes: 60 })
+    expect(parseOverride('off 0')).toEqual({ do: 'off', minutes: 1 })
+    expect(parseOverride('allow')).toEqual({ do: 'allow' })
+    for (const bad of ['', 'rotate', 'off forever', 'allow all', 'on off']) expect(parseOverride(bad)).toBe(null)
   })
   test('a masking failure is said out loud, not only counted', async ($, on) => {
     // Setup fails on the first hook (session.append), so the masker never runs; the hook fails open, said out loud.

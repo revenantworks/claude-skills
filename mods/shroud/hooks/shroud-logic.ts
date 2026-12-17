@@ -364,6 +364,24 @@ export const contentShape = (content: unknown): ContentShape => {
   return { kind: 'other', type: typeof content }
 }
 
+// ---------- the person's override ----------
+
+export const PAUSE = { usual: 10, most: 60 }
+
+export type Override = { do: 'off'; minutes: number } | { do: 'on' | 'allow' }
+
+/** `off [minutes]`, `on` or `allow`; null for anything else. A pause is always timed, so nobody has to remember to end it. */
+export const parseOverride = (args: string): Override | null => {
+  const m = /^(on|allow|off(?:\s+(\d{1,4}))?)$/i.exec(args.trim())
+  if (!m) return null
+  const verb = m[1]!.toLowerCase()
+  if (verb === 'on' || verb === 'allow') return { do: verb }
+  return { do: 'off', minutes: Math.min(PAUSE.most, Math.max(1, m[2] ? Number(m[2]) : PAUSE.usual)) }
+}
+
+/** Only the person overrides shroud. A plugin, a schedule, another session or an unproven sender cannot. */
+export const isPerson = (kind: string): boolean => kind === 'composer' || kind === 'bridge' || kind === 'sdk'
+
 /** Kinds a rotation makes no sense for: personal data and the user's own words. */
 const NOT_KEYS = new Set(['email', 'phone', 'card', 'ssn', 'word'])
 

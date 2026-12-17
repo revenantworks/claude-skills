@@ -7,6 +7,12 @@ member's version.
 
 ## [mods: shroud 1.1.0] - Unreleased
 
+### Added
+
+- **shroud**: You can overrule it. `/rw-shroud off` pauses masking for 10 minutes (`off 30` for 30, 60 at
+  most), then it comes back by itself. `/rw-shroud on` ends a pause early. `/rw-shroud allow` lets the next
+  refused save through, once. Only you can do this, by typing it. It lasts for the session you type it in.
+
 ### Fixed
 
 - **shroud**: Claude reads a file with a masked key, then rewrites the whole file. Shroud used to let the

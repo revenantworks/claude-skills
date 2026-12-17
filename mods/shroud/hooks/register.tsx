@@ -6,8 +6,8 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import {
-  allStrings, contentShape, findSecrets, hasPlaceholder, instructionShapedLines, isForeignOrigin, isObsCall, isUntrustedTool, lostSecrets, maskBlocks, maskStream,
-  maskStrong, newNonce, parseRotateList, parseWords, receivedWrap, redact, restore, resultText, rotateFingerprint, rotateFingerprintOld, rotatePrompt, shellSpoils, standIns,
+  allStrings, contentShape, findSecrets, hasPlaceholder, instructionShapedLines, isForeignOrigin, isObsCall, isPerson, isUntrustedTool, lostSecrets, maskBlocks, maskStream,
+  maskStrong, newNonce, PAUSE, parseOverride, parseRotateList, parseWords, receivedWrap, redact, restore, resultText, rotateFingerprint, rotateFingerprintOld, rotatePrompt, shellSpoils, standIns,
   untrustedContext, withhold,
   type FindOptions, type Vault,
 } from './shroud-logic'
@@ -43,9 +43,41 @@ const pvTimeline: Array<{ t: number; n: number }> = []
 const pvRotateHits = new Set<string>()
 let pvWords: string[] = []
 
+// The person's override (/rw-shroud off, allow). In memory only, so a new session always starts protected.
+let pvPauseUntil = 0
+let pvPaused = false
+let pvAllowUntil = 0
+let pvAllow = false
+/** What a pause stops: masking and the refusals that go with it. Alerts and the outside-content markers stay. */
+const PAUSABLE = new Set(['W3', 'W4', 'W5', 'L2b'])
+
 function pvOn(id: string): boolean {
-  return isFeatureOn(pvSw, id)
+  return !(pvPaused && PAUSABLE.has(id)) && isFeatureOn(pvSw, id)
 }
+
+/** Re-reads the override against the clock before each check; with no clock, protection is back on. */
+async function pvOverride($: EngineInterface): Promise<void> {
+  if (pvPauseUntil === 0 && pvAllowUntil === 0) return
+  // Set in one step after the read, so a hook running beside this one never sees a half-made answer.
+  const now = await $.clock.now().catch(() => Infinity)
+  pvPaused = now < pvPauseUntil
+  pvAllow = now < pvAllowUntil
+  if (pvPauseUntil !== 0 && !pvPaused) {
+    pvPauseUntil = 0
+    pvNotes.push('shroud: the pause is over; secrets are masked again.')
+  }
+  if (!pvAllow) pvAllowUntil = 0
+}
+
+/** Spends the one allowed save, if the person gave one. */
+function pvSpendAllow(): boolean {
+  const had = pvAllow
+  pvAllow = false
+  pvAllowUntil = 0
+  return had
+}
+
+const ALLOW_HINT = ' To save it anyway and lose the real value, the user can type /rw-shroud allow, then ask again.'
 
 function pvPath(name: string): string {
   return `${pvHome}/.claude/revenantworks/${name}`
@@ -135,6 +167,7 @@ async function pvEnsure($: EngineInterface): Promise<void> {
   // A failed setup is retried by the next hook instead of being cached for the whole session.
   if (!pvInit) pvInit = pvSetup($).catch(err => { pvInit = null; throw err })
   await pvInit
+  await pvOverride($)
 }
 
 async function pvSetup($: EngineInterface): Promise<void> {
@@ -146,7 +179,8 @@ async function pvSetup($: EngineInterface): Promise<void> {
   pvShieldSalt = (await $.env.get('SHIELD_SALT')) ?? ''
   await pvLoad($)
   try {
-    await $.command.register({ name: 'rw-shroud', description: 'shroud: what was masked or marked this session (counts only)' })
+    // `immediate`: the person can pause or allow while Claude is mid-turn.
+    await $.command.register({ name: 'rw-shroud', description: 'shroud: counts for this session; off [minutes] pauses masking, on ends a pause, allow lets one refused save through', argumentHint: '[off [minutes] | on | allow | rotate]', immediate: true })
   } catch {
     // A name the host refuses is skipped; setup goes on.
   }
@@ -160,6 +194,7 @@ async function pvSetup($: EngineInterface): Promise<void> {
 function pvStatus(): string {
   return [
     'shroud: masks secrets before Claude reads them and marks outside content as data.',
+    pvPaused ? 'PAUSED: Claude can read secrets now. /rw-shroud on ends the pause.' : 'Override: /rw-shroud off [minutes] pauses masking; /rw-shroud allow lets one refused save through.',
     ...featuresOf('shroud').map(x => `  ${x.slug.padEnd(17)} ${pvOn(x.id) ? 'on ' : 'off'}  ${x.name}`),
     ...(Object.keys(pvByClass).length ? [`Masked by kind: ${Object.entries(pvByClass).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}.`] : []),
     ...(pvRotatePending() ? [`${pvRotatePending()} key(s) keywarden marked for rotation appeared and are still listed. /rw-shroud rotate drafts the rotation.`] : []),
@@ -215,7 +250,7 @@ export const register: Register = on => {
     }
     if (command && (e.tool === 'Bash' || e.tool === 'PowerShell') && pvOn('W3')) {
       const file = shellSpoils(command, pvVault)
-      if (file) return { deny: `shroud: this command would write a placeholder into ${file}, over the real secret it stands for. Nothing was run. Use Edit on the other lines, or ask the user to change the file.` }
+      if (file && !pvSpendAllow()) return { deny: `shroud: this command would write a placeholder into ${file}, over the real secret it stands for. Nothing was run. Use Edit on the other lines, or ask the user to change the file.${ALLOW_HINT}` }
     }
     // W3: a placeholder goes back to its value only in the gitignored file it was read from.
     if (filePath && pvOn('W3') && (e.tool === 'Edit' || e.tool === 'Write')) {
@@ -239,7 +274,7 @@ export const register: Register = on => {
           // because a gitignored file has no copy to recover it from (audit M1-01, owner 2026-12-16).
           if (hasPlaceholder(b.text) && (await $.fs.exists(filePath))) {
             const lost = lostSecrets(await $.fs.read(filePath), b.text, pvVault, pvFind())
-            if (lost > 0) return { deny: `shroud: this would replace ${lost} real secret(s) in ${pvRel(filePath)} with a placeholder. Nothing was saved. Use Edit on the other lines, or ask the user to change the file.` }
+            if (lost > 0 && !pvSpendAllow()) return { deny: `shroud: this would replace ${lost} real secret(s) in ${pvRel(filePath)} with a placeholder. Nothing was saved. Use Edit on the other lines, or ask the user to change the file.${ALLOW_HINT}` }
           }
           if (b.refused.length > 0) await pvSay($, note(b.refused.length))
           input = { ...e, content: b.text }
@@ -261,7 +296,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => {
     pvCaught += 1
     // Unchecked, a Write with a stand-in could destroy a key, so it waits. A Write that already ran is not refused.
-    if (!next.called && e.tool === 'Write' && hasPlaceholder(e.content)) {
+    if (!next.called && e.tool === 'Write' && hasPlaceholder(e.content) && !pvSpendAllow()) {
       return { deny: 'shroud: could not check whether this save would replace a real secret with a placeholder. Nothing was saved. Use Edit on the other lines, or ask the user to change the file.' }
     }
     pvNotes.push('shroud: a check failed on a tool call this turn; its result may be unmarked or a placeholder unrestored.')
@@ -360,6 +395,28 @@ export const register: Register = on => {
       // A prompt submitted inside the command's own hook is refused, so it goes out on the clock.
       $.clock.after(50, () => void $.prompt.submit({ text }).catch(() => undefined))
       return { text: 'Drafted a keywarden rotation in chat. Nothing changes until you say yes there.' }
+    }
+    const order = parseOverride(e.args ?? '')
+    if (order) {
+      if (!isPerson(e.origin.kind)) return { text: 'shroud: only the person can do this, by typing the command. Nothing changed.' }
+      const now = await $.clock.now()
+      if (order.do === 'off') {
+        pvPauseUntil = now + order.minutes * 60_000
+        pvPaused = true
+        await pvHeartbeat($)
+        return { text: `shroud is paused for ${order.minutes} minute(s), in this session only. Claude can now read secrets as they are, and what it reads stays in the chat. Have Claude read the file again to see real values. Rotate alerts and outside-content markers stay on. /rw-shroud on ends it early.` }
+      }
+      if (order.do === 'allow') {
+        pvAllowUntil = now + PAUSE.usual * 60_000
+        pvAllow = true
+        return { text: `The next save shroud would refuse goes through, once, within ${PAUSE.usual} minutes. It writes the placeholder, so the real value in that file is lost. To keep the real value, use /rw-shroud off instead and have Claude read the file again.` }
+      }
+      pvPauseUntil = 0
+      pvAllowUntil = 0
+      pvPaused = false
+      pvAllow = false
+      await pvHeartbeat($)
+      return { text: 'shroud is on: secrets are masked, and a save that would lose one is refused.' }
     }
     await pvHeartbeat($)
     return { text: pvStatus() }
