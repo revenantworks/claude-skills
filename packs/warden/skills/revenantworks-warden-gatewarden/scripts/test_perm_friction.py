@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,10 @@ HERE = Path(__file__).resolve().parent
 PY = sys.executable
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CANARIES = ["QZBRANCH", "QZDIR", "QZMSG", "QZTITLE", "QZBODY"]
+# Made-up 40-character secret-shaped words that hold '/' or '+' (YA3), built from parts so no
+# commit holds one whole.
+FX_SLASH = "Zq7RtKp2LmWx" + "/" + "qV9bNhS4yT" + "/" + "jD3fGyC8tZnAxE5u"
+FX_PLUS = "Zq8WmRt3Kp" + "+" + "LnXv5BcHs2" + "+" + "YtQ9dFgJ4aEr7Uo" + "+" + "Ni6"
 
 
 def run(*args, env=None):
@@ -367,6 +372,73 @@ class FrictionTests(unittest.TestCase):
             for bad in (user, shaped.lower(), "zqfolderword"):
                 self.assertNotIn(bad, (out + err).lower(), (bad, fmt))
             self.assertIn("<redacted>", out)
+
+    def test_no_input_position_leaks_a_40_char_word_holding_slash_or_plus(self):
+        # YA3: the same walk with a made-up 40-character secret-shaped word that holds '/' or '+',
+        # built from parts at run time. It is tested whole before any split, so no piece prints.
+        user = "zqleakuser"
+        for i, fx in enumerate((FX_SLASH, FX_PLUS)):
+            pieces = [p.lower() for p in re.split(r"[/+]", fx) if len(p) >= 5]
+            home = self.tmp / f"h{i}" / user
+            (home / ".claude").mkdir(parents=True)
+            fwd = str(home).replace("\\", "/")
+            back = str(home).replace("/", "\\")
+            share = f"//srv/{user}/share"
+            tx = home / "projects" / fx
+            ev = home / fx / "events.jsonl"
+            ev.parent.mkdir(parents=True)
+            ev.write_text(self.events.read_text())
+            rules = [f"Bash(python {back}\\tools\\x.py --key {fx}:*)", f"Read({share}/{fx}/**)",
+                     f"Bash(cat {fwd}/{fx}/notes:*)", f"Bash(aws configure set k {fx})",
+                     f"Bash(curl -H 'X-K: {fx}' x)"]
+            settings = home / ".claude" / fx / "settings.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/{fx}.txt)"]}}))
+            recs = [mode("s9", "default"),
+                    use("s9", "v1", "Bash", {"command": f'"{back}\\Zqfolderword Ltd\\run.exe" --key {fx}'}),
+                    result("s9", "v1", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                        "reasonCode": "rule:userSettings"}),
+                    use("s9", "v2", "Bash", {"command": f"python {back}\\tools\\x.py --key={fx}"}),
+                    result("s9", "v2", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                        "reasonCode": "rule:userSettings"}),
+                    use("s9", "v3", "Read", {"file_path": f"{share}/{fx}/notes.txt"}),
+                    result("s9", "v3", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                        "reasonType": "rule", "ruleSource": "userSettings",
+                                        "reasonCode": "rule:userSettings"}),
+                    use("s9", "v4", "Read", {"file_path": f"{fwd}/{fx}/x.txt"}),
+                    result("s9", "v4", {"decision": "reject", "source": "hook", "reasonType": "hook",
+                                        "reasonCode": "hook:PreToolUse"},
+                           text=f"PreToolUse:Read hook error: [python {back}\\{fx}\\guard.py]: no", err=True)]
+            log = tx / f"{fx}.jsonl"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+            env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+            base = ["--transcripts", str(tx), "--events", str(ev), "--settings", str(settings)]
+            for r in rules + [f"Bash(git push {fx}:*)", f"Bash(echo '{fx}':*)"]:
+                base += ["--remove-ask", r]
+            for fmt in (["--json"], []):
+                code, out, err = run(*base, *fmt, env=env)
+                self.assertEqual(code, 0, out + err)
+                for bad in [user, "zqfolderword"] + pieces:
+                    self.assertNotIn(bad, (out + err).lower(), (bad, fmt))
+                self.assertIn("<redacted>", out)
+
+    def test_redaction_keeps_a_path_and_drops_a_word_holding_slash_or_plus(self):
+        # A plain path keeps its folder words; a 40-character secret-shaped word with '/' or '+' goes
+        # whole in every spot: alone, quoted, after '=', after ':', inside a path, in a rule.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        plain = "rw/p11/YA3/base/packs/warden/skills/revenantworks-warden-gatewarden/scripts"
+        self.assertEqual(pf.redact_text(plain), plain)
+        self.assertEqual(pf.redact_text("Read(~/" + plain + "/**)"), "Read(~/" + plain + "/**)")
+        for fx in (FX_SLASH, FX_PLUS):
+            pieces = [p.lower() for p in re.split(r"[/+]", fx) if len(p) >= 5]
+            for text in (fx, f"'{fx}'", f'"{fx}"', f"--key={fx}", f"X-K:{fx}", f"Bash(set k {fx}:*)",
+                         f"/opt/{fx}/bin", f"{plain}/{fx}", f"a {fx} b", f"({fx})"):
+                got = pf.redact_text(text)
+                self.assertIn("<redacted>", got, text)
+                for p in pieces:
+                    self.assertNotIn(p, got.lower(), (text, got))
 
     def test_rules_and_paths_are_redacted(self):
         # A made-up home and user name; every rule, path and reason printed must lose them.

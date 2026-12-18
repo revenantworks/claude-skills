@@ -166,16 +166,58 @@ def _home_res() -> list[re.Pattern]:
 
 HOME_RES = _home_res()
 TOKEN = re.compile(r"[^\s/\\:()'\"=,|;]+")
+# One folder-name word of a path: lower case and digits, a capitalised or CamelCase word (trailing
+# capitals or digits allowed), or a short capitals-and-digits id. A random key piece is none of these.
+PATH_WORD = re.compile(r"(?:[a-z0-9]+|[A-Z]?[a-z]+(?:[A-Z][a-z]+)*[A-Z0-9]*|[A-Z0-9]{1,8})")
+
+
+def _path_span(span: str) -> bool:
+    """True when a secret-shaped span holding '/' reads as a path: no '+', and every '/' part is
+    folder words joined by '_' or '-'. Such a span keeps the narrower per-part test."""
+    if "/" not in span or "+" in span:
+        return False
+    return all(PATH_WORD.fullmatch(w) for part in span.split("/") for w in re.split(r"[_\-]", part) if w)
 
 
 def redact_text(s: str) -> str:
-    """Home folder -> '~', the user name as a word -> '<user>', a secret-shaped token -> '<redacted>'."""
+    """Home folder -> '~', the user name as a word -> '<user>', a secret-shaped token -> '<redacted>'.
+
+    The secret test runs on the whole word first (secret shapes never hold a space, so this is the
+    whitespace-split and quoted-span test): a key that holds '/' or '+' is redacted whole, never
+    printed in pieces. Only a span that reads as a path (see _path_span) falls back to the narrower
+    per-part test, so a secret-shaped folder name is still redacted and the rest of the path kept.
+    A redacted span is widened to the narrow token edges around it, so nothing the per-part test
+    redacts is ever printed.
+    """
     s = str(s)
     for r in HOME_RES:
         s = r.sub("~", s)
     for u in wfs.USERS:
         s = re.sub(rf"(?<![A-Za-z0-9]){re.escape(u)}(?![A-Za-z0-9])", "<user>", s, flags=re.I)
-    return TOKEN.sub(lambda m: "<redacted>" if wfs.looks_secret(m.group()) else m.group(), s)
+    cut = [False] * len(s)
+    for m in TOKEN.finditer(s):
+        if wfs.looks_secret(m.group()):
+            cut[m.start():m.end()] = [True] * (m.end() - m.start())
+    for rx in wfs.SECRET_RES:
+        for m in rx.finditer(s):
+            if _path_span(m.group()):
+                continue
+            a, b = m.start(), m.end()
+            while a > 0 and TOKEN.fullmatch(s[a - 1]):
+                a -= 1
+            while b < len(s) and TOKEN.fullmatch(s[b]):
+                b += 1
+            cut[a:b] = [True] * (b - a)
+    out, i = [], 0
+    while i < len(s):
+        if cut[i]:
+            while i < len(s) and cut[i]:
+                i += 1
+            out.append("<redacted>")
+        else:
+            out.append(s[i])
+            i += 1
+    return "".join(out)
 
 
 def scrub(obj):

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,10 @@ from _scratch import force_rmtree
 HERE = Path(__file__).resolve().parent
 PY = sys.executable
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# Made-up 40-character secret-shaped words that hold '/' or '+' (YA3), built from parts so no
+# commit holds one whole.
+FX_SLASH = "Zq7RtKp2LmWx" + "/" + "qV9bNhS4yT" + "/" + "jD3fGyC8tZnAxE5u"
+FX_PLUS = "Zq8WmRt3Kp" + "+" + "LnXv5BcHs2" + "+" + "YtQ9dFgJ4aEr7Uo" + "+" + "Ni6"
 
 
 def run(script, *args, env=None):
@@ -193,6 +198,42 @@ class AttackTests(unittest.TestCase):
                 for bad in (user, shaped.lower()):
                     self.assertNotIn(bad, (out + err).lower(), (bad, fmt, args[-1][:20]))
                 self.assertIn("<redacted>", out)
+
+    def test_no_input_position_leaks_a_40_char_word_holding_slash_or_plus(self):
+        # YA3: the same walk with a made-up 40-character secret-shaped word that holds '/' or '+',
+        # built from parts at run time; text and --json, --allow rules and a staged file.
+        user = "zqleakuser"
+        for i, fx in enumerate((FX_SLASH, FX_PLUS)):
+            pieces = [p.lower() for p in re.split(r"[/+]", fx) if len(p) >= 5]
+            home = self.tmp / f"h{i}" / user
+            cfg = home / ".claude" / fx
+            cfg.mkdir(parents=True)
+            fwd = str(home).replace("\\", "/")
+            back = str(home).replace("/", "\\")
+            share = f"//srv/{user}/share"
+            deny = [f"Bash(python {back}\\tools\\x.py --key {fx} --force:*)", f"Bash(cat {share}/{fx} -rf:*)"]
+            allow = [f"Bash(python {back}\\tools\\x.py --key {fx}:*)", f"Bash(cat {share}/{fx}:*)",
+                     f"Bash({fwd}/bin/zqtool {fx} run:*)", f"WebFetch(domain:{fx}.example)",
+                     f"Bash(aws configure set aws_k {fx}:*)", f"Bash(zqtool --key={fx}:*)",
+                     f"PowerShell(& '{back}\\Zqfolderword Ltd\\{fx}.exe' go:*)"]
+            live = cfg / f"{fx}.json"
+            live.parent.mkdir(parents=True, exist_ok=True)
+            live.write_text(json.dumps({"permissions": {"deny": deny, "allow": []}}))
+            also = home / user / f"{fx}-also.json"
+            also.parent.mkdir(parents=True, exist_ok=True)
+            also.write_text(json.dumps({"permissions": {"deny": [f"Read({fwd}/{fx}/**)"]}}))
+            staged = cfg / f"{fx}.staged.json"
+            staged.write_text(json.dumps({"permissions": {"deny": deny, "allow": allow}}))
+            env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+            runs = [["--live", str(live), "--also", str(also)] + [x for r in allow for x in ("--allow", r)],
+                    ["--live", str(live), "--also", str(also), "--staged", str(staged)]]
+            for args in runs:
+                for fmt in (["--json"], []):
+                    code, out, err = run("perm_attack.py", *args, *fmt, env=env)
+                    self.assertEqual(code, 1, out + err)
+                    for bad in [user] + pieces:
+                        self.assertNotIn(bad, (out + err).lower(), (bad, fmt, args[-1][:20]))
+                    self.assertIn("<redacted>", out)
 
     def test_non_shell_allow_is_named_and_skipped(self):
         code, data, _, _ = self.attack("--allow", "Read(~/notes/**)")
