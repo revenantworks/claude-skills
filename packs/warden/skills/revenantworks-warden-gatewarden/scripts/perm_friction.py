@@ -20,7 +20,8 @@ rule is gone, in each mode seen in the sample. An `ask` on a destructive shape i
 Writes nothing. Every printed rule, path and reason, in text and JSON, is redacted:
 the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
 
-Exit: 0 data, 3 NOT-RUN (nothing to read in the window), 4 error (transcripts
+Exit: 0 data, 3 NOT-RUN (nothing to read in the window, a transcripts folder that
+does not exist, or event lines none of which has a readable `at` time), 4 error (transcripts
 were read but none had a known record shape; tool results were found but no
 permissionDecision record at all; or a crash).
 
@@ -504,19 +505,31 @@ class Tally:
         self.totals["allowed_unasked"] += 1
 
 
-def read_events(path: str, cutoff: float) -> tuple[int, list[dict]]:
+def read_events(path: str, cutoff: float) -> tuple[int, list[dict], int, int]:
+    """(rows in the window, grouped rows, non-empty lines, lines not read).
+
+    A line is not read when it is not a JSON object or has no numeric `at` time; it is
+    counted, never silently dropped. A row older than the window was read and is not counted.
+    """
     groups = defaultdict(Counter)
-    n = 0
+    n = lines = bad = 0
     for p in (path + ".1", path):
         if not os.path.isfile(p):
             continue
         with open(p, encoding="utf-8", errors="replace") as fh:
             for line in fh:
+                if not line.strip():
+                    continue
+                lines += 1
                 try:
                     row = json.loads(line)
-                    if not isinstance(row, dict) or float(row.get("at", 0)) < cutoff:
-                        continue
+                    at = float(row["at"]) if isinstance(row, dict) and "at" in row else None
                 except (ValueError, TypeError):
+                    at = None
+                if at is None:
+                    bad += 1
+                    continue
+                if at < cutoff:
                     continue
                 n += 1
                 key = (label(row.get("hook")), label(row.get("rule")))
@@ -525,7 +538,7 @@ def read_events(path: str, cutoff: float) -> tuple[int, list[dict]]:
     rows = [{"hook": h, "rule": r, "blocked": c["blocked"], "nudged": c["nudged"], "logged": c["logged"],
              "other": c["other"]} for (h, r), c in groups.items()]
     rows.sort(key=lambda x: (-(x["blocked"] + x["nudged"] + x["logged"] + x["other"]), x["hook"], x["rule"]))
-    return n, rows
+    return n, rows, lines, bad
 
 
 # ---------------------------------------------------------------- mode check
@@ -584,7 +597,13 @@ def build(args) -> tuple[int, dict | str]:
             tally.read(p, cutoff, sub=f"{os.sep}subagents{os.sep}" in p or "/subagents/" in p)
         except OSError:
             continue
-    n_ev, ev_rows = read_events(events, cutoff)
+    n_ev, ev_rows, ev_lines, ev_bad = read_events(events, cutoff)
+    if not os.path.isdir(root):
+        return 3, (f"NOT-RUN: transcripts not read: the folder {redact(root)} was not found "
+                   f"({n_ev} event row(s) were read). Point --transcripts at the projects folder.")
+    if ev_lines and ev_bad == ev_lines:
+        return 3, (f"NOT-RUN: {ev_lines} line(s) in {redact(events)} were not read: none is a JSON row with "
+                   "a numeric `at` time; the field may have been renamed. This is not a zero.")
     if not tfiles and not n_ev:
         return 3, (f"NOT-RUN: no transcript in {redact(root)} and no event row in {redact(events)} "
                    f"within {args.since:g} days")
@@ -622,7 +641,7 @@ def build(args) -> tuple[int, dict | str]:
         "classifier_categories": dict(tally.categories),
         "hook_refusals": [{"hook": k, "count": v} for k, v in tally.hooks.most_common()],
         "hook_blocking_attachments": [{"hook": k, "count": v} for k, v in tally.hook_attach.most_common()],
-        "events": {"path": redact(events), "rows_read": n_ev, "rows": ev_rows},
+        "events": {"path": redact(events), "rows_read": n_ev, "rows_unreadable": ev_bad, "rows": ev_rows},
         "mode_check": [mode_check(r, seen, files) for r in args.remove_ask or []],
         "note": NOTE,
     }
@@ -646,6 +665,8 @@ def text_of(d: dict) -> str:
     out += ["", "hook refusals (transcripts):"] + ([f"  {r['count']:>4}  {r['hook']}" for r in d["hook_refusals"]]
                                                   or ["  none"])
     out += ["", f"gatewarden events ({d['events']['rows_read']} rows):"]
+    if d["events"].get("rows_unreadable"):
+        out += [f"  {d['events']['rows_unreadable']} row(s) not read (not JSON, or no numeric `at` time)"]
     out += [f"  {r['hook']} / {r['rule']}: blocked {r['blocked']}, nudged {r['nudged']}, logged {r['logged']}"
             for r in d["events"]["rows"]] or ["  none"]
     for m in d["mode_check"]:

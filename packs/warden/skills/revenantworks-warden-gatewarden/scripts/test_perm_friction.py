@@ -227,9 +227,48 @@ class FrictionTests(unittest.TestCase):
         self.assertEqual(d["totals"]["allowed_unasked"], 1)
 
     def test_events_alone_are_data(self):
-        code, out, _ = run("--transcripts", str(self.tmp / "nothing"), "--events", str(self.events), "--json")
+        # Changed in YA2: the transcripts folder now exists (empty). A missing folder is NOT-RUN,
+        # tested below; an empty one is a true zero beside the event rows.
+        self.tx.mkdir()
+        code, out, _ = run("--transcripts", str(self.tx), "--events", str(self.events), "--json")
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)["events"]["rows"][0]["blocked"], 2)
+
+    def test_missing_transcripts_folder_is_not_run(self):
+        # Event rows exist, but the transcripts folder does not: that is not a zero.
+        for fmt in (["--json"], []):
+            code, out, err = run("--transcripts", str(self.tmp / "nothing"), "--events", str(self.events), *fmt)
+            self.assertEqual(code, 3, out + err)
+            self.assertIn("NOT-RUN", out)
+            self.assertIn("not read", out)
+            self.assertNotIn("0 transcript file", out)
+
+    def test_event_rows_with_no_time_are_not_run(self):
+        # A renamed `at` field: the lines exist but none can be placed in the window.
+        self.session("s1", S1)
+        self.events.write_text("\n".join(json.dumps({"when": time.time(), "hook": "push_gate",
+                                                     "rule": "push_gate.force", "outcome": "blocked"})
+                                         for _ in range(3)) + "\n")
+        for fmt in (["--json"], []):
+            code, out, err = run("--transcripts", str(self.tx), "--events", str(self.events),
+                                 "--settings", str(self.settings), *fmt)
+            self.assertEqual(code, 3, out + err)
+            self.assertIn("NOT-RUN", out)
+            self.assertIn("not read", out)
+            self.assertNotIn("0 rows", out)
+
+    def test_some_unreadable_event_rows_are_named(self):
+        # Most rows read; the ones with no time are counted and named, never silently dropped.
+        self.session("s1", S1)
+        with open(self.events, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"hook": "push_gate", "rule": "push_gate.force", "outcome": "blocked"}) + "\n")
+            fh.write("{not json\n")
+        code, d, out, err = self.friction()
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(d["events"]["rows_unreadable"], 2)
+        self.assertEqual(d["events"]["rows_read"], 3)
+        code, _, out, err = self.friction(json_out=False)
+        self.assertIn("2 row(s) not read", out)
 
     def test_shape_keeps_only_a_known_subcommand(self):
         sys.path.insert(0, str(HERE))
