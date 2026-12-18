@@ -36,7 +36,8 @@ They are the caller's choice; this skill names no tier.
    goes whole in every form, and a real path still prints with home and user parts redacted. The
    `warden_fs` secret shapes still run on each narrow token (fix rounds YA3, YA4). A path made only
    of CamelCase or lower-case folder words prints as a path even when it is a key; no rule can
-   tell the two apart.
+   tell the two apart. The door is linear in its input: a word over 4,000 characters prints as
+   `<long>`, and a narrow token over 128 characters is redacted whole without the shape tests.
 2. **Rank.** Take the top table (tool and shape: the program, plus its subcommand only when that
    word is on the program's known list; never an argument), the prompt causes,
    prompts per `ask` rule and, for hooks, refusals by hook and rule id. A quoted program path

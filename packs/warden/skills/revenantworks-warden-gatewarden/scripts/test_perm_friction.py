@@ -558,6 +558,44 @@ class FrictionTests(unittest.TestCase):
                       "node_modules/@types/node/index.d.ts", "src/main/java/com/example/AppConfig2.java"):
             self.assertEqual(pf.redact_text(f"Read(./{plain})"), f"Read(./{plain})")
 
+    def test_a_word_over_4000_characters_is_replaced_whole_as_long(self):
+        # YA4 (SF2): the work cap. A word over 4,000 characters goes whole as '<long>'; one of
+        # 4,000 is still read, and the words around a long one still print. One narrow token over
+        # 128 characters is redacted whole without the shape tests.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        self.assertEqual(pf.redact_text("x" * 4001), "<long>")
+        self.assertEqual(pf.redact_text("Bash(" + "ab-" * 2000 + ":*)"), "<long>")
+        self.assertEqual(pf.redact_text("git push " + "a/" * 3000 + " now"), "git push <long> now")
+        word = "ab/" * 1333 + "a"
+        self.assertEqual(len(word), 4000)
+        self.assertEqual(pf.redact_text(word), word)
+        self.assertEqual(pf.redact_text("y" * 129), "<redacted>")
+        self.assertEqual(pf.redact_text("y" * 128), "y" * 128)
+
+    def test_redaction_is_linear_on_a_long_line_and_many_rules(self):
+        # YA4 (SF2): a 200,000-character line in each slow shape the ZD timing probe and this round
+        # found, then 2,000 rules through scrub, each pair under 2 seconds. The many-word shapes
+        # come first: on 5e59d8f the first one alone takes far longer.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        n = 200_000
+        words = lambda w: " ".join([w] * (n // (len(w) + 1)))  # noqa: E731
+        shapes = {"letters_3999": words("y" * 3999),
+                  "quoted_3998": words("'" + "ab-" * 1332 + "ab'"),
+                  "mixed_runs": words(("Ab1/" * 990) + "Ab1"),
+                  "eyj_runs": words("eyJ" * 1300 + "."),
+                  "short_words": words("ab1/Cd2+Ef3="),
+                  "x": "x" * n, "a_slash": "a/" * (n // 2), "ab_dash": "Bash(" + "ab-" * (n // 3) + ")"}
+        rules = [f"Bash(zqtool --flag{i} {'Ab' * 12}{i}:*)" for i in range(2000)]
+        for name, line in shapes.items():
+            self.assertGreaterEqual(len(line), n - 4000, name)
+            t = time.perf_counter()
+            pf.redact_text(line)
+            pf.scrub(rules)
+            took = time.perf_counter() - t
+            self.assertLess(took, 2.0, (name, round(took, 2)))
+
     def test_generated_keys_never_print_12_chars_from_any_input_position(self):
         # YA4 (MF1): proof by generation through the script. Each generated key sits in a rule
         # (settings ask list and --remove-ask), a command, an argument, a file name, a settings

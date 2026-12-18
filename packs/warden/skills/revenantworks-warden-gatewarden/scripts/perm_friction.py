@@ -18,7 +18,7 @@ rule is gone, in each mode seen in the sample. An `ask` on a destructive shape i
 "keep" while any bypass or unknown-mode session exists. It never proposes an allow.
 
 Writes nothing. Every printed rule, path and reason, in text and JSON, is redacted:
-the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
+the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`, a word over 4,000 characters to `<long>`.
 
 Exit: 0 data, 3 NOT-RUN (nothing to read in the window, a transcripts folder that
 does not exist, a --settings file that is missing or not JSON, or event lines none of
@@ -32,6 +32,7 @@ Usage: perm_friction.py [--since DAYS] [--transcripts DIR] [--events FILE]
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -172,6 +173,7 @@ TOKEN = re.compile(r"[^\s/\\:()'\"=,|;]+")
 # One folder-name word of a path: lower case and digits, a capitalised or CamelCase word (trailing
 # capitals or digits allowed), or a short capitals-and-digits id. A random key piece is none of these.
 PATH_WORD = re.compile(r"(?:[a-z0-9]+|[A-Z]?[a-z]+(?:[A-Z][a-z]+)*[A-Z0-9]*|[A-Z0-9]{1,8})")
+SUB_WORD = re.compile(r"[_\-]")
 
 
 def _path_span(span: str) -> bool:
@@ -179,7 +181,7 @@ def _path_span(span: str) -> bool:
     folder words joined by '_' or '-'. Such a span keeps the narrower per-part test."""
     if "/" not in span or "+" in span:
         return False
-    return all(PATH_WORD.fullmatch(w) for part in span.split("/") for w in re.split(r"[_\-]", part) if w)
+    return all(PATH_WORD.fullmatch(w) for part in span.split("/") for w in SUB_WORD.split(part) if w)
 
 
 WORD = re.compile(r"\S+")
@@ -188,13 +190,22 @@ QUOTES = "'\"`"
 KEY_RUN = re.compile(r"(?:[A-Za-z0-9+/=_\-]|%[0-9A-Fa-f]{2})+")
 KEY_MIN = 20
 PLAIN_PART = re.compile(r"[A-Za-z0-9_\-]*")
-SUB_WORD = re.compile(r"[_\-]")
 # 'name=' in front of a value (--key=, ZQ_K=): one-case name, so only the value is replaced.
 NAME_EQ = re.compile(r"-{0,2}(?:[a-z][a-z0-9_\-]{0,31}|[A-Z][A-Z0-9_\-]{0,31})=+")
+# The warden_fs 40-character shape, found linearly: its lookaheads rescan a long run from every
+# start. A maximal run of these characters, 40 or more, holding a digit and a letter, is a match.
+RUN40 = re.compile(r"[A-Za-z0-9+/_\-]{40,}")
+UPPER, LOWER, DIGIT, ALPHA = (re.compile(c) for c in ("[A-Z]", "[a-z]", "[0-9]", "[A-Za-z]"))
+# The work cap: a longer word is replaced whole as '<long>'; a longer narrow token is replaced
+# whole without the warden_fs shapes (they can rescan it from every start).
+LONG_WORD = 4000
+LONG_TOKEN = 128
+CUT_RUN = re.compile(rb"\x00+|\x01+|\x02+")
+_USER_RES: dict = {}
 
 
 def _mixed(w: str) -> bool:
-    return any(c.isdigit() for c in w) and any(c.isalpha() for c in w)
+    return bool(DIGIT.search(w)) and bool(ALPHA.search(w))
 
 
 def _plain(run: str) -> bool:
@@ -214,25 +225,40 @@ def _keyish(run: str) -> bool:
     and do not read as a plain path."""
     if len(run) < KEY_MIN:
         return False
-    kinds = any(c.isupper() for c in run) + any(c.islower() for c in run) + any(c.isdigit() for c in run)
+    kinds = bool(UPPER.search(run)) + bool(LOWER.search(run)) + bool(DIGIT.search(run))
     return kinds >= 2 and not _plain(run)
 
 
+def _user_re():
+    """One compiled pattern for every user-name form, built once per name set."""
+    names = tuple(sorted(wfs.USERS, key=len, reverse=True))
+    if names not in _USER_RES:
+        _USER_RES[names] = re.compile(
+            r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(u) for u in names) + r")(?![A-Za-z0-9])", re.I
+        ) if names else None
+    return _USER_RES[names]
+
+
 def _word_cuts(x: str, mark) -> None:
-    """Every cut one word needs, marked through mark(a, b) as spans of x."""
-    for m in TOKEN.finditer(x):
-        if wfs.looks_secret(m.group()):
-            mark(m.start(), m.end())
-    for rx in wfs.SECRET_RES:
-        for m in rx.finditer(x):
-            if _path_span(m.group()):
-                continue
-            a, b = m.start(), m.end()
-            while a > 0 and TOKEN.fullmatch(x[a - 1]):
-                a -= 1
-            while b < len(x) and TOKEN.fullmatch(x[b]):
-                b += 1
+    """Every cut one word needs, marked through mark(a, b) as spans of x. Linear in len(x)."""
+    pieces = [(m.start(), m.end()) for m in TOKEN.finditer(x)]
+    starts = [p[0] for p in pieces]
+
+    def piece_at(i):
+        k = bisect.bisect_right(starts, i) - 1
+        return pieces[k] if k >= 0 and pieces[k][0] <= i < pieces[k][1] else None
+
+    for a, b in pieces:
+        if b - a > LONG_TOKEN or wfs.looks_secret(x[a:b]):
             mark(a, b)
+    for m in RUN40.finditer(x):
+        run = m.group()
+        if not _mixed(run) or _path_span(run):
+            continue
+        a, b = m.start(), m.end()
+        # Widened to the narrow token edges, as the old character-by-character walk did.
+        left, right = piece_at(a - 1) if a else None, piece_at(b)
+        mark(left[0] if left else a, right[1] if right else b)
     for m in KEY_RUN.finditer(x):
         run = m.group()
         if not _keyish(run):
@@ -254,18 +280,26 @@ def redact_text(s: str) -> str:
     a plain path part (see _plain); after a one-case 'name=' only the value goes. The warden_fs
     secret shapes still run on each narrow token, and a 40-character secret-shaped span that does
     not read as a path (see _path_span) is widened to the narrow token edges around it.
+
+    The work is linear in the input: every pattern is compiled once and none rescans a long run,
+    a word over 4,000 characters is replaced whole as '<long>', and a narrow token over 128 is
+    replaced whole without the warden_fs shapes.
     """
     s = str(s)
     for r in HOME_RES:
         s = r.sub("~", s)
-    for u in wfs.USERS:
-        s = re.sub(rf"(?<![A-Za-z0-9]){re.escape(u)}(?![A-Za-z0-9])", "<user>", s, flags=re.I)
-    cut = [False] * len(s)
+    user_re = _user_re()
+    if user_re:
+        s = user_re.sub("<user>", s)
+    cut = bytearray(len(s))  # 0 kept, 1 '<redacted>', 2 '<long>'
     for wm in WORD.finditer(s):
         w, o = wm.group(), wm.start()
+        if len(w) > LONG_WORD:
+            cut[o:o + len(w)] = b"\x02" * len(w)
+            continue
 
         def mark(a, b, o=o):
-            cut[o + a:o + b] = [True] * (b - a)
+            cut[o + a:o + b] = b"\x01" * (b - a)
 
         _word_cuts(w, mark)
         keep = [i for i, c in enumerate(w) if c not in QUOTES]
@@ -274,18 +308,13 @@ def redact_text(s: str) -> str:
             def mark_d(a, b, o=o, keep=keep):
                 if b > a:
                     lo, hi = o + keep[a], o + keep[b - 1] + 1
-                    cut[lo:hi] = [True] * (hi - lo)
+                    cut[lo:hi] = b"\x01" * (hi - lo)
 
             _word_cuts("".join(w[i] for i in keep), mark_d)
-    out, i = [], 0
-    while i < len(s):
-        if cut[i]:
-            while i < len(s) and cut[i]:
-                i += 1
-            out.append("<redacted>")
-        else:
-            out.append(s[i])
-            i += 1
+    out = []
+    for m in CUT_RUN.finditer(cut):
+        v = cut[m.start()]
+        out.append(s[m.start():m.end()] if v == 0 else ("<long>" if v == 2 else "<redacted>"))
     return "".join(out)
 
 
