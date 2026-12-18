@@ -436,6 +436,36 @@ class DesignationGrant(unittest.TestCase):
         code, _, err = self.launch("ZZ99")
         self.assertEqual(code, 2, err)
 
+    # -- review RB finding 3: the ledger in use must be the granted run's -------------------------
+    def test_rb3_a_ledger_of_another_run_spends_nothing(self):
+        self.start()
+        other = self.dir / "proj2" / ".dispatch" / "runs" / "2026-12-17-y"
+        other.mkdir(parents=True)
+        (other / "ledger.md").write_text(self.HEAD + self.row("S8") + "\n", encoding="utf-8")
+        payload = {"tool_name": "Agent", "session_id": "s1", "cwd": str(self.dir / "proj2"),
+                   "tool_input": {"description": "u", "prompt": "You are unit S8 of the run.",
+                                  "subagent_type": "fable-high"}}
+        env = {"DISPATCH_BUDGET_FILE": str(self.budget), "DISPATCH_RIG_GATE": str(self.ktmp / "no-gate.py"),
+               "GATEWARDEN_EVENTS": str(self.events)}
+        code, _, err = self.g._run_guard_full(payload, {"session_id": "s1", "ts": time.time()}, self.ktmp, env)
+        self.assertEqual(code, 2, err)
+        self.assertIn("another run", err)
+        self.assertFalse(any(s["used"] for s in self.only_grant()["slots"]))
+
+    def test_rb3_a_grant_naming_no_run_folder_or_dotdot_opens_nothing(self):
+        self.start()
+        self.ledger([self.row("S8")])
+        data = json.loads(self.grant_file.read_text(encoding="utf-8"))
+        for bad in (None, str(self.run / ".." / self.run.name)):
+            for g in data["grants"].values():
+                if bad is None:
+                    g.pop("run_folder", None)
+                else:
+                    g["run_folder"] = bad
+            self.grant_file.write_text(json.dumps(data), encoding="utf-8")
+            code, _, err = self.launch("S8")
+            self.assertEqual(code, 2, err)
+
     def test_rb1_the_plain_request_still_grants(self):
         self.say(f"Start the red team from {self.prompt}.\nFable review on!")
         self.assertEqual(self.only_grant()["prompt_id"], "P4")

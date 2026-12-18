@@ -1103,10 +1103,30 @@ def _slot_covers(slot_unit, unit: str) -> bool:
     return _unit_cell(su) == _unit_cell(unit)
 
 
+def _run_folder_key(folder) -> str | None:
+    """The resolved, case-folded run folder; None for a missing one or one with a `..` segment."""
+    if not folder:
+        return None
+    p = Path(str(folder))
+    if ".." in p.parts:
+        return None
+    try:
+        return os.path.normcase(str(p.resolve()))
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
 def designation_slot(data: dict, row: dict | None, unit: str | None, session_id: str,
-                     now: float | None = None):
-    """((grant key, slot index), "") for the live grant slot that opens this launch, else (None, why)."""
+                     now: float | None = None, ledger: Path | None = None):
+    """((grant key, slot index), "") for the live grant slot that opens this launch, else (None, why).
+    The ledger in use must sit in the grant's own run folder (review RB finding 3)."""
     now = time.time() if now is None else now
+    if ledger is None:
+        return None, "the ledger in use is unknown"
+    try:
+        ledger_run = os.path.normcase(str(Path(ledger).resolve().parent))
+    except (OSError, RuntimeError, ValueError):
+        return None, "the ledger in use cannot be resolved"
     ti = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
     agent = str(ti.get("subagent_type") or "").strip().lower()
     if not agent.startswith("fable-"):
@@ -1131,6 +1151,9 @@ def designation_slot(data: dict, row: dict | None, unit: str | None, session_id:
             expires = 0.0
         if not (expires == expires and expires > now and expires != float("inf")):
             why.append("the grant on file has expired")
+            continue
+        if _run_folder_key(g.get("run_folder")) != ledger_run:
+            why.append("the grant is for another run's folder than the ledger in use")
             continue
         pid = str(g.get("prompt_id") or "")
         if not pid or not re.search(rf"(?i)\bdesignated:\s*`?{re.escape(pid)}(?![A-Za-z0-9])", row.get("_raw", "")):
@@ -2369,25 +2392,29 @@ def _selftest_grant(problems: list) -> int:
                           encoding="utf-8")
         sha = hashlib.sha256(prompt.read_bytes()).hexdigest()
         n = [0]
+        # One run folder for every launch, named in the grant (review RB finding 3: the ledger in use
+        # must be the granted run's); a fresh launch history per launch keeps the relaunch check out.
+        proj = tmp / "proj"
+        run = proj / ".dispatch" / "runs" / "r1"
+        run.mkdir(parents=True)
 
-        def grant(session="abc", expires_in=3600.0, slots=None):
-            g = {"session": session, "prompt_id": "P4", "prompt_file": str(prompt), "sha256": sha,
-                 "expires": time.time() + expires_in,
+        def grant(session="abc", expires_in=3600.0, slots=None, run_folder=None):
+            g = {"session": session, "run_folder": str(run_folder or run), "prompt_id": "P4",
+                 "prompt_file": str(prompt),
+                 "sha256": sha, "expires": time.time() + expires_in,
                  "slots": slots if slots is not None else [{"agent": "fable-high", "unit": "S8", "used": False}]}
             (bdir / GRANT_FILE_NAME).write_text(json.dumps({"grants": {os.path.normcase(str(prompt)): g}}),
                                                 encoding="utf-8")
 
         def launch(unit, notes="designated: P4", agent="fable-high", flag=True):
             n[0] += 1
-            d = tmp / f"g{n[0]}"
-            (d / ".dispatch" / "runs" / "r1").mkdir(parents=True)
-            (d / ".dispatch" / "runs" / "r1" / "ledger.md").write_text(head + row(unit, notes) + "\n",
-                                                                         encoding="utf-8")
-            payload = {"tool_name": "Agent", "session_id": "abc", "cwd": str(d),
+            (run / "ledger.md").write_text(head + row(unit, notes) + "\n", encoding="utf-8")
+            payload = {"tool_name": "Agent", "session_id": "abc", "cwd": str(proj),
                        "tool_input": {"description": "u", "prompt": f"You are unit {unit} of the run.",
                                       "subagent_type": agent}}
             return _run_guard_full(payload, {"session_id": "abc", "ts": time.time()} if flag else None,
-                                   tmp, {"DISPATCH_BUDGET_FILE": str(budget_file)})
+                                   tmp, {"DISPATCH_BUDGET_FILE": str(budget_file),
+                                         "CLAUDE_DISPATCH_LAUNCHES": str(tmp / f"grant-launches-{n[0]}.json")})
 
         grant()
         code, _, err = launch("S8")
@@ -2415,6 +2442,9 @@ def _selftest_grant(problems: list) -> int:
               f"G7: a row without `designated:` opened the slot, or the refusal named one way ({code})")
         code, _, err = launch("S8", flag=False)
         check(code == 2, f"G8: outside dispatch mode a grant opened the top tier ({code})")
+        grant(run_folder=tmp / "other" / ".dispatch" / "runs" / "r1")
+        code, _, err = launch("S8")
+        check(code == 2 and "another run" in err, f"G9: a grant for another run's folder opened the slot ({code})")
     return cases
 
 
@@ -3752,7 +3782,7 @@ def _guard(data: dict) -> int:
         called = bool(row and "owner-called" in row.get("_raw", "").lower())
         if not (top_open and called):
             # The owner-word path is unchanged above; a designated slot is the second way.
-            grant_slot, grant_why = designation_slot(data, row, unit, session_id)
+            grant_slot, grant_why = designation_slot(data, row, unit, session_id, ledger=ledger)
             if grant_slot is None:
                 missing = [w for w, ok in (("the budget file's top_tier_open with the user's quoted word "
                                             "(dispatch_budget_write.py --top-open --owner-word \"<quote>\")", top_open),
