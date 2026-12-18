@@ -236,7 +236,7 @@ that writes a repo) count again on their own against 6, in every mode. **In turb
 carries a numeric `estimated_tokens`** (a base sha is not one), and an optional `lane` cell
 (`heavy` or `light`) says whether the launch meets the rig gate; without it a writer row is
 heavy and a read-only row light. A top-tier row carries `owner-called` in its notes, or
-`designated: <prompt id>` when the user's start message opened a slot for it (SKILL.md §7). The writer
+`designated: <prompt id>` when the user's start message opened a slot for it (tier-routing.md, Designated slots). The writer
 count bounds writer launches only: a read-only launch runs beside six writers, even while a
 refused writer's row still reads `dispatched`. Two notes tokens reach the rig gate (review
 RV-SKILLS-WF F6, F7), read only from the row a launch binds (How a brief names its unit, below): `kind: join` or `kind: land` marks a launch that brings unlanded WIP down,

@@ -32,6 +32,7 @@ Read this file at plan time (Tier, SKILL.md §4) and again for any unit added mi
 - The four tiers
 - How effort actually binds
 - Raise effort before tier
+- Designated slots
 - Role-based overrides
 - Reading this table into a ledger row
 - Sources
@@ -121,11 +122,40 @@ verifiable signal (Escalation, §7) — never pre-emptively, and never because a
 `xhigh` → the top tier. An escalation may *propose* the top tier; the user's word opens it (SKILL.md
 §7, and the ledger guard refuses a `fable-*` launch without it). A prompt whose tier table
 lists `fable-*` rows for planned designs or reviews opens them only by the user's start message
-(`Fable review on` with the prompt's path, SKILL.md §7); each such unit's row says
+(`Fable review on` with the prompt's path, Designated slots below); each such unit's row says
 `designated: <prompt id>`, and each table entry opens one launch. A unit is never
 *planned* onto the top tier to skip the xhigh step. Fix rounds on a design the top tier wrote go
 back to the mid tier at `medium` — fixing named findings is not the design's job. The controller
 runs at `medium`, set once at the start of the run.
+
+## Designated slots
+
+The second way the user's word opens the top tier (SKILL.md §7; the first is the budget file's
+quoted word plus `owner-called` in the row).
+
+- **The start message.** The user's own message names the run's prompt file (or the run folder and
+  the prompt id) under `.dispatch/runs/` and says `Fable review on` (or `Fable on`) as a sentence of
+  its own: it starts a line or follows `.` or `!`, and ends with `.`, `!` or the line's end.
+  No grant when the message holds a `?`, or the phrase is followed by a word such as `or`, `no`,
+  `not`, `off`, `wait` or `don't`, on its line or a later one. Text inside code fences, inline code, quotes,
+  blockquote lines, tag blocks (closed or not) or a pasted terminal never counts. A run path with a
+  `..` or `.` segment, or one that does not resolve inside a `.dispatch/runs` folder, names no run.
+- **The grant.** The gate writes `dispatch-grant.json` beside the budget file: the session, the run
+  folder, the prompt file and its SHA-256, the slots, a 24-hour expiry and the quoted message. A
+  slot is one `fable-*` agent in a row of the prompt's `id | task | agent` table, for that row's
+  unit id; prose and rows with no unit id make none, and a prompt with no slot writes no grant. A
+  second message replaces the grant and never widens it.
+- **The spend.** In dispatch mode the guard opens one launch per slot: same session, ledger in the
+  granted run folder, prompt file unchanged, a row whose notes say `designated: <prompt id>`, the
+  slot's agent and unit. A slot is spent by creating a claim file beside the grant (exclusive
+  create), so two launches racing for it get one win; a claim file is removed only after its grant
+  has expired.
+- **Its limits.** The grant is a **spend control, not a security boundary**: a shell can write the
+  file, as it can the budget file. The hook cannot tell a scheduled run from the user, so a
+  routine's pointer prompt never carries the phrase; nor a `claude -p` child session's prompt, since
+  a session could start a child with the phrase in its prompt. Not checked: whether the prompt hook
+  fires for a subagent's or a child session's prompt (`agent_id` and `CLAUDE_CODE_ENTRYPOINT` may
+  tell them apart).
 
 ## Role-based overrides
 
@@ -156,8 +186,9 @@ runs at `medium`, set once at the start of the run.
   each row still needs the user's word or a designated slot (Raise effort before tier, SKILL.md
   §7), the plan table shows the rows, and the confirmation line asks for the tier word once when
   the start message did not carry it. A run planned with no top-tier review gets no top-tier
-  row; when it has at least one review row, its confirmation line suggests once a final top-tier
-  review of the joined result, with its estimated tokens and the tier word that adds it. The
+  row; when it has at least one review row and the budget has room for it (the top tier's weekly
+  allowance is a few units), its confirmation line suggests once a final top-tier review of the
+  joined result, with its estimated tokens and the tier word that adds it. The
   suggestion never gates: nothing waits on it, the run proceeds on the table's tiers, and a row is
   added only on that word or a designated slot. A suggestion passed over is not repeated in that
   run (replan or reconcile) unless the user raises it. No suggestion for a run with no review row
