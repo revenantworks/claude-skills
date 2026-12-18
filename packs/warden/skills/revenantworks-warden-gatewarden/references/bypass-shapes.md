@@ -65,10 +65,14 @@ instead.
 **When the model and the harness disagree, ask the harness.** First read the denied call's
 `permissionDecision` record in the session transcript (source, `reasonCode` such as
 `rule:userSettings`, rule source): it names the layer in one read. Then prove the rule with a
-headless A/B probe that touches only a test settings file:
-`claude -p --setting-sources local --settings <test file> --permission-mode dontAsk "<the call>"`,
+headless A/B probe that touches only a test settings file, on a **harmless twin** of the call,
+never the call itself: a headless probe executes what it is given. The twin keeps the shape the
+rule matches and swaps in a read-only verb or a target that does not exist:
+`claude -p --setting-sources local --settings <test file> --permission-mode dontAsk "<the harmless twin>"`,
 once with the full rule list and once with the suspect rule swapped out; bisect a long list the same
-way. Never conclude "another layer" (an organisation policy, the app's store) from a model alone.
+way. On a machine with no sandbox, run no probe at all; the decision record is the evidence, and
+the answer says the rule is unproven by probe. Never conclude "another layer" (an organisation
+policy, the app's store) from a model alone.
 
 ## What harden changes
 
