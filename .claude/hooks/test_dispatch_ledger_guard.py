@@ -470,6 +470,18 @@ class DesignationGrant(unittest.TestCase):
         self.say(f"Start the red team from {self.prompt}.\nFable review on!")
         self.assertEqual(self.only_grant()["prompt_id"], "P4")
 
+    # -- review RB finding 5: the run path has no `..` and resolves inside a runs folder -----------
+    def test_rb5_a_dotdot_or_dot_run_path_gives_none(self):
+        dispatch = self.root / ".dispatch"
+        (dispatch / "P7-outside.md").write_text(self.TABLE, encoding="utf-8")
+        (dispatch / "runs" / "P8-loose.md").write_text(self.TABLE, encoding="utf-8")
+        sep = os.sep
+        self.assertNoGrant(f"Start {dispatch}{sep}runs{sep}..{sep}P7-outside.md. Fable review on.")
+        self.assertNoGrant(f"Start {self.run}{sep}..{sep}{self.run.name}{sep}{self.prompt.name}. Fable review on.")
+        self.assertNoGrant(f"Start {self.root}{sep}x{sep}..{sep}.dispatch{sep}runs{sep}{self.run.name}{sep}"
+                           f"{self.prompt.name}. Fable review on.")
+        self.assertNoGrant(f"Start {dispatch}{sep}runs{sep}.{sep}P8-loose.md. Fable review on.")
+
     # -- review RB finding 4: a slot is spent by an O_EXCL claim file, exactly once ----------------
     def spend(self, slot, unit, agent):
         import inspect

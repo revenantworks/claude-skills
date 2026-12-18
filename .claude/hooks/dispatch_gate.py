@@ -318,6 +318,9 @@ def _grant_target(text: str):
         m = _GRANT_RUN.search(tok)
         if not m:
             continue
+        if ".." in re.split(r"[\\/]", tok) or m.group(1) in (".", ".."):
+            # review RB finding 5: a `..` segment can climb out of the runs folder; refuse any.
+            return "the run path has a `..` or `.` segment; name the run folder plainly"
         root = tok[: m.start()]
         if root.startswith("~"):
             root = str(Path.home()) + root[1:]
@@ -333,7 +336,14 @@ def _grant_target(text: str):
     run = next(iter(runs.values()))
     if not run.is_dir():
         return f"the run folder {run} does not exist"
-    prompts = {os.path.normcase(str(p)): p for p in run.glob("*.md") if _PROMPT_NAME.match(p.name)}
+    try:
+        real = run.resolve()
+    except OSError:
+        return f"the run folder {run} cannot be resolved"
+    if real.parent.name.lower() != "runs" or real.parent.parent.name.lower() != ".dispatch":
+        return f"the run folder {run} does not resolve inside a .dispatch/runs folder"
+    prompts = {os.path.normcase(str(p)): p for p in run.glob("*.md") if _PROMPT_NAME.match(p.name)
+               and p.is_file() and p.resolve().parent == real}
     if named_files:
         hits = [prompts[k] for k in named_files if k in prompts]
         if len(hits) != 1 or len(named_files) != 1:
