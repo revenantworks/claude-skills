@@ -1813,7 +1813,7 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     if runner:
         raise PushBlock(f"push gate: the gate cannot parse a search whose pattern names `git push` and whose "
                         f"matched lines pipe into `{runner}`; that may run them or write them to a file "
-                        "that runs later. Blocked; search on its own (`grep ... > hits.txt` is fine), or pipe only into "
+                        "that runs later. Blocked; search with no output to a file, or pipe only into "
                         "a reader that prints (head, sort, wc, Select-Object), with no output to a file.")
     detected = detect_count(data)
     if detected > len(found):

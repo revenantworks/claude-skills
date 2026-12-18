@@ -595,8 +595,9 @@ write a file, fix round YA3), and none of `sort -o` or
 `-OutVariable` or `-PipelineVariable`. A writer is never a reader (fix round YA, after the final
 review F1): `tee`, `Out-File`, `Set-Content`, `Add-Content`, `Tee-Object`, `sponge`, `dd of=`, or a
 reader whose output goes to a file (`| head -1 >> .bashrc`) puts the matched lines where a shell or
-hook may run them later, so it is refused. To keep the hits, redirect the search itself
-(`grep -rn 'git push' . > hits.txt`). A search whose pattern names `git push`, piped into anything
+hook may run them later, so it is refused. So is a search that redirects its own output to a file
+(`grep -rn 'git push' . > hits.txt`, fix round YA3): read the hits on screen, or search with a tool
+that is not a shell line. A search whose pattern names `git push`, piped into anything
 else (`grep -rn 'git push' . | python x.py`, `| xargs env`, `| ForEach-Object { iex $_ }`,
 `| tee notes.txt`), is refused; the refusal says the gate cannot parse it, names that program and
 says to search on its own or pipe only into a reader that prints, with no output to a file. Any

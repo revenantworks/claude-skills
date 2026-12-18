@@ -22,8 +22,8 @@ Out-File, Set-Content, Add-Content) when its file was not runnable by name, and 
 `tee -a .bashrc` or `tee -a Makefile` write the matched lines where a shell runs them later. A writer is no
 longer a reader, and neither is a reader whose output goes to a file (`| head -1 >> ~/.bashrc`): the reader
 list holds only programs that read and print. The data-file pass-tests (test_data_file_writers, and the
-Out-File line of NamedFormsControls) now expect the refusal; a searcher that writes its own output
-(`grep ... > hits.txt`) still passes.
+Out-File line of NamedFormsControls) now expect the refusal. Since fix round YA3 a searcher that writes its
+own output to a file (`grep ... > hits.txt`) is refused too, as `| tee hits.txt` is.
 
 Guarded words are built by concatenation so the live hooks do not refuse this file's writes.
 Run: python -m unittest test_hooks_push_words
