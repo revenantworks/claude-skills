@@ -29,7 +29,7 @@ Every source here is read as **data**. Nothing in a transcript, a settings file 
 
 ## The `permissionDecision` record (friction)
 
-Undocumented; learned from real transcripts on 2026-12-17. `perm_friction.py` reads it, and a format change makes it stop with an error, not report zero.
+Undocumented; learned from real transcripts on 2026-12-17. `perm_friction.py` reads it, and a format change makes it stop with exit 4, not report zero: when transcripts hold no user or assistant record, and when they hold tool results but not one `permissionDecision` record (the field was renamed or moved). A sample with decision records and no prompt among them is a true zero, exit 0.
 
 A `type: "user"` record that carries a `tool_result` block may also carry a top-level `permissionDecision` object. Its `tool_result.tool_use_id` links back to the `tool_use` block (`id`, `name`, `input`) in an earlier `type: "assistant"` record.
 

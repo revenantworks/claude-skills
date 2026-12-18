@@ -202,6 +202,30 @@ class FrictionTests(unittest.TestCase):
         self.assertEqual(code, 4, out + err)
         self.assertIn("shape", out + err)
 
+    def test_renamed_decision_field_is_an_error_not_a_zero(self):
+        moved = []
+        for r in S1:
+            r = dict(r)
+            if "permissionDecision" in r:
+                r["permDecisionV2"] = r.pop("permissionDecision")
+            moved.append(r)
+        self.session("s1", moved)
+        for fmt in (["--json"], []):
+            code, out, err = run("--transcripts", str(self.tx), "--events", str(self.events), *fmt)
+            self.assertEqual(code, 4, out + err)
+            self.assertIn("record shape was not found", out + err)
+            self.assertNotIn("prompts 0", out)
+
+    def test_decisions_with_no_prompt_are_a_true_zero(self):
+        self.session("calm", [mode("calm", "default"),
+                              use("calm", "c1", "Bash", {"command": "git status"}),
+                              result("calm", "c1", {"decision": "accept", "source": "config",
+                                                    "reasonType": "rule", "reasonCode": "rule:userSettings"})])
+        code, d, out, err = self.friction()
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(d["totals"]["prompts"], 0)
+        self.assertEqual(d["totals"]["allowed_unasked"], 1)
+
     def test_events_alone_are_data(self):
         code, out, _ = run("--transcripts", str(self.tmp / "nothing"), "--events", str(self.events), "--json")
         self.assertEqual(code, 0, out)

@@ -20,7 +20,8 @@ Writes nothing. Every printed rule, path and reason, in text and JSON, is redact
 the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
 
 Exit: 0 data, 3 NOT-RUN (nothing to read in the window), 4 error (transcripts
-were read but none had a known record shape, or a crash).
+were read but none had a known record shape; tool results were found but no
+permissionDecision record at all; or a crash).
 
 Usage: perm_friction.py [--since DAYS] [--transcripts DIR] [--events FILE]
        [--settings FILE ...] [--project DIR] [--remove-ask RULE ...] [--top N] [--json]
@@ -344,6 +345,8 @@ class Tally:
         self.session_modes = defaultdict(set)
         self.sessions = set()
         self.records = 0
+        self.tool_results = 0  # user records holding a tool_result block
+        self.decisions = 0     # records holding a permissionDecision object
 
     def read(self, path: str, cutoff: float, sub: bool):
         uses = {}
@@ -383,10 +386,14 @@ class Tally:
                         if isinstance(b, dict) and b.get("type") == "tool_use":
                             uses[b.get("id")] = (str(b.get("name") or ""), b.get("input") or {})
                     continue
+                blocks = result_blocks(rec)
+                if blocks:
+                    self.tool_results += 1
                 pd = rec.get("permissionDecision")
                 if not isinstance(pd, dict):
                     continue
-                for blk in result_blocks(rec)[:1]:
+                self.decisions += 1
+                for blk in blocks[:1]:
                     name, inp = uses.get(blk.get("tool_use_id"), ("", {}))
                     self.decision(pd, name, inp, blk)
 
@@ -530,6 +537,9 @@ def build(args) -> tuple[int, dict | str]:
         return 4, (f"ERROR: read {len(tfiles)} transcript file(s) in the window but found no record of a "
                    "known shape (user or assistant messages); the transcript format may have changed. "
                    "This is not a zero.")
+    if tally.tool_results and not tally.decisions:
+        return 4, (f"ERROR: read {tally.tool_results} tool result(s) but no permissionDecision record: the record "
+                   "shape was not found; the field may have been renamed or moved. This is not a zero.")
     modes = Counter()
     for s in tally.sessions:
         for m in tally.session_modes.get(s) or {"(not recorded)"}:
