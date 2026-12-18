@@ -1169,30 +1169,74 @@ def designation_slot(data: dict, row: dict | None, unit: str | None, session_id:
             continue
         slots = [(i, s) for i, s in enumerate(g.get("slots") or []) if isinstance(s, dict)]
         for i, s in slots:
-            if (not s.get("used") and str(s.get("agent") or "").lower() == agent
+            if (not s.get("used") and not _slot_claimed(key, g, i) and str(s.get("agent") or "").lower() == agent
                     and _slot_covers(s.get("unit"), unit)):
                 return (key, i), ""
         why.append(f"no unused {agent} slot covers unit {unit}")
     return None, "; ".join(dict.fromkeys(why)) or "no grant is on file"
 
 
-def spend_designation_slot(slot, unit: str) -> bool:
-    """Mark one slot used, re-reading the file first. False when it cannot be marked."""
+def grant_claim_path(key: str, grant: dict, idx: int) -> Path:
+    """The claim file of one slot, beside the grant (review RB finding 4). Its name hashes the grant
+    key, the grant's expiry (a replacing message keeps it), the slot's agent and unit, and which
+    copy of that pair it is, so a replaced grant keeps its claims and a new grant starts clean.
+    dispatch_gate.py computes the same name to prune claims of grants that are gone."""
+    slots = grant.get("slots") or []
+    s = slots[idx]
+    pair = (str(s.get("agent") or "").lower(), str(s.get("unit") or ""))
+    k = sum(1 for o in slots[:idx] if isinstance(o, dict)
+            and (str(o.get("agent") or "").lower(), str(o.get("unit") or "")) == pair)
+    tag = hashlib.sha256(f"{key}\n{float(grant.get('expires', 0))!r}\n{pair[0]}\n{pair[1]}\n{k}"
+                         .encode("utf-8")).hexdigest()[:24]
+    return grant_path().parent / f"dispatch-grant.{tag}.claim"
+
+
+def _slot_claimed(key: str, grant: dict, idx: int) -> bool:
+    try:
+        return grant_claim_path(key, grant, idx).exists()
+    except Exception:
+        return True   # fail closed: a slot whose claim cannot be checked counts as spent
+
+
+def spend_designation_slot(slot, unit: str, agent: str = "") -> bool:
+    """Spend one slot: re-read the grant, re-check the agent and unit at that index, then claim the
+    slot with an O_CREAT|O_EXCL file beside the grant (review RB finding 4). Exactly one of two
+    launches racing for a slot creates the file; the other fails closed. The used mark in the grant
+    file is a record only, written after the claim; the claim file is what keeps a slot spent."""
     key, idx = slot
     path = grant_path()
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        s = data["grants"][key]["slots"][idx]
-        if s.get("used"):
+        raw = path.read_bytes()
+        data = json.loads(raw.decode("utf-8"))
+        g = data["grants"][key]
+        s = g["slots"][idx]
+        if (not isinstance(s, dict) or s.get("used")
+                or (agent and str(s.get("agent") or "").lower() != agent.lower())
+                or not _slot_covers(s.get("unit"), unit)):
             return False
-        s.update(used=True, used_by=unit, used_at=time.time())
-        fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=1)
-        os.replace(tmp, path)
-        return True
+        claim = grant_claim_path(key, g, idx)
+        fd = os.open(str(claim), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except Exception:
         return False
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump({"grant": key, "slot": idx, "unit": unit, "at": time.time()}, fh)
+    except Exception:
+        pass
+    # The record: mark the slot used, but only over the bytes this launch read (a grant the gate
+    # rewrote meanwhile is never overwritten with the older copy).
+    try:
+        s.update(used=True, used_by=unit, used_at=time.time())
+        fd2, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+        with os.fdopen(fd2, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1)
+        if path.read_bytes() == raw:
+            os.replace(tmp, path)
+        else:
+            os.unlink(tmp)
+    except Exception:
+        pass
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -3905,7 +3949,8 @@ def _guard(data: dict) -> int:
         print(reason, file=sys.stderr)
         return _refuse("usage-window", unit)
     # Every other check passed: spend the designated slot now, one slot for one unit.
-    if grant_slot is not None and not spend_designation_slot(grant_slot, unit):
+    if grant_slot is not None and not spend_designation_slot(
+            grant_slot, unit, str((data.get("tool_input") or {}).get("subagent_type") or "").strip()):
         print(
             f"dispatch_ledger_guard: the designated slot for unit {unit} could not be marked used in "
             f"{grant_path()} (spent by another launch, or the file is unwritable), so the top tier stays "

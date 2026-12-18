@@ -365,6 +365,43 @@ def _write_json_atomic(path: Path, data: dict) -> None:
         raise
 
 
+def grant_claim_name(key: str, grant: dict, idx: int) -> str:
+    """The claim file name of one slot. Same formula as dispatch_ledger_guard.grant_claim_path (a
+    test holds the two together): grant key, expiry, agent, unit, and which copy of that pair."""
+    slots = grant.get("slots") or []
+    s = slots[idx]
+    pair = (str(s.get("agent") or "").lower(), str(s.get("unit") or ""))
+    k = sum(1 for o in slots[:idx] if isinstance(o, dict)
+            and (str(o.get("agent") or "").lower(), str(o.get("unit") or "")) == pair)
+    tag = hashlib.sha256(f"{key}\n{float(grant.get('expires', 0))!r}\n{pair[0]}\n{pair[1]}\n{k}"
+                         .encode("utf-8")).hexdigest()[:24]
+    return f"dispatch-grant.{tag}.claim"
+
+
+def prune_grant_claims(grants: dict, now: float) -> None:
+    """Remove claim files that belong to no live grant and are older than a grant's whole life.
+    A claim of a live grant is never removed, so a spent slot never opens again; once its grant
+    has expired the slot cannot open anyway (review RB finding 4)."""
+    keep = set()
+    for key, g in grants.items():
+        try:
+            if isinstance(g, dict) and float(g.get("expires", 0)) > now:
+                for i, s in enumerate(g.get("slots") or []):
+                    if isinstance(s, dict):
+                        keep.add(grant_claim_name(key, g, i))
+        except (TypeError, ValueError):
+            continue
+    try:
+        for p in grant_path().parent.glob("dispatch-grant.*.claim"):
+            try:
+                if p.name not in keep and now - p.stat().st_mtime > GRANT_TTL_S:
+                    p.unlink()
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
 def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> str:
     """Write a grant when the owner's message, stripped by grant_text, carries a run path and the
     tier phrase as a plain request. Returns a note for the session ('' when the phrase is absent,
@@ -424,7 +461,8 @@ def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> s
         "written_by": "dispatch_gate.py",
     }
     _write_json_atomic(path, {"grants": grants})
-    open_slots = [f"{s['agent']}{' for ' + s['unit'] if s.get('unit') else ''}" for s in slots if not s.get("used")]
+    prune_grant_claims(grants, now)
+    open_slots =[f"{s['agent']}{' for ' + s['unit'] if s.get('unit') else ''}" for s in slots if not s.get("used")]
     return (f"dispatchwright grant: the owner's start message opened {len(open_slots)} designated top-tier "
             f"slot(s) from {prompt_file.name} ({', '.join(open_slots) or 'none left'}), this session only, "
             f"until {grants[key]['expires_iso']}. Each slot opens one launch of that agent type whose ledger "

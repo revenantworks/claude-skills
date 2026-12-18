@@ -470,6 +470,129 @@ class DesignationGrant(unittest.TestCase):
         self.say(f"Start the red team from {self.prompt}.\nFable review on!")
         self.assertEqual(self.only_grant()["prompt_id"], "P4")
 
+    # -- review RB finding 4: a slot is spent by an O_EXCL claim file, exactly once ----------------
+    def spend(self, slot, unit, agent):
+        import inspect
+        fn = self.g.spend_designation_slot
+        if len(inspect.signature(fn).parameters) >= 3:
+            return fn(slot, unit, agent)
+        return fn(slot, unit)   # the head before the fix takes no agent
+
+    def claims(self):
+        return sorted(self.bdir.glob("dispatch-grant.*.claim"))
+
+    def reset_grant(self, saved):
+        self.grant_file.write_bytes(saved)
+        for p in self.claims():
+            p.unlink()
+
+    def test_rb4_two_spends_at_once_one_wins_threads(self):
+        import threading
+        from unittest import mock
+        self.start()
+        key = next(iter(self.grants()))
+        saved = self.grant_file.read_bytes()
+        with mock.patch.dict(os.environ, {"DISPATCH_BUDGET_FILE": str(self.budget)}):
+            for trial in range(200):
+                self.reset_grant(saved)
+                gate = threading.Barrier(2)
+                won = []
+
+                def go():
+                    gate.wait()
+                    won.append(bool(self.spend((key, 0), "S8", "fable-high")))
+                ts = [threading.Thread(target=go) for _ in range(2)]
+                for t in ts:
+                    t.start()
+                for t in ts:
+                    t.join()
+                self.assertEqual(sorted(won), [False, True], f"trial {trial}: {won}")
+
+    def test_rb4_two_spends_at_once_one_wins_processes(self):
+        import subprocess
+        import sys
+        self.start()
+        key = next(iter(self.grants()))
+        saved = self.grant_file.read_bytes()
+        worker = self.dir / "spend_worker.py"
+        worker.write_text(
+            "import importlib.util, inspect, os, sys, time\n"
+            "hook, budget, key, at = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])\n"
+            "os.environ['DISPATCH_BUDGET_FILE'] = budget\n"
+            "del sys.argv[1:]\n"
+            "spec = importlib.util.spec_from_file_location('g', hook)\n"
+            "g = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(g)\n"
+            "fn = g.spend_designation_slot\n"
+            "args = ((key, 0), 'S8', 'fable-high')\n"
+            "args = args if len(inspect.signature(fn).parameters) >= 3 else args[:2]\n"
+            "while time.time() < at:\n"
+            "    pass\n"
+            "print('WIN' if fn(*args) else 'LOSE')\n", encoding="utf-8")
+        for trial in range(12):
+            self.reset_grant(saved)
+            at = time.time() + 1.5
+            procs = [subprocess.Popen([sys.executable, "-I", str(worker), str(HOOK), str(self.budget), key, repr(at)],
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                     for _ in range(2)]
+            outs = [p.communicate(timeout=60) for p in procs]
+            got = sorted(o.strip() for o, _ in outs)
+            self.assertEqual(got, ["LOSE", "WIN"], f"trial {trial}: {outs}")
+
+    def test_rb4_a_claim_keeps_a_slot_spent_without_the_used_mark(self):
+        self.start()
+        self.ledger([self.row("S8")])
+        code, _, err = self.launch("S8", env_extra={"CLAUDE_DISPATCH_LAUNCHES": str(self.dir / "l1.json")})
+        self.assertEqual(code, 0, err)
+        data = json.loads(self.grant_file.read_text(encoding="utf-8"))
+        for g in data["grants"].values():   # a lost update: the used mark never landed
+            for s in g["slots"]:
+                s["used"] = False
+        self.grant_file.write_text(json.dumps(data), encoding="utf-8")
+        code, _, err = self.launch("S8", env_extra={"CLAUDE_DISPATCH_LAUNCHES": str(self.dir / "l2.json")})
+        self.assertEqual(code, 2, err)
+
+    def test_rb4_spend_rechecks_agent_and_unit_at_the_index(self):
+        from unittest import mock
+        self.start()
+        key = next(iter(self.grants()))
+        with mock.patch.dict(os.environ, {"DISPATCH_BUDGET_FILE": str(self.budget)}):
+            self.assertFalse(self.spend((key, 0), "M6", "fable-high"))
+            self.assertFalse(self.spend((key, 0), "S8", "fable-medium"))
+            self.assertTrue(self.spend((key, 0), "S8", "fable-high"))
+            self.assertFalse(self.spend((key, 0), "S8", "fable-high"))
+        self.assertEqual(len(self.claims()), 1)
+
+    def test_rb4_claim_cleanup_never_reopens_a_live_slot(self):
+        from unittest import mock
+        self.start()
+        key, g = next(iter(self.grants().items()))
+        names = [self.g.grant_claim_path(key, g, i).name for i in range(len(g["slots"]))]
+        self.assertEqual(names, [self.gate.grant_claim_name(key, g, i) for i in range(len(g["slots"]))])
+        self.assertEqual(len(set(names)), len(names))
+        with mock.patch.dict(os.environ, {"DISPATCH_BUDGET_FILE": str(self.budget)}):
+            self.assertTrue(self.spend((key, 0), "S8", "fable-high"))
+        live = self.bdir / names[0]
+        stale = self.bdir / "dispatch-grant.0123456789abcdef01234567.claim"
+        fresh = self.bdir / "dispatch-grant.fedcba9876543210fedcba98.claim"
+        stale.write_text("{}", encoding="utf-8")
+        fresh.write_text("{}", encoding="utf-8")
+        old = time.time() - 3 * 24 * 3600
+        os.utime(live, (old, old))
+        os.utime(stale, (old, old))
+        data = json.loads(self.grant_file.read_text(encoding="utf-8"))
+        for gg in data["grants"].values():   # the used mark lost: only the claim holds the slot
+            for s in gg["slots"]:
+                s["used"] = False
+        self.grant_file.write_text(json.dumps(data), encoding="utf-8")
+        self.start(session="s1")             # a replacing message runs the gate's cleanup
+        self.assertTrue(live.exists())
+        self.assertFalse(stale.exists())
+        self.assertTrue(fresh.exists())
+        self.ledger([self.row("S8")])
+        code, _, err = self.launch("S8", env_extra={"CLAUDE_DISPATCH_LAUNCHES": str(self.dir / "l3.json")})
+        self.assertEqual(code, 2, err)
+
     # -- the guard reads it ----------------------------------------------------------------------
     def test_designated_launch_passes_and_a_slot_is_used_once(self):
         self.start()
