@@ -66,14 +66,28 @@ class GoliveWordEdges(HookRun):
 
     # Each line holds a part the hook cannot read (eval of a variable, an unclosed $( ), so it is judged
     # on its words.
+    # Fix round YA (final review F1): only the exact git spellings are exempt, written in lower case:
+    # `--set-upstream`, `--set-upstream-to`, `@{upstream}`, `upstream/<branch>` and a remote named
+    # `upstream` as a whole word. Every other `stream`, glued to `up` or `down` or not, is a hint.
     UPSTREAM = [
         'git push --set-upstream origin main; eval "$NEXT"',
         'git branch --set-upstream-to=origin/main; eval "$NEXT"',
         "git rev-parse --abbrev-ref @{upstream}; eval \"$NEXT\"",
+        "git log HEAD@{u}..; eval \"$NEXT\"",
         'git fetch upstream && git merge upstream/main; eval "$NEXT"',
-        'git diff downstream/main "$(git branch --show-current"',
+        'git remote add upstream https://example.invalid/r.git; eval "$NEXT"',
     ]
     STILL_REFUSED = [
+        # YA flip: passed after W3; `downstream` is no git spelling.
+        'git diff downstream/main "$(git branch --show-current"',
+        'python warmupstream.py; eval "$NEXT"',
+        'python setupstream.py --go; eval "$NEXT"',
+        'node shutdownstream.js; eval "$NEXT"',
+        'node downStreamer.js; eval "$NEXT"',
+        'python run.py client.start_upstream; eval "$NEXT"',
+        'node UPSTREAM.js; eval "$NEXT"',
+        'node upstream.js; eval "$NEXT"',
+        'python run.py --upstream; eval "$NEXT"',
         'python send.py --stream; eval "$NEXT"',
         'echo livestream; eval "$NEXT"',
         'node live.js start_stream; eval "$NEXT"',

@@ -163,6 +163,43 @@ HV_CONTROLS = [
 ]
 
 
+# Go-live block (fix unit YA, finding 3): `stream` glued to `up` or `down` is a hint again unless the text
+# is an exact git spelling. The case ids W39-W53 are the line numbers of the reviewer's `cases_words.md`;
+# each line carries an `eval` of a variable so the hook judges it on its words.
+EV = '; eval "$NEXT"'
+ST = "Start" + "Stream"
+GOLIVE_REFUSED = [
+    ("W40", "Bash", "python warmupstream.py" + EV),
+    ("W43", PS, '$upStream = "StartS"; start upstream; & $m'),
+    ("W45", "Bash", "python setupstream.py --go" + EV),
+    ("W48", "Bash", "python run.py client.start_upstream" + EV),
+    ("W50", "Bash", "node UPSTREAM.js" + EV),
+    ("W51", "Bash", "node downStreamer.js" + EV),
+    ("W52", "Bash", "node shutdownstream.js" + EV),
+]
+GOLIVE_CONTROLS = [
+    ("W39", "Bash", "obs-cli --startstreaming" + EV),
+    ("W41", "Bash", "python popup_stream.py" + EV),
+    ("W42", "Bash", f"python send.py {ST}" + EV),
+    ("W46", "Bash", "obs --startup stream" + EV),
+    ("W47", "Bash", "python run.py client.start_stream" + EV),
+    ("W49", "Bash", "node up/stream.js" + EV),
+    ("W53", "Bash", "node livestream.js" + EV),
+]
+
+
+class GoLiveStillRefused(GuardRun):
+    """golive_block.py in guard mode: each line exits 2."""
+
+    HOOK = "golive_block.py"
+
+    def test_reviewer_lines(self):
+        self.check(GOLIVE_REFUSED)
+
+    def test_controls(self):
+        self.check(GOLIVE_CONTROLS)
+
+
 class HyperVStillRefused(GuardRun):
     """hyperv_lock.py in guard mode: each line exits 2."""
 

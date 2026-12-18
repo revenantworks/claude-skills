@@ -236,8 +236,10 @@ read names what it guards, and allows otherwise (V-K8w F5). A command built at r
 a script piped in from a source the hook cannot read, an unclosed `$(`) is blocked when the line also
 carries that hook's hint words (`push`; a VM, disk, snapshot or checkpoint word beside a remove or
 restore verb; `stream`, `virtualcam`, `hotkey` or `obs`). The hint words keep a word edge (permission
-review 2026-12-17): `stream` does not count inside `upstream` or `downstream` (`--set-upstream`,
-`@{upstream}`), and `snapshot` or `checkpoint` counts anywhere in a word, a left join included,
+review 2026-12-17): `stream` counts anywhere, except in git's own upstream spellings
+(`--set-upstream`, `--set-upstream-to`, `@{upstream}`, `@{u}`, `upstream/<branch>`, a remote named
+`upstream` as a whole word); `downstream/main`, `setupstream.py` and `--upstream` stay hints (fix
+round YA), and `snapshot` or `checkpoint` counts anywhere in a word, a left join included,
 except before a lower-case English ending (`-ing`, `-ting`, `-er`, `-ers`): `checkpointing.md` and
 `snapshotting.log` pass; `snapshot.bin`, `checkpoints/`, `mysnapshot_cache`, `websnapshots`,
 `-restoresnapshot`, `vmrun deletesnapshot` and `DestroySnapshotTree` stay hints (fix round YA after
@@ -1048,10 +1050,16 @@ event log stays `golive_block`.
 **Limit, stated plainly:** it binds Claude's tool calls, not the owner's. A request name built at run
 time inside a script file the hook never saw is outside its reach; obsrunner's allow-list covers its own.
 
-**Hint word edge (permission review 2026-12-17).** On a line built at run time the hint `stream` no
-longer counts inside `upstream` or `downstream`, so `git push --set-upstream`, `@{upstream}` and
-`merge upstream/main` beside an `eval` pass this hook (push_gate still reads the push); `--stream`, `livestream`, `stream_key`, `start_stream` and
-a split `"Start" + "Stream"` stay refused. The named requests above are matched as before.
+**Hint word edge (permission review 2026-12-17, fix round YA).** On a line built at run time the
+hint `stream` counts anywhere in a word except in git's own upstream spellings: `--set-upstream`,
+`--set-upstream-to`, `@{upstream}`, `@{u}`, `upstream/<branch>` and a remote named `upstream` as a
+whole word (`git fetch upstream`, `git remote add upstream <url>`). So `git push --set-upstream`,
+`HEAD@{u}..` and `merge upstream/main` beside an `eval` pass this hook (push_gate still reads the
+push). Anything else that holds the word stays a hint: `git diff downstream/main` (passed in W3,
+refused again), `setupstream.py`, `warmupstream.py`, `client.start_upstream`, `--upstream`,
+`UPSTREAM.js`, `--stream`, `livestream`, `stream_key`, `start_stream` and a split
+`"Start" + "Stream"`. A rule that cannot tell a go-live name from a harmless one refuses. The named
+requests above are matched as before.
 
 ## outbound_text_guard
 
