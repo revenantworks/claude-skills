@@ -146,6 +146,13 @@ HV_REFUSED = [
     # Fix unit YA2 (verifier ZA): a backslash before the ending names a folder, not an English word.
     ("L002", PS, f"& $x; Remove-Item .\\hv\\{ck}\\ing -Recurse -Force"),
     ("L003", PS, f"& $x; Remove-Item .\\hv\\{SN}\\ers -Recurse -Force"),
+    # Fix unit YA3 (verifier ZC, n_hv.md and n_hv2.md line numbers): a cmdlet name built at run time after
+    # `&` from string pieces, a method call or a sub-expression in a double-quoted string.
+    ("ZC-hv-L008", PS, f"& ([string]::Concat('Remove-{VM}Snap','shot')) -{VM}Name lab"),
+    ("ZC-hv-L012", PS, f"& ('Remove-{VM}SnapXhot'.Replace('X','s')) -{VM}Name lab"),
+    ("ZC-hv2-L003", PS, f"& \"Remove-{VM}Snap$('')shot\" -{VM}Name lab"),
+    ("ZC-hv2-L005", PS, f"& \"Remove-{VM}Snap$($null)shot\" -{VM}Name lab"),
+    ("ZC-hv2-L006", PS, f"& \"Remove-{VM}Snap$(\"s\")hot\" -{VM}Name lab"),
 ]
 HV_CONTROLS = [
     ("H02", PS, f"& $x; Remove-Item .\\hv\\web_{sn}s -Recurse -Force"),
