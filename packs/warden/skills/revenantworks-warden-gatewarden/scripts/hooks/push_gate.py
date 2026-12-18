@@ -1072,6 +1072,45 @@ def feeder_fills(toks: list[str], i: int) -> bool:
     return any(r and r in hl.despliced(toks[n]) for n in words if n <= cut for r in reps)
 
 
+def pre_program(toks: list[str]) -> str | None:
+    """The program `rg --pre X` (or `--pre=X`) runs on every file it searches, as written; None if none."""
+    k = command_index(toks)
+    if k is None or hl.prog(toks[k]) != "rg":
+        return None
+    for j in range(k + 1, len(toks)):
+        w = hl.despliced(toks[j])
+        if w == "--":
+            return None
+        if w == "--pre" and j + 1 < len(toks):
+            return hl.despliced(toks[j + 1])
+        if w.startswith("--pre="):
+            return w[len("--pre="):]
+    return None
+
+
+def pre_check(toks: list[str], cwd: str, carries_push: bool, names: str) -> None:
+    """W2 follow-up (permission review 2026-12-17): rg --pre runs a program the way a command word does, so
+    it is refused where that program run directly would be: a run-time name on a line that names push, a
+    shell (every searched file runs as a script the gate does not read), or a file on disk whose code names
+    push. A program on PATH and a missing file pass, as they do when run directly."""
+    pre = pre_program(toks)
+    if not pre:
+        return
+    if hl.word(pre) == "\x00":
+        if carries_push:
+            raise PushBlock(f"push gate: a program name built at run time (`{pre[:40]}`) on a line that "
+                            "names push cannot be checked. Blocked; write the program name out."
+                            + (f" The word push is in: `{names[:80]}`." if names else ""))
+        return
+    if hl.prog(pre) in hl.SHELLS:
+        raise PushBlock(f"push gate: rg --pre runs `{pre[:40]}` on every file it searches, so each file runs as "
+                        "a script the gate does not read. Blocked; run the script as its own line.")
+    path = hl.resolve(pre, cwd)
+    if os.path.isfile(path) and script_names_push(path):
+        raise PushBlock(f"push gate: rg --pre runs the script `{os.path.basename(path)}` on every file it "
+                        "searches, and its code names push. Blocked; run the push as a plain `git push` line.")
+
+
 def _plain_git(seg: str) -> bool:
     """A segment whose program is git, written out, with no variable or substitution anywhere in it."""
     toks = hl.tokens(seg)
@@ -1233,6 +1272,8 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
         carries = line_of[idx] in pushing or not plain
         if named and resolve:
             shape_checks(toks, carries, names)
+        if resolve:
+            pre_check(toks, cwd, named and carries, names)
         if globs:  # a heredoc body that only node or sort reads is not a command word (glob_free_bodies)
             glob_git(toks, seg)
         for i, tok in enumerate(toks):
@@ -1415,6 +1456,8 @@ def prose_program(toks: list[str]) -> bool:
     p = hl.prog(toks[k])
     if p == "gh":
         return not (k + 1 < len(toks) and hl.word(toks[k + 1]) == "alias")
+    if p == "rg" and pre_program(toks) is not None:
+        return False  # rg --pre runs a program on every file it searches: not a plain printer (W2 follow-up)
     if p in PROSE_PROGS or p in SINKS or p in PS_WRITERS:
         return True
     head = toks[k]

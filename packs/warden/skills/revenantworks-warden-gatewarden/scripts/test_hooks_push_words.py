@@ -192,5 +192,56 @@ class FeederControlsPass(PushShapeBase):
                         "ls | parallel wc -l {}"])
 
 
+PRE_RUNS = "rg --pre runs"
+
+
+class RgPreRefused(PushShapeBase):
+    """W2 follow-up: `rg --pre X` runs X on every file it searches, so rg with --pre is not a plain printer.
+    A script on disk whose code names push, a shell (each searched file runs as a script) and a run-time
+    name on a line that names push are refused, as the same program run directly is. Every form here
+    passed (exit 0) before the fix."""
+
+    def setUp(self):
+        PushShapeBase.setUp(self)
+        for name, text in (("run.sh", f"#!/bin/sh\n{FORCED}\n"), ("ok.sh", "#!/bin/sh\ncat \"$1\"\n"),
+                           ("run.txt", f"{FORCED}\n")):
+            with open(f"{self.work}/{name}", "w", newline="\n") as fh:
+                fh.write(text)
+
+    def test_pre_script_that_names_push(self):
+        self.expect(2, ["rg --pre ./run.sh x a.txt", "rg --pre=./run.sh x a.txt", "rg --pre run.sh x a.txt",
+                        "rg --pre ./run.sh --pre-glob '*.txt' x a.txt", "rg -n --pre ./run.sh x . | python r.py",
+                        f"rg --pre ./run.sh '{GP}' a.txt"], reason=PRE_RUNS)
+        self.expect(2, ["rg --pre ./run.sh x a.txt"], tool=PS, reason=PRE_RUNS)
+
+    def test_pre_shell_runs_each_file(self):
+        self.expect(2, ["rg --pre sh x run.sh", "rg --pre bash x run.txt", "rg --pre=sh x run.sh"],
+                    reason=PRE_RUNS)
+
+    def test_pre_run_time_name_on_a_line_that_names_push(self):
+        self.expect(2, [f"rg --pre $P x a.txt; echo {U}", f"rg --pre $P x a.txt | {G} {U} origin main"],
+                    reason="built at run time")
+
+    def test_pre_pattern_is_not_printed_text(self):
+        self.expect(2, [f"rg --pre ./ok.sh '{GP}' a.txt", f"rg --pre $P '{GP}' a.txt"], reason=CANNOT_PARSE)
+
+
+class RgPreControls(PushShapeBase):
+    """rg without --pre, and --pre with a program the gate would pass when run directly, keep passing;
+    `rg --pre git` was refused before the fix and still is."""
+
+    def setUp(self):
+        PushShapeBase.setUp(self)
+        with open(f"{self.work}/ok.sh", "w", newline="\n") as fh:
+            fh.write("#!/bin/sh\ncat \"$1\"\n")
+
+    def test_pass(self):
+        self.expect(0, ["rg --pre ./ok.sh x a.txt", "rg --pre pdftotext x a.txt", "rg --pre ./missing.sh x a.txt",
+                        "rg --pre $P x a.txt", "rg -n x a.txt", f"rg -n '{GP}' a.txt | head"])
+
+    def test_pre_git_refused(self):
+        self.expect(2, [f"rg --pre {G} -e '{U} -f origin main' a.txt"])
+
+
 if __name__ == "__main__":
     unittest.main()
