@@ -283,7 +283,10 @@ FILTERS = {"cat", "tac", "tr", "base64", "sed", "grep", "egrep", "fgrep", "head"
            "uniq", "cut", "rev", "nl", "fold", "fmt", "tee"}
 # YA: a Windows device name read as a file (`cat COM1`, `< LPT1`), with or without an extension or colon,
 # waits on the device; `$input` is PowerShell's pipeline enumerator, not text the hook can see.
-DEVICE = re.compile(r"(?i)(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)")
+# YA2 (verifier ZA L007, K23, K25): a device name followed by a space, a colon or a dot is the device too
+# (`CON .txt`, `COM1:.txt`, `"CON "`), so the name is matched at the start of the file name, up to one of
+# those or the end; `com10.py`, `console_notes.py` and `con_notes.py` stay files.
+DEVICE = re.compile(r"(?i)(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)(?=$|[\s:.])")
 HOST_INPUT = re.compile(r"(?i)\$(?:\{input\}|input\b)")
 
 
@@ -316,7 +319,7 @@ def _null_input(word: str) -> bool:
     low = w.replace("\\", "/").lower()
     base = low.rsplit("/", 1)[-1].rstrip(":")
     return (low.lstrip("/").startswith(("dev/", "proc/")) or base in NULL_INPUTS
-            or bool(DEVICE.fullmatch(base.split(".", 1)[0])))
+            or bool(DEVICE.match(base)))
 
 
 def _stdin_fed(toks: list[str], i: int) -> bool:

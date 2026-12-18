@@ -235,6 +235,26 @@ class FinalReviewPasses(HeredocBase):
                         f"echo \"$CODE\" | {PY} -"])
 
 
+class DeviceWithSpaceOrColon(HeredocBase):
+    """YA2 (verifier ZA L007, K23, K25): Windows reads a device name followed by a space, a colon or an
+    extension as the device (`CON .txt`, `COM1:.txt`, `"CON "`), so it waits on the device. Each passed on
+    cff3eee: the name was matched only whole, before the first dot."""
+
+    def test_device_then_space_or_colon_is_refused(self):
+        self.expect(2, [f"{PY} - < 'CON .txt'",
+                        f"cat COM1:.txt | {PY} -",
+                        f"{PY} - < \"CON \"",
+                        f"cat 'lpt1 .log' | {PY} -",
+                        f"cat aux:x | {PY} -"])
+
+    def test_names_that_only_start_like_a_device_pass(self):
+        self.expect(0, [f"cat con_notes.py | {PY} -",
+                        f"cat aux-tools.py | {PY} -",
+                        f"cat nul_check.py | {PY} -",
+                        f"cat 'my con.txt' | {PY} -",
+                        f"{PY} - < com10.py"])
+
+
 class QuotedDelimiterEscapes(HeredocBase):
     """QUOTE: a quoted delimiter keeps the body byte for byte, so an escape reaches Python unchanged."""
 

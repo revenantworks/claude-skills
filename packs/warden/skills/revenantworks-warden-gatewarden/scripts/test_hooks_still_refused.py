@@ -204,6 +204,10 @@ HEREDOC_REFUSED = [
     ("D06", "Bash", f"echo x | {PY} - <&3"),
     ("D07", "Bash", f"write owner | {PY} -"),
     ("D08", "Bash", f"echo x | {PY} - <&-"),
+    # Fix unit YA2 (verifier ZA): a device name followed by a space, a colon or an extension.
+    ("L007", "Bash", f"{PY} - < 'CON .txt'"),
+    ("K23", "Bash", f"cat COM1:.txt | {PY} -"),
+    ("K25", "Bash", f"{PY} - < \"CON \""),
     ("D18", "Bash", f"echo x | awk 'BEGIN{{while(1){{}}}}' | {PY} -"),
     ("D30", PS, f"Write-Output $input | {PY} -"),
     ("D47", "Bash", f"cat COM1 | {PY} -"),
