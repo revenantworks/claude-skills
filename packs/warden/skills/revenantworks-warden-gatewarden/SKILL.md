@@ -4,7 +4,7 @@ description: Audits what Claude may do (permission rules, hooks, MCP scope, an a
 license: Apache-2.0
 compatibility: Python 3.9+ (stdlib) runs the scripts, never read - perm_audit, perm_explain, cap_review, settings_layout, scan_tree, footprint, drive_rules, treemap_page, drift, loads and the hooks in scripts/hooks/; git for the push gate. Optional, never installed - jsonschema, duckdb, a WizTree CSV or dust JSON (references/scanner-install.md). The owner installs every hook. On claude.ai it works from pasted files and marks script steps NOT-RUN. Local only, no network. Siblings are named, never required.
 metadata:
-  version: "1.1.24"
+  version: "1.1.25"
   profile: standard
   pack: warden
   brand: revenantworks
@@ -102,14 +102,15 @@ rewrites; one gate for any fix, and "apply all" skips it.
 `push_gate.py` (a push with no recorded intent, a larger range than named, no local-CI stamp; any
 force, delete, mirror, `--all` or `--tags` push), `call_cap.py`, `launch_throttle.py`,
 `hyperv_lock.py` (the second lock behind hypervrunner's), `heredoc_guard.py` (also refuses
-`python -` and `python /dev/stdin`, which hang on an empty heredoc), `golive_block.py` and
+an unfed `python -` or `python /dev/stdin`), `golive_block.py` and
 `outbound_text_guard.py` (a names-list entry in PR, issue or comment text, #0561) and
 `work_guard.py` (stash in a shared checkout, `sed -i`, a git hook skip, a branch switched under
 the session, a merge chained after a checks read; all hard) and
-`compact_gate.py` (a subagent's write to a file it has not read since its context was compacted).
+`compact_gate.py` (a subagent's write to a file it has not read since its context was compacted;
+the refusal names it).
 **They install in watch:** a rule logs what it would stop and the work runs; only hard rules (a
 force or delete push, a push the gate cannot read, a Hyper-V destroy, an OBS go-live, Python
-reading stdin) refuse in every mode, and no modes entry relaxes them. A weekly session-start line
+reading unfed stdin) refuse in every mode, and no modes entry relaxes them. A weekly session-start line
 counts the suggestions; only the owner's `warden_review.py set` moves a soft rule (`hooks.md`,
 "Modes"). The command hooks unwrap wrappers and fail closed on what they cannot read. Both scripts
 live in `scripts/hooks/` here and run from the installed copy, `~/.claude/hooks/gatewarden/`; a

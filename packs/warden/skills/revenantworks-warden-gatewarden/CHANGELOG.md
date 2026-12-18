@@ -1,5 +1,18 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.25] — 2026-12-17
+
+Permission review 2026-12-17, lane A: narrower false refusals; every attack fixture and bypass test still refuses.
+
+- heredoc_guard.stdin: `python -` fed by a closed heredoc with a body passes, as do a pipe from another command, a `<` file and a `<<<` here-string (owner 2026-12-17; replaces the 2026-11-04 "full heredoc stays refused" limit). No feed, `< /dev/null`, an empty or unclosed heredoc, a pipe from an unfed `cat` or `tee`, and a bare `python3 <<'EOF'` (the REPL branch) stay refused, and the raw-text fallback still refuses every shape. The refusal now says what counts as a feed. New `scripts/test_hooks_heredoc_fed.py`.
+- heredoc_guard (backslash rule): a quoted delimiter (`<<'EOF'`, `<<"EOF"`) that the shell itself reads keeps the body byte for byte and passes; inside an outer string or another heredoc's body it is refused as before.
+- push_gate: the quoted pattern of `grep`, `egrep`, `fgrep`, `rg` or `Select-String` is text when every flag is known, no variable stands where a flag could, the line gives no input and nothing is written to a runnable file (observation 0850). A script argument and a run-time program name that hold the words stay refused on purpose.
+- golive_block and hyperv_lock: the hint words read on a line built at run time keep a word edge. `stream` no longer counts inside `upstream` or `downstream` (102 refusals of `--set-upstream` and `@{upstream}` in the review); `snapshot` and `checkpoint` count at the start of a word or after `vm` or `system`, ending the word or followed by `s`. Every go-live request, stream-key route, Hyper-V destroy cmdlet, disk file and WMI name is still refused.
+- compact_gate: the refusal's second line names the file (`file: <path>`, home shown as `~`). File tools now log a keyed fingerprint of the normalised path (`hooklib.event_fingerprint`), never the path; it was blank, so one nudge silenced every file. Nudge is once per file.
+- call_cap: docstring and references/hooks.md say the settings entry carries no `onFailure` key, as perm_audit's `harden --add-hooks` writes it; an `onFailure: block` on matcher `*` turns a hook that cannot start into a refusal of every tool.
+- scripts/test_hooks_word_edges.py (new, 14 tests): the word edges both ways, the compact-gate file name, and the file-tool fingerprint.
+- CONTROLLER TO FILL: the push-gate bypass closure (W2 follow-up) and the `friction` entry (another lane).
+
 ## [1.1.24] — 2026-12-17
 
 - push_gate, golive_block and hyperv_lock: a `sed` `s` command in a small regex subset (`.`, brackets, `*`, `\+`, `\?`, `+` and `?` under `-E`, anchors; `&` in the replacement) is applied exactly instead of read as literal text. This closes a bypass: under `-E`, `+ ? ( ) { } |` used to count as literal characters, so `sed -E 's/Q+/u/' src > f.sh && bash f.sh` derived the source unchanged and passed while sed wrote a push. Anything outside the subset stays hidden and refused (hyperv_lock then tries its sandbox). Fuzzed against GNU sed: 211,093 lines, no difference.
