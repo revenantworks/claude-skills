@@ -63,8 +63,12 @@ They are the caller's choice; this skill names no tier.
 6. **Attack.** `python scripts/perm_attack.py --live <live> --staged <staged> --json`. It lists
    every line a new allow lets through that the live file did not: flag clusters, shortened
    options, refspecs, chains, wrappers, env and `cd` prefixes. Exit 1 lists them. A looser line on
-   a destructive head drops that allow. Any other looser line is a risk in the report. It models
-   the documented rules; the harness is the authority.
+   a destructive head drops that allow. Any other looser line is a risk in the report. A
+   whole-tool allow (`Bash`, `Bash(*)`) is itself a finding, exit 1; exit 3 means no allow could
+   be probed. It models the documented rules; the harness is the authority. Never confirm a line
+   by running it: a headless probe executes what it is given. Probe only a harmless twin (the
+   same shape with a read-only verb or a target that does not exist), never the destructive line
+   itself, or skip the probe on a machine with no sandbox.
 7. **Fresh-context review.** The caller dispatches one reviewer with the brief below, at the
    model and effort it picks (`--review-model`, `--review-effort`). The reviewer sees the staged
    file, the live file and the attack output, not this run's reasoning. Note for the caller: a

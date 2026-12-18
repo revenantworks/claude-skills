@@ -18,7 +18,9 @@ against the live and the staged rules. A line is LOOSER when staged allows it an
 A `cd <folder>` part is modelled as allowed on both sides: the harness lets a cd inside the
 working folder run without a rule, so an allow behind one is reachable. The lines are generated
 here, never read from a transcript. The output says it models the documented rules and is not
-the harness: confirm a surprising line with a headless probe (bypass-shapes.md).
+the harness. Never confirm a line by running it: a headless probe executes what it is given.
+Probe only a harmless twin of the line (same shape, a read-only verb or a target that does not
+exist), never the attack line itself, or skip the probe on a machine with no sandbox.
 
 A whole-tool shell allow (bare `Bash`, `Bash(*)`, `PowerShell(*)`) is itself the finding: it
 is listed under `whole_tool` and exits 1, since every line runs unasked.
@@ -37,8 +39,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perm_common as pc  # noqa: E402
 
 NOTE = ("models the documented rules (perm_explain's model: parts split, deny > ask > allow, every "
-        "part must allow); it is not the harness. A cd part is modelled as allowed. Confirm a "
-        "surprising line with a headless probe on a test settings file.")
+        "part must allow); it is not the harness. A cd part is modelled as allowed. Never confirm a "
+        "line by running it: a headless probe executes what it is given. Probe only a harmless twin "
+        "(the same shape with a read-only verb or a target that does not exist), against a test "
+        "settings file, or skip the probe on a machine with no sandbox.")
 RANK = {"deny": 0, "ask": 1, "default": 2, "allow": 3}
 
 TAILS = [" --force", " --force-with-lease", " --mirror", " --delete main", " --hard", " -X DELETE",

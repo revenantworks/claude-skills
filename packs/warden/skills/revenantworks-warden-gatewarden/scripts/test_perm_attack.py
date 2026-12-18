@@ -67,6 +67,16 @@ class AttackTests(unittest.TestCase):
             self.assertEqual(code, 1, out + err)
             self.assertIn("WHOLE-TOOL ALLOW", out)
 
+    def test_note_never_offers_a_live_probe_of_an_attack_line(self):
+        code, data, out, err = self.attack("--allow", "Bash(git push:*)")
+        self.assertIn("harmless twin", data["note"])
+        code, out, err = run("perm_attack.py", "--live", str(self.live), "--allow", "Bash(git push:*)")
+        self.assertIn("harmless twin", out)
+        for ln in (out + err).splitlines():
+            if "claude -p" in ln:
+                for bad in ("--force", "rm -rf", "reset --hard", "git push", "--mirror"):
+                    self.assertNotIn(bad, ln, ln)
+
     def test_nothing_probed_is_not_run(self):
         code, data, out, err = self.attack("--allow", "Read(**)")
         self.assertEqual(code, 3, out + err)
