@@ -203,6 +203,9 @@ GRANT_FORMS = (
     ("Start <run folder> <prompt id>.", r"start {run} {id}\."),
     ("Read <prompt file> and follow it.", r"read {file} and follow it(?: exactly)?\."),
     ("Run <prompt id> from <run folder>.", r"run {id} from {run}\."),
+    ("Run <prompt id> from <run folder>: read COMMON.md there, then the file whose name starts with "
+     "<prompt id>- and follow it.",
+     r"run {id} from {run}: read common\.md there, then the file whose name starts with (?P=id)- and follow it\."),
     ("Start the <prompt name> from <prompt file>.", r"start (?:the )?{name} from {file}\."),
 )
 _GRANT_FORM_PHRASE = r" fable (?:review )?on[.!]?"

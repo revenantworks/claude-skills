@@ -957,6 +957,10 @@ class DesignationGrant(unittest.TestCase):
             "read-follow-exactly": f"Read {p} and follow it exactly. {ph}.",      # the starter in ledger-schema.md
             "run-id-from": f"Run P4 from {r}. {short}.",                          # the tests' short form
             "run-id-from-sep": f"Run P4 from {r}{os.sep}. {ph}!",
+            # the owner's usual run starter (controller, after YB2): without it the grant never
+            # opens on the sentence the owner actually types
+            "run-id-read-common": (f"Run P4 from {r}: read COMMON.md there, then the file whose name "
+                                   f"starts with P4- and follow it. {ph}."),
             "start-name-from": f"Start the red team from {p}. {ph}.",             # the tests' plain sentence
             "start-name-own-line": f"Start the red team from {p}.\n{ph}!",
             "case-and-space": f"  start   {p}.\n\n{short.lower()}  ",
@@ -1037,6 +1041,12 @@ class DesignationGrant(unittest.TestCase):
             "changed-run": f"Do P4 from {r}. {ph}.",
             "changed-name": f"Start the blue team from {p}. {ph}.",
             "changed-id": f"Start {r} P9. {ph}.",
+            "changed-common-id": (f"Run P4 from {r}: read COMMON.md there, then the file whose name "
+                                  f"starts with P5- and follow it. {ph}."),
+            "changed-common-file": (f"Run P4 from {r}: read NOTES.md there, then the file whose name "
+                                    f"starts with P4- and follow it. {ph}."),
+            "extra-word-common": (f"Run P4 from {r}: read COMMON.md there, then the file whose name "
+                                  f"starts with P4- and follow it loosely. {ph}."),
             "changed-stop": f"Start {p}, {ph}.",
             "changed-phrase": f"Start {p}. {ph.replace('review', 'reviews')}.",
         }

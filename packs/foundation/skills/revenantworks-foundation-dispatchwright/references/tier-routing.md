@@ -149,6 +149,8 @@ in the row).
   - `Start <run folder> <prompt id>.`
   - `Read <prompt file> and follow it.` (or `... follow it exactly.`)
   - `Run <prompt id> from <run folder>.`
+  - `Run <prompt id> from <run folder>: read COMMON.md there, then the file whose name starts with
+    <prompt id>- and follow it.` (the same id both times)
   - `Start the <prompt name> from <prompt file>.`, where the name is the file's name after its id
     (`red team` for `P4-redteam.md`).
 
