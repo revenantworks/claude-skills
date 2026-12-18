@@ -128,23 +128,41 @@ lists `fable-*` rows for planned designs or reviews opens them only by the user'
 back to the mid tier at `medium` — fixing named findings is not the design's job. The controller
 runs at `medium`, set once at the start of the run.
 
+**Not stuck** (SKILL.md §7, the stuck rule): a block from an owner hold or a missing permission
+(it waits, or goes to the morning file), and a stall behind a closed rig gate or the check queue or
+a `TIMEOUT` verdict (the row requeues; pacewright modes.md, Turbo). None of these moves a unit up
+an effort step.
+
 ## Designated slots
 
 The second way the user's word opens the top tier (SKILL.md §7; the first is the budget file's
-quoted word plus `owner-called` in the row).
+quoted word, written with `dispatch_budget_write.py --top-open --owner-word`, plus `owner-called`
+in the row).
 
 - **The start message.** The user's own message names the run's prompt file (or the run folder and
   the prompt id) under `.dispatch/runs/` and says `Fable review on` (or `Fable on`) as a sentence of
   its own: it starts a line or follows `.` or `!`, and ends with `.`, `!` or the line's end.
-  No grant when the message holds a `?`, or the phrase is followed by a word such as `or`, `no`,
-  `not`, `off`, `wait` or `don't`, on its line or a later one. Text inside code fences, inline code, quotes,
-  blockquote lines, tag blocks (closed or not) or a pasted terminal never counts. A run path with a
-  `..` or `.` segment, or one that does not resolve inside a `.dispatch/runs` folder, names no run.
+  No grant when the message holds a `?`, or a doubt, condition or retraction word anywhere in it,
+  before or after the phrase: `or`, `no`, `not`, `off`, `wait`, `don't`, `if`, `unless`, `only`,
+  `until`, `but`, `stop`, `disable`, `without`, `ignore`, `skip`, `hold`, `maybe`, `later`,
+  `kidding`, `e.g.`, `wrote`, `said`, `paste`, `status` and the like (the full list is
+  `_GRANT_DOUBT` in `dispatch_gate.py`). Only the owner's own text counts: what stands before the
+  first tag and after the last balanced tag block, so text inside a tag block, between two blocks,
+  after an unclosed tag or anywhere in a message with an orphan closing tag never does; nor text in
+  code fences, inline code, quotes, blockquote lines or a pasted terminal. The phrase grants
+  nothing in a message with an HTML comment, or on a line that is indented code, a list item or
+  heading, a log or status line (`[`, a time or `word:` first), a table row, a continued line, a
+  setext heading, under a line ending in `:`, inside parentheses, or bare with no stop before more
+  lines. A run path with a `..` or `.` segment, or one that does not resolve inside a
+  `.dispatch/runs` folder, names no run.
 - **The grant.** The gate writes `dispatch-grant.json` beside the budget file: the session, the run
   folder, the prompt file and its SHA-256, the slots, a 24-hour expiry and the quoted message. A
   slot is one `fable-*` agent in a row of the prompt's `id | task | agent` table, for that row's
-  unit id; prose and rows with no unit id make none, and a prompt with no slot writes no grant. A
-  second message replaces the grant and never widens it.
+  unit id; prose and rows with no unit id make none, and a prompt with no slot writes no grant.
+  **A grant opens at most 3 slots** (`GRANT_SLOT_MAX` in both hooks): a prompt that lists more
+  writes none, the gate says why, and the guard refuses any grant file holding more. Split larger
+  work into prompt files of at most 3 slots, each started by its own message. A second message
+  replaces the grant and never widens it.
 - **The spend.** In dispatch mode the guard opens one launch per slot: same session, ledger in the
   granted run folder, prompt file unchanged, a row whose notes say `designated: <prompt id>`, the
   slot's agent and unit. A slot is spent by creating a claim file beside the grant (exclusive
@@ -155,7 +173,8 @@ quoted word plus `owner-called` in the row).
   routine's pointer prompt never carries the phrase; nor a `claude -p` child session's prompt, since
   a session could start a child with the phrase in its prompt. Not checked: whether the prompt hook
   fires for a subagent's or a child session's prompt (`agent_id` and `CLAUDE_CODE_ENTRYPOINT` may
-  tell them apart).
+  tell them apart). Nothing proves a pasted or scheduled message is the user's; no weekly cap on
+  grants is counted yet (it would change the budget file's format).
 
 ## Role-based overrides
 
