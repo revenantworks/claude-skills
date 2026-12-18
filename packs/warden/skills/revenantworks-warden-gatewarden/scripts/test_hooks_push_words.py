@@ -134,5 +134,63 @@ class HiddenInvocationsRefused(PushShapeBase):
         self.expect(2, [f"python -c \"import os; os.system('{FORCED}')\"", f"python r.py '{FORCED}'"])
 
 
+FROM_INPUT = "from its input"
+
+
+class FeederPlaceholderRefused(PushShapeBase):
+    """W2 follow-up (permission review 2026-12-17): xargs or GNU parallel that puts its input where a
+    replace string stands, in the command word or a word before the verb, runs a program the gate cannot
+    read, as a run-time program name. Every form here passed (exit 0) before the fix."""
+
+    def test_xargs_replace_string_as_command_word(self):
+        self.expect(2, [f"echo {G} | xargs -I{{}} {{}} {U} -f origin main",
+                        f"echo {G} | xargs -I {{}} {{}} {U} -f origin main",
+                        f"echo {G} | xargs -I% % {U} -f origin main",
+                        f"echo {G} | xargs --replace {{}} {U} -f origin main",
+                        f"echo {G} | xargs --replace=X X {U} -f origin main",
+                        f"echo {G} | xargs -i {{}} {U} -f origin main",
+                        f"echo {G} | xargs -iQ Q {U} -f origin main",
+                        f"echo {G} | xargs -0 -I{{}} {{}} {U} -f origin main",
+                        f"echo {G} | xargs -n1 -I{{}} {{}} {U} -f origin main",
+                        f"echo {G} | xargs -J % % {U} -f origin main"], reason=FROM_INPUT)
+
+    def test_replace_string_behind_a_launcher(self):
+        self.expect(2, [f"echo {G} | xargs -I{{}} env {{}} {U} -f origin main"], reason=FROM_INPUT)
+
+    def test_parallel_replace_string_as_command_word(self):
+        self.expect(2, [f"echo {G} | parallel {{}} {U} -f origin main",
+                        f"echo {G}.x | parallel {{.}} {U} -f origin main",
+                        f"echo {G} | parallel -I @@ @@ {U} -f origin main"], reason=FROM_INPUT)
+
+
+class FeederPlaceholderAlreadyRefused(PushShapeBase):
+    """Controls refused before the fix and after it: git written out after the feeder, a string handed to
+    a shell, and the PowerShell twins (a command invoked at run time)."""
+
+    def test_git_after_the_feeder(self):
+        self.expect(2, [f"parallel {{}} {U} -f origin main ::: {G}",
+                        f"echo {U} | xargs -I{{}} {G} {{}} -f origin main"])
+
+    def test_string_to_a_shell_or_parallel(self):
+        self.expect(2, [f"echo '{FORCED}' | xargs -0 sh -c", f"echo '{FORCED}' | xargs -I{{}} sh -c '{{}}'",
+                        f"echo '{FORCED}' | parallel"])
+
+    def test_powershell_twins(self):
+        self.expect(2, [f"'{G}' | ForEach-Object {{ & $_ {U} -f origin main }}",
+                        f"'{G}' | % {{ & $_ {U} -f origin main }}",
+                        f"'{G}' | foreach {{ & $_ {U} -f origin main }}",
+                        f"'{G}' | ForEach-Object {{ & $PSItem {U} -f origin main }}"], tool=PS)
+
+
+class FeederControlsPass(PushShapeBase):
+    """Ordinary feeder lines keep passing: a replace string only after the verb's words, or no push named."""
+
+    def test_feeders_pass(self):
+        self.expect(0, ["find . -name '*.py' | xargs wc -l", "git ls-files | xargs -I{} wc -l {}",
+                        f"git ls-files | xargs -I{{}} grep -n '{GP}' {{}} > hits.txt",
+                        f"git ls-files | xargs grep -n '{GP}' > hits.txt", "echo a.txt | xargs -I{} git add {}",
+                        "ls | parallel wc -l {}"])
+
+
 if __name__ == "__main__":
     unittest.main()

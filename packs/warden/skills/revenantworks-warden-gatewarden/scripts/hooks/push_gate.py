@@ -1020,6 +1020,56 @@ def shape_checks(toks: list[str], carries_push: bool = True, names: str = "") ->
             raise PushBlock(f"push gate: {p} adds git's arguments at run time on a line that names push. "
                             "Blocked; run the push as a plain `git push` line."
                             + (f" The word push is in: `{names[:80]}`." if names else ""))
+        if p in FEEDERS and carries_push and feeder_fills(toks, i):
+            raise PushBlock(f"push gate: {p} fills the program name, or a word before the verb, from its input "
+                            "on a line that names push, so the program it runs cannot be checked. Blocked; run "
+                            "the push as a plain `git push` line."
+                            + (f" The word push is in: `{names[:80]}`." if names else ""))
+
+
+# Permission review 2026-12-17 (W2 follow-up): xargs and GNU parallel put each input line where a replace
+# string stands (`-I R`, `-IR`, `-i`, `-iR`, `--replace[=R]`, BSD `-J R`; parallel's `{}`, `{.}` and the
+# like). A replace string in the command word, or in any word before the verb, is a program the gate cannot
+# read, as a run-time program name is. Options that take the next word as their value, for finding the
+# command word when the verb is not in the feeder's own segment.
+FEEDER_VALUED = {"-a", "-d", "-E", "-L", "-n", "-N", "-P", "-s", "-R", "-S", "-j", "--arg-file", "--delimiter",
+                 "--eof", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--jobs", "--process-slot-var"}
+
+
+def feeder_fills(toks: list[str], i: int) -> bool:
+    """Whether xargs or parallel at toks[i] takes its command word, or a word before the verb, from its
+    input. GNU parallel with no command word runs its input lines as commands."""
+    reps = {"{"} if hl.prog(toks[i]) == "parallel" else set()
+    words, j = [], i + 1
+    while j < len(toks):
+        w = hl.despliced(toks[j])
+        m = re.fullmatch(r"-[0rtpxo]*([IJi])(.*)", w)
+        if m or w == "--replace" or w.startswith("--replace="):
+            if not m:
+                reps.add(w[len("--replace="):] or "{}")
+            elif m.group(2) or m.group(1) == "i":
+                reps.add(m.group(2) or "{}")
+            elif j + 1 < len(toks):
+                j += 1
+                reps.add(hl.despliced(toks[j]))
+        else:
+            words.append(j)
+        j += 1
+    cmd, skip = None, False
+    for n in words:  # the command word: past options, their values, numbers and launchers
+        w = hl.despliced(toks[n])
+        if skip or w in FEEDER_VALUED:
+            skip = not skip
+            continue
+        if w.startswith("-") or re.fullmatch(r"\d+", w) or hl.prog(toks[n]) in LAUNCH:
+            continue
+        cmd = None if w.startswith(":::") else n
+        break
+    if cmd is None:
+        return hl.prog(toks[i]) == "parallel"
+    # Every word up to the verb, or up to the command word when the verb is not in this segment.
+    cut = next((n for n in words if n >= cmd and PUSH_HINT.search(hl.despliced(toks[n]))), cmd)
+    return any(r and r in hl.despliced(toks[n]) for n in words if n <= cut for r in reps)
 
 
 def _plain_git(seg: str) -> bool:
@@ -1179,9 +1229,10 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
         # A substitution in a word makes that word run-time text (git $(echo push), git `echo push`).
         flat = re.sub(r"`[^`]*`|\$\([^()]*\)", "$__SUB", seg)
         toks = hl.tokens(hl.IFS.sub(" ", flat))
+        names = hl.despliced(ops[naming[0]][0]).strip() if naming else ""
+        carries = line_of[idx] in pushing or not plain
         if named and resolve:
-            shape_checks(toks, line_of[idx] in pushing or not plain,
-                         hl.despliced(ops[naming[0]][0]).strip() if naming else "")
+            shape_checks(toks, carries, names)
         if globs:  # a heredoc body that only node or sort reads is not a command word (glob_free_bodies)
             glob_git(toks, seg)
         for i, tok in enumerate(toks):
