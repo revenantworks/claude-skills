@@ -51,6 +51,8 @@ NOTE = ("counts come from the transcripts' permissionDecision records and the ga
 HOME = os.path.expanduser("~")
 PROG = re.compile(r"^[a-z0-9][a-z0-9_.+\-]{0,40}$")
 SCRIPT = re.compile(r"\.(py|ps1|sh|js|mjs|ts|rb|pl|cmd|bat)$", re.I)
+WIN_DRIVE = re.compile(r"^[A-Za-z]:")
+WIN_PROG = re.compile(r"\.(exe|cmd|bat|com|ps1)$", re.I)  # a Windows path's program part ends in one
 LABEL = re.compile(r"[^A-Za-z0-9_.:\-]")
 HOOK_ERR = re.compile(r"(PreToolUse|PostToolUse|UserPromptSubmit|Stop|SubagentStop)(?::([A-Za-z0-9_]+))? hook error: \[([^\]]*)\]")
 HOOK_SCRIPT = re.compile(r"([A-Za-z0-9_\-.]+\.(?:py|ps1|sh|js|mjs|cmd))")
@@ -245,15 +247,23 @@ def prog_name(tok: str) -> str:
     `tok` is one quote-aware word (see first_word): quotes are removed here, so a quoted path
     with a space gives its base name. A quote left open, or a base name that is not a plain
     program word (a space, an odd character), prints <prog>.
+
+    A Windows path (a drive, or a backslash) names a program only by a part ending in exe, cmd,
+    bat, com or ps1. An unquoted one with a space is cut at the space, so its last part is a
+    folder word (a client or a user name); a Windows path with no such ending prints <prog>.
     """
     t = tok.lstrip("&")
     if t.count('"') % 2 or t.count("'") % 2:
         return "<prog>"
-    t = t.replace('"', "").replace("'", "").replace("\\", "/")
+    t = t.replace('"', "").replace("'", "")
+    windows = "\\" in t or bool(WIN_DRIVE.match(t))
+    t = t.replace("\\", "/")
     base = t.rsplit("/", 1)[-1]
     if SCRIPT.search(base) and not base.lower().endswith((".cmd", ".bat")):
         return "<script>"
-    base = re.sub(r"\.(exe|cmd|bat)$", "", base.lower())
+    if windows and not WIN_PROG.search(base):
+        return "<prog>"
+    base = re.sub(r"\.(exe|cmd|bat|com)$", "", base.lower())
     return base if PROG.match(base) else "<prog>"
 
 
@@ -285,8 +295,10 @@ def part_shape(part: str) -> str:
     only if it is a known subcommand; a flag is skipped and never printed; a multi-line part
     stops at its first line. The program word is read with quotes in mind, so a quoted path
     with a space prints its base name, never a folder word; a quote left open prints <prog>.
-    An unquoted path with a space cannot be told from a program and its argument: its first
-    folder word is checked against the plain program-word pattern like any program name.
+    An unquoted path with a space cannot be told from a program and its argument. A Windows
+    path (drive or backslash) whose first word does not end in a program extension prints
+    <prog> (see prog_name); a forward-slash path's first word is checked against the plain
+    program-word pattern like any program name.
     """
     first = part.strip().split("\n", 1)[0] if part.strip() else ""
     word, rest, closed = first_word(first)

@@ -342,6 +342,36 @@ class FrictionTests(unittest.TestCase):
             shape = pf.tool_shape("PowerShell", {"command": line})
             self.assertNotIn("zq", shape.lower(), (line, shape))
 
+    def test_unquoted_windows_path_with_no_program_extension_prints_prog(self):
+        # YA3 (SF5): an unquoted drive or backslash path with a space splits at the space, so its
+        # last part is a folder word (a client or a user name). A Windows program part ends in exe,
+        # cmd, bat, com or ps1; one that does not prints <prog>. Drive paths built so the scan passes.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        q = "Q" + ":"
+        cases = {
+            f"{q}\\zqclients\\Zqacme Ltd\\run.exe go": "<prog>",
+            f"{q}\\zqusers\\Zqjane Roe\\tools\\x.exe a": "<prog>",
+            f"{q}/zqclients/Zqacme Ltd/run.exe go": "<prog>",
+            "\\zqdir\\zqtool arg": "<prog>",
+            ".\\zqtool arg": "<prog>",
+            f'"{q}\\zqdir\\zqtool" arg': "<prog>",
+            f"{q}zqtool arg": "<prog>",
+            f"{q}\\zqdir\\more.com zqarg": "more",
+            f"{q}\\zqdir\\tool.cmd zqarg": "tool",
+            f"{q}\\zqdir\\tool.bat zqarg": "tool",
+            f"{q}\\zqdir\\setup.ps1 zqarg": "<script>",
+            ".\\run.exe zqarg": "run",
+            # Unchanged: a forward-slash path with no drive, and a bare program word.
+            "/opt/zqsecretdir/bin/git status": "git status",
+            "mytool deploy": "mytool",
+        }
+        for line, want in cases.items():
+            self.assertEqual(pf.part_shape(line), want, line)
+            for tool in ("Bash", "PowerShell"):
+                shape = pf.tool_shape(tool, {"command": line})
+                self.assertNotIn("zq", shape.lower(), (tool, line, shape))
+
     def test_no_input_position_leaks_home_user_or_secret(self):
         # A made-up home, a user-name folder outside it and a secret-shaped word (built at run time)
         # in every input position: rule, command, argument, file name, settings path, and the
