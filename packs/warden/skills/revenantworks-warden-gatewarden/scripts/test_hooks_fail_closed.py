@@ -204,6 +204,91 @@ class OutboundCrashTests(Base):
                 self.assertEqual(self.run_crash("none", ev, names=self.names)[0], 0)
 
 
+# S8-06 harness: breaks one hooklib function, then runs the hook as __main__ (any hook, any kind).
+BREAK_HARNESS = r'''
+import os, runpy, sys
+hook, kind = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.dirname(hook))
+import hooklib
+def boom(*a, **k):
+    raise RuntimeError("test crash")
+if kind == "command_of":
+    hooklib.command_of = boom
+elif kind == "command_of_and_block":
+    hooklib.command_of = boom
+    hooklib.block = boom
+elif kind == "read_event":
+    hooklib.read_event = boom
+sys.argv = [hook]
+runpy.run_path(hook, run_name="__main__")
+'''
+
+
+class CannotDecideTests(Base):
+    """S8-06 (closing C7): a missing or broken helper module, or a crash, ends in exit 2 with a reason
+    whenever the guard cannot decide. The outbound guard keeps its split where the tool can be told."""
+
+    def lone_copy(self, hook: Path, hooklib_text: str | None) -> str:
+        d = os.path.join(self.tmp, "lone_" + hook.stem + ("_bad" if hooklib_text else ""))
+        os.makedirs(d, exist_ok=True)
+        Path(d, hook.name).write_text(hook.read_text(encoding="utf-8"), encoding="utf-8")
+        if hooklib_text is not None:
+            Path(d, "hooklib.py").write_text(hooklib_text, encoding="utf-8")
+        return os.path.join(d, hook.name)
+
+    def run_break(self, hook: Path, kind: str, event, names: str | None = None):
+        harness = os.path.join(self.tmp, "break_harness.py")
+        Path(harness).write_text(BREAK_HARNESS, encoding="utf-8")
+        data = event if isinstance(event, str) else json.dumps(event)
+        return self.run_raw([harness, str(hook), kind], data, names)
+
+    def test_heredoc_without_hooklib_refuses(self):  # S8 rows H13 (stdin) and a plain call
+        lone = self.lone_copy(HEREDOC, None)
+        for cmd in (f"{PYN} -", "ls"):
+            with self.subTest(cmd=cmd):
+                code, _, err = self.run_raw([lone], json.dumps(bash(cmd)))
+                self.assertEqual(code, 2, err)
+                self.assertIn("could not", err)
+
+    def test_heredoc_with_broken_hooklib_refuses(self):
+        lone = self.lone_copy(HEREDOC, "def broken(:\n")
+        code, _, err = self.run_raw([lone], json.dumps(bash(f"{PYN} -")))
+        self.assertEqual(code, 2, err)
+
+    def test_heredoc_crash_mid_check_refuses(self):  # S8 rows H14 (stdin) and H15 (plain ls)
+        for kind in ("command_of", "command_of_and_block"):
+            for cmd in (f"{PYN} -", "ls"):
+                with self.subTest(kind=kind, cmd=cmd):
+                    code, _, err = self.run_break(HEREDOC, kind, bash(cmd))
+                    self.assertEqual(code, 2, err)
+
+    def test_outbound_without_hooklib_keeps_the_split(self):  # S8 row O65
+        for text in (None, "def broken(:\n"):                    # missing (O65), syntax error (O66)
+            lone = self.lone_copy(OUTBOUND, text)
+            for ev in OutboundMissingListTests.WRITERS:
+                with self.subTest(hooklib=bool(text), writer=ev["tool_name"]):
+                    code, _, err = self.run_raw([lone], json.dumps(ev), names=self.names)
+                    self.assertEqual(code, 2, err)
+                    self.assertIn("could not", err)
+            for ev in OutboundMissingListTests.OTHERS:
+                with self.subTest(hooklib=bool(text), other=ev["tool_name"]):
+                    self.assertEqual(self.run_raw([lone], json.dumps(ev), names=self.names)[0], 0)
+            with self.subTest(hooklib=bool(text), raw="unreadable writer"):
+                self.assertEqual(self.run_raw([lone], "not json gh pr create --body x", names=self.names)[0], 2)
+
+    def test_outbound_crash_where_the_tool_cannot_be_told_refuses(self):
+        for ev in (OutboundMissingListTests.WRITERS[0], OutboundMissingListTests.OTHERS[0]):
+            with self.subTest(tool=ev["tool_name"]):
+                code, _, err = self.run_break(OUTBOUND, "read_event", ev, names=self.names)
+                self.assertEqual(code, 2, err)
+
+    def test_outbound_crash_with_block_broken_still_refuses_a_writer(self):
+        code, _, err = self.run_break(OUTBOUND, "command_of_and_block", OutboundMissingListTests.WRITERS[0],
+                                      names=self.names)
+        self.assertEqual(code, 2, err)
+        self.assertEqual(self.run_break(OUTBOUND, "command_of_and_block", bash("ls"), names=self.names)[0], 0)
+
+
 class TimingAtTheCapTests(Base):
     """Each guard ends well inside its registered timeout on input at the 256 KB cap, and refuses."""
 

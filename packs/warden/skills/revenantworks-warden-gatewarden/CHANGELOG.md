@@ -1,5 +1,15 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.29] — 2026-12-18
+
+Security: the two R16 guards always end in a decision, and the names list closes three gaps (review S8-06, part of S8-07).
+
+- `heredoc_guard.py` refuses (exit 2, one-line reason) when it cannot decide: a missing or broken `hooklib` at import, a crash before or outside its check, and a crash with no stdin hit (before, the last allowed and the others ended in exit 1, which lets the call run).
+- `outbound_text_guard.py` ends in exit 0 or 2 on every path. A missing or broken `hooklib` no longer ends in exit 1: the guard reads the event itself, refuses an outward writer and allows every other tool (the R16 split). Where even the tool cannot be told (a crash before the event was read, or in the writer test), the call is refused.
+- `outbound_text_guard.py`: a list that `WARDEN_NAMES_FILE` names but that is empty or holds only comments refuses outward writers, the same as a missing one. A byte order mark at the start of the list is stripped, so the first entry matches. With the variable unset the guard stays off, as before.
+- `outbound_text_guard.py` checks the whole list as one compiled pattern (a prefix tree of the entries; the same whole-word, any-case rule). A 5,000-entry list over a 1 MB command now takes about 0.2 s (53 to 66 s before).
+- Tests: new `CannotDecideTests` in `scripts/test_hooks_fail_closed.py` (no hooklib, a broken hooklib, crashes mid-check, a crash before the event is read) and `NamesListStateTests` in `scripts/test_outbound_text_guard.py` (empty, comment-only and blank lists, a BOM, many entries keeping the whole-word rule, a 5,000-entry list under 5 s). No existing assert changed.
+
 ## [1.1.28] — 2026-12-18
 
 Security: two guards fail closed instead of open (red-team R16).
