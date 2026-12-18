@@ -251,9 +251,11 @@ class DesignationGrant(unittest.TestCase):
     `designated: <prompt id>`, the prompt file is unchanged, and an unused slot names its agent type
     (and its unit, where the table has one). One slot opens one launch."""
 
+    # Three `fable-*` slots: a grant opens at most GRANT_SLOT_MAX (3; review F1, unit YB). M6 named
+    # `fable-high` too before YB, which made four.
     TABLE = ("# P4 red team\n\n| id | task | agent |\n|---|---|---|\n"
              "| S8 | the deep pass | `fable-high`, fresh context |\n"
-             "| M6 | the design | `fable-high`, then `fable-medium` fresh |\n"
+             "| M6 | the design | `opus-high`, then `fable-medium` fresh |\n"
              "| RV* | One review per landed wave | `fable-medium`, fresh context |\n"
              "| B2 | the build | `opus-high` |\n")
     HEAD = ("| unit_id | task | class | model | effort | surface | repo | worktree | est. tokens | lane | "
@@ -340,7 +342,7 @@ class DesignationGrant(unittest.TestCase):
         import hashlib
         self.assertEqual(g["sha256"], hashlib.sha256(self.prompt.read_bytes()).hexdigest())
         self.assertEqual([(s["agent"], s["unit"], s["used"]) for s in g["slots"]],
-                         [("fable-high", "S8", False), ("fable-high", "M6", False),
+                         [("fable-high", "S8", False),
                           ("fable-medium", "M6", False), ("fable-medium", "RV*", False)])
         self.assertAlmostEqual(g["expires"] - time.time(), 24 * 3600, delta=120)
         self.assertIn("Fable review on", g["quote"])
@@ -367,6 +369,9 @@ class DesignationGrant(unittest.TestCase):
         self.assertEqual(self.grants(), {})
 
     def test_a_second_message_replaces_and_never_widens(self):
+        # Starts from two slots so the widened file stays within the 3-slot cap (unit YB).
+        self.prompt.write_text(self.TABLE.replace("| RV* | One review per landed wave | `fable-medium`, "
+                                                  "fresh context |\n", ""), encoding="utf-8")
         self.start()
         with self.prompt.open("a", encoding="utf-8") as fh:
             fh.write("| S9 | more | `fable-high` |\n")
@@ -374,7 +379,7 @@ class DesignationGrant(unittest.TestCase):
         g = self.only_grant()
         self.assertEqual(g["session"], "s2")
         self.assertNotIn("S9", [s["unit"] for s in g["slots"]])
-        self.assertEqual(len(g["slots"]), 4)
+        self.assertEqual(len(g["slots"]), 2)
 
     # -- review RB finding 1: the phrase grants only as a request of its own ---------------------
     def assertNoGrant(self, text):
@@ -423,8 +428,7 @@ class DesignationGrant(unittest.TestCase):
         p7.write_text("Do not use `fable-medium` here.\n\n" + self.TABLE, encoding="utf-8")
         self.say(f"Start {p7}. Fable review on.")
         self.assertEqual([(s["agent"], s["unit"]) for s in self.only_grant()["slots"]],
-                         [("fable-high", "S8"), ("fable-high", "M6"), ("fable-medium", "M6"),
-                          ("fable-medium", "RV*")])
+                         [("fable-high", "S8"), ("fable-medium", "M6"), ("fable-medium", "RV*")])
 
     def test_rb2_a_unit_less_slot_opens_no_unit(self):
         self.start()
@@ -711,6 +715,41 @@ class DesignationGrant(unittest.TestCase):
         code, _, err = self.launch("S8")
         self.assertEqual(code, 0, err)
         self.assertFalse(any(s["used"] for s in self.only_grant()["slots"]))
+
+    # -- review F1 (unit YB) finding 1: a grant opens at most 3 slots ------------------------------
+    PH = "Fable" + " review on"    # the phrase, built from parts
+
+    def slot_file(self, name, n):
+        p = self.run / name
+        rows = "".join(f"| U{i} | t | `fable-high` |\n" for i in range(1, n + 1))
+        p.write_text("| id | task | agent |\n|---|---|---|\n" + rows, encoding="utf-8")
+        return p
+
+    def test_yb1_a_message_naming_more_than_three_slots_opens_none(self):
+        for name, n in (("P5-four.md", 4), ("P6-many.md", 25)):
+            p = self.slot_file(name, n)
+            out = self.say(f"Start {p}. {self.PH}.")
+            self.assertEqual(self.grants(), {}, name)
+            self.assertIn("none written", out)
+            self.assertIn(f"{n} ", out)
+            self.assertIn("at most 3", out)
+
+    def test_yb1_three_slots_still_open_three(self):
+        p = self.slot_file("P5-three.md", 3)
+        self.say(f"Start {p}. {self.PH}.")
+        self.assertEqual([s["unit"] for s in self.only_grant()["slots"]], ["U1", "U2", "U3"])
+
+    def test_yb1_the_guard_refuses_a_grant_holding_more_than_three(self):
+        self.start()
+        data = json.loads(self.grant_file.read_text(encoding="utf-8"))
+        for g in data["grants"].values():
+            g["slots"] += [{"agent": "fable-high", "unit": f"X{i}", "used": False} for i in range(1, 23)]
+        self.grant_file.write_text(json.dumps(data), encoding="utf-8")
+        self.ledger([self.row("S8")])
+        code, _, err = self.launch("S8")
+        self.assertEqual(code, 2, err)
+        self.assertIn("more than the 3", err)
+        self.assertFalse(self.claims())
 
 
 class GuardEventLog(unittest.TestCase):

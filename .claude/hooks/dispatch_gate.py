@@ -187,6 +187,9 @@ def write_flag(session_id: str) -> None:
 GRANT_FILE_NAME = "dispatch-grant.json"
 GRANT_TTL_S = 24 * 3600
 GRANT_QUOTE_MAX = 300
+# A grant opens at most this many slots (review F1, unit YB): a message whose prompt file lists more
+# opens none. The same number is in dispatch_ledger_guard.py, SKILL.md and tier-routing.md.
+GRANT_SLOT_MAX = 3
 # The phrase as a whole sentence of its own (review RB finding 1): at a line start or after . ! ?
 # and space; then `.` or `!` or the line end. "Do not turn Fable on", "Fable review on P9",
 # "Fable on, or ..." and "Fable on; no wait" do not match.
@@ -430,6 +433,11 @@ def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> s
     slots = grant_slots(body.decode("utf-8", errors="replace"))
     if not slots:
         return f"dispatchwright grant: none written -- {prompt_file.name} lists no `fable-*` slot."
+    if len(slots) > GRANT_SLOT_MAX:
+        return (f"dispatchwright grant: none written -- {prompt_file.name} lists {len(slots)} `fable-*` slots, "
+                f"and one message opens at most {GRANT_SLOT_MAX}. Split the units into prompt files of at most "
+                f"{GRANT_SLOT_MAX} slots, each started by its own message, or open the tier with the owner's "
+                f"quoted word (dispatch_budget_write.py --top-open --owner-word).")
     path = grant_path()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

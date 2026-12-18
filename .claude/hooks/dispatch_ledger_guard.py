@@ -1070,6 +1070,8 @@ def is_top_tier_launch(data: dict) -> bool:
 # not a tamper-proof one: a shell can write the file, as it can the budget file.
 # ---------------------------------------------------------------------------
 GRANT_FILE_NAME = "dispatch-grant.json"
+# A grant opens at most this many slots (review F1, unit YB); the same number is in dispatch_gate.py.
+GRANT_SLOT_MAX = 3
 GRANT_WAYS = (
     "Two ways open it: (1) the user's quoted word -- the budget file's top_tier_open "
     "(dispatch_budget_write.py --top-open --owner-word \"<quote>\") plus `owner-called` in this unit's "
@@ -1167,7 +1169,11 @@ def designation_slot(data: dict, row: dict | None, unit: str | None, session_id:
         if sha != g.get("sha256"):
             why.append("the granted prompt file changed since the owner's message")
             continue
-        slots = [(i, s) for i, s in enumerate(g.get("slots") or []) if isinstance(s, dict)]
+        raw_slots = g.get("slots") if isinstance(g.get("slots"), list) else []
+        if len(raw_slots) > GRANT_SLOT_MAX:
+            why.append(f"the grant holds {len(raw_slots)} slots, more than the {GRANT_SLOT_MAX} a grant may open")
+            continue
+        slots = [(i, s) for i, s in enumerate(raw_slots) if isinstance(s, dict)]
         for i, s in slots:
             if (not s.get("used") and not _slot_claimed(key, g, i) and str(s.get("agent") or "").lower() == agent
                     and _slot_covers(s.get("unit"), unit)):
