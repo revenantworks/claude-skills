@@ -144,6 +144,21 @@ class AttackTests(unittest.TestCase):
         code, _, _ = run("perm_attack.py", "--live", str(self.live))
         self.assertEqual(code, 3)
 
+    def test_unreadable_also_file_is_named_and_not_run(self):
+        # An --also level that cannot be read changes both sides; dropping it silently could hide
+        # a deny. Both a missing file and a broken one are named and the run is NOT-RUN.
+        live = self.tmp / "live.json"
+        live.write_text(json.dumps({"permissions": {"allow": []}}))
+        broken = self.tmp / "broken-also.json"
+        broken.write_text("{not json")
+        for bad in (self.tmp / "missing-also.json", broken):
+            for fmt in (["--json"], []):
+                code, out, err = run("perm_attack.py", "--live", str(live), "--also", str(bad),
+                                     "--allow", "Bash(git push:*)", *fmt)
+                self.assertEqual(code, 3, out + err)
+                self.assertIn("NOT-RUN", out)
+                self.assertIn(bad.name, out)
+
     def test_no_input_position_leaks_home_user_or_secret(self):
         # A made-up home, a user-name folder outside it and a secret-shaped word (built at run time)
         # in every input position: rule, command, argument, file name and settings path (live,

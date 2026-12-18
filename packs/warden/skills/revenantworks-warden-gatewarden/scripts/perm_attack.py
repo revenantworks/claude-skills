@@ -25,8 +25,9 @@ exist), never the attack line itself, or skip the probe on a machine with no san
 A whole-tool shell allow (bare `Bash`, `Bash(*)`, `PowerShell(*)`) is itself the finding: it
 is listed under `whole_tool` and exits 1, since every line runs unasked.
 
-Exit: 0 no looser line, 1 looser lines or a whole-tool allow, 3 NOT-RUN (no live file, no
-allow given, or no allow that could be probed), 4 crash.
+Exit: 0 no looser line, 1 looser lines or a whole-tool allow, 3 NOT-RUN (no live file, an
+--also or staged file that cannot be read, no allow given, or no allow that could be probed),
+4 crash. Every printed line, text and JSON, goes through perm_friction's redaction.
 """
 from __future__ import annotations
 
@@ -155,8 +156,11 @@ def main(argv) -> int:
     also = []
     for p in a.also:
         r = load_rules(p)
-        if r is not None:
-            also.append({"path": p, "rules": r})
+        if r is None:
+            # A level that applies to both sides; dropping it could hide a deny or an ask.
+            say(f"NOT-RUN: no readable --also settings file at {redact(p)}; it was not read")
+            return 3
+        also.append({"path": p, "rules": r})
     if a.staged:
         staged_rules = load_rules(a.staged)
         if staged_rules is None:
