@@ -29,7 +29,7 @@ They are the caller's choice; this skill names no tier.
 2. **Rank.** Take the top table (tool and shape: the program, plus its subcommand only when that
    word is on the program's known list; never an argument), the prompt causes,
    prompts per `ask` rule and, for hooks, refusals by hook and rule id. A quoted program path
-   (`"C:/Program Files/x/app.exe" run`, `& 'C:/x/app.exe'`) is named by its base name only; a
+   (`"<folder with a space>/app.exe" run`, `& '<folder>/app.exe'`) is named by its base name only; a
    quote left open, or a base name that is not a plain program word, prints `<prog>`, and a script
    file prints `<script>`. An unquoted path with a space in it still prints the base name of its
    first word. The cause says what to fix:
