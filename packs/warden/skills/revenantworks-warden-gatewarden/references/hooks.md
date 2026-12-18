@@ -265,8 +265,9 @@ subcommand that is a splat or a subexpression (`git @a origin main`, `git (F) or
 
 **Fed Python passes (owner 2026-12-17, replacing the 2026-11-04 limit):** `python - <<'EOF'` with a
 closed heredoc that has a body is fed, so `heredoc_guard.stdin` lets it run; so do `python -` after a
-pipe from another command, a `<` file and a `<<<` here-string. An empty or unclosed heredoc,
-`< /dev/null` and a pipe from an unfed `cat` or `tee` stay refused. A bare `python3 <<'EOF'` (no `-`,
+pipe from a known producer (a printer, a reader that names files, or a fed filter: "heredoc_guard"
+below), a `<` file and a `<<<` here-string. An empty or unclosed heredoc, `< /dev/null` and a pipe
+from any other program, or from an unfed `cat` or `tee`, stay refused. A bare `python3 <<'EOF'` (no `-`,
 the REPL branch) stays refused: for a bare Python REPL a heredoc does not count as a feed. The
 raw-text fallback (an unreadable event, a command over 256 KB, a crash or a check past its budget)
 still refuses every shape. The backslash rule (`heredoc_guard`) still reads the body: an unquoted
@@ -436,7 +437,13 @@ inline remote setting (`git -c remote.<name>.mirror=…` or `.push=…`). Since 
 pass (V-K8w) also: a program name built at run time in the pipeline that names push (`$G push`, `"$g"
 push`, `${GIT:-git} push`), or anywhere on the line when a push word sits outside a plain `git …`
 command; an earlier `&&` or `;` step is not read for it when every push on the line is a plain `git …`
-command (`$PYTHON x.py && git push origin main` passes; V-K8w2 FP-D); `Start-Process git`, `xargs git` or `parallel git` on such a line; an alias chain
+command (`$PYTHON x.py && git push origin main` passes; V-K8w2 FP-D); `Start-Process git`, `xargs git` or `parallel git` on such a line; since 2026-12-17 (W2
+follow-up), an `xargs` or GNU `parallel` replace string (`-I R`, `-IR`, `-i`, `--replace[=R]`, BSD
+`-J R`, parallel's `{}`, `{.}` and kin) in the program name or a word before the verb on a line
+that names push (`echo git | xargs -I{} {} push`), and `parallel` with no command word, which runs
+its input lines; `rg --pre X`, which runs X on every file it searches, when X is a shell, a name
+built at run time on a line that names push, or a script on disk whose code names push (a program
+on PATH or a missing file passes, as when run directly); an alias chain
 more than five levels deep; a `git config` change to an `alias.`, `remote.`, `remotes.`, `url.` or
 `include` key, or `git remote add --mirror`, on a line that names push (the gate reads config before
 the line runs); `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_EXEC_PATH`, `HOME`,
@@ -564,13 +571,24 @@ refused when the gate cannot parse it.
 
 **A search pattern is text (observation 0850, 2026-12-17).** A searcher prints lines of what it
 reads, never its pattern, so the quoted pattern of `grep`, `egrep`, `fgrep`, `rg` or `Select-String`
-that names a push is blanked before the line is counted, even when a pipe carries the output on to a
-program that is not a printer (`grep -rn 'git push' . | python x.py`). It is blanked only when every
-flag is one the gate knows shapes the search, no variable or splat stands where a flag could, the
-line gives no input (here-string, heredoc, `<(`, `$(`, backtick) and nothing is written to a file a
-shell may run (`search_pattern_blanked`). Any other flag (only-matching, replace, a label or
-separator) keeps the loose count. Two false refusals are kept on purpose: a script argument that
-holds the words (`python x.py 'git push'`), and a program name built at run time.
+that names a push is blanked before the line is counted. It is blanked only when every flag is one
+the gate knows shapes the search, no variable or splat stands where a flag could, the line gives no
+input (here-string, heredoc, `<(`, `$(`, backtick), nothing is written to a file a shell may run
+(`search_pattern_blanked`), and the search ends the pipe or only text readers follow it
+(`text_reader`, fix round after review RA). The matched lines hold the pattern's words, so a
+program that may run its input would run them. A text reader is `head`, `tail`, `wc`, `sort`,
+`uniq`, `cut`, `tr`, `cat`, `less`, `more`, `column`, `nl`, `Select-Object`, `Measure-Object`,
+`Sort-Object`, `Out-String`, `Format-Table` or `Format-List`, written bare (`./head` is a script),
+with no substitution, variable, script block, splat or input redirect, no output to a runnable
+file, and none of `sort -o` or `--compress-program`, `uniq IN OUT`, a `less` or `more` option
+outside `-RSNXFriI`, or a PowerShell `-OutVariable` or `-PipelineVariable`; a write to a plain data
+file (`Out-File`, `Set-Content`, `Add-Content`, or `tee` with only `-a`, to named files that are not
+runnable or a device) counts too. A search whose pattern names `git push`, piped into anything else
+(`grep -rn 'git push' . | python x.py`, `| xargs env`, `| ForEach-Object { iex $_ }`), is refused,
+and the refusal names that program and says to search on its own or pipe only into a reader. Any
+other searcher flag (only-matching, replace, a label or separator) keeps the loose count. Two false
+refusals are kept on purpose: a script argument that holds the words (`python x.py 'git push'`),
+and a program name built at run time.
 
 
 **Limits, stated plainly.** Claude could write either state file by hand. The gate does not read an
@@ -946,12 +964,20 @@ backticks) or another heredoc's body it is refused as before.
 when nothing feeds it (the heredoc rule above reads Bash only). An empty, unclosed or missing heredoc
 leaves the call waiting on stdin until the tool times out; briefs forbade it in prose and it recurred
 at least eleven times across units and controllers, the last a stray `python -` in a compound line
-with no heredoc at all (observation 0352). **Fed passes (owner 2026-12-17):** a pipe from another
-command, a `<` file, a `<<<` here-string or a closed heredoc with a body feeds `python -`, and the
-call runs. Still refused: no feed, `< /dev/null`, an empty or unclosed heredoc, and a pipe from a bare
-`cat` or `tee` that is itself unfed. The refusal names the slip and says what counts as a feed ("no
-pipe, no `<` file, no closed heredoc with a body"), then: write the script with the Write tool, then
-run `python <file>`. Passes: `python -c`, `python -m`, `python script.py -` (the dash is the
+with no heredoc at all (observation 0352). **Fed passes (owner 2026-12-17):** a `<` file, a `<<<`
+here-string, a closed heredoc with a body, or a pipe from a known producer feeds `python -`, and the
+call runs. Since the fix round after review RA a pipe feeds only from a producer whose own input is
+in view: a printer (`echo`, `printf`, `Write-Output`), a reader that names only files (`cat a.py`,
+`type`, `Get-Content`, no `-Wait`), or a filter (`cat`, `tac`, `tr`, `base64`, `sed`, `awk`, `grep`,
+`head`, `sort`, `uniq`, `cut`, `tee` and kin) whose own stdin is fed by a `<` file, a closed heredoc
+with a body, a `<<<` word or a fed producer further up the pipe. Still refused: no feed, `<
+/dev/null`, an empty or unclosed heredoc, and a pipe from anything else: any other program
+(`python gen.py | python -`, `git show HEAD:x.py | python /dev/stdin`), a filter with nothing fed
+upstream (`sed s/a/b/ a.py | python -`, an unfed `cat` or `tee`), a group or subshell, a variable
+or substitution as the command word or in an argument (`cat "$f" | python -`), or a launcher used
+another way (`env -i cat a.py`, `sudo cat a.py`). The refusal names the slip and says what counts
+as a feed ("no pipe, no `<` file, no closed heredoc with a body"; a pipe from an unknown producer
+gets the same text), then: write the script with the Write tool, then run `python <file>`. Passes: `python -c`, `python -m`, `python script.py -` (the dash is the
 script's argument), a quoted string that names it, a heredoc body or a comment that names it, and a
 here-string (`python <<<'...'`).
 
