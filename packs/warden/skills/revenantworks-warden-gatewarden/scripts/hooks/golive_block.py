@@ -71,9 +71,20 @@ SCRIPT_EXT = re.compile(r"(?i)\.(ps1|psm1|psd1|bat|cmd|py|sh|vbs|js|ts|mjs)$")
 # The words that make a line this hook cannot read a go-live risk: a stream, the virtual camera, a hotkey,
 # or an OBS client that sends requests. Merely naming OBS is not one (observation 0384): `obs64` in a
 # Get-Command inventory, an `obs-studio` install folder, `find_spec('obsws_python')` or an `observer`
-# folder on a file-create line sends nothing.
+# folder on a file-create line sends nothing. Every `stream` is a hint, glued or not (`livestream`,
+# `--startstreaming`, `warmupstream`, `downStreamer`). Permission review 2026-12-17 (H1, 102 refusals) and
+# the final review (F1, fix round YA): only git's exact spellings are blanked first (GIT_UPSTREAM, case-
+# sensitive): `--set-upstream`, `--set-upstream-to`, `@{upstream}`, `upstream/<branch>` and a remote named
+# `upstream` as a whole word. `downstream`, `setupstream.py` and `UPSTREAM.js` stay hints.
 HINT = re.compile(r"(?i)stream|virtual_?cam|hotkey|reqclient|send_request|websocket|obs_ws\b"
                   r"|obs-c(?:md|li)(?![\w-])|(?<!\d)4455(?!\d)")
+GIT_UPSTREAM = re.compile(r"(?<![\w-])--set-upstream(?:-to)?(?![\w-])|@\{upstream\}"
+                          r"|(?<![^\s'\"=(])upstream(?=/[\w.-]|[\s;&|)'\"]|$)")
+
+
+def hint_word(text: str) -> bool:
+    """A go-live hint word in `text` once git's own upstream spellings are blanked (YA)."""
+    return bool(HINT.search(GIT_UPSTREAM.sub(" ", text)))
 CLIENT = re.compile(r"(?i)obsws|obs[-_]?websocket")
 # On a line the hook cannot read, an OBS client script run or imported still fails closed (ADV1 HK-2); a
 # client name only looked up (`find_spec('obsws_python')`) does not.
@@ -92,7 +103,7 @@ def hint_outside_literals(cmd: str) -> bool:
     # A commit or tag message (a `git commit -F -` heredoc body, a gh body) is stored text too (observation
     # 0392); request names are still read on the full text (text_hits).
     view = hl.data_view(cmd, hl.is_powershell(), ("message",))
-    return bool(HINT.search(hl.despliced(INERT_LITERAL.sub("''", view)))) or text_hits(cmd)
+    return hint_word(hl.despliced(INERT_LITERAL.sub("''", view))) or text_hits(cmd)
 
 
 # Every refusal names its rule (`rule golive_block.<name>`) and one form that passes (observation 0789,
@@ -198,7 +209,7 @@ def command_blocked(cmd: str, cwd: str = "") -> tuple[str, str]:
         return "", ""
     # A scratch script rewritten in place and run (observation 0384) counts as read when neither its text
     # nor the line holds a request name, a go-live flag, service.json, a go-live word or an OBS client.
-    hl.settle_rewrites(ex, cmd, cwd, lambda text: not (text_hits(cmd + "\n" + text) or HINT.search(
+    hl.settle_rewrites(ex, cmd, cwd, lambda text: not (text_hits(cmd + "\n" + text) or hint_word(
         hl.despliced(cmd + "\n" + text)) or CLIENT.search(text)))
     if ex.unread or ex.unread_code:  # a script on disk the block could not read: fail closed (K7-4-03)
         return (ex.unread + ex.unread_code)[0], "unread"
@@ -253,7 +264,7 @@ def main() -> None:
         sys.exit(0)
     cmd = hl.command_of(ev) if ev else ""
     hl.start_budget("golive_block", "go-live block: go-live and stream-key requests are the owner's button "
-                    "(rule golive_block.budget).", lambda: text_hits(cmd or raw) or bool(HINT.search(cmd or raw))
+                    "(rule golive_block.budget).", lambda: text_hits(cmd or raw) or hint_word(cmd or raw)
                     or any(text_hits(t) for t in hl.FILES_READ))
     try:
         if ev is None:

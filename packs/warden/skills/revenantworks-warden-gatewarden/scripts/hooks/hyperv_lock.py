@@ -162,7 +162,13 @@ DUE = re.compile(r"(?i)(?<![\w-])--due(?![\w-])")
 ENTRY = re.compile(r"(?i)(?<![\w-])--entry(?![\w-])")
 DOC_EXT = re.compile(r"(?i)\.(md|markdown)$")
 HINT_VERB = re.compile(r"(?i)\b(?:remove|restore|destroy|apply|delete|del|erase|unlink|rm)")
-HINT_NOUN = re.compile(r"(?i)(?:vm\b|vhd|snapshot|checkpoint)")
+# Permission review 2026-12-17 (H1, 103 refusals) narrowed `snapshot` and `checkpoint` to a word edge; the
+# final review (F1, fix round YA) proved a left edge cannot tell a file name from a VM verb: `-restoresnapshot`,
+# `vmrun deletesnapshot`, `DestroySnapshotTree`, `websnapshots` and `hv\Snapshots` (its backslash spliced out)
+# all join on the left. So any left join counts again, as before H1. Only a lower-case English ending glued on
+# the right keeps the word out (`checkpointing`, `snapshotting`, `autocheckpointer`): it names no VM action.
+SNAP_WORD = r"(?:snapshot|checkpoint)(?-i:(?!(?:t?ing|ers?)(?![A-Za-z])))"
+HINT_NOUN = re.compile(r"(?i)(?:vm\b|vhd|" + SNAP_WORD + ")")
 PINNED = ("teardown", "cleanroom", "vmctl")
 PIN_FILE = "hyperv_lock.pins.json"
 PIN_NAME = re.compile(r"(?i)hyperv_lock\.pins\b")
@@ -362,14 +368,19 @@ def hint_view(cmd: str) -> str:
 
 
 def hinted(cmd: str) -> bool:
+    """A verb and a noun anywhere, or a dangerous form. The noun is read in the despliced text and in the
+    line as written (YA2, verifier ZA L002, L003): splicing drops a backslash between letters, so the
+    folder `hv\\<checkpoint>\\ing` read as the English word `<checkpoint>ing` and slipped past SNAP_WORD."""
     flat = hl.despliced(cmd)
-    return bool(HINT_VERB.search(flat) and HINT_NOUN.search(flat)) or dangerous(flat)
+    return bool(HINT_VERB.search(flat) and (HINT_NOUN.search(flat) or HINT_NOUN.search(cmd))) \
+        or dangerous(flat)
 
 
 # A Hyper-V word: the module, a *-VM* cmdlet, the services and WMI classes, the hypervisor boot switch, a
-# disk file, a VM, snapshot or checkpoint (observation 0384).
+# disk file, a VM, snapshot or checkpoint (observation 0384); the last two anywhere but before a lower-case
+# English ending (SNAP_WORD).
 HV_WORD = re.compile(r"(?i)hyper-?v|(?<![\w-])\w+-vm\w*|\bvmms\b|vmcompute|vmwp|msvm_|hypervisor|bcdedit|"
-                     + EXT + r"|\bvms?\b|snapshot|checkpoint")
+                     + EXT + r"|\bvms?\b|" + SNAP_WORD)
 
 
 def hyperv_words(text: str) -> bool:

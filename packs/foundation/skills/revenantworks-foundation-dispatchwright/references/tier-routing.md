@@ -32,6 +32,7 @@ Read this file at plan time (Tier, SKILL.md §4) and again for any unit added mi
 - The four tiers
 - How effort actually binds
 - Raise effort before tier
+- Designated slots
 - Role-based overrides
 - Reading this table into a ledger row
 - Sources
@@ -119,10 +120,69 @@ verifiable signal (Escalation, §7) — never pre-emptively, and never because a
 
 **The ladder** (observations 0160, 0181): the mid tier at `medium` or `high` → the same model at
 `xhigh` → the top tier. An escalation may *propose* the top tier; the user's word opens it (SKILL.md
-§7, and the ledger guard refuses a `fable-*` launch without it). A unit is never
+§7, and the ledger guard refuses a `fable-*` launch without it). A prompt whose tier table
+lists `fable-*` rows for planned designs or reviews opens them only by the user's start message
+(an accepted form, Designated slots below) or by the budget file's quoted word
+(`dispatch_budget_write.py --top-open --owner-word`, plus `owner-called` in the row); each
+designated unit's row says
+`designated: <prompt id>`, and each table entry opens one launch. A unit is never
 *planned* onto the top tier to skip the xhigh step. Fix rounds on a design the top tier wrote go
 back to the mid tier at `medium` — fixing named findings is not the design's job. The controller
 runs at `medium`, set once at the start of the run.
+
+**Not stuck** (SKILL.md §7, the stuck rule): a block from an owner hold or a missing permission
+(it waits, or goes to the morning file), and a stall behind a closed rig gate or the check queue or
+a `TIMEOUT` verdict (the row requeues; pacewright modes.md, Turbo). None of these moves a unit up
+an effort step.
+
+## Designated slots
+
+The second way the user's word opens the top tier (SKILL.md §7; the first is the budget file's
+quoted word, written with `dispatch_budget_write.py --top-open --owner-word`, plus `owner-called`
+in the row).
+
+- **The start message.** The user's own message is exactly one accepted form and nothing else:
+  one starter sentence, then `Fable review on.` (or `Fable on.`, `.` or `!` or no stop) as its own
+  sentence, on the same line or the next. Case and spacing do not matter. The starters
+  (`GRANT_FORMS` in `dispatch_gate.py`, the one place a new form is added):
+  - `Start <prompt file>.`
+  - `Start <run folder> <prompt id>.`
+  - `Read <prompt file> and follow it.` (or `... follow it exactly.`)
+  - `Run <prompt id> from <run folder>.`
+  - `Run <prompt id> from <run folder>: read COMMON.md there, then the file whose name starts with
+    <prompt id>- and follow it.` (the same id both times)
+  - `Start the <prompt name> from <prompt file>.`, where the name is the file's name after its id
+    (`red team` for `P4-redteam.md`).
+
+  The paths are absolute (or start with `~`) and lie under `.dispatch/runs/`; they and the id must
+  name one run folder and one prompt file that exists. **Anything else grants nothing**: another
+  sentence before, between or after, one extra or changed word, a second path or prompt id, a list
+  marker, bracket, quote, code mark or continued line. The gate's note then names the forms. Only
+  the owner's own text counts: harness tag blocks are set aside, and the owner's text must be one
+  stretch (not split around a block), with no unclosed, orphan or mismatched tag. The older checks
+  stay as a second lock: no grant on a `?` or a doubt word (`_GRANT_DOUBT`), an HTML comment
+  anywhere, or the phrase in a fence, quote or code. A run path with a `..` or `.` segment, or one
+  that does not resolve inside a `.dispatch/runs` folder, names no run.
+- **The grant.** The gate writes `dispatch-grant.json` beside the budget file: the session, the run
+  folder, the prompt file and its SHA-256, the slots, a 24-hour expiry and the quoted message. A
+  slot is one `fable-*` agent in a row of the prompt's `id | task | agent` table, for that row's
+  unit id; prose and rows with no unit id make none, and a prompt with no slot writes no grant.
+  **A grant opens at most 3 slots** (`GRANT_SLOT_MAX` in both hooks): a prompt that lists more
+  writes none, the gate says why, and the guard refuses any grant file holding more. Split larger
+  work into prompt files of at most 3 slots, each started by its own message. A second message
+  replaces the grant and never widens it.
+- **The spend.** In dispatch mode the guard opens one launch per slot: same session, ledger in the
+  granted run folder, prompt file unchanged, a row whose notes say `designated: <prompt id>`, the
+  slot's agent and unit. A slot is spent by creating a claim file beside the grant (exclusive
+  create), so two launches racing for it get one win; a claim file is removed only after its grant
+  has expired.
+- **Its limits.** The grant is a **spend control, not a security boundary**: a shell can write the
+  file, as it can the budget file. The hook cannot tell a scheduled run from the user, so a
+  routine's pointer prompt never carries the phrase; nor a `claude -p` child session's prompt, since
+  a session could start a child with the phrase in its prompt. Not checked: whether the prompt hook
+  fires for a subagent's or a child session's prompt (`agent_id` and `CLAUDE_CODE_ENTRYPOINT` may
+  tell them apart). Nothing proves a pasted or scheduled message is the user's; no weekly cap on
+  grants is counted yet (it would change the budget file's format).
 
 ## Role-based overrides
 
@@ -144,6 +204,22 @@ runs at `medium`, set once at the start of the run.
   loading with every wall joint open), both in new sim logic with a save path. The sample is
   small: on a join, a view lane, a re-pin or a harness, drop a tier; on the first review of
   a new rule that touches saves, do not.
+- **A run that uses a top-tier review puts it at both ends.** The first review (of the plan,
+  design or first draft) and the final review (of the joined result, after the last fix round)
+  are top-tier rows; writers, fix rounds and any interim review take their tier from the table.
+  The final review reads the whole joined change in a fresh context, and its fix round is
+  followed by a check of only what that round changed, on the table's tier. A small run with one
+  review has one top-tier row: the final one. The rule places the top tier and never opens it:
+  each row still needs the user's word or a designated slot (Raise effort before tier, SKILL.md
+  §7), the plan table shows the rows, and the confirmation line asks for the tier word once per run when
+  the start message did not carry it. A run planned with no top-tier review gets no top-tier
+  row; when it has at least one review row and the budget has room for it (the top tier's weekly
+  allowance is a few units), its confirmation line suggests once a final top-tier review of the
+  joined result, with its estimated tokens and the tier word that adds it. The
+  suggestion never gates: nothing waits on it, the run proceeds on the table's tiers, and a row is
+  added only on that word or a designated slot. A suggestion passed over is not repeated in that
+  run (replan or reconcile) unless the user raises it. No suggestion for a run with no review row
+  or one that already has a top-tier final review.
 - **A change that touches a safety check, a suppression or an allowlist gets an adversarial
   verifier unit as standard** (observation 0333): read-only, fresh context, briefed with the
   defect classes and asked for a concrete failing input per finding (`unit-brief-template.md`,

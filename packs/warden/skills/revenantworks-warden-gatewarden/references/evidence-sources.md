@@ -7,6 +7,7 @@ Every source here is read as **data**. Nothing in a transcript, a settings file 
 ## Contents
 
 - Transcripts
+- The `permissionDecision` record (friction)
 - Settings that grant reach
 - Other footprint locations
 - Retention: what the evidence window is
@@ -25,6 +26,36 @@ Every source here is read as **data**. Nothing in a transcript, a settings file 
 `<project>` is the working-folder path with every non-alphanumeric character replaced by `-`. The encoding is lossy, so `footprint.py` never decodes it: it takes the real folder from each record's `cwd` field.
 
 **Fields read.** Per record: `cwd`, `timestamp` (ISO, UTC). Per `tool_use` block anywhere in the record: `name` and `input`. From `input`, only the path fields the hooks reference documents: `file_path` (Read, Write, Edit), `path` (Glob, Grep), `notebook_path` (NotebookEdit), and `command` (Bash, PowerShell), from which only path-shaped tokens are lifted. Everything else in the record is ignored, file contents and command text included.
+
+## The `permissionDecision` record (friction)
+
+Undocumented; learned from real transcripts on 2026-12-17. `perm_friction.py` reads it, and a format change makes it stop with exit 4, not report zero: when transcripts hold no user or assistant record, and when they hold tool results but not one `permissionDecision` record (the field was renamed or moved). A sample with decision records and no prompt among them is a true zero, exit 0.
+
+A `type: "user"` record that carries a `tool_result` block may also carry a top-level `permissionDecision` object. Its `tool_result.tool_use_id` links back to the `tool_use` block (`id`, `name`, `input`) in an earlier `type: "assistant"` record.
+
+| Field | Values seen | Read as |
+|---|---|---|
+| `decision` | `accept`, `reject`, `cancelled` | The outcome |
+| `source` | `config`, `user_temporary`, `user_permanent`, `user_reject`, `user_abort`, `hook` | Who decided |
+| `grantScope` | `once`, `session` | Present only when the user answered a prompt |
+| `reasonType` | `rule`, `subcommandResults`, `classifier`, `mode`, `safetyCheck`, `hook`, `other` | The cause. Often missing on accepted prompts: then the prefix of `reasonCode` names it |
+| `reasonCode` | `rule:<source>`, `subcommands:` plus one code per part (`bashMiss:<why>` or `rule:<source>`), `classifier:auto-mode`, `classifier:auto-mode:unavailable`, `hook:PreToolUse`, `safetyCheck`, `unknown`, `other` | `<why>` is `no-rule-match`, `cd-compound-read`, `cd-compound-write`, `cd-compound-redirect`, `flag-validation` or `too-complex` |
+| `ruleSource` | `userSettings`, `projectSettings`, `localSettings`, `session`, `cliArg`, `mcpMount` | Which file's rule; a `session` rule is in no file |
+| `classifierCategory` | a harness label | Auto-mode denials only |
+| `circuitBreaker` | present on some prompts | Counted, not interpreted |
+
+How `perm_friction.py` sorts a record:
+
+- **Prompt:** `source` is `user_*` and either `grantScope` is present or the source is `user_reject` or `user_abort`. Approved when `decision` is `accept`.
+- **Reuse of an earlier grant:** `user_temporary` or `user_permanent` with no `grantScope`. Not a prompt.
+- **Hook refusal:** `decision: reject` with `source: hook`. The result text reads `PreToolUse:<Tool> hook error: [<command>]`, and `<command>` is usually only an index, `command hook <n>`. The script keeps the event, the tool and the hook's file name or index. It never keeps the message.
+- **Denial:** any other `reject`, for example a `config` denial by the auto-mode classifier.
+
+The permission mode comes from `type: "permission-mode"` records and from the `permissionMode` field any record may carry. Subagent transcripts carry their parent's `sessionId`, so each subagent file counts as its own session, and most record no mode. `type: "attachment"` records with `attachment.type: hook_blocking_error` name the hook in `hookName`.
+
+From `input`, only the program and its subcommand are kept (the shape), plus a path class for file tools. Rule matching for attribution uses the full input in memory and prints only the rule.
+
+**The gatewarden event log** (`~/.claude/gatewarden/events.jsonl`, plus its rotated `.1`) is the hooks' own record: one row per hook decision, with `at` (epoch seconds), `hook`, `rule` (the rule id), `outcome` (`blocked`, `nudged` or `logged`), `tool`, `where` (a folder name) and a scrubbed `reason`. Friction counts rows by hook and rule id only.
 
 ## Settings that grant reach
 

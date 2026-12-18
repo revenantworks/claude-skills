@@ -33,7 +33,7 @@ inside subagents), never the owner's own terminal.
 | `hyperv_lock.py` | `Bash\|PowerShell\|Write\|Edit\|MultiEdit\|NotebookEdit` | Hyper-V restore and remove commands outside hypervrunner's one allowed script for each (`teardown.py` for remove, `cleanroom.py` for restore), the owner's `purge --entry`, writing them into any other script, and a run of those scripts that fails the owner's sha256 pin | closed for anything naming a blocked cmdlet or disk file | hard (guard) |
 | `call_cap.py` | `*`, and `SubagentStop` | a subagent's calls past its cap plus grace; logs warn, cap, block and each subagent's end to a local event log | open | watch |
 | `launch_throttle.py` | `Agent\|Task\|Workflow` | a launch in the stop band, or with `parallel_ceiling` 0 | open, with a "not enforced" note | watch |
-| `heredoc_guard.py` | `Bash\|PowerShell` | a heredoc that feeds Python code holding a backslash escape; Python told to read its program from stdin (`python -`, `python /dev/stdin`) or started with no script and no input; `node`, a shell or `pwsh` left on stdin with nothing feeding it; a follow with no end (`tail -f`/`-F`/`--follow` without `--pid`, `Get-Content -Wait`) | open; the stdin rule fails closed | watch; the stdin and follow rules are hard |
+| `heredoc_guard.py` | `Bash\|PowerShell` | a heredoc with an unquoted (or outer-quoted) delimiter that feeds Python code holding a backslash escape; Python told to read its program from stdin (`python -`, `python /dev/stdin`) with nothing feeding it, or started with no script and no input; `node`, a shell or `pwsh` left on stdin with nothing feeding it; a follow with no end (`tail -f`/`-F`/`--follow` without `--pid`, `Get-Content -Wait`) | open; the stdin rule fails closed | watch; the stdin and follow rules are hard |
 | `golive_block.py` | `Bash\|PowerShell\|Read\|Write\|Edit\|MultiEdit\|mcp__.*` | OBS go-live and stream-key requests from any tool call, and reading an OBS profile's `service.json` | closed for anything naming a blocked request or `service.json` | hard (guard) |
 | `outbound_text_guard.py` | `Bash\|PowerShell\|mcp__.*` | an entry of the private names list in a PR, issue, comment or release text sent through `gh`, or in a GitHub MCP tool that writes text or files | closed for a hit; open with a warning when the names list is missing | hard (guard) |
 | `work_guard.py` | `Bash\|PowerShell` | `git stash` in a checkout with more than one worktree; `sed -i`; a git hook skip (`--no-verify`, commit `-n`, `-c core.hooksPath=`) with no recorded owner word; a commit after another session switched the branch; `gh pr merge` on the line that read the checks; `git reset --hard` in any spelling; a whole-tree `git checkout -- .`, `git restore .` or `git clean -f` with something to lose | open | hard (guard) |
@@ -235,7 +235,18 @@ on a hit. Each hard-rule hook has a 20-second time budget (`GATEWARDEN_BUDGET`; 
 read names what it guards, and allows otherwise (V-K8w F5). A command built at run time (`& $x`, `iex $cmd`, `[scriptblock]::Create`,
 a script piped in from a source the hook cannot read, an unclosed `$(`) is blocked when the line also
 carries that hook's hint words (`push`; a VM, disk, snapshot or checkpoint word beside a remove or
-restore verb; `stream`, `virtualcam`, `hotkey` or `obs`). The test battery in `test_hooks.py`
+restore verb; `stream`, `virtualcam`, `hotkey` or `obs`). The hint words keep a word edge (permission
+review 2026-12-17): `stream` counts anywhere, except in git's own upstream spellings
+(`--set-upstream`, `--set-upstream-to`, `@{upstream}`, `@{u}`, `upstream/<branch>`, a remote named
+`upstream` as a whole word); `downstream/main`, `setupstream.py` and `--upstream` stay hints (fix
+round YA), and `snapshot` or `checkpoint` counts anywhere in a word, a left join included,
+except before a lower-case English ending (`-ing`, `-ting`, `-er`, `-ers`): `checkpointing.md` and
+`snapshotting.log` pass; `snapshot.bin`, `checkpoints/`, `mysnapshot_cache`, `websnapshots`,
+`-restoresnapshot`, `vmrun deletesnapshot` and `DestroySnapshotTree` stay hints (fix round YA after
+the final review F1: a left join cannot be told from a VM verb). The noun is read in the line as
+written as well as with splices removed (fix round YA2): splicing drops a backslash between letters,
+so a folder named by the bare word with an ending as the next path part (`hv\<word>\ing`) is a hint,
+not an English word. The test battery in `test_hooks.py`
 (`PushGateBypassTests`, `HyperVBypassTests`, `GoLiveBypassTests`) runs each shape above.
 
 **Stored or printed, not run (observation 0392, 2026-12-14).** Words a command stores or prints are
@@ -259,10 +270,15 @@ piped into a shell or `xargs`, a program name built at run time (`$G commit -m '
 PowerShell here-string (`@'…'@`), which makes the whole line read. `push_gate` also now refuses a git
 subcommand that is a splat or a subexpression (`git @a origin main`, `git (F) origin main`).
 
-**Known limit, by owner decision 2026-11-04 (0352 stands):** `python - <<'EOF'` and `python3 <<'EOF'`
-with a closed, non-empty quoted heredoc stay refused by `heredoc_guard.stdin`; the body is code fed on
-stdin, and the rule refuses stdin-fed Python with or without a full heredoc. Write the script with the
-Write tool and run `python <file>`.
+**Fed Python passes (owner 2026-12-17, replacing the 2026-11-04 limit):** `python - <<'EOF'` with a
+closed heredoc that has a body is fed, so `heredoc_guard.stdin` lets it run; so do `python -` after a
+pipe from a known producer (a printer, a reader that names files, or a fed filter: "heredoc_guard"
+below), a `<` file and a `<<<` here-string. An empty or unclosed heredoc, `< /dev/null` and a pipe
+from any other program, or from an unfed `cat` or `tee`, stay refused. A bare `python3 <<'EOF'` (no `-`,
+the REPL branch) stays refused: for a bare Python REPL a heredoc does not count as a feed. The
+raw-text fallback (an unreadable event, a command over 256 KB, a crash or a check past its budget)
+still refuses every shape. The backslash rule (`heredoc_guard`) still reads the body: an unquoted
+delimiter with a backslash escape is refused, a quoted one the shell itself reads passes.
 
 **The shape regression battery.** `scripts/test_hooks_shapes.py` holds one test class per row of the
 2026-10-09 verifier pass (V-K8w2): `B1`, `B2`, `B3`, `B4`, `B5` (with M14e's `B5env` and
@@ -428,7 +444,13 @@ inline remote setting (`git -c remote.<name>.mirror=…` or `.push=…`). Since 
 pass (V-K8w) also: a program name built at run time in the pipeline that names push (`$G push`, `"$g"
 push`, `${GIT:-git} push`), or anywhere on the line when a push word sits outside a plain `git …`
 command; an earlier `&&` or `;` step is not read for it when every push on the line is a plain `git …`
-command (`$PYTHON x.py && git push origin main` passes; V-K8w2 FP-D); `Start-Process git`, `xargs git` or `parallel git` on such a line; an alias chain
+command (`$PYTHON x.py && git push origin main` passes; V-K8w2 FP-D); `Start-Process git`, `xargs git` or `parallel git` on such a line; since 2026-12-17 (W2
+follow-up), an `xargs` or GNU `parallel` replace string (`-I R`, `-IR`, `-i`, `--replace[=R]`, BSD
+`-J R`, parallel's `{}`, `{.}` and kin) in the program name or a word before the verb on a line
+that names push (`echo git | xargs -I{} {} push`), and `parallel` with no command word, which runs
+its input lines; `rg --pre X`, which runs X on every file it searches, when X is a shell, a name
+built at run time on a line that names push, or a script on disk whose code names push (a program
+on PATH or a missing file passes, as when run directly); an alias chain
 more than five levels deep; a `git config` change to an `alias.`, `remote.`, `remotes.`, `url.` or
 `include` key, or `git remote add --mirror`, on a line that names push (the gate reads config before
 the line runs); `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_EXEC_PATH`, `HOME`,
@@ -553,6 +575,33 @@ Its literal push is still read. A quote that opens inside a word (`ASK='%B %ae%n
 `--format="%h %s"`) keeps its blanks, so a piece of it never reads as the program (2026-12). A quoted
 push that a shell, an alias, a script write or any other program may run is still counted, and
 refused when the gate cannot parse it.
+
+**A search pattern is text (observation 0850, 2026-12-17).** A searcher prints lines of what it
+reads, never its pattern, so the quoted pattern of `grep`, `egrep`, `fgrep`, `rg` or `Select-String`
+that names a push is blanked before the line is counted. It is blanked only when every flag is one
+the gate knows shapes the search, no variable or splat stands where a flag could, the line gives no
+input (here-string, heredoc, `<(`, `$(`, backtick), nothing is written to a file a shell may run
+(`search_pattern_blanked`), and the search ends the pipe or only text readers follow it
+(`text_reader`, fix round after review RA). The matched lines hold the pattern's words, so a
+program that may run its input would run them. A text reader is `head`, `tail`, `wc`, `sort`,
+`uniq`, `cut`, `tr`, `cat`, `less`, `more`, `column`, `nl`, `Select-Object`, `Measure-Object`,
+`Sort-Object`, `Out-String`, `Format-Table` or `Format-List`, written bare (`./head` is a script),
+with no substitution, variable, script block, splat or input redirect, no output to any file (a
+copy onto a stream, `2>&1` or `>&2`, a close, `>&-`, or to `/dev/null`, `$null` or `nul` is fine;
+bash `>&word`, `1>&word`, `&>word` and `&>>word` write to the file `word`, fix round YA2), and none of `sort -o` or
+`--compress-program`, `uniq IN OUT`, a `less` or `more` option outside `-RSNXFriI`, or a PowerShell
+`-OutVariable` or `-PipelineVariable`. A writer is never a reader (fix round YA, after the final
+review F1): `tee`, `Out-File`, `Set-Content`, `Add-Content`, `Tee-Object`, `sponge`, `dd of=`, or a
+reader whose output goes to a file (`| head -1 >> .bashrc`) puts the matched lines where a shell or
+hook may run them later, so it is refused. To keep the hits, redirect the search itself
+(`grep -rn 'git push' . > hits.txt`). A search whose pattern names `git push`, piped into anything
+else (`grep -rn 'git push' . | python x.py`, `| xargs env`, `| ForEach-Object { iex $_ }`,
+`| tee notes.txt`), is refused; the refusal says the gate cannot parse it, names that program and
+says to search on its own or pipe only into a reader that prints, with no output to a file. Any
+other searcher flag (only-matching, replace, a label or separator) keeps the loose count. Two false
+refusals are kept on purpose: a script argument that holds the words (`python x.py 'git push'`),
+and a program name built at run time.
+
 
 **Limits, stated plainly.** Claude could write either state file by hand. The gate does not read an
 interpreter's source file for a push (`python release.py` runs; release tooling pushes by design),
@@ -785,7 +834,11 @@ Re-pin after every hypervrunner update (install walkthrough, step 5).
 **Limits, stated plainly:** it binds Claude's commands, not the owner's. Hyper-V Administrators
 membership and admin rights let the owner run any of these in their own terminal. A cmdlet name
 built from variables at run time passes this lock unless the line also names a VM, disk, snapshot
-or checkpoint beside a remove or restore verb; hypervrunner's GUID lock is the first lock. Two more
+or checkpoint beside a remove or restore verb; hypervrunner's GUID lock is the first lock. The
+snapshot and checkpoint words skip only a lower-case English ending (2026-12-17, fix round YA, see
+"What the command hooks read"), so a file such as `checkpointing.md` is no hint but `mysnapshot_cache`
+is; every cmdlet, disk file and WMI
+name in the table above still is. Two more
 shapes pass (V-K8w F15): deleting a whole folder that holds disk files (`rm -rf <vm folder>`: the
 line names no disk file) and a cmdlet looked up by wildcard (`& (gcm <prefix>*)`). The pin
 covers Python calls of the three scripts. The hooks folder and its pin file are protected from the
@@ -824,6 +877,12 @@ so the unit can still hand back. A controller session cannot add the launched ag
 own transcript (`agent_transcript_path`) naming `Call cap N`, `call cap N` or `call_cap: N`, enforced
 with the same grace. The transcript is read at most five times per agent while no number is found.
 An agent with no entry and no number in its launch is counted and never stopped.
+
+**Fail mode: open.** An unreadable event, caps file or transcript lets the call run: a broken
+counter must not freeze every subagent. The settings entry must say the same, so wire it with no
+`onFailure` key, as the settings block below and `perm_audit.py harden --add-hooks` do. An
+`onFailure: block` on matcher `*` makes a hook that cannot start, or that runs past its timeout,
+refuse every tool in every session, the main session too (permission review 2026-12-17).
 
 ### The event log
 
@@ -909,16 +968,38 @@ read as a rig-newer edit and block the next install. Override for tests: `GATEWA
 A heredoc passes through the shell before Python reads it, and escapes can change on the way (a regex
 guard that matched nothing shipped this way). The hook blocks a heredoc whose target is Python
 (`python`, `python3`, `py`, `cat > x.py`) when the body holds a backslash escape outside a raw string,
-and says to use the Write tool.
+and says to use the Write tool. A quoted delimiter (`<<'EOF'`, `<<"EOF"`) that the shell itself reads
+keeps the body byte for byte, so it passes (owner 2026-12-17); inside an outer string (`bash -c "…"`,
+backticks) or another heredoc's body it is refused as before.
 
 **Python reading stdin (`heredoc_guard.stdin`, hard).** A bare `python -`, `python3 -`, `py -` or
-`python /dev/stdin` token outside quotes, in any Bash or PowerShell command, with a heredoc or
-without one, is refused in every mode (the heredoc rule above reads Bash only). An empty or missing heredoc leaves the call waiting on stdin until the tool
-times out; briefs forbade it in prose and it recurred at least eleven times across units and
-controllers, the last a stray `python -` in a compound line with no heredoc at all (observation
-0352). Write the script with the Write tool and run `python <file>`, or use `python -c`. Passes:
-`python -c`, `python -m`, `python script.py -` (the dash is the script's argument), a quoted string
-that names it, a heredoc body or a comment that names it, and a here-string (`python <<<'...'`).
+`python /dev/stdin` token outside quotes, in any Bash or PowerShell command, is refused in every mode
+when nothing feeds it (the heredoc rule above reads Bash only). An empty, unclosed or missing heredoc
+leaves the call waiting on stdin until the tool times out; briefs forbade it in prose and it recurred
+at least eleven times across units and controllers, the last a stray `python -` in a compound line
+with no heredoc at all (observation 0352). **Fed passes (owner 2026-12-17):** a `<` file, a `<<<`
+here-string, a closed heredoc with a body, or a pipe from a known producer feeds `python -`, and the
+call runs. Since the fix round after review RA a pipe feeds only from a producer whose own input is
+in view: a printer (`echo`, `printf`, `Write-Output`), a reader that names only files (`cat a.py`,
+`type`, `Get-Content`, no `-Wait`), or a filter (`cat`, `tac`, `tr`, `base64`, `sed`, `grep`,
+`head`, `sort`, `uniq`, `cut`, `tee` and kin) whose own stdin is fed by a `<` file, a closed heredoc
+with a body, a `<<<` word or a fed producer further up the pipe. Still refused: no feed, `<
+/dev/null`, an empty or unclosed heredoc, and a pipe from anything else: any other program
+(`python gen.py | python -`, `git show HEAD:x.py | python /dev/stdin`), a filter with nothing fed
+upstream (`sed s/a/b/ a.py | python -`, an unfed `cat` or `tee`), a group or subshell, a variable
+or substitution as the command word or in an argument (`cat "$f" | python -`), or a launcher used
+another way (`env -i cat a.py`, `sudo cat a.py`). Since fix round YA (final review F1) these are not
+feeds either: `write` (the Bash terminal-message program, and the PowerShell alias with it), `awk`
+and `gawk` (a `BEGIN` block may never read or never end), a printer of `$input`, a Windows device
+read as a file (`cat COM1`, `< LPT1`, `CON`, `PRN`, `AUX`, `NUL`, with or without an extension or
+colon, and, since fix round YA2, followed by a space or a colon before more text: `'CON .txt'`,
+`COM1:.txt`, `"CON "`; `com10.py` and `console_notes.py` stay files), and a stdin taken from another descriptor or closed (`<&3`, `0<&3`, `<&-`, `<>`), on the
+Python call or on a producer up the pipe; `2>&1` is not stdin and still passes. The refusal names
+the slip and says what counts as a feed (a `<` file, a closed heredoc with a body, a `<<<` word, or
+a pipe from a known producer with its own input in view, and what is not), then: write the script
+with the Write tool, then run `python <file>`. Passes: `python -c`, `python -m`, `python script.py -` (the dash is the
+script's argument), a quoted string that names it, a heredoc body or a comment that names it, and a
+here-string (`python <<<'...'`).
 
 Since the verifier pass of 2026-10-09 (V-K8w F6-F9) the rule also reads: `/dev/fd/0` and
 `/proc/self/fd/0`; every Python name (`python2`, `python3.12t`, `pypy3`, `pythonw`, a full Windows
@@ -926,13 +1007,13 @@ path with backslashes to `python.exe`); `${IFS}`, `$'-'`, a line continuation; a
 `sh -c`, `bash -c`, `eval`, `pwsh -Command` and an `-EncodedCommand` run. **Interactive start (the
 choice made for F7):** a Python started with no script, `-c` or `-m` (bare `python`, `python -u`,
 `uv run python`), or with `-i`, at the start of a command, waits on stdin the same way, so it is refused
-unless a pipe, a `<` file or a `<<<` here-string feeds it; a `<<` heredoc does not count, as for
-`python -`. `--version`, `-h`, `py --list` and `which python` pass. Since V-K8w2 (B10) the same
+unless a pipe, a `<` file or a `<<<` here-string feeds it; a `<<` heredoc does not count for a bare
+Python REPL (`python3 <<'EOF'` stays refused; `python - <<'EOF'` with a body passes, above). `--version`, `-h`, `py --list` and `which python` pass. Since V-K8w2 (B10) the same
 choice covers `ipython`, `python -m code` (also `asyncio`, `IPython`) and `winpty python`, and other
 programs that sit on stdin: bare `node`, `node -`, `node -i`, a bare `sh`, `bash`, `zsh` or `vigil`,
 `bash -s`, `bash -i`, and `pwsh -Command -` (or `-File -`, or a bare `pwsh`). For these a pipe, a `<`
 file, a `<<<` here-string or a `<<` heredoc counts as feeding them (`bash <<'EOF'` passes; the
-heredoc exception is theirs only, Python keeps the stricter reading above). `node x.js`, `node -e`,
+heredoc exception for a bare start is theirs only; Python's REPL keeps the stricter reading above). `node x.js`, `node -e`,
 `node --test`, `bash x.sh`, `bash -c '…'`, `pwsh -File x.ps1` and `which sh` pass. The raw-text
 fallback below still matches the Python shapes only. The stdin rule fails closed: an
 event that is not JSON, a command over 256 KB, a crash or a check past its time budget is matched as
@@ -979,6 +1060,17 @@ event log stays `golive_block`.
 
 **Limit, stated plainly:** it binds Claude's tool calls, not the owner's. A request name built at run
 time inside a script file the hook never saw is outside its reach; obsrunner's allow-list covers its own.
+
+**Hint word edge (permission review 2026-12-17, fix round YA).** On a line built at run time the
+hint `stream` counts anywhere in a word except in git's own upstream spellings: `--set-upstream`,
+`--set-upstream-to`, `@{upstream}`, `@{u}`, `upstream/<branch>` and a remote named `upstream` as a
+whole word (`git fetch upstream`, `git remote add upstream <url>`). So `git push --set-upstream`,
+`HEAD@{u}..` and `merge upstream/main` beside an `eval` pass this hook (push_gate still reads the
+push). Anything else that holds the word stays a hint: `git diff downstream/main` (passed in W3,
+refused again), `setupstream.py`, `warmupstream.py`, `client.start_upstream`, `--upstream`,
+`UPSTREAM.js`, `--stream`, `livestream`, `stream_key`, `start_stream` and a split
+`"Start" + "Stream"`. A rule that cannot tell a go-live name from a harmless one refuses. The named
+requests above are matched as before.
 
 ## outbound_text_guard
 
@@ -1060,14 +1152,19 @@ event; the main session is never gated), the hook reads the subagent's own trans
 - after the boundary the unit wrote the whole file with a `Write` that succeeded.
 
 Anything else is refused under `compact_gate`: "read it again before you write it (and re-read your
-brief): the compaction summary is not a re-read." Paths compare with `/` separators and case folded,
-a relative path resolved from the event's `cwd`.
+brief): the compaction summary is not a re-read." Since 2026-12-17 a second line names the file,
+`file: <path>`, as the tool gave it, with the home folder shown as `~` (a unit writing several files
+could not tell which to re-read). Paths compare with `/` separators and case folded, a relative path
+resolved from the event's `cwd`.
 
 **Mode:** a soft rule, so it follows the modes file: watch logs the would-be refusal, nudge tells
-the unit once, guard refuses. It only changes a unit's behaviour in guard:
-`python warden_review.py set compact_gate guard`. The log line carries the reason's first clause,
-never the path. Fail mode: open on an unreadable event or transcript. The suite is
-`test_hooks_compact_gate.py`, in-process through `compact_gate.check()` with four process runs.
+the unit once per file, guard refuses. It only changes a unit's behaviour in guard:
+`python warden_review.py set compact_gate guard`. The log line carries the reason's first line,
+never the path: for a file tool (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) `hooklib.log_event`
+writes a keyed fingerprint of the normalised path (`hooklib.event_fingerprint`; it was blank before
+2026-12-17, so one nudge silenced every file). Fail mode: open on an unreadable event or transcript.
+The suites are `test_hooks_compact_gate.py`, in-process through `compact_gate.check()` with four
+process runs, and the compact-gate and fingerprint classes of `test_hooks_word_edges.py`.
 
 **Limits:** a write through a shell (`Bash`, `PowerShell`) is not read; a unit that reads the file
 and still writes from the summary passes. The gate makes the read happen, not its use.
@@ -1087,7 +1184,9 @@ What the mods show for this skill is in `references/mods.md`. Every hook here wo
 `perm_audit.py harden --settings <file> --add-hooks <hooks dir> [--hooks push_gate,hyperv_lock]`
 writes this into the finished file (one entry per hook, `timeout` 30 seconds), plus the hooks-folder
 denies (owner HV2). `--hook-denies` writes the denies alone; a hooks folder outside `~/.claude/hooks/`
-gets its own `Edit(<folder>/**)` rule (a Windows path in POSIX form, `//d/rig/hooks/**`):
+gets its own `Edit(<folder>/**)` rule (a Windows path in POSIX form, `//d/rig/hooks/**`). No entry
+carries an `onFailure` key: each hook states its fail mode in its own code (the Summary table), and
+a settings-level `onFailure: block` would override an open one (see call_cap):
 
 ```json
 {"permissions": {"deny": ["Edit(~/.claude/hooks/**)"]},

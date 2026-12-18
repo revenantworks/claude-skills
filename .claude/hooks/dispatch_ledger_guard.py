@@ -1063,6 +1063,189 @@ def is_top_tier_launch(data: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# The designation grant (dispatchwright 1.2.11). dispatch_gate.py writes it beside the budget file
+# when the owner's own start message names a run's prompt file and says `Fable review on`. Read here
+# in dispatch mode only: it opens one `fable-*` launch per slot, for the same session, while the
+# prompt file is unchanged, for a unit whose row says `designated: <prompt id>`. A spend control,
+# not a tamper-proof one: a shell can write the file, as it can the budget file.
+# ---------------------------------------------------------------------------
+GRANT_FILE_NAME = "dispatch-grant.json"
+# A grant opens at most this many slots (review F1, unit YB); the same number is in dispatch_gate.py.
+GRANT_SLOT_MAX = 3
+GRANT_WAYS = (
+    "Two ways open it: (1) the user's quoted word -- the budget file's top_tier_open "
+    "(dispatch_budget_write.py --top-open --owner-word \"<quote>\") plus `owner-called` in this unit's "
+    "own ledger row; (2) a designated slot -- the user's own start message names the run's prompt file "
+    "under .dispatch/runs/ and says `Fable review on` as a sentence of its own, the prompt's tier table "
+    "lists this agent type for this unit, and the unit's row says `designated: <prompt id>`."
+)
+
+
+def grant_path() -> Path:
+    return budget_path().parent / GRANT_FILE_NAME
+
+
+def _read_grant_file() -> dict:
+    try:
+        data = json.loads(grant_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) and isinstance(data.get("grants"), dict) else {}
+
+
+def _slot_covers(slot_unit, unit: str) -> bool:
+    """A slot with no unit covers no unit (review RB finding 2); `RV*` covers units that start RV;
+    else the same id."""
+    if not slot_unit:
+        return False
+    su = str(slot_unit)
+    if su.endswith("*"):
+        prefix = _unit_cell(su[:-1])
+        return bool(prefix) and _unit_cell(unit).startswith(prefix)
+    return _unit_cell(su) == _unit_cell(unit)
+
+
+def _run_folder_key(folder) -> str | None:
+    """The resolved, case-folded run folder; None for a missing one or one with a `..` segment."""
+    if not folder:
+        return None
+    p = Path(str(folder))
+    if ".." in p.parts:
+        return None
+    try:
+        return os.path.normcase(str(p.resolve()))
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
+def designation_slot(data: dict, row: dict | None, unit: str | None, session_id: str,
+                     now: float | None = None, ledger: Path | None = None):
+    """((grant key, slot index), "") for the live grant slot that opens this launch, else (None, why).
+    The ledger in use must sit in the grant's own run folder (review RB finding 3)."""
+    now = time.time() if now is None else now
+    if ledger is None:
+        return None, "the ledger in use is unknown"
+    try:
+        ledger_run = os.path.normcase(str(Path(ledger).resolve().parent))
+    except (OSError, RuntimeError, ValueError):
+        return None, "the ledger in use cannot be resolved"
+    ti = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    agent = str(ti.get("subagent_type") or "").strip().lower()
+    if not agent.startswith("fable-"):
+        return None, "a grant opens a `fable-*` agent type, and this launch names none"
+    if not session_id or session_id == "unknown-session":
+        return None, "the launch carries no session id"
+    if not unit or row is None:
+        return None, "no ledger row is bound to this launch"
+    grants = _read_grant_file().get("grants") or {}
+    if not grants:
+        return None, "no grant is on file"
+    why = []
+    for key, g in grants.items():
+        if not isinstance(g, dict):
+            continue
+        if g.get("session") != session_id:
+            why.append("the grant on file is another session's")
+            continue
+        try:
+            expires = float(g.get("expires"))
+        except (TypeError, ValueError):
+            expires = 0.0
+        if not (expires == expires and expires > now and expires != float("inf")):
+            why.append("the grant on file has expired")
+            continue
+        if _run_folder_key(g.get("run_folder")) != ledger_run:
+            why.append("the grant is for another run's folder than the ledger in use")
+            continue
+        pid = str(g.get("prompt_id") or "")
+        if not pid or not re.search(rf"(?i)\bdesignated:\s*`?{re.escape(pid)}(?![A-Za-z0-9])", row.get("_raw", "")):
+            why.append(f"this unit's row does not say `designated: {pid or '?'}`")
+            continue
+        try:
+            sha = hashlib.sha256(Path(str(g.get("prompt_file"))).read_bytes()).hexdigest()
+        except Exception:
+            why.append("the granted prompt file cannot be read")
+            continue
+        if sha != g.get("sha256"):
+            why.append("the granted prompt file changed since the owner's message")
+            continue
+        raw_slots = g.get("slots") if isinstance(g.get("slots"), list) else []
+        if len(raw_slots) > GRANT_SLOT_MAX:
+            why.append(f"the grant holds {len(raw_slots)} slots, more than the {GRANT_SLOT_MAX} a grant may open")
+            continue
+        slots = [(i, s) for i, s in enumerate(raw_slots) if isinstance(s, dict)]
+        for i, s in slots:
+            if (not s.get("used") and not _slot_claimed(key, g, i) and str(s.get("agent") or "").lower() == agent
+                    and _slot_covers(s.get("unit"), unit)):
+                return (key, i), ""
+        why.append(f"no unused {agent} slot covers unit {unit}")
+    return None, "; ".join(dict.fromkeys(why)) or "no grant is on file"
+
+
+def grant_claim_path(key: str, grant: dict, idx: int) -> Path:
+    """The claim file of one slot, beside the grant (review RB finding 4). Its name hashes the grant
+    key, the grant's expiry (a replacing message keeps it), the slot's agent and unit, and which
+    copy of that pair it is, so a replaced grant keeps its claims and a new grant starts clean.
+    dispatch_gate.py computes the same name to prune claims of grants that are gone."""
+    slots = grant.get("slots") or []
+    s = slots[idx]
+    pair = (str(s.get("agent") or "").lower(), str(s.get("unit") or ""))
+    k = sum(1 for o in slots[:idx] if isinstance(o, dict)
+            and (str(o.get("agent") or "").lower(), str(o.get("unit") or "")) == pair)
+    tag = hashlib.sha256(f"{key}\n{float(grant.get('expires', 0))!r}\n{pair[0]}\n{pair[1]}\n{k}"
+                         .encode("utf-8")).hexdigest()[:24]
+    return grant_path().parent / f"dispatch-grant.{tag}.claim"
+
+
+def _slot_claimed(key: str, grant: dict, idx: int) -> bool:
+    try:
+        return grant_claim_path(key, grant, idx).exists()
+    except Exception:
+        return True   # fail closed: a slot whose claim cannot be checked counts as spent
+
+
+def spend_designation_slot(slot, unit: str, agent: str = "") -> bool:
+    """Spend one slot: re-read the grant, re-check the agent and unit at that index, then claim the
+    slot with an O_CREAT|O_EXCL file beside the grant (review RB finding 4). Exactly one of two
+    launches racing for a slot creates the file; the other fails closed. The used mark in the grant
+    file is a record only, written after the claim; the claim file is what keeps a slot spent."""
+    key, idx = slot
+    path = grant_path()
+    try:
+        raw = path.read_bytes()
+        data = json.loads(raw.decode("utf-8"))
+        g = data["grants"][key]
+        s = g["slots"][idx]
+        if (not isinstance(s, dict) or s.get("used")
+                or (agent and str(s.get("agent") or "").lower() != agent.lower())
+                or not _slot_covers(s.get("unit"), unit)):
+            return False
+        claim = grant_claim_path(key, g, idx)
+        fd = os.open(str(claim), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except Exception:
+        return False
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump({"grant": key, "slot": idx, "unit": unit, "at": time.time()}, fh)
+    except Exception:
+        pass
+    # The record: mark the slot used, but only over the bytes this launch read (a grant the gate
+    # rewrote meanwhile is never overwritten with the older copy).
+    try:
+        s.update(used=True, used_by=unit, used_at=time.time())
+        fd2, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+        with os.fdopen(fd2, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1)
+        if path.read_bytes() == raw:
+            os.replace(tmp, path)
+        else:
+            os.unlink(tmp)
+    except Exception:
+        pass
+    return True
+
+
+# ---------------------------------------------------------------------------
 # Usage windows (dispatchwright 1.3.0, pacewright's references/window-fit.md). The reader
 # is duplicated in dispatch_gate.py on purpose: each hook installs alone into
 # ~/.claude/hooks/ and imports nothing beside itself.
@@ -1448,6 +1631,8 @@ def _run_guard_full(payload, flag: dict | None, tmp: Path, env_extra: dict | Non
     # passes its own through env_extra.
     env["DISPATCH_BUDGET_FILE"] = str(tmp / "no-budget-decision.json")
     env["DISPATCH_RIG_GATE"] = str(tmp / "no-rig-gate.py")
+    # ... and from the live gatewarden event log: a refusal in a case writes its line under tmp.
+    env["GATEWARDEN_EVENTS"] = str(tmp / "events.jsonl")
     env.update(env_extra or {})
     proc = subprocess.run(
         [sys.executable, str(Path(__file__).resolve())] + list(argv or []),
@@ -2143,6 +2328,16 @@ def selftest() -> int:
     except Exception as e:  # a missing helper is a failure by name, not a crash
         problems.append(f"rig-aware turbo cases could not run: {type(e).__name__}: {e}")
         rt_cases = 0
+    try:
+        gr_cases = _selftest_grant(problems)
+    except Exception as e:  # a missing helper is a failure by name, not a crash
+        problems.append(f"designation-grant cases could not run: {type(e).__name__}: {e}")
+        gr_cases = 0
+    try:
+        ev_cases = _selftest_events(problems)
+    except Exception as e:  # a missing helper is a failure by name, not a crash
+        problems.append(f"refusal-record cases could not run: {type(e).__name__}: {e}")
+        ev_cases = 0
 
     if problems:
         for p in problems:
@@ -2165,9 +2360,142 @@ def selftest() -> int:
         "the pct_at_dispatch cell write, and argv fixture mode; plus the 1.4.0 lookup-order, "
         f"pointer-file and status-lint cases; plus {hk_cases} records-header and ledger-v2 "
         f"row-validation cases; plus {len(bind_cases)} unit-row binding cases, observation 0425; plus "
-        f"{b4_cases} B4 row-reading and launch-history cases)"
+        f"{b4_cases} B4 row-reading and launch-history cases; plus {gr_cases} designation-grant cases; "
+        f"plus {ev_cases} refusal-record cases)"
     )
     return 0
+
+
+def _selftest_events(problems: list) -> int:
+    """The refusal record (W4 Fix 2): one gatewarden event line per refusal, with the rule id and no
+    prompt text; a log that cannot be written keeps the verdict; the malformed-row message lists the
+    status words. Real exit codes. Appends to `problems`; returns the case count."""
+    cases = 0
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        events = tmp / "ev" / "events.jsonl"
+        call = {"tool_name": "Agent", "session_id": "evs", "cwd": str(tmp),
+                "tool_input": {"description": "u", "prompt": "You are unit E1 secret-words.",
+                               "subagent_type": "fable-high"}}
+        # E1: an outside-dispatch top-tier refusal writes one line naming its rule, no prompt text.
+        code, _, err = _run_guard_full(call, None, tmp, {"GATEWARDEN_EVENTS": str(events)})
+        raw = events.read_text(encoding="utf-8") if events.exists() else ""
+        lines = [json.loads(x) for x in raw.splitlines() if x.strip()]
+        if code != 2 or len(lines) != 1 or lines[0].get("rule") != "dispatch_ledger_guard.top-tier-outside":
+            problems.append(f"E1: a refusal should write one top-tier-outside line, got {code} {lines!r}")
+        if "secret-words" in raw:
+            problems.append("E1: the event line carries the launch's prompt text")
+        cases += 1
+        # E2: an event log under a regular file cannot be written; the verdict stays a block.
+        blocker = tmp / "a-file"
+        blocker.write_text("x", encoding="utf-8")
+        code, _, err = _run_guard_full(call, None, tmp, {"GATEWARDEN_EVENTS": str(blocker / "x" / "e.jsonl")})
+        if code != 2 or "top tier" not in err or "itself failed" in err:
+            problems.append(f"E2: a log failure changed the verdict: exit {code}, {err.strip()[:200]!r}")
+        cases += 1
+        # E3: the malformed-row message lists every status word.
+        run = tmp / "proj" / ".dispatch" / "runs" / "r1"
+        run.mkdir(parents=True)
+        (run / "ledger.md").write_text(
+            "ledger: v2\n\n| unit_id | class | model | effort | surface | estimated_tokens | status |\n"
+            "|---|---|---|---|---|---|---|\n"
+            "| E3 | vibes | Claude Opus 5.5 | medium | subagent (background) | 4000 | dispatched |\n",
+            encoding="utf-8")
+        plain = {"tool_name": "Agent", "session_id": "evs", "cwd": str(tmp / "proj"),
+                 "tool_input": {"description": "u", "prompt": "check", "subagent_type": "opus-medium"}}
+        code, _, err = _run_guard_full(plain, {"session_id": "evs", "ts": time.time()}, tmp,
+                                       {"GATEWARDEN_EVENTS": str(events)})
+        missing = [w for w in V2_VALUED["status"] if w not in err]
+        if code != 2 or "malformed" not in err or missing:
+            problems.append(f"E3: the malformed-row message lacks status words {missing} (exit {code})")
+        cases += 1
+    return cases
+
+
+def _selftest_grant(problems: list) -> int:
+    """The designation grant (dispatchwright 1.2.11): a hand-written grant file beside a temp budget
+    file opens one `fable-*` launch per slot, in dispatch mode, for the same session, while the prompt
+    file is unchanged, for a row that says `designated: <id>`; nothing else changes. Real exit codes.
+    Appends to `problems`; returns the case count."""
+    cases = 0
+
+    def check(cond: bool, msg: str) -> None:
+        nonlocal cases
+        cases += 1
+        if not cond:
+            problems.append(msg)
+
+    head = ("| unit_id | task | class | model | effort | surface | repo | worktree | est. tokens | lane | "
+            "notes | status |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+
+    def row(uid, notes="designated: P4"):
+        return (f"| {uid} | t | judgment | Claude Fable 5 | high | subagent (background) | — | — | 120k | "
+                f"| {notes} | dispatched |")
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        bdir = tmp / "bdir"
+        bdir.mkdir()
+        budget_file = bdir / "budget-decision.json"
+        prompt = tmp / "P4-redteam.md"
+        prompt.write_text("| id | task | agent |\n|---|---|---|\n| S8 | review | `fable-high` |\n",
+                          encoding="utf-8")
+        sha = hashlib.sha256(prompt.read_bytes()).hexdigest()
+        n = [0]
+        # One run folder for every launch, named in the grant (review RB finding 3: the ledger in use
+        # must be the granted run's); a fresh launch history per launch keeps the relaunch check out.
+        proj = tmp / "proj"
+        run = proj / ".dispatch" / "runs" / "r1"
+        run.mkdir(parents=True)
+
+        def grant(session="abc", expires_in=3600.0, slots=None, run_folder=None):
+            g = {"session": session, "run_folder": str(run_folder or run), "prompt_id": "P4",
+                 "prompt_file": str(prompt),
+                 "sha256": sha, "expires": time.time() + expires_in,
+                 "slots": slots if slots is not None else [{"agent": "fable-high", "unit": "S8", "used": False}]}
+            (bdir / GRANT_FILE_NAME).write_text(json.dumps({"grants": {os.path.normcase(str(prompt)): g}}),
+                                                encoding="utf-8")
+
+        def launch(unit, notes="designated: P4", agent="fable-high", flag=True):
+            n[0] += 1
+            (run / "ledger.md").write_text(head + row(unit, notes) + "\n", encoding="utf-8")
+            payload = {"tool_name": "Agent", "session_id": "abc", "cwd": str(proj),
+                       "tool_input": {"description": "u", "prompt": f"You are unit {unit} of the run.",
+                                      "subagent_type": agent}}
+            return _run_guard_full(payload, {"session_id": "abc", "ts": time.time()} if flag else None,
+                                   tmp, {"DISPATCH_BUDGET_FILE": str(budget_file),
+                                         "CLAUDE_DISPATCH_LAUNCHES": str(tmp / f"grant-launches-{n[0]}.json")})
+
+        grant()
+        code, _, err = launch("S8")
+        check(code == 0, f"G1: a live grant slot refused its designated unit ({code}: {err[:200]!r})")
+        code, _, err = launch("S8")
+        check(code == 2, f"G2: a used grant slot opened a second launch ({code})")
+        grant()
+        prompt.write_text(prompt.read_text(encoding="utf-8") + "\n| B9 | more | `fable-high` |\n",
+                          encoding="utf-8")
+        code, _, err = launch("S8")
+        check(code == 2, f"G3: a changed prompt file still opened the slot ({code})")
+        prompt.write_text("| id | task | agent |\n|---|---|---|\n| S8 | review | `fable-high` |\n",
+                          encoding="utf-8")
+        grant(session="other")
+        code, _, err = launch("S8")
+        check(code == 2, f"G4: another session's grant opened the slot ({code})")
+        grant(expires_in=-60)
+        code, _, err = launch("S8")
+        check(code == 2, f"G5: an expired grant opened the slot ({code})")
+        grant()
+        code, _, err = launch("S8", agent="fable-medium")
+        check(code == 2, f"G6: a wrong agent type used the slot ({code})")
+        code, _, err = launch("S8", notes="n")
+        check(code == 2 and "Fable review on" in err,
+              f"G7: a row without `designated:` opened the slot, or the refusal named one way ({code})")
+        code, _, err = launch("S8", flag=False)
+        check(code == 2, f"G8: outside dispatch mode a grant opened the top tier ({code})")
+        grant(run_folder=tmp / "other" / ".dispatch" / "runs" / "r1")
+        code, _, err = launch("S8")
+        check(code == 2 and "another run" in err, f"G9: a grant for another run's folder opened the slot ({code})")
+    return cases
 
 
 def _test_stamp(body: dict) -> dict:
@@ -3312,6 +3640,96 @@ def record_launch(key: str, signature: str) -> bool:
         return False
 
 
+# --- the refusal record (run 2026-12-17-permission-review W4) ---------------------------------
+# Every refusal this guard prints also writes one line to the gatewarden event log, in the shape
+# the gatewarden hooks write (hooklib.record), without importing hooklib: this hook ships in the
+# dispatchwright pack and must run where the warden pack is absent. The line carries the rule id and
+# the unit id, never the launch's prompt or command text. Writing it is best effort: a logging
+# failure never changes the verdict.
+EVENTS_MAX_BYTES = 1_000_000
+REFUSAL_REASONS = {
+    "top-tier-outside": "top tier asked outside dispatch mode without the owner's word",
+    "no-ledger": "dispatch mode with no current run ledger",
+    "no-populated-row": "the ledger has no tiered row",
+    "malformed-v2": "a v2 ledger row is malformed",
+    "no-unit-row": "the launch's unit has no open row of its own",
+    "dispatch-ts": "the unit's dispatch_ts is missing or typed",
+    "top-tier": "top tier asked without the owner's word or a designated slot",
+    "wave-cap": "over the wave cap",
+    "writer-cap": "over the writer cap",
+    "bare-writers": "two open writers on one repo with no worktree",
+    "relaunch": "a relaunch on an unchanged row",
+    "turbo-estimate": "a turbo row with no numeric estimate",
+    "no-rig-gate": "a heavy turbo launch with no rig gate installed",
+    "rig-gate": "the rig gate refused a heavy turbo launch",
+    "usage-window": "the usage window is in the stop band",
+    "grant-mark": "the designated slot could not be marked used",
+    "guard-fault": "the guard itself failed",
+}
+_REFUSAL = {"rule": "", "unit": None}
+
+
+def _refuse(rule: str, unit=None) -> int:
+    """Note which rule refused (and for which unit), for main() to log; returns the block code."""
+    _REFUSAL["rule"], _REFUSAL["unit"] = rule, unit
+    return 2
+
+
+def guard_events_path() -> Path:
+    """hooklib.events_path's rule: GATEWARDEN_EVENTS, else GATEWARDEN_STATE or ~/.claude/gatewarden."""
+    explicit = os.environ.get("GATEWARDEN_EVENTS")
+    if explicit:
+        return Path(explicit)
+    state = os.environ.get("GATEWARDEN_STATE") or os.path.join(os.path.expanduser("~"), ".claude", "gatewarden")
+    return Path(state) / "events.jsonl"
+
+
+def _log_where(cwd: str) -> str:
+    """The working folder's base name for the event log, never a full path. The home folder's base
+    name is the account name, so it is written `~` (review RB finding 6)."""
+    if not cwd:
+        return ""
+    try:
+        home = os.path.normcase(os.path.abspath(str(Path.home())))
+        if os.path.normcase(os.path.abspath(cwd)) == home:
+            return "~"
+    except Exception:
+        return ""
+    return os.path.basename(cwd.rstrip("\\/"))
+
+
+def log_refusal(data, rule: str, unit=None) -> bool:
+    """Append one refusal line to the gatewarden event log. Never raises; returns whether it wrote."""
+    try:
+        data = data if isinstance(data, dict) else {}
+        path = guard_events_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if path.stat().st_size > EVENTS_MAX_BYTES:
+                os.replace(path, path.with_name(path.name + ".1"))
+        except OSError:
+            pass
+        cwd = str(data.get("cwd") or "")
+        row = {
+            "at": time.time(),
+            "hook": "dispatch_ledger_guard",
+            "rule": f"dispatch_ledger_guard.{rule}",
+            "mode": "guard",
+            "outcome": "blocked",
+            "hard": False,
+            "tool": str(data.get("tool_name") or ""),
+            "where": _log_where(cwd),
+            "session": str(data.get("session_id") or "")[:12],
+            "unit": unit,
+            "reason": REFUSAL_REASONS.get(rule, rule),
+        }
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return True
+    except Exception:
+        return False
+
+
 def _guard(data: dict) -> int:
     tool_name = data.get("tool_name", "")
     if tool_name not in GATED_TOOLS:
@@ -3328,11 +3746,13 @@ def _guard(data: dict) -> int:
                 "dispatch_ledger_guard: this launch asks for the top tier (a fable model or agent type), "
                 "and the top tier is closed without the user's word: outside dispatch mode it needs the "
                 "budget file's top_tier_open with the user's quoted word (dispatch_budget_write.py "
-                "--top-open --owner-word \"<quote>\"). An escalation may propose the top tier; only the "
-                "user opens it (dispatchwright SKILL.md section 7).",
+                "--top-open --owner-word \"<quote>\"). A designated slot from the user's start message "
+                "(`Fable review on`) works only in dispatch mode, for a unit with its own ledger row. An "
+                "escalation may propose the top tier; only the user opens it (dispatchwright SKILL.md "
+                "section 7).",
                 file=sys.stderr,
             )
-            return 2
+            return _refuse("top-tier-outside")
         return 0  # dispatch mode is not active for this session
 
     cwd = data.get("cwd") or os.getcwd()
@@ -3363,7 +3783,7 @@ def _guard(data: dict) -> int:
             "See references/ledger-schema.md.",
             file=sys.stderr,
         )
-        return 2
+        return _refuse("no-ledger")
 
     if not ledger_has_populated_row(ledger):
         # Observations 0642, 0675: name every failing cell and every v2 problem in one refusal.
@@ -3379,7 +3799,7 @@ def _guard(data: dict) -> int:
             + wrong_ledger_note(run_id, ledger),
             file=sys.stderr,
         )
-        return 2
+        return _refuse("no-populated-row")
 
     # Ledger v2 (observation 0271): a malformed row fails closed. A ledger with
     # no `ledger: v2` header line is v1 and skips this check entirely.
@@ -3389,10 +3809,11 @@ def _guard(data: dict) -> int:
         print(
             f"dispatch_ledger_guard: {ledger} is a v2 ledger (header `ledger: v2`) with malformed rows: "
             f"{shown}. Fix each row before the next launch; a malformed row is never read as calibration "
-            "(references/ledger-schema.md, Row validation).",
+            "(references/ledger-schema.md, Row validation). The status words a v2 row may carry: "
+            + ", ".join(sorted(V2_VALUED["status"])) + ".",
             file=sys.stderr,
         )
-        return 2
+        return _refuse("malformed-v2")
 
     # Observation 0425: bind the launch to its own row when the brief names its unit.
     unit = launch_unit_id(data, ledger)
@@ -3406,7 +3827,7 @@ def _guard(data: dict) -> int:
                 "(references/ledger-schema.md, Writing the ledger)." + wrong_ledger_note(run_id, ledger),
                 file=sys.stderr,
             )
-            return 2
+            return _refuse("no-unit-row", unit)
         ts_problem = dispatch_ts_problem(launch_row(ledger, unit), ledger_version(ledger) == 2)
         if ts_problem:
             print(
@@ -3415,24 +3836,29 @@ def _guard(data: dict) -> int:
                 "never typed (references/ledger-schema.md, Timestamps; observations 0343, 0709).",
                 file=sys.stderr,
             )
-            return 2
+            return _refuse("dispatch-ts", unit)
 
     # The top tier (owner 2026-10-20: "hold Fable till I call it"; dispatchwright SKILL.md section 7).
     row = launch_row(ledger, unit)
+    grant_slot = None
     if is_top_tier_launch(data):
         top_open = top_tier_open()
         called = bool(row and "owner-called" in row.get("_raw", "").lower())
         if not (top_open and called):
-            missing = [w for w, ok in (("the budget file's top_tier_open with the user's quoted word "
-                                        "(dispatch_budget_write.py --top-open --owner-word \"<quote>\")", top_open),
-                                       ("`owner-called` in this unit's own ledger row", called)) if not ok]
-            print(
-                "dispatch_ledger_guard: this launch asks for the top tier (a fable model or agent type), "
-                f"and the top tier is closed without the user's word: missing {' and '.join(missing)}. "
-                "An escalation may propose the top tier; only the user opens it (SKILL.md section 7).",
-                file=sys.stderr,
-            )
-            return 2
+            # The owner-word path is unchanged above; a designated slot is the second way.
+            grant_slot, grant_why = designation_slot(data, row, unit, session_id, ledger=ledger)
+            if grant_slot is None:
+                missing = [w for w, ok in (("the budget file's top_tier_open with the user's quoted word "
+                                            "(dispatch_budget_write.py --top-open --owner-word \"<quote>\")", top_open),
+                                           ("`owner-called` in this unit's own ledger row", called)) if not ok]
+                print(
+                    "dispatch_ledger_guard: this launch asks for the top tier (a fable model or agent type), "
+                    f"and the top tier is closed without the user's word: missing {' and '.join(missing)}; "
+                    f"no designated slot opens it ({grant_why}). " + GRANT_WAYS + " An escalation may "
+                    "propose the top tier; only the user opens it (SKILL.md section 7).",
+                    file=sys.stderr,
+                )
+                return _refuse("top-tier", unit)
 
     open_count = open_unit_count(ledger)
     cap = concurrent_cap()   # never None: 12 in a stamped turbo file, else 6 or a numeric ceiling
@@ -3444,7 +3870,7 @@ def _guard(data: dict) -> int:
             "or split the remainder into a second wave.",
             file=sys.stderr,
         )
-        return 2
+        return _refuse("wave-cap", unit)
     # The writer cap bounds a launch that writes a repo (RV-SKILLS-WF F9): a read-only launch runs
     # beside the writers even when a refused writer's row still reads `dispatched`. A launch with no
     # row of its own is taken as a writer (the doubt goes to the cap).
@@ -3456,7 +3882,7 @@ def _guard(data: dict) -> int:
             "Read-only lanes may run beside them; a writer waits for one to land.",
             file=sys.stderr,
         )
-        return 2
+        return _refuse("writer-cap", unit)
 
     # B4 (observations 0387, 0416): a conflict refuses the units in it by name, not the whole wave. A
     # launch whose brief names a unit outside every conflict passes; one that names no unit is refused
@@ -3474,7 +3900,7 @@ def _guard(data: dict) -> int:
             "A unit that writes nothing takes `—` in repo or `none` in files_allowed.",
             file=sys.stderr,
         )
-        return 2
+        return _refuse("bare-writers", unit)
 
     # Observation 0425 follow-up: a second launch of a unit whose row was not re-written since the
     # first is refused (the row left `dispatched` by the earlier launch does not cover a new one).
@@ -3490,7 +3916,7 @@ def _guard(data: dict) -> int:
                 "(references/ledger-schema.md, Writing the ledger).",
                 file=sys.stderr,
             )
-            return 2
+            return _refuse("relaunch", unit)
 
     # The rig-aware turbo (owner 2026-10-20): a numeric estimate on the row, and the rig gate on
     # every heavy launch. A turbo file without the writer's stamp is no turbo (cap 6 above).
@@ -3505,7 +3931,7 @@ def _guard(data: dict) -> int:
                     "2x-estimate stop and the fit have a number to compare (dispatchwright SKILL.md section 6).",
                     file=sys.stderr,
                 )
-                return 2
+                return _refuse("turbo-estimate", unit)
         if is_heavy(row):
             gate = rig_gate_path()
             if gate is None:
@@ -3516,7 +3942,7 @@ def _guard(data: dict) -> int:
                     "local suite `lane: light`.",
                     file=sys.stderr,
                 )
-                return 2
+                return _refuse("no-rig-gate", unit)
             g_code, g_text = run_rig_gate(gate, launch_kind(row), fixer_of(row))
             if g_code != 0:
                 refusals = [ln for ln in g_text.splitlines() if ln.startswith("REFUSED")] or [g_text[-400:]]
@@ -3532,7 +3958,7 @@ def _guard(data: dict) -> int:
                     "(pacewright modes.md, Turbo).",
                     file=sys.stderr,
                 )
-                return 2
+                return _refuse("rig-gate", unit)
 
     # Usage windows (1.3.0): silent without a fresh reading; the stop-band block;
     # the calibration warning; the pct_at_dispatch cell.
@@ -3541,7 +3967,20 @@ def _guard(data: dict) -> int:
     )
     if code == 2:
         print(reason, file=sys.stderr)
-        return 2
+        return _refuse("usage-window", unit)
+    # Every other check passed: spend the designated slot now, one slot for one unit.
+    if grant_slot is not None and not spend_designation_slot(
+            grant_slot, unit, str((data.get("tool_input") or {}).get("subagent_type") or "").strip()):
+        print(
+            f"dispatch_ledger_guard: the designated slot for unit {unit} could not be marked used in "
+            f"{grant_path()} (spent by another launch, or the file is unwritable), so the top tier stays "
+            "closed for this launch. " + GRANT_WAYS,
+            file=sys.stderr,
+        )
+        return _refuse("grant-mark", unit)
+    if grant_slot is not None:
+        context = (context + " " if context else "") + (
+            f"dispatch_ledger_guard: unit {unit} spent one designated top-tier slot of the owner's grant.")
     notes = ledger_warnings(ledger)
     if notes:
         context = (context + " " if context else "") + " ".join(notes)
@@ -3565,6 +4004,7 @@ def main() -> int:
     # non-blocking error and runs the tool anyway. So the whole body is wrapped,
     # and an unexpected fault blocks rather than waving the dispatch through on
     # exactly the path this hook exists to protect.
+    data = {}
     try:
         try:
             data = json.load(sys.stdin)
@@ -3572,7 +4012,7 @@ def main() -> int:
             raise RuntimeError(f"the PreToolUse payload on stdin could not be parsed ({e})") from e
         if not isinstance(data, dict):
             raise RuntimeError("the PreToolUse payload on stdin was not a JSON object")
-        return _guard(data)
+        code = _guard(data)
     except Exception as e:
         print(
             f"dispatch_ledger_guard: blocking because the guard itself failed -- {type(e).__name__}: {e}. "
@@ -3581,7 +4021,15 @@ def main() -> int:
             "block from ~/.claude/settings.json turns it off for good.",
             file=sys.stderr,
         )
-        return 2
+        _REFUSAL["rule"], _REFUSAL["unit"] = "guard-fault", None
+        code = 2
+    # The verdict is fixed above; the record is best effort and can never change it.
+    if code == 2:
+        try:
+            log_refusal(data, _REFUSAL["rule"] or "unknown", _REFUSAL["unit"])
+        except Exception:
+            pass
+    return code
 
 
 if __name__ == "__main__":

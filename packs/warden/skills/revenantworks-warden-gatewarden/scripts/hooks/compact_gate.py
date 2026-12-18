@@ -16,12 +16,14 @@ The rule, per call:
 - after the boundary, a `Read` of the same file (a partial read counts; a failed read does not; a
   read in the same batch whose result is not written yet counts), or a `Write` of it that succeeded,
   lets the call run;
-- anything else is refused under rule `compact_gate` with "read it again first".
+- anything else is refused under rule `compact_gate` with "read it again first". The refusal's second
+  line names the file as the tool gave it, home shown as `~` (permission review 2026-12-17: a unit
+  writing several files could not tell which one to re-read).
 
 Mode: soft (`compact_gate`), so it follows the modes file like any soft rule: watch logs only, nudge
-tells the unit once, guard refuses (exit 2). Paths compare with `/` separators, case folded, resolved
-from the event's `cwd`. The log line carries no path (hooklib.log_event writes the reason's first
-clause and a fingerprint of the command only).
+tells the unit once per file, guard refuses (exit 2). Paths compare with `/` separators, case
+folded, resolved from the event's `cwd`. The log line carries no path: hooklib.log_event writes the
+reason's first line only, and for a file tool a keyed fingerprint of the normalised path.
 
 Fail mode: open. An unreadable event or transcript allows the call; a broken gate must not freeze
 every unit's writes.
@@ -49,6 +51,19 @@ def target(ev: dict) -> str:
     ti = ti if isinstance(ti, dict) else {}
     p = ti.get("file_path") or ti.get("notebook_path") or ""
     return p if isinstance(p, str) else ""
+
+
+def shown(path: str) -> str:
+    """The path as the tool gave it, with the home folder written as `~`."""
+    home = os.path.expanduser("~")
+    if not home or home == "~":
+        return path
+    p = path.replace("\\", "/")
+    h = home.replace("\\", "/").rstrip("/")
+    cp, ch = (p.casefold(), h.casefold()) if os.name == "nt" else (p, h)
+    if h and (cp == ch or cp.startswith(ch + "/")):
+        return "~" + path[len(h):]
+    return path
 
 
 def norm(path: str, cwd: str = "") -> str:
@@ -157,7 +172,7 @@ def check(ev: dict) -> str | None:
             return None
         if known_since(records, norm(raw, cwd), cwd, str(ev.get("tool_use_id") or "")):
             return None
-        return REASON
+        return REASON + "\nfile: " + shown(raw)
     except Exception:
         return None
 

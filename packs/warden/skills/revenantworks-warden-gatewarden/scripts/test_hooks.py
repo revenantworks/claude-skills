@@ -71,7 +71,7 @@ class SubprocessSmokeTests(unittest.TestCase):
 
     HOOK_CASES = {
         "push_gate.py": ["git status", "git push origin main"],
-        "heredoc_guard.py": ["ls", "python3 - <<'EOF'\nprint(1)\nEOF"],
+        "heredoc_guard.py": ["ls", "python3 - <<'EOF'\nEOF"],  # empty heredoc: a refusal (owner 2026-12-17)
         "golive_block.py": ["ls", "gh repo edit --visibility public"],
         "hyperv_lock.py": ["ls", "powershell Remove-VM -Name lab -Force"],
         "call_cap.py": ["ls"],
@@ -1398,7 +1398,8 @@ class HeredocGuardTests(unittest.TestCase):
     BS = "\\"
 
     def test_python_heredoc_with_escape_is_blocked(self):
-        cmd = f"python3 - <<'EOF'\nprint('a{self.BS}nb')\nEOF"
+        # Owner 2026-12-17: unquoted delimiter; a quoted one keeps the body as typed and passes.
+        cmd = f"python3 - <<EOF\nprint('a{self.BS}nb')\nEOF"
         code, _, err = run_hook("heredoc_guard.py", bash(cmd))
         self.assertEqual(code, 2)
         self.assertIn("Write tool", err)
@@ -1430,20 +1431,22 @@ class HeredocGuardTests(unittest.TestCase):
         self.assertEqual(run_hook("heredoc_guard.py", bash(cmd))[0], 0)
 
     # Python reading its program from stdin (observation 0352): hard, so it blocks in every mode.
+    # Owner 2026-12-17: a fed call (closed heredoc with a body, a pipe, a `<` file) passes, so the
+    # heredoc, /dev/stdin and pipe shapes here are their unfed twins (test_hooks_heredoc_fed.py).
     STDIN_SHAPES = (
-        "python3 - <<'EOF'\nprint('hello')\nEOF",           # heredoc shape
-        "python /dev/stdin <<'EOF'\nprint(2)\nEOF",
+        "python3 - <<'EOF'\nEOF",                           # heredoc shape, empty body
+        "python /dev/stdin <<'EOF'\nprint(2)",              # heredoc never closed
         "cd /x && python - 2>/dev/null; python -c 'print(1)'",  # no heredoc: the K1 slip
         "python -",
         "py -3 -",
-        "cat a.py | python3 -u -",
+        "cat | python3 -u -",                               # a bare cat feeds nothing
+        "python3 - < /dev/null",
     )
 
-    def test_stdin_refusal_says_a_full_heredoc_is_refused_too(self):
-        # Observation 0589: the refusal blamed an empty heredoc on a call that held a full one.
+    def test_stdin_full_heredoc_passes(self):
+        # Observation 0589 asked the refusal to own a full heredoc; owner 2026-12-17 lets it through.
         code, _, err = run_hook("heredoc_guard.py", bash("python3 - <<'EOF'\nprint(1)\nEOF"))
-        self.assertEqual(code, 2)
-        self.assertIn("a full heredoc included", " ".join(err.split()))
+        self.assertEqual(code, 0, err)
 
     def test_python_reading_stdin_is_blocked_in_every_mode(self):
         for cmd in self.STDIN_SHAPES:
@@ -1817,7 +1820,7 @@ class GoLiveBypassTests(unittest.TestCase):
 class ModeTests(unittest.TestCase):
     """Install is watch: soft rules log and let the call run; hard rules guard from day one."""
 
-    HEREDOC = "cat > fix.py <<'EOF'\nprint('a\\nb')\nEOF"
+    HEREDOC = "cat > fix.py <<EOF\nprint('a\\nb')\nEOF"  # unquoted: a soft refusal (owner 2026-12-17)
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -1905,7 +1908,7 @@ class ModeTests(unittest.TestCase):
 # (K7-4-01..07). Every case below runs with the mode unset: a hard rule must refuse in every mode.
 
 PAD = "echo ok\n" * 1_050_000  # about 8.4 MB: past hooklib.MAX_FILE (8 MB since V-K8w FP2)
-HEREDOC_ESC = "cat > fix.py <<'EOF'\nprint('a" + "\\" + "nb')\nEOF"
+HEREDOC_ESC = "cat > fix.py <<EOF\nprint('a" + "\\" + "nb')\nEOF"  # unquoted (owner 2026-12-17)
 
 
 class InstallDefaultBase(unittest.TestCase):

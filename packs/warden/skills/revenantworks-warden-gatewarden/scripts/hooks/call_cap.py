@@ -33,6 +33,10 @@ git work tree, so it never lands in a repo.
 
 Fail mode: open. An unreadable event, caps file or transcript allows the call (a broken
 counter must not freeze every subagent). Counts live in <state>/count-<session>-<agent>.json.
+The settings entry must agree: wire it with no `onFailure` key (perm_audit.py harden
+--add-hooks writes none). An `onFailure: block` on matcher "*" turns a hook that cannot
+start, or one past its timeout, into a refusal of every tool in every session, the main
+session included (permission review 2026-12-17).
 """
 from __future__ import annotations
 

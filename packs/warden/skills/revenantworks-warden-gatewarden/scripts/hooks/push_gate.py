@@ -1020,6 +1020,95 @@ def shape_checks(toks: list[str], carries_push: bool = True, names: str = "") ->
             raise PushBlock(f"push gate: {p} adds git's arguments at run time on a line that names push. "
                             "Blocked; run the push as a plain `git push` line."
                             + (f" The word push is in: `{names[:80]}`." if names else ""))
+        if p in FEEDERS and carries_push and feeder_fills(toks, i):
+            raise PushBlock(f"push gate: {p} fills the program name, or a word before the verb, from its input "
+                            "on a line that names push, so the program it runs cannot be checked. Blocked; run "
+                            "the push as a plain `git push` line."
+                            + (f" The word push is in: `{names[:80]}`." if names else ""))
+
+
+# Permission review 2026-12-17 (W2 follow-up): xargs and GNU parallel put each input line where a replace
+# string stands (`-I R`, `-IR`, `-i`, `-iR`, `--replace[=R]`, BSD `-J R`; parallel's `{}`, `{.}` and the
+# like). A replace string in the command word, or in any word before the verb, is a program the gate cannot
+# read, as a run-time program name is. Options that take the next word as their value, for finding the
+# command word when the verb is not in the feeder's own segment.
+FEEDER_VALUED = {"-a", "-d", "-E", "-L", "-n", "-N", "-P", "-s", "-R", "-S", "-j", "--arg-file", "--delimiter",
+                 "--eof", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--jobs", "--process-slot-var"}
+
+
+def feeder_fills(toks: list[str], i: int) -> bool:
+    """Whether xargs or parallel at toks[i] takes its command word, or a word before the verb, from its
+    input. GNU parallel with no command word runs its input lines as commands."""
+    reps = {"{"} if hl.prog(toks[i]) == "parallel" else set()
+    words, j = [], i + 1
+    while j < len(toks):
+        w = hl.despliced(toks[j])
+        m = re.fullmatch(r"-[0rtpxo]*([IJi])(.*)", w)
+        if m or w == "--replace" or w.startswith("--replace="):
+            if not m:
+                reps.add(w[len("--replace="):] or "{}")
+            elif m.group(2) or m.group(1) == "i":
+                reps.add(m.group(2) or "{}")
+            elif j + 1 < len(toks):
+                j += 1
+                reps.add(hl.despliced(toks[j]))
+        else:
+            words.append(j)
+        j += 1
+    cmd, skip = None, False
+    for n in words:  # the command word: past options, their values, numbers and launchers
+        w = hl.despliced(toks[n])
+        if skip or w in FEEDER_VALUED:
+            skip = not skip
+            continue
+        if w.startswith("-") or re.fullmatch(r"\d+", w) or hl.prog(toks[n]) in LAUNCH:
+            continue
+        cmd = None if w.startswith(":::") else n
+        break
+    if cmd is None:
+        return hl.prog(toks[i]) == "parallel"
+    # Every word up to the verb, or up to the command word when the verb is not in this segment.
+    cut = next((n for n in words if n >= cmd and PUSH_HINT.search(hl.despliced(toks[n]))), cmd)
+    return any(r and r in hl.despliced(toks[n]) for n in words if n <= cut for r in reps)
+
+
+def pre_program(toks: list[str]) -> str | None:
+    """The program `rg --pre X` (or `--pre=X`) runs on every file it searches, as written; None if none."""
+    k = command_index(toks)
+    if k is None or hl.prog(toks[k]) != "rg":
+        return None
+    for j in range(k + 1, len(toks)):
+        w = hl.despliced(toks[j])
+        if w == "--":
+            return None
+        if w == "--pre" and j + 1 < len(toks):
+            return hl.despliced(toks[j + 1])
+        if w.startswith("--pre="):
+            return w[len("--pre="):]
+    return None
+
+
+def pre_check(toks: list[str], cwd: str, carries_push: bool, names: str) -> None:
+    """W2 follow-up (permission review 2026-12-17): rg --pre runs a program the way a command word does, so
+    it is refused where that program run directly would be: a run-time name on a line that names push, a
+    shell (every searched file runs as a script the gate does not read), or a file on disk whose code names
+    push. A program on PATH and a missing file pass, as they do when run directly."""
+    pre = pre_program(toks)
+    if not pre:
+        return
+    if hl.word(pre) == "\x00":
+        if carries_push:
+            raise PushBlock(f"push gate: a program name built at run time (`{pre[:40]}`) on a line that "
+                            "names push cannot be checked. Blocked; write the program name out."
+                            + (f" The word push is in: `{names[:80]}`." if names else ""))
+        return
+    if hl.prog(pre) in hl.SHELLS:
+        raise PushBlock(f"push gate: rg --pre runs `{pre[:40]}` on every file it searches, so each file runs as "
+                        "a script the gate does not read. Blocked; run the script as its own line.")
+    path = hl.resolve(pre, cwd)
+    if os.path.isfile(path) and script_names_push(path):
+        raise PushBlock(f"push gate: rg --pre runs the script `{os.path.basename(path)}` on every file it "
+                        "searches, and its code names push. Blocked; run the push as a plain `git push` line.")
 
 
 def _plain_git(seg: str) -> bool:
@@ -1179,9 +1268,12 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
         # A substitution in a word makes that word run-time text (git $(echo push), git `echo push`).
         flat = re.sub(r"`[^`]*`|\$\([^()]*\)", "$__SUB", seg)
         toks = hl.tokens(hl.IFS.sub(" ", flat))
+        names = hl.despliced(ops[naming[0]][0]).strip() if naming else ""
+        carries = line_of[idx] in pushing or not plain
         if named and resolve:
-            shape_checks(toks, line_of[idx] in pushing or not plain,
-                         hl.despliced(ops[naming[0]][0]).strip() if naming else "")
+            shape_checks(toks, carries, names)
+        if resolve:
+            pre_check(toks, cwd, named and carries, names)
         if globs:  # a heredoc body that only node or sort reads is not a command word (glob_free_bodies)
             glob_git(toks, seg)
         for i, tok in enumerate(toks):
@@ -1364,6 +1456,8 @@ def prose_program(toks: list[str]) -> bool:
     p = hl.prog(toks[k])
     if p == "gh":
         return not (k + 1 < len(toks) and hl.word(toks[k + 1]) == "alias")
+    if p == "rg" and pre_program(toks) is not None:
+        return False  # rg --pre runs a program on every file it searches: not a plain printer (W2 follow-up)
     if p in PROSE_PROGS or p in SINKS or p in PS_WRITERS:
         return True
     head = toks[k]
@@ -1377,10 +1471,140 @@ def prose_program(toks: list[str]) -> bool:
     return j < len(toks) and hl.word(toks[j]) in GIT_PROSE
 
 
-def detect_count(cmd: str) -> int:
-    """How many `git … push` the text holds, read loosely. A pipeline of prose commands (echo, grep,
-    rg, git commit -m, gh; head, sort and the like after a pipe) with no output written to a file
-    has its quoted phrases blanked first (V-K8w FP1): `git commit -m "explain git push"` prints."""
+# Observation 0850: a searcher prints lines of what it reads, never its pattern, so a pattern that names
+# `git push` is text even when a pipe carries the output on to a program that is not a printer
+# (`grep -rn 'git push' . | python x.py`). Only flags known to shape the search count; any other flag
+# (only-matching, replace, a label or separator, input on the line) keeps the loose count. Per program:
+# short flags that take no value, and flags that take the next word (`-e` and `-Pattern` take the pattern).
+SEARCHERS = {
+    "grep": (set("rRnilvcEFGPwxsHhqLIZ"), {"-e", "--regexp", "-m", "--max-count", "-A", "-B", "-C",
+                                           "--include", "--exclude", "--exclude-dir"}),
+    "rg": (set("nilvcFwxsHqLSUPu."),{"-e", "--regexp", "-g", "--glob", "-t", "--type", "-T", "--type-not",
+                                       "-m", "--max-count", "-A", "-B", "-C"}),
+    "select-string": (set(), {"-pattern", "-path", "-literalpath", "-encoding", "-context", "-include",
+                              "-exclude"}),
+}
+SEARCHERS.update(egrep=SEARCHERS["grep"], fgrep=SEARCHERS["grep"], sls=SEARCHERS["select-string"])
+SEARCH_LONG = {"--recursive", "--line-number", "--ignore-case", "--count", "--files-with-matches",
+               "--files-without-match", "--extended-regexp", "--fixed-strings", "--perl-regexp", "--word-regexp",
+               "--line-regexp", "--no-messages", "--with-filename", "--no-filename", "--quiet", "--invert-match",
+               "--hidden", "--no-ignore", "--smart-case", "--case-sensitive", "--no-heading", "--heading",
+               "-simplematch", "-casesensitive", "-allmatches", "-notmatch", "-list", "-quiet", "-raw",
+               "-noemphasis"}
+PATTERN_OPTS = {"-e", "--regexp", "-pattern"}
+
+
+def search_pattern_blanked(seg: str) -> str:
+    """The segment with its search pattern's quoted words blanked, when the segment is a searcher whose
+    words are all read: grep, egrep, fgrep, rg or Select-String, every flag from SEARCHERS or SEARCH_LONG, no
+    variable where a flag could stand, no input given on the line (here-string, heredoc, process or command
+    substitution), no output to a file a shell may run. Otherwise the segment unchanged (observation 0850)."""
+    if write_redirect(seg) or re.search(r"<<|<\(|\$\(|`", seg):
+        return seg
+    toks = hl.tokens(seg)
+    k = command_index(toks)
+    if k is None or hl.prog(toks[k]) not in SEARCHERS:
+        return seg
+    ps = hl.prog(toks[k]) in {"select-string", "sls"}
+    shorts, valued = SEARCHERS[hl.prog(toks[k])]
+    pattern, positional, j, ended = None, [], k + 1, False
+    while j < len(toks):
+        t, w = toks[j], hl.despliced(toks[j])
+        flag = w.lower() if ps else w
+        if t.startswith("@") or (hl.word(t) == "\x00" and not ps):
+            return seg  # a splat or a variable may stand for a flag
+        if ended or not w.startswith("-") or w == "-":
+            positional.append(j)
+        elif w == "--":
+            ended = True
+        elif flag in valued:
+            if j + 1 >= len(toks):
+                return seg
+            if flag in PATTERN_OPTS:
+                if pattern is not None:
+                    return seg
+                pattern = j + 1
+            j += 1
+        elif flag in SEARCH_LONG or (not w.startswith("--") and not ps and
+                                     (set(w[1:]) <= shorts or re.fullmatch(r"-[ABCm]\d+", w))):
+            pass
+        else:
+            return seg  # a flag the gate does not know may print or run the searcher's own words
+        j += 1
+    if pattern is None:
+        if not positional:
+            return seg
+        pattern = positional[0]
+    out, at = [], 0
+    for n, t in enumerate(toks):
+        pos = seg.find(t, at)
+        if pos < 0:
+            return seg  # the words were rewritten while splitting: keep the line as written
+        out.append(seg[at:pos] + (blank_quotes(t) if n == pattern else t))
+        at = pos + len(t)
+    return "".join(out) + seg[at:]
+
+
+# XA (permission review 2026-12-17, cold review RA): the lines a searcher prints hold the words of its
+# pattern, so a program after the pipe that runs its input (python -, perl -ne 'system $_', sed 's///e',
+# crontab -, ForEach-Object { iex … }) runs them. A pattern is blanked only before programs that read and
+# print text, written bare (no path: `./head` is a script), with no flag that writes or runs, and no output
+# to a file (YA: a writer such as `tee -a .bashrc` puts the lines where a shell runs them later).
+TEXT_READERS = {"head", "tail", "wc", "sort", "uniq", "cut", "tr", "cat", "less", "more", "column", "nl",
+                "select-object", "measure-object", "sort-object", "out-string", "format-table", "format-list"}
+PS_VARIABLE_PARAMS = ("-ov", "-outv", "-pv", "-pipelinev", "-ou", "-pi")
+
+
+def output_to_file(seg: str) -> bool:
+    """True when the segment sends output to any file (`> x`, `>> ~/.bashrc`, `&> x`, `>| x`); a copy
+    onto a stream (`2>&1`, `>&2`), a close (`>&-`) or to null (`/dev/null`, `$null`, `nul`) is not (YA).
+    In bash `>&word` and `1>&word` write to the file `word` like `&>word` (YA2, verifier ZA N01-N16): only
+    digits (with an optional trailing `-`) or a lone `-` after `>&` name a stream or a close."""
+    s = QUOTES.sub("", seg)
+    for m in re.finditer(r">+\|?", s):
+        target = s[m.end():].lstrip()
+        if target.startswith("&"):
+            rest = target[1:].lstrip()
+            if re.match(r"(?:\d+-?|-)(?=$|[\s;&|)])", rest):
+                continue
+            target = rest
+        if not re.match(r"(?i)(?:/dev/null|\$null|nul)(?![\w/.:])", target):
+            return True
+    return False
+
+
+def text_reader(seg: str) -> bool:
+    """True when the segment is a TEXT_READERS program that only reads its input and prints it: no
+    substitution, variable, script block, splat or input redirect anywhere outside single quotes, no
+    output to a file, and none of `sort -o` / `--compress-program`, `uniq IN OUT`, a less or more option
+    that logs or runs (only -R -S -N -X -F -r -i -I), or a PowerShell -OutVariable or -PipelineVariable.
+    Anything unsure is not a reader (XA). A writer never is (YA, final review F1): `tee`, Out-File,
+    Set-Content, Add-Content, Tee-Object, sponge and `dd of=` write the matched lines to a file a shell
+    may run later (`.git/hooks/x`, `.bashrc`, `Makefile`) whatever its name, so none is on the list."""
+    if output_to_file(seg) or re.search(r"[$`{}()@<]", re.sub(r"'[^']*'", "''", seg)):
+        return False
+    toks = hl.tokens(seg)
+    if not toks:
+        return False
+    p, args = toks[0].lower(), [hl.unquote(t) for t in toks[1:]]
+    if p not in TEXT_READERS:
+        return False
+    for a in args:
+        low = a.lower()
+        if "-" in p and low.startswith(PS_VARIABLE_PARAMS):
+            return False
+        if p == "sort" and (low.startswith(("--o", "--c")) or (a.startswith("-") and not a.startswith("--")
+                                                                 and "o" in a)):
+            return False
+        if p == "uniq" and not a.startswith("-") and not a.isdigit():
+            return False
+        if p in {"less", "more"} and not re.fullmatch(r"-[RSNXFriI]+", a):
+            return False
+    return True
+
+
+def pipe_groups(cmd: str) -> list[list[str]]:
+    """The line's segments, grouped by pipe: each group is one pipeline."""
     groups, cur = [], []
     for seg, sep in hl.split_ops(cmd):
         cur.append(seg)
@@ -1389,11 +1613,45 @@ def detect_count(cmd: str) -> int:
             cur = []
     if cur:
         groups.append(cur)
+    return groups
+
+
+def searcher_feeds_runner(cmd: str) -> str:
+    """The first segment after a searcher (SEARCHERS) whose own words hold `git … push`, when that segment
+    is not a text reader (text_reader); empty when there is none. The searcher's matched lines hold the
+    pattern's words, so a program that may run its input (`python -`, `xargs env`, `Sort-Object { iex … }`,
+    `./head`) may run a push the gate never parsed (XA). Read on its own, so a pushed command the expander
+    reads out of the pattern cannot balance the count."""
+    for group in pipe_groups(cmd):
+        for i, s in enumerate(group):
+            toks = hl.tokens(s)
+            k = command_index(toks)
+            if k is None or hl.prog(toks[k]) not in SEARCHERS or not DETECT.search(hl.despliced(s).lower()):
+                continue
+            for t in group[i + 1:]:
+                if not text_reader(t):
+                    return " ".join(t.split())[:60]
+    return ""
+
+
+def detect_count(cmd: str) -> int:
+    """How many `git … push` the text holds, read loosely. A pipeline of prose commands (echo, grep,
+    rg, git commit -m, gh; head, sort and the like after a pipe) with no output written to a file
+    has its quoted phrases blanked first (V-K8w FP1): `git commit -m "explain git push"` prints. In any
+    other pipeline a searcher's own pattern is blanked (search_pattern_blanked, observation 0850), but
+    only when every segment after it is a text reader (text_reader, XA) or it ends the pipe: its
+    matched lines hold the words, and a program that runs its input would run them."""
     n = 0
-    for group in groups:
+    for group in pipe_groups(cmd):
         prose = all(prose_program(hl.tokens(s)) and not write_redirect(s) for s in group)
-        for s in group:
-            for m in DETECT.finditer(hl.despliced(blank_quotes(s) if prose else s).lower()):
+        for i, s in enumerate(group):
+            if prose:
+                text = blank_quotes(s)
+            elif all(text_reader(t) for t in group[i + 1:]):
+                text = search_pattern_blanked(s)
+            else:
+                text = s  # XA: the searcher's lines feed a program that may run them
+            for m in DETECT.finditer(hl.despliced(text).lower()):
                 words, prev, sub = m.group(0).split()[1:-1], "", False
                 for w in words:
                     if not w.startswith("-") and (prev in VALUELESS or "=" in prev):
@@ -1515,7 +1773,14 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
                             raise PushBlock(f"push gate: inline code runs git `{sub[:40]}`, a git alias that "
                                             f"pushes in `{os.path.basename(d)[:40]}`, a folder this line names. "
                                             "Blocked; run the push as a plain `git push` line.")
-    detected = detect_count(inert_writer_bodies(hl.data_view(cmd)))
+    data = inert_writer_bodies(hl.data_view(cmd))
+    runner = searcher_feeds_runner(data)
+    if runner:
+        raise PushBlock(f"push gate: the gate cannot parse a search whose pattern names `git push` and whose "
+                        f"matched lines pipe into `{runner}`; that may run them or write them to a file "
+                        "that runs later. Blocked; search on its own (`grep ... > hits.txt` is fine), or pipe only into "
+                        "a reader that prints (head, sort, wc, Select-Object), with no output to a file.")
+    detected = detect_count(data)
     if detected > len(found):
         raise PushBlock("push gate: this line holds a push the gate cannot parse. Blocked; run the push "
                         "as a plain `git push` line. If the words `git push` are only text, put them in a "

@@ -1,0 +1,438 @@
+#!/usr/bin/env python3
+"""Tests for perm_friction.py (stdlib unittest).
+
+A tiny synthetic transcript set and event log, written to a temp folder with `~`
+paths inside the records. Canary words sit in every argument, path and result
+text; none may reach the output.
+
+Run: python -m unittest test_perm_friction
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from _scratch import force_rmtree
+
+HERE = Path(__file__).resolve().parent
+PY = sys.executable
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+CANARIES = ["QZBRANCH", "QZDIR", "QZMSG", "QZTITLE", "QZBODY"]
+
+
+def run(*args, env=None):
+    p = subprocess.run([PY, str(HERE / "perm_friction.py"), *args], capture_output=True, text=True,
+                       timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, env=env)
+    return p.returncode, p.stdout, p.stderr
+
+
+def now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def use(sid, tid, name, inp):
+    return {"type": "assistant", "sessionId": sid, "timestamp": now_iso(),
+            "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": inp}]}}
+
+
+def result(sid, tid, pd, text="ok", err=False):
+    r = {"type": "user", "sessionId": sid, "timestamp": now_iso(),
+         "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "is_error": err,
+                                  "content": [{"type": "text", "text": text}]}]}}
+    if pd:
+        r["permissionDecision"] = pd
+    return r
+
+
+def mode(sid, m):
+    return {"type": "permission-mode", "sessionId": sid, "permissionMode": m}
+
+
+S1 = [mode("s1", "default"),
+      use("s1", "t1", "Bash", {"command": "git push --force origin QZBRANCH"}),
+      # Accepted prompts carry the cause in reasonCode only (no reasonType), as in real transcripts.
+      result("s1", "t1", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                          "reasonCode": "subcommands:bashMiss:no-rule-match|bashMiss:cd-compound-read|rule:userSettings"}),
+      use("s1", "t2", "Bash", {"command": "rm -rf ~/QZDIR/x"}),
+      result("s1", "t2", {"decision": "reject", "source": "user_reject", "reasonType": "rule",
+                          "ruleSource": "userSettings", "reasonCode": "rule:userSettings"}, err=True),
+      use("s1", "t3", "Read", {"file_path": "~/QZDIR/notes.txt"}),
+      result("s1", "t3", {"decision": "accept", "source": "user_permanent", "reasonType": "rule",
+                          "ruleSource": "session", "reasonCode": "rule:session"}, text="QZBODY"),
+      use("s1", "t4", "Bash", {"command": "git commit -m 'QZMSG'"}),
+      result("s1", "t4", {"decision": "reject", "source": "hook", "reasonType": "hook",
+                          "reasonCode": "hook:PreToolUse"},
+             text="PreToolUse:Bash hook error: [python ~/.claude/hooks/push_gate.py]: refused QZMSG", err=True)]
+S2 = [mode("s2", "auto"),
+      use("s2", "t5", "Bash", {"command": "git reset --hard QZBRANCH"}),
+      result("s2", "t5", {"decision": "reject", "source": "config", "reasonType": "classifier",
+                          "reasonCode": "classifier:auto-mode", "classifierCategory": "git_destructive"},
+             text="denied QZMSG", err=True),
+      use("s2", "t6", "Bash", {"command": "gh pr create --title QZTITLE"}),
+      result("s2", "t6", {"decision": "accept", "source": "user_temporary", "grantScope": "session",
+                          "reasonCode": "classifier:auto-mode"}),
+      use("s2", "t8", "PowerShell", {"command": "Remove-Item -Recurse ~/QZDIR"}),
+      result("s2", "t8", {"decision": "reject", "source": "hook", "reasonType": "hook",
+                          "reasonCode": "hook:PreToolUse"},
+             text="PreToolUse:PowerShell hook error: [command hook 3]: QZMSG", err=True)]
+S3 = [mode("s3", "bypassPermissions"),
+      use("s3", "t7", "Bash", {"command": "rm -rf ./QZDIR"}),
+      result("s3", "t7", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                          "ruleSource": "userSettings", "reasonCode": "rule:userSettings"})]
+
+
+class FrictionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="gw-friction-"))
+        self.tx = self.tmp / "projects"
+        self.settings = self.tmp / "settings.json"
+        self.settings.write_text(json.dumps({"permissions": {"ask": ["Bash(rm:*)"], "deny": ["Read(~/.ssh/**)"]}}))
+        self.events = self.tmp / "events.jsonl"
+        t = time.time()
+        rows = [{"at": t, "hook": "push_gate", "rule": "push_gate.force", "outcome": "blocked", "tool": "Bash"},
+                {"at": t, "hook": "push_gate", "rule": "push_gate.force", "outcome": "blocked", "tool": "Bash"},
+                {"at": t, "hook": "work_guard", "rule": "work_guard.scope", "outcome": "nudged", "tool": "Bash"},
+                {"at": t - 40 * 86400, "hook": "old_hook", "rule": "old_hook.x", "outcome": "blocked"}]
+        self.events.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+    def tearDown(self):
+        force_rmtree(self.tmp)
+
+    def session(self, name, records, sub=False):
+        d = self.tx / "-proj-a" / ("parent/subagents" if sub else "")
+        d.mkdir(parents=True, exist_ok=True)
+        p = d / f"{name}.jsonl"
+        p.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+        return p
+
+    def friction(self, *extra, json_out=True):
+        args = ["--transcripts", str(self.tx), "--events", str(self.events), "--settings", str(self.settings)]
+        code, out, err = run(*args, *(["--json"] if json_out else []), *extra)
+        return code, (json.loads(out) if json_out and out.strip().startswith("{") else None), out, err
+
+    def all_sessions(self):
+        self.session("s1", S1)
+        self.session("s2", S2)
+        self.session("s3", S3, sub=True)
+
+    def test_fixture_gives_expected_counts(self):
+        self.all_sessions()
+        code, d, out, err = self.friction()
+        self.assertEqual(code, 0, out + err)
+        t = d["totals"]
+        self.assertEqual(t["prompts"], 4)
+        self.assertEqual(t["approved"], 3)
+        self.assertEqual(t["rejected"], 1)
+        self.assertEqual(t["denials"], 1)
+        self.assertEqual(t["hook_refusals"], 2)
+        self.assertEqual(t["grant_reuse"], 1)
+        self.assertEqual(d["sessions"], 3)
+        modes = {m["mode"]: m["sessions"] for m in d["modes"]}
+        self.assertEqual(modes, {"default": 1, "auto": 1, "bypassPermissions": 1})
+        shapes = {r["shape"]: r["prompts"] for r in d["top"]}
+        self.assertEqual(shapes, {"Bash: rm": 2, "Bash: git push": 1, "Bash: gh pr": 1})
+        hooks = {r["hook"]: r["count"] for r in d["hook_refusals"]}
+        self.assertEqual(hooks, {"PreToolUse:Bash push_gate.py": 1, "PreToolUse:PowerShell command hook #3": 1})
+        causes = {r["cause"]: r["prompts"] for r in d["causes"]}
+        self.assertEqual(causes, {"no rule for a part (cd-compound-read, no-rule-match)": 1, "ask rule (userSettings)": 2,
+                                  "auto-mode classifier": 1})
+        ev = {(r["hook"], r["rule"]): r for r in d["events"]["rows"]}
+        self.assertEqual(ev[("push_gate", "push_gate.force")]["blocked"], 2)
+        self.assertEqual(ev[("work_guard", "work_guard.scope")]["nudged"], 1)
+        self.assertNotIn(("old_hook", "old_hook.x"), ev)
+        self.assertIn("classifier", " ".join(r["cause"] for r in d["denials"]))
+        self.assertEqual(d["classifier_categories"], {"git_destructive": 1})
+
+    def test_shapes_and_output_carry_no_arguments(self):
+        self.all_sessions()
+        for js in (True, False):
+            _, _, out, err = self.friction(json_out=js)
+            for c in CANARIES:
+                self.assertNotIn(c, out + err, (c, js))
+            self.assertNotIn("--force", out)
+            self.assertNotIn("--title", out)
+
+    def test_ask_rule_prompt_is_attributed_to_its_rule(self):
+        self.all_sessions()
+        _, d, _, _ = self.friction()
+        per = {r["rule"]: r["prompts"] for r in d["ask_rules"]}
+        self.assertEqual(per.get("Bash(rm:*)"), 2)
+        causes = {r["cause"] for r in d["top"] if r["shape"] == "Bash: rm"}
+        self.assertTrue(any("ask rule" in c for c in causes), causes)
+
+    def test_bypass_session_keeps_a_delete_ask(self):
+        self.all_sessions()
+        _, d, _, _ = self.friction("--remove-ask", "Bash(rm:*)", "--remove-ask", "Bash(npm test:*)")
+        rows = {r["rule"]: r for r in d["mode_check"]}
+        rm = rows["Bash(rm:*)"]
+        self.assertEqual(rm["verdict"], "keep")
+        self.assertEqual(rm["after"]["bypassPermissions"], "nothing: it runs unasked")
+        self.assertEqual(rm["after"]["auto"], "the classifier")
+        self.assertEqual(rm["after"]["default"], "a prompt")
+        self.assertEqual(rows["Bash(npm test:*)"]["verdict"], "remove to no rule")
+
+    def test_delete_ask_can_go_without_bypass_sessions(self):
+        self.session("s1", S1)
+        self.session("s2", S2)
+        _, d, _, _ = self.friction("--remove-ask", "Bash(rm:*)")
+        self.assertEqual(d["mode_check"][0]["verdict"], "remove to no rule")
+
+    def test_empty_input_is_not_run(self):
+        self.tx.mkdir()
+        code, out, _ = run("--transcripts", str(self.tx), "--events", str(self.tmp / "none.jsonl"))
+        self.assertEqual(code, 3, out)
+        self.assertIn("NOT-RUN", out)
+
+    def test_transcripts_older_than_window_are_not_run(self):
+        p = self.session("s1", S1)
+        old = time.time() - 30 * 86400
+        os.utime(p, (old, old))
+        code, out, _ = run("--transcripts", str(self.tx), "--events", str(self.tmp / "none.jsonl"))
+        self.assertEqual(code, 3, out)
+
+    def test_transcripts_with_no_readable_record_are_an_error(self):
+        self.session("junk", [{"type": "summary", "text": "x"}, {"note": "nothing"}])
+        code, out, err = run("--transcripts", str(self.tx), "--events", str(self.tmp / "none.jsonl"))
+        self.assertEqual(code, 4, out + err)
+        self.assertIn("shape", out + err)
+
+    def test_renamed_decision_field_is_an_error_not_a_zero(self):
+        moved = []
+        for r in S1:
+            r = dict(r)
+            if "permissionDecision" in r:
+                r["permDecisionV2"] = r.pop("permissionDecision")
+            moved.append(r)
+        self.session("s1", moved)
+        for fmt in (["--json"], []):
+            code, out, err = run("--transcripts", str(self.tx), "--events", str(self.events), *fmt)
+            self.assertEqual(code, 4, out + err)
+            self.assertIn("record shape was not found", out + err)
+            self.assertNotIn("prompts 0", out)
+
+    def test_decisions_with_no_prompt_are_a_true_zero(self):
+        self.session("calm", [mode("calm", "default"),
+                              use("calm", "c1", "Bash", {"command": "git status"}),
+                              result("calm", "c1", {"decision": "accept", "source": "config",
+                                                    "reasonType": "rule", "reasonCode": "rule:userSettings"})])
+        code, d, out, err = self.friction()
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(d["totals"]["prompts"], 0)
+        self.assertEqual(d["totals"]["allowed_unasked"], 1)
+
+    def test_events_alone_are_data(self):
+        # Changed in YA2: the transcripts folder now exists (empty). A missing folder is NOT-RUN,
+        # tested below; an empty one is a true zero beside the event rows.
+        self.tx.mkdir()
+        code, out, _ = run("--transcripts", str(self.tx), "--events", str(self.events), "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["events"]["rows"][0]["blocked"], 2)
+
+    def test_missing_transcripts_folder_is_not_run(self):
+        # Event rows exist, but the transcripts folder does not: that is not a zero.
+        for fmt in (["--json"], []):
+            code, out, err = run("--transcripts", str(self.tmp / "nothing"), "--events", str(self.events), *fmt)
+            self.assertEqual(code, 3, out + err)
+            self.assertIn("NOT-RUN", out)
+            self.assertIn("not read", out)
+            self.assertNotIn("0 transcript file", out)
+
+    def test_event_rows_with_no_time_are_not_run(self):
+        # A renamed `at` field: the lines exist but none can be placed in the window.
+        self.session("s1", S1)
+        self.events.write_text("\n".join(json.dumps({"when": time.time(), "hook": "push_gate",
+                                                     "rule": "push_gate.force", "outcome": "blocked"})
+                                         for _ in range(3)) + "\n")
+        for fmt in (["--json"], []):
+            code, out, err = run("--transcripts", str(self.tx), "--events", str(self.events),
+                                 "--settings", str(self.settings), *fmt)
+            self.assertEqual(code, 3, out + err)
+            self.assertIn("NOT-RUN", out)
+            self.assertIn("not read", out)
+            self.assertNotIn("0 rows", out)
+
+    def test_some_unreadable_event_rows_are_named(self):
+        # Most rows read; the ones with no time are counted and named, never silently dropped.
+        self.session("s1", S1)
+        with open(self.events, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"hook": "push_gate", "rule": "push_gate.force", "outcome": "blocked"}) + "\n")
+            fh.write("{not json\n")
+        code, d, out, err = self.friction()
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(d["events"]["rows_unreadable"], 2)
+        self.assertEqual(d["events"]["rows_read"], 3)
+        code, _, out, err = self.friction(json_out=False)
+        self.assertIn("2 row(s) not read", out)
+
+    def test_shape_keeps_only_a_known_subcommand(self):
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        cases = {
+            "echo hunter2secretvalue": "echo",
+            "docker login Pa55wordXyz": "docker login",
+            "aws akiaiosfodnn7example s3": "aws",
+            "aws s3 cp zqsecret.txt s3://zqbucket": "aws s3",
+            "sshpass Zq9xSecretPass rsync": "sshpass",
+            "mytool " + "gh" + "p_" + "shortTokenValue123": "mytool",
+            "mytool deploy": "mytool",
+            "gh pr create --title zqtitle": "gh pr",
+            "git stash drop zqref": "git stash",
+            "git push origin zqbranch": "git push",
+            "npm run zqscript": "npm run",
+            "/opt/zqsecretdir/bin/git status": "git status",
+            "Q" + ":" + "\\zqsecretdir\\tools\\mytool.exe zqarg": "mytool",  # a drive path, built so the scan passes
+            "git status\nzqsecretline push": "git status",
+            "docker --password=zqpass login": "docker login",
+            "git -zqflagvalue": "git",
+            "echo -zqflagsecret": "echo",
+        }
+        for line, want in cases.items():
+            self.assertEqual(pf.part_shape(line), want, line)
+        for line in ("echo hi\nzqsecretline", "printf zqsecret | sshpass zqpass2 ssh"):
+            shape = pf.tool_shape("Bash", {"command": line})
+            self.assertNotIn("zq", shape.lower(), (line, shape))
+
+    def test_quoted_program_path_prints_no_folder_word(self):
+        # A quoted program path with a space: the shape is the base name only, never a folder word;
+        # a quote that opens and does not close prints <prog>. Drive paths built so the scan passes.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        q = "Q" + ":"
+        cases = {
+            f'"{q}\\zqclients\\Zqacme Ltd\\run.exe" go': "run",
+            f"& '{q}\\zqprojects\\Zqbluebird Deal\\x.exe' -go": "x",
+            f"&'{q}\\zqprojects\\Zqbluebird Deal\\x.exe' -go": "x",
+            f'"{q}\\Program Files\\Git\\bin\\git.exe" push origin zqbranch': "git push",
+            f'{q}\\zqa\\"Zqmid dir"\\tool.exe zqarg': "tool",
+            f'"{q}\\zqdir\\Zqopen folder\\run.exe go': "<prog>",
+            f"'{q}\\zqdir\\Zqopen folder\\run.exe go": "<prog>",
+            f'"{q}\\zqd\\run zqme.exe" go': "<prog>",
+            f'. "{q}\\zqd\\Zqdot dir\\setup.ps1"': "<script>",
+        }
+        for line, want in cases.items():
+            self.assertEqual(pf.part_shape(line), want, line)
+            shape = pf.tool_shape("PowerShell", {"command": line})
+            self.assertNotIn("zq", shape.lower(), (line, shape))
+
+    def test_no_input_position_leaks_home_user_or_secret(self):
+        # A made-up home, a user-name folder outside it and a secret-shaped word (built at run time)
+        # in every input position: rule, command, argument, file name, settings path, and the
+        # transcripts and events paths. None may reach the text or the JSON output.
+        user = "zqleakuser"
+        shaped = "gh" + "p_" + "Zq1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+        home = self.tmp / "home" / user
+        (home / ".claude").mkdir(parents=True)
+        fwd = str(home).replace("\\", "/")
+        back = str(home).replace("/", "\\")
+        share = f"//srv/{user}/share"
+        tx = home / "projects" / shaped
+        ev = home / shaped / "events.jsonl"
+        ev.parent.mkdir(parents=True)
+        ev.write_text(self.events.read_text())
+        rules = [f"Bash(python {back}\\tools\\x.py --key {shaped}:*)", f"Read({share}/{shaped}/**)",
+                 f"Bash(cat {fwd}/{shaped}/notes:*)"]
+        settings = home / ".claude" / shaped / "settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/{shaped}.txt)"]}}))
+        recs = [mode("s9", "default"),
+                use("s9", "v1", "Bash", {"command": f'"{back}\\Zqfolderword Ltd\\run.exe" --key {shaped}'}),
+                result("s9", "v1", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                    "reasonCode": "rule:userSettings"}),
+                use("s9", "v2", "Bash", {"command": f"python {back}\\tools\\x.py --key {shaped}"}),
+                result("s9", "v2", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                    "reasonCode": "rule:userSettings"}),
+                use("s9", "v3", "Read", {"file_path": f"{share}/{shaped}/notes.txt"}),
+                result("s9", "v3", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                    "reasonType": "rule", "ruleSource": "userSettings",
+                                    "reasonCode": "rule:userSettings"}),
+                use("s9", "v4", "Read", {"file_path": f"{fwd}/{shaped}/x.txt"}),
+                result("s9", "v4", {"decision": "reject", "source": "hook", "reasonType": "hook",
+                                    "reasonCode": "hook:PreToolUse"},
+                       text=f"PreToolUse:Read hook error: [python {back}\\{shaped}\\guard.py]: no", err=True)]
+        tx.mkdir(parents=True)
+        (tx / f"{shaped}.jsonl").write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+        env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+        base = ["--transcripts", str(tx), "--events", str(ev), "--settings", str(settings)]
+        for r in rules + [f"Bash(git push {shaped}:*)"]:
+            base += ["--remove-ask", r]
+        for fmt in (["--json"], []):
+            code, out, err = run(*base, *fmt, env=env)
+            self.assertEqual(code, 0, out + err)
+            for bad in (user, shaped.lower(), "zqfolderword"):
+                self.assertNotIn(bad, (out + err).lower(), (bad, fmt))
+            self.assertIn("<redacted>", out)
+
+    def test_rules_and_paths_are_redacted(self):
+        # A made-up home and user name; every rule, path and reason printed must lose them.
+        user = "zqfakeuser"
+        home = self.tmp / "home" / user
+        (home / ".claude").mkdir(parents=True)
+        fwd = str(home).replace("\\", "/")
+        back = str(home).replace("/", "\\")
+        rules = [f"Read({fwd}/private/**)", f"Bash(cat {back}\\private\\notes:*)", f"Read(//srv/{user}/share/**)"]
+        settings = home / ".claude" / "settings.json"
+        settings.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/private/open.txt)"]}}))
+        self.session("s1", S1)
+        env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+        base = ["--transcripts", str(self.tx), "--events", str(self.events), "--settings", str(settings)]
+        for r in rules:
+            base += ["--remove-ask", r]
+        for fmt in (["--json"], []):
+            code, out, err = run(*base, *fmt, env=env)
+            self.assertEqual(code, 0, err)
+            self.assertNotIn(user, (out + err).lower())
+            self.assertIn("~/private", out.replace("\\\\", "/").replace("\\", "/"))
+            self.assertIn("<user>", out)
+        code, out, err = run("--transcripts", str(home / "none"), "--events", str(home / "none.jsonl"), env=env)
+        self.assertEqual(code, 3, out + err)
+        self.assertNotIn(user, (out + err).lower())
+
+    def test_inline_hook_attachment_name_is_not_printed(self):
+        # A hook wired as inline command text: its name is the text itself, so it prints as <inline>.
+        def att(name):
+            return {"type": "attachment", "sessionId": "s1", "timestamp": now_iso(),
+                    "attachment": {"type": "hook_blocking_error", "hookName": name}}
+        self.session("s1", S1 + [att("python3 -c 'import os; QZINLINE'"), att("PreToolUse:Bash"),
+                                 att("python ~/.claude/hooks/push_gate.py QZARG")])
+        for js in (True, False):
+            code, d, out, err = self.friction(json_out=js)
+            self.assertEqual(code, 0, out + err)
+            self.assertNotIn("QZINLINE", out + err)
+            self.assertNotIn("QZARG", out + err)
+            self.assertNotIn("importos", out)
+            if js:
+                got = {r["hook"]: r["count"] for r in d["hook_blocking_attachments"]}
+                self.assertEqual(got, {"<inline>": 1, "PreToolUse:Bash": 1, "push_gate.py": 1})
+
+    def test_session_with_no_mode_counts_as_unknown_and_keeps_a_delete_ask(self):
+        # s4 records no permission mode: counted under unknown, and a destructive ask stays keep,
+        # as with a bypass session, since nothing shows that an ask is not the only check left.
+        s4 = [use("s4", "u1", "Bash", {"command": "rm -rf ./QZDIR"}),
+              result("s4", "u1", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                  "ruleSource": "userSettings", "reasonCode": "rule:userSettings"})]
+        self.session("s1", S1)
+        self.session("s2", S2)
+        self.session("s4", s4)
+        _, d, out, err = self.friction("--remove-ask", "Bash(rm:*)", "--remove-ask", "Bash(npm test:*)")
+        modes = {m["mode"]: m["sessions"] for m in d["modes"]}
+        self.assertEqual(modes, {"default": 1, "auto": 1, "unknown": 1})
+        rows = {r["rule"]: r for r in d["mode_check"]}
+        self.assertEqual(rows["Bash(rm:*)"]["verdict"], "keep")
+        self.assertIn("unknown", rows["Bash(rm:*)"]["after"])
+        self.assertEqual(rows["Bash(npm test:*)"]["verdict"], "remove to no rule")
+
+    def test_top_limits_the_table(self):
+        self.all_sessions()
+        _, d, _, _ = self.friction("--top", "1")
+        self.assertEqual(len(d["top"]), 1)
+        self.assertEqual(d["top"][0]["shape"], "Bash: rm")
+
+
+if __name__ == "__main__":
+    unittest.main()

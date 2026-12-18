@@ -8,12 +8,21 @@ collapses `\\\\` and a mixed quoting habit loses escapes, so a regex such as
 writes bytes exactly. This hook blocks a heredoc whose target is Python
 (`python`, `python3`, `py`, or `cat > *.py`) when its body holds a backslash
 escape outside a raw string literal, and says to use the Write tool (rule `heredoc_guard`, soft).
+A quoted delimiter (`<<'EOF'`, `<<"EOF"`) the shell itself reads keeps the body byte for byte, so it
+passes (owner 2026-12-17); inside an outer string (`bash -c "..."`, backticks) or another heredoc's
+body it is refused as before.
 
-It also refuses Python told to read its program from standard input (rule `heredoc_guard.stdin`,
-hard): a dash, `/dev/stdin`, `/dev/fd/0` or `/proc/self/fd/0` where the script name goes, for any
-Python name (python, python3.12t, python2, pythonw, pypy3, py, a full Windows path), with a heredoc
-or without one, also inside `sh -c`, `bash -c`, `eval`, `pwsh -Command` strings and after a line
-continuation or `${IFS}`. A Python REPL started with no script, `-c` or `-m` (bare `python`,
+It also refuses Python told to read its program from standard input when nothing feeds it (rule
+`heredoc_guard.stdin`, hard): a dash, `/dev/stdin`, `/dev/fd/0` or `/proc/self/fd/0` where the
+script name goes, for any Python name (python, python3.12t, python2, pythonw, pypy3, py, a full
+Windows path), also inside `sh -c`, `bash -c`, `eval`, `pwsh -Command` strings and after a line
+continuation or `${IFS}`. A `<` file, a `<<<` here-string or a closed heredoc with a body feeds the
+call, and it passes (owner 2026-12-17); so does a pipe from a known producer with its own input in
+view: `echo`, `printf` or `Write-Output`, `cat`, `type` or `Get-Content` naming files, or a filter
+(`sed`, `tr`, `grep`, `head`, ...) whose own input is such a feed (review RA). No feed, `< /dev/null`,
+an empty or unclosed heredoc, and a pipe from anything else (a bare or `-` reader, a filter with no fed
+input, a group, a subshell, a variable as the command word, `Read-Host`, any other program) are refused.
+The raw-text fallback below still refuses every shape. A Python REPL started with no script, `-c` or `-m` (bare `python`,
 `python -u`, `python -i`), at the start of a command, is the same hang unless a pipe, a `<` file or a
 `<<<` here-string feeds it; so are `ipython`, `python -m code` and `winpty python` (V-K8w2 B10). The
 same rule covers bare `node`, `node -`, `node -i`, a bare `sh`/`bash`/`zsh`, `bash -s`, `bash -i` and
@@ -49,8 +58,73 @@ RAW_STR = re.compile(r"[rR][bB]?(\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|\"[^\"\n]*\
 ESCAPE = re.compile(r"\\[abfnrtv0xuUNdDsSwWbB\\'\"]")
 
 
+def _outer_quoted(text: str) -> bool:
+    """True when `text` ends inside a quote (', $', ", or a backtick): a heredoc opened there sits in
+    a string some other shell will read, so its own quotes do not keep the body as typed."""
+    state, i, word_start = "", 0, True
+    while i < len(text):
+        c = text[i]
+        if state == "'":
+            if c == "'":
+                state = ""
+        elif state == "$'":
+            if c == "\\":
+                i += 1
+            elif c == "'":
+                state = ""
+        elif state in ('"', "`"):
+            if c == "\\":
+                i += 1
+            elif c == state:
+                state = ""
+        elif c == "\\":
+            i += 1
+        elif c == "#" and word_start:
+            nl = text.find("\n", i)
+            i = len(text) if nl == -1 else nl
+            continue
+        elif c == "$" and text.startswith("$'", i):
+            state, i = "$'", i + 1
+        elif c in ("'", '"', "`"):
+            state = c
+        word_start = c in " \t\r\n;&|()<>"
+        i += 1
+    return bool(state)
+
+
+def _head_lines(lines: list[str]) -> set[int]:
+    """Indices of the lines the shell reads as commands: not a heredoc body, not its end line."""
+    heads, pending = set(), []
+    for n, line in enumerate(lines):
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+            continue
+        heads.add(n)
+        pending = [m.group(2) for m in HEREDOC.finditer(line)]
+    return heads
+
+
+def _literal_heredoc(cmd: str, m: re.Match, lines: list[str], heads: set[int]) -> bool:
+    """Owner 2026-12-17: a quoted delimiter (<<'EOF', <<"EOF") the shell itself reads keeps the body
+    byte for byte. Not when the heredoc sits in another heredoc's body or inside an outer string
+    (`bash -c "..."`, backticks): that text passes through one more round of escape handling."""
+    if not m.group(1):
+        return False
+    n = cmd.count("\n", 0, m.start())
+    if n not in heads:
+        return False
+    col = m.start() - (cmd.rfind("\n", 0, m.start()) + 1)
+    before = [lines[k] for k in sorted(heads) if k < n] + [lines[n][:col]]
+    return not _outer_quoted("\n".join(before))
+
+
 def offending(cmd: str) -> bool:
+    lines = cmd.split("\n")
+    heads = _head_lines(lines)
     for m in HEREDOC.finditer(cmd):
+        if _literal_heredoc(cmd, m, lines, heads):
+            continue
         head = cmd[:m.start()].splitlines()[-1] if cmd[:m.start()].splitlines() else ""
         line_end = cmd.find("\n", m.end())
         head += cmd[m.end():line_end if line_end != -1 else len(cmd)]
@@ -103,16 +177,49 @@ def raw_reads_stdin(text: str) -> bool:
     return bool(RAW_STDIN.search(hl.IFS.sub(" ", hl.join_lines(text or "", ps=True))))
 
 
-def _without_heredoc_bodies(cmd: str) -> str:
-    """The command with every heredoc body (and its end line) removed; head lines stay."""
+# Owner 2026-12-17: a closed heredoc with a body feeds the call. The stdin view marks each such heredoc
+# with this token right after its delimiter; a NUL never comes from a typed command, and any copy in the
+# text is removed first, so only the marker step can make one.
+FED_MARK = "\x00fed\x00"
+MARK_END = re.compile(r"$|[\s;&|<>()]")
+
+
+def _fed_heredocs(lines: list[str], h: int, names: list[str]) -> list[bool]:
+    """For the heredocs opened on head line h, in order: True when the closing line is there and the
+    body between holds a non-blank line. Bodies follow one another, as the shell reads them."""
+    out, k = [], h + 1
+    for name in names:
+        body, closed = False, False
+        while k < len(lines):
+            line = lines[k]
+            k += 1
+            if line.strip() == name:
+                closed = True
+                break
+            body = body or bool(line.strip())
+        out.append(closed and body)
+    return out
+
+
+def _without_heredoc_bodies(cmd: str, mark: bool = False) -> str:
+    """The command with every heredoc body (and its end line) removed; head lines stay. With `mark`, a
+    heredoc that is closed and holds a body gets FED_MARK after its delimiter (the stdin rule's feed)."""
+    if mark:
+        cmd = cmd.replace(FED_MARK, " ")
+    lines = cmd.split("\n")
     out, pending = [], []
-    for line in cmd.split("\n"):
+    for h, line in enumerate(lines):
         if pending:
             if line.strip() == pending[0]:
                 pending.pop(0)
             continue
+        found = list(HEREDOC.finditer(line))
+        pending = [m.group(2) for m in found]
+        if mark and found:
+            for m, fed in reversed(list(zip(found, _fed_heredocs(lines, h, pending)))):
+                if fed and MARK_END.match(line, m.end()):
+                    line = line[:m.end()] + " " + FED_MARK + " " + line[m.end():]
         out.append(line)
-        pending = [m.group(2) for m in HEREDOC.finditer(line)]
     return "\n".join(out)
 
 
@@ -161,6 +268,192 @@ def _fed(toks: list[str], i: int, j: int) -> bool:
     return False
 
 
+SEG_END = {";", "|", "|&", "||", "&&", "&", "\n", "(", ")"}
+NULL_INPUTS = {"null", "nul", "con", "$null", "-"}
+# Review RA, unit XA: a pipe feeds only from a known producer with its own input in view. PRINTERS print
+# their arguments; READERS print the files they name; FILTERS read stdin to its end and pass it on, so
+# they feed only when their own input does (a `<` file, a fed heredoc, or a fed producer up the chain).
+# Any other program on the left of the pipe, a group, a subshell or a variable as the command word, is
+# not a feed: the hook cannot see that it ends.
+# Fix round YA (final review F1): `write` left PRINTERS (in Bash it is the terminal-message program, which
+# reads stdin) and `awk`/`gawk` left FILTERS (a BEGIN block may never read its input or never end).
+PRINTERS = {"echo", "printf", "write-output"}
+READERS = {"cat", "tac", "type", "get-content", "gc"}
+FILTERS = {"cat", "tac", "tr", "base64", "sed", "grep", "egrep", "fgrep", "head", "sort",
+           "uniq", "cut", "rev", "nl", "fold", "fmt", "tee"}
+# YA: a Windows device name read as a file (`cat COM1`, `< LPT1`), with or without an extension or colon,
+# waits on the device; `$input` is PowerShell's pipeline enumerator, not text the hook can see.
+# YA2 (verifier ZA L007, K23, K25): a device name followed by a space, a colon or a dot is the device too
+# (`CON .txt`, `COM1:.txt`, `"CON "`), so the name is matched at the start of the file name, up to one of
+# those or the end; `com10.py`, `console_notes.py` and `con_notes.py` stay files.
+DEVICE = re.compile(r"(?i)(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)(?=$|[\s:.])")
+HOST_INPUT = re.compile(r"(?i)\$(?:\{input\}|input\b)")
+
+
+def _stdin_dup(t: str) -> bool:
+    """YA: a stdin operator the hook cannot follow: `<&3` (a copy of another descriptor), `<&-` (closed),
+    `<>` (read-write). Its source is out of view, so it never counts as a feed."""
+    return t.startswith("<") and t not in ("<", "<<", "<<<") and "(" not in t
+PS_VALUE_PARAMS = {"-encoding", "-totalcount", "-tail", "-head", "-first", "-last", "-readcount", "-delimiter",
+                   "-stream", "-filter", "-include", "-exclude", "-credential"}
+PS_PATH_PARAMS = {"-path", "-literalpath", "-pspath", "-lp"}
+
+
+def _segment(toks: list[str], i: int) -> tuple[int, int]:
+    """The bounds [a, b) of the simple command that holds toks[i]."""
+    a = i
+    while a > 0 and toks[a - 1] not in SEG_END:
+        a -= 1
+    b = i
+    while b < len(toks) and toks[b] not in SEG_END:
+        b += 1
+    return a, b
+
+
+def _null_input(word: str) -> bool:
+    """True for a `<` file that gives nothing: /dev/... and /proc/..., NUL, CON, $null, `-`, or a
+    word the hook cannot read (a variable or substitution)."""
+    w = word.strip("'\"")
+    if not w or "$" in w or "`" in w or set(w) <= OPERATORS:
+        return True
+    low = w.replace("\\", "/").lower()
+    base = low.rsplit("/", 1)[-1].rstrip(":")
+    return (low.lstrip("/").startswith(("dev/", "proc/")) or base in NULL_INPUTS
+            or bool(DEVICE.match(base)))
+
+
+def _stdin_fed(toks: list[str], i: int) -> bool:
+    """Owner 2026-12-17: True when something the hook can see feeds the stdin of the command at toks[i].
+    The last stdin redirect of the command decides: a `<` file (not /dev/null and the like), a `<<<`
+    word, or a heredoc the stdin view marked as closed with a body. With no redirect, a pipe feeds it
+    only from a known producer with its own input in view (_pipe_fed, review RA).
+    A redirect on a numbered descriptor (`3<<EOF`) is not stdin."""
+    a, b = _segment(toks, i)
+    verdict = None
+    for k in range(a, b):
+        t = toks[k]
+        if t not in ("<", "<<", "<<<") and not _stdin_dup(t):
+            continue
+        if k > a and toks[k - 1].isdigit() and toks[k - 1] != "0":
+            continue
+        if _stdin_dup(t):
+            verdict = False
+            continue
+        nxt = toks[k + 1] if k + 1 < b else ""
+        if t == "<":
+            verdict = not _null_input(nxt)
+        elif t == "<<<":
+            verdict = bool(nxt) and not set(nxt) <= OPERATORS
+        else:
+            verdict = k + 2 < b and toks[k + 2] == FED_MARK
+    if verdict is not None:
+        return verdict
+    return _pipe_fed(toks, a)
+
+
+def _launched(words: list[str]) -> list[str]:
+    """The words past leading assignments and plain launchers (`command`, `builtin`, `stdbuf`, `nice`,
+    `time`, `env` with only assignments). A launcher used another way (`command -v`, `env -i`) is left
+    as the command word, which no producer list holds."""
+    while words and SH_ASSIGN.match(words[0]):
+        words = words[1:]
+    while words:
+        w = words[0].lower()
+        rest = words[1:]
+        if w in ("command", "builtin"):
+            if rest and rest[0].startswith("-"):
+                if rest[0] != "-p":
+                    return words
+                rest = rest[1:]
+        elif w == "time":
+            rest = rest[1:] if rest and rest[0] == "-p" else rest
+        elif w in ("stdbuf", "nice"):
+            while rest and rest[0].startswith("-") and rest[0] != "-":
+                opt, rest = rest[0], rest[1:]
+                if opt in ("-i", "-o", "-e", "-n") and rest:
+                    rest = rest[1:]
+        elif w == "env":
+            while rest and SH_ASSIGN.match(rest[0]):
+                rest = rest[1:]
+        else:
+            return words
+        words = rest
+    return words
+
+
+def _reader_files(args: list[str]) -> bool:
+    """True when a reader (`cat`, `type`, `Get-Content`) names at least one file and every operand it
+    reads is a file: no `-`, /dev/stdin and the like, variable or substitution, and no `-Wait`."""
+    ops, k = [], 0
+    while k < len(args):
+        w, low = args[k], args[k].lower()
+        k += 1
+        if w == "--":
+            ops.extend(args[k:])
+            break
+        if w.startswith("-") and w != "-":
+            if low.startswith("-w"):
+                return False  # Get-Content -Wait follows the file and never ends
+            if low in PS_PATH_PARAMS and k < len(args):
+                ops.append(args[k])
+                k += 1
+            elif low in PS_VALUE_PARAMS:
+                k += 1
+            continue
+        ops.append(w)
+    return bool(ops) and not any(_null_input(w) for w in ops)
+
+
+def _pipe_fed(toks: list[str], a: int) -> bool:
+    """Review RA, unit XA: True when the command left of the pipe that ends at toks[a - 1] is a known
+    producer with its own input in view. A printer (`echo`, `printf`, `Write-Output`) feeds; a reader
+    feeds when it names files only; a filter, or a reader with no file, feeds only when its own stdin is
+    fed (a `<` file, a fed heredoc or `<<<` word, or a fed producer up the chain). Anything else is not
+    a feed: a group, a subshell, a variable or substitution as the command word or in an argument, any
+    other program, or a PowerShell command that reads the host (`Read-Host`, `$input`)."""
+    if a == 0 or toks[a - 1] not in ("|", "|&"):
+        return False
+    s = a - 1
+    while s > 0 and toks[s - 1] not in SEG_END:
+        s -= 1
+    seg, words, redir, k = toks[s:a - 1], [], None, 0
+    while k < len(seg):
+        t = seg[k]
+        if not set(t) <= OPERATORS:
+            words.append(t)
+            k += 1
+            continue
+        fd = words.pop() if words and words[-1].isdigit() and k > 0 and seg[k - 1] == words[-1] else None
+        nxt = seg[k + 1] if k + 1 < len(seg) else ""
+        if _stdin_dup(t) and fd in (None, "0"):
+            redir = False
+        elif t in ("<", "<<", "<<<") and fd in (None, "0"):
+            if t == "<":
+                redir = not _null_input(nxt)
+            elif t == "<<<":
+                redir = bool(nxt) and not set(nxt) <= OPERATORS
+            else:
+                redir = k + 2 < len(seg) and seg[k + 2] == FED_MARK
+        k += 2
+        if k < len(seg) and seg[k] == FED_MARK:
+            k += 1
+    if any("$(" in w or "`" in w or "<(" in w or HOST_INPUT.search(w) for w in words):
+        return False
+    words = _launched(words)
+    if not words or words[0][:1] in ("$", "{", "}", "@", "`", "'", '"'):
+        return False
+    prog = re.sub(r"(?i)\.exe$", "", re.split(r"[\\/]", words[0])[-1]).lower()
+    if prog in PRINTERS:
+        return True
+    if prog in READERS and _reader_files(words[1:]):
+        return True
+    if prog not in FILTERS or any(w.lower().startswith("-w") for w in words[1:] if prog in READERS):
+        return False
+    if redir is not None:
+        return redir
+    return _pipe_fed(toks, s)
+
+
 SH_ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
 
 
@@ -172,14 +465,20 @@ def _check_tokens(toks: list[str]) -> str:
         runtime = tok.startswith("$") and "py" in tok.lower()  # $PY -, ${PYTHON} -
         if not (PY_NAME.match(name) or runtime):
             continue
-        j, script, info, interactive = i + 1, False, False, False
+        j, script, info, interactive, fed = i + 1, False, False, False, False
         while j < len(toks) and not set(toks[j]) <= OPERATORS:
             a = toks[j]
             if a in STDIN_ARGS:
-                return f"{name} {a}"
+                if not _stdin_fed(toks, i):
+                    return f"{name} {a}"
+                fed = True
+                break
             if a == "--":
                 if j + 1 < len(toks) and toks[j + 1] in STDIN_ARGS:
-                    return f"{name} -- {toks[j + 1]}"
+                    if not _stdin_fed(toks, i):
+                        return f"{name} -- {toks[j + 1]}"
+                    fed = True
+                    break
                 script = j + 1 < len(toks) and not set(toks[j + 1]) <= OPERATORS
                 break
             if a == "-m" and j + 1 < len(toks) and toks[j + 1] in REPL_MODULES and \
@@ -194,7 +493,7 @@ def _check_tokens(toks: list[str]) -> str:
             if not a.startswith("--") and a[1:2] not in ("W", "X", "Q") and "i" in a[1:]:
                 interactive = True
             j += 2 if a in OPT_WITH_VALUE else 1
-        if runtime or not _command_start(toks, i):
+        if fed or runtime or not _command_start(toks, i):
             continue
         if ((not script and not info) or interactive) and not _fed(toks, i, j):
             return f"{name} (an interactive Python with no script)"
@@ -311,7 +610,7 @@ def _views(text: str) -> list[str]:
     (C:\\Python313\\python.exe)."""
     t = hl.IFS.sub(" ", hl.join_lines(text))
     t = ANSI_C.sub(lambda m: "'" + m.group(2) + "'", t)
-    t = _without_heredoc_bodies(hl.strip_comments(t))
+    t = _without_heredoc_bodies(hl.strip_comments(t), mark=True)
     t = QUOTED_ASSIGN.sub(lambda m: m.group(1) + "_q_", _resolve_runtime_vars(t))
     # B1 (observation 0392): a quoted element of a literal array or list (`@('dash', 'privacy')`) is a
     # value. After `@(` or a comma, or before a comma, no shell runs it as a program.
@@ -501,10 +800,13 @@ def unbounded_follow(cmd: str, cwd: str = "", depth: int = 0) -> str:
     return ""
 
 
-STDIN_REASON = ("heredoc guard: `{slip}` makes Python read its program from standard input. This rule "
-                "refuses that in every form, a full heredoc included: an empty or missing heredoc, or no "
-                "input at all, leaves the call waiting until it times out (observation 0352). Write "
-                "the script with the Write tool and run `python <file>`, or use `python -c`.")
+STDIN_REASON = ("heredoc guard: `{slip}` makes Python read its program from standard input, and nothing "
+                "this hook can see feeds it. A feed is a `<` file, a closed heredoc with a body, a `<<<` word, "
+                "or a pipe from a known producer with its own input in view (`echo`, `printf`, "
+                "`Write-Output`, a `cat` or `Get-Content` of named files, or `sed`, `grep`, `head` and kin fed "
+                "in turn); any other program, `awk`, a device, `<&3` or `$input` is not. An empty, unclosed "
+                "or missing heredoc, or `< /dev/null`, leaves the call waiting until it times out "
+                "(observation 0352). Write the script with the Write tool, then run `python <file>`.")
 OTHER_REASON = ("heredoc guard: `{slip}` starts a shell or REPL that reads standard input, and nothing feeds "
                 "it; the call waits until it times out. Run a script file, pass the code inline (`-c`, `-e`, "
                 "`-Command \"...\"`), or pipe the input in.")

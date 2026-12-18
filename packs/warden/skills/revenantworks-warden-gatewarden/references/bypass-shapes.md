@@ -24,6 +24,7 @@ escape exists; **low** means noise or a dead line.
 | `param-primary-ignored` | high | `Tool(param:value)` on the tool's primary field | write the plain form, e.g. `Bash(rm *)` |
 | `allow-under-deny` | low | an allow a deny already covers | delete the allow, or narrow the deny |
 | `blanket-allow` | high | bare `Bash`/`PowerShell` or `(*)` in allow | replace with named commands |
+| `wildcard-allow-destructive` | high | an allow whose `*` reaches a command with destructive flags: git `push`, `reset`, `clean`, `rm`, `branch`, `checkout`, `restore`; gh `api`, `repo`, `release`; `rm`, `Remove-Item` and its aliases. `Bash(git push:*)` and `Bash(git *)` both raise it | a deny list cannot fence a wildcard allow: flag clusters (`-fv`), shortened options (`--forc`), `+` refspecs and `-C` slip past it. Allow exact lines; `perm_attack.py` lists what a staged allow lets through |
 | `bypass-no-sandbox` | high | `defaultMode: bypassPermissions` and no sandbox | never recommend bypass on a machine with no sandbox |
 | `ask-in-tracked` | high | an `ask` rule in a git-tracked settings file | harden moves it to deny; see below |
 | `mcpservers-in-settings` | medium | an `mcpServers` key in a settings file | move servers to `.mcp.json` |
@@ -64,10 +65,14 @@ instead.
 **When the model and the harness disagree, ask the harness.** First read the denied call's
 `permissionDecision` record in the session transcript (source, `reasonCode` such as
 `rule:userSettings`, rule source): it names the layer in one read. Then prove the rule with a
-headless A/B probe that touches only a test settings file:
-`claude -p --setting-sources local --settings <test file> --permission-mode dontAsk "<the call>"`,
+headless A/B probe that touches only a test settings file, on a **harmless twin** of the call,
+never the call itself: a headless probe executes what it is given. The twin keeps the shape the
+rule matches and swaps in a read-only verb or a target that does not exist:
+`claude -p --setting-sources local --settings <test file> --permission-mode dontAsk "<the harmless twin>"`,
 once with the full rule list and once with the suspect rule swapped out; bisect a long list the same
-way. Never conclude "another layer" (an organisation policy, the app's store) from a model alone.
+way. On a machine with no sandbox, run no probe at all; the decision record is the evidence, and
+the answer says the rule is unproven by probe. Never conclude "another layer" (an organisation
+policy, the app's store) from a model alone.
 
 ## What harden changes
 

@@ -86,7 +86,9 @@ revenantworks-warden-gatewarden/
 
 Say `gatewarden audit`, `gatewarden harden`, `gatewarden explain`, `gatewarden scan`,
 `gatewarden hooks`, `gatewarden capreview` (was a call-cap block a runaway or a cap too low;
-`cap_review.py` reads the hook's local event log), `gatewarden layout` (the settings map),
+`cap_review.py` reads the hook's local event log), `gatewarden friction [days]` (where approval
+prompts, denials and hook refusals came from, and which lines a quieter staged settings file would
+let in; `perm_friction.py` and `perm_attack.py`, read-only), `gatewarden layout` (the settings map),
 `gatewarden map [path]`, `gatewarden footprint [days]`, `gatewarden drift <live> <tracked>`,
 `gatewarden loads [project]`, `gatewarden status` or `gatewarden refresh` (re-verifies the dated
 `rule-grammar.md` and `evidence-sources.md`), or ask "audit my Claude permissions", "why could Claude
