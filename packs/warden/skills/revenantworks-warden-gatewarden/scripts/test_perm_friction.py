@@ -301,6 +301,23 @@ class FrictionTests(unittest.TestCase):
                 got = {r["hook"]: r["count"] for r in d["hook_blocking_attachments"]}
                 self.assertEqual(got, {"<inline>": 1, "PreToolUse:Bash": 1, "push_gate.py": 1})
 
+    def test_session_with_no_mode_counts_as_unknown_and_keeps_a_delete_ask(self):
+        # s4 records no permission mode: counted under unknown, and a destructive ask stays keep,
+        # as with a bypass session, since nothing shows that an ask is not the only check left.
+        s4 = [use("s4", "u1", "Bash", {"command": "rm -rf ./QZDIR"}),
+              result("s4", "u1", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                  "ruleSource": "userSettings", "reasonCode": "rule:userSettings"})]
+        self.session("s1", S1)
+        self.session("s2", S2)
+        self.session("s4", s4)
+        _, d, out, err = self.friction("--remove-ask", "Bash(rm:*)", "--remove-ask", "Bash(npm test:*)")
+        modes = {m["mode"]: m["sessions"] for m in d["modes"]}
+        self.assertEqual(modes, {"default": 1, "auto": 1, "unknown": 1})
+        rows = {r["rule"]: r for r in d["mode_check"]}
+        self.assertEqual(rows["Bash(rm:*)"]["verdict"], "keep")
+        self.assertIn("unknown", rows["Bash(rm:*)"]["after"])
+        self.assertEqual(rows["Bash(npm test:*)"]["verdict"], "remove to no rule")
+
     def test_top_limits_the_table(self):
         self.all_sessions()
         _, d, _, _ = self.friction("--top", "1")

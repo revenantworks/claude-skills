@@ -44,11 +44,13 @@ They are the caller's choice; this skill names no tier.
    | `acceptEdits` | a prompt (file edits in the working folder are accepted) |
    | `plan` | a prompt |
    | `dontAsk` | a refusal |
+   | `unknown` (a session that recorded no mode) | not known |
 
-   **An `ask` on a destructive shape stays "keep" while any bypass session is in the sample.** In
-   bypass mode an `ask` is the only check left. Destructive means the heads in `bypass-shapes.md`,
+   **An `ask` on a destructive shape stays "keep" while any bypass session, or any session with
+   no recorded mode, is in the sample.** In bypass mode an `ask` is the only check left, and an
+   unknown session may be a bypass one. Destructive means the heads in `bypass-shapes.md`,
    `wildcard-allow-destructive`. It also stays "keep" when removing it would let an existing allow
-   rule decide, and when the sample records no mode at all.
+   rule decide, and when no session in the sample records a mode.
 4. **Propose.** Two moves only:
    - Remove an `ask` the mode check cleared. It goes to **no rule**, never to `allow`.
    - Add an **exact** allow for a frequent, harmless line: the whole line, no `*`, no `:*`. A

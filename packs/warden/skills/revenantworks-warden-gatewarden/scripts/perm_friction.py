@@ -9,12 +9,13 @@ event log over the last N days and counts:
   subcommand only when that word is on the program's known list; never a third
   word, an argument, a full command line or file contents (SKILL.md safety rule 9);
 - prompts per `ask` rule, the cause the harness recorded for each prompt;
-- the permission modes in use, with session counts;
+- the permission modes in use, with session counts; a session that recorded no mode
+  counts as `unknown`;
 - hook refusals by hook script and by gatewarden rule id.
 
 `--remove-ask RULE` runs the mode check: what decides the call once that `ask`
 rule is gone, in each mode seen in the sample. An `ask` on a destructive shape is
-"keep" while any bypass session exists. It never proposes an allow.
+"keep" while any bypass or unknown-mode session exists. It never proposes an allow.
 
 Writes nothing. Every printed rule, path and reason, in text and JSON, is redacted:
 the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
@@ -112,7 +113,9 @@ AFTER = {"auto": "the classifier",
          "default": "a prompt",
          "acceptEdits": "a prompt (file edits in the working folder are accepted unasked)",
          "plan": "a prompt (plan mode)",
-         "dontAsk": "a refusal: dontAsk denies what no rule allows"}
+         "dontAsk": "a refusal: dontAsk denies what no rule allows",
+         "unknown": "not known: the session recorded no mode"}
+UNKNOWN = "unknown"  # the mode of a session that recorded none
 CAUSE = {"rule": "ask rule", "subcommandResults": "no rule for a part", "classifier": "auto-mode classifier",
          "mode": "permission mode", "safetyCheck": "safety check", "hook": "hook asked", "other": "other",
          "unknown": "not recorded (unknown)"}
@@ -515,12 +518,16 @@ def mode_check(rule: str, modes: dict, files: list[dict]) -> dict:
         else:
             after[m] = AFTER.get(m, "unknown mode: check by hand")
     bypass = modes.get("bypassPermissions", 0)
-    if not modes:
+    unknown = modes.get(UNKNOWN, 0)
+    if not any(m != UNKNOWN for m in modes):
         verdict, why = "keep", "no session mode in the sample, so nothing shows what would decide"
     elif after_rule["decision"] == "allow":
         verdict, why = "keep", "an allow rule would take over; removing the ask must not end in an allow"
     elif destructive and bypass:
         verdict, why = "keep", f"destructive shape and {bypass} bypass session(s): nothing would ask"
+    elif destructive and unknown:
+        verdict, why = "keep", (f"destructive shape and {unknown} session(s) with no recorded mode: "
+                                "any of them may be a bypass session")
     else:
         verdict, why = "remove to no rule", "the modes in the sample still decide it"
     return {"rule": rule, "in_settings": in_settings, "destructive": destructive, "after": after,
@@ -554,9 +561,9 @@ def build(args) -> tuple[int, dict | str]:
                    "shape was not found; the field may have been renamed or moved. This is not a zero.")
     modes = Counter()
     for s in tally.sessions:
-        for m in tally.session_modes.get(s) or {"(not recorded)"}:
+        for m in tally.session_modes.get(s) or {UNKNOWN}:
             modes[m] += 1
-    seen = {m: c for m, c in modes.items() if m != "(not recorded)"}
+    seen = dict(modes)  # a session with no recorded mode stays in the check, as unknown
     top = []
     for shape, c in tally.shapes.items():
         cause = tally.shape_cause[shape].most_common(1)[0][0] if tally.shape_cause[shape] else ""
