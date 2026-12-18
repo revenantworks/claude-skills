@@ -187,9 +187,80 @@ def write_flag(session_id: str) -> None:
 GRANT_FILE_NAME = "dispatch-grant.json"
 GRANT_TTL_S = 24 * 3600
 GRANT_QUOTE_MAX = 300
-# The phrase as a sentence of its own: at a line start or after . ! ? ; and space; then a line end
-# or . ! , ;. "Do not turn Fable on", "Fable review on P9" and "Is Fable review on?" do not match.
-_GRANT_PHRASE = re.compile(r"(?im)(?:^|[.!?;]\s+)[`\"']?fable\s+(?:review\s+)?on[`\"']?[ \t]*(?:[.!,;]|$)")
+# The phrase as a whole sentence of its own (review RB finding 1): at a line start or after . ! ?
+# and space; then `.` or `!` or the line end. "Do not turn Fable on", "Fable review on P9",
+# "Fable on, or ..." and "Fable on; no wait" do not match.
+_GRANT_PHRASE = re.compile(r"(?im)(?:^[ \t]*|[.!?][ \t]+)fable[ \t]+(?:review[ \t]+)?on[ \t]*(?:[.!](?=\s|$)|$)")
+# Words that make the message something other than a plain request: a question mark anywhere, or
+# one of these in the phrase's line or any line after it. Ambiguous means no grant.
+_GRANT_DOUBT = re.compile(r"(?i)(?<![\w'’])(?:or|no|not|off|wait|never|cancel|don[’']?t|\w+n[’']t)(?![\w'’])")
+_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+_TAG_CLOSED = re.compile(r"<([A-Za-z][\w:.-]*)\b[^<>]*>.*?</\1\s*>", re.S)
+_TAG_OPEN = re.compile(r"<[A-Za-z][\w:.-]*\b[^<>]*>")
+_TAG_ORPHAN_CLOSE = re.compile(r"</[A-Za-z][\w:.-]*\s*>")
+_INLINE_CODE = re.compile(r"`[^`\n]*`")
+_SQUOTE = re.compile(r"(?<![\w])'(?=\S)[^'\n]*'(?![\w])")
+_SQUOTE_OPEN = re.compile(r"(?<![\w])'(?=\w)[^\n]*")
+
+
+def grant_text(prompt: str) -> str:
+    """Only the owner's own typed request, for the grant (review RB finding 1). Stricter than the
+    fan-out strips above, which stay as they are: every fenced code block, every tag block (an
+    unclosed opening tag drops the rest of the message, an orphan closing tag everything before it),
+    everything from the first shell-prompt line on, blockquote lines, inline code, and quoted text
+    in double, typographic or single quotes (an unclosed quote drops the rest)."""
+    out, fence = [], None
+    for line in prompt.splitlines():
+        m = _FENCE.match(line)
+        if fence:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+                fence = None
+            continue
+        if m:
+            fence = m.group(1)
+            continue
+        out.append(line)
+    text = "\n".join(out)
+    prev = None
+    while prev != text:
+        prev, text = text, _TAG_CLOSED.sub(" ", text)
+    m = _TAG_OPEN.search(text)
+    if m:
+        text = text[: m.start()]
+    closes = list(_TAG_ORPHAN_CLOSE.finditer(text))
+    if closes:
+        text = text[closes[-1].end():]
+    lines = []
+    for line in text.splitlines():
+        if _SHELL_PROMPT.match(line):
+            break
+        if line.lstrip().startswith(">"):
+            continue
+        lines.append(line)
+    text = "\n".join(lines)
+    text = _INLINE_CODE.sub(" ", text)
+    text = "\n".join(ln.split("`", 1)[0] for ln in text.split("\n"))
+    text = re.sub(r"\"[^\"]*\"", " ", text).split("\"", 1)[0]
+    text = re.sub(r"“[^”]*”", " ", text).split("“", 1)[0]
+    text = text.split("”", 1)[-1] if "”" in text else text
+    text = re.sub(r"‘[^’]*’(?![\w])", " ", text).split("‘", 1)[0]
+    text = _SQUOTE.sub(" ", text)
+    return _SQUOTE_OPEN.sub(" ", text)
+
+
+def grant_phrase(text: str):
+    """The phrase match in an already-stripped message, or None when it is absent or doubted."""
+    m = _GRANT_PHRASE.search(text)
+    if not m:
+        return None
+    def drop_run_path(p):   # a run path's own words never doubt; its trailing stop is kept
+        tok = p.group(0)
+        return " " + tok[len(tok.rstrip(".,;:)]}")):] if _GRANT_RUN.search(tok) else tok
+    words = _GRANT_PATH.sub(drop_run_path, text)
+    m2 = _GRANT_PHRASE.search(words)
+    if not m2 or "?" in words or _GRANT_DOUBT.search(words[words.rfind("\n", 0, m2.start()) + 1:]):
+        return None
+    return m
 _GRANT_PATH = re.compile(r"(?:~|[A-Za-z]:)?[\\/][^\s\"'`<>|*?]*")
 _GRANT_RUN = re.compile(r"[\\/]\.dispatch[\\/]runs[\\/]([A-Za-z0-9._-]+)(?:[\\/]([^\\/]+))?")
 _PROMPT_NAME = re.compile(r"^([A-Za-z]+\d+[A-Za-z0-9]*)-[^\\/]*\.md$")
@@ -296,9 +367,11 @@ def _write_json_atomic(path: Path, data: dict) -> None:
 
 
 def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> str:
-    """Write a grant when the owner's stripped message carries a run path and the tier phrase.
-    Returns a note for the session ('' when the phrase is absent)."""
-    if not _GRANT_PHRASE.search(text):
+    """Write a grant when the owner's message, stripped by grant_text, carries a run path and the
+    tier phrase as a plain request. Returns a note for the session ('' when the phrase is absent,
+    quoted, pasted or doubted)."""
+    text = grant_text(text)
+    if not grant_phrase(text):
         return ""
     now = time.time() if now is None else now
     if not session_id or session_id == UNKNOWN_SESSION:
@@ -1117,9 +1190,10 @@ def main() -> int:
         owner_text = strip_pasted_terminal(strip_harness_blocks(prompt))
         hit = first_match(owner_text, patterns)
         try:
-            # The designation grant reads only the owner's own words (the stripped text). A written
-            # grant arms dispatch mode too: the guard reads a grant only there.
-            grant_note = grant_from_prompt(owner_text, data.get("session_id") or "")
+            # The designation grant reads only the owner's own words: grant_from_prompt strips the raw
+            # prompt with its own, stricter rules (a trailing paste counts too). A written grant arms
+            # dispatch mode too: the guard reads a grant only there.
+            grant_note = grant_from_prompt(prompt, data.get("session_id") or "")
             if grant_note.startswith("dispatchwright grant: the owner's"):
                 write_flag(session_id)
         except Exception:
