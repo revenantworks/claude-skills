@@ -18,10 +18,11 @@ rule is gone, in each mode seen in the sample. An `ask` on a destructive shape i
 "keep" while any bypass or unknown-mode session exists. It never proposes an allow.
 
 Writes nothing. Every printed rule, path and reason, in text and JSON, is redacted:
-the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
+the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`, a word over 4,000 characters to `<long>`.
 
 Exit: 0 data, 3 NOT-RUN (nothing to read in the window, a transcripts folder that
-does not exist, or event lines none of which has a readable `at` time), 4 error (transcripts
+does not exist, a --settings file that is missing or not JSON, or event lines none of
+which has a readable `at` time), 4 error (transcripts
 were read but none had a known record shape; tool results were found but no
 permissionDecision record at all; or a crash).
 
@@ -31,6 +32,7 @@ Usage: perm_friction.py [--since DAYS] [--transcripts DIR] [--events FILE]
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -50,6 +52,8 @@ NOTE = ("counts come from the transcripts' permissionDecision records and the ga
 HOME = os.path.expanduser("~")
 PROG = re.compile(r"^[a-z0-9][a-z0-9_.+\-]{0,40}$")
 SCRIPT = re.compile(r"\.(py|ps1|sh|js|mjs|ts|rb|pl|cmd|bat)$", re.I)
+WIN_DRIVE = re.compile(r"^[A-Za-z]:")
+WIN_PROG = re.compile(r"\.(exe|cmd|bat|com|ps1)$", re.I)  # a Windows path's program part ends in one
 LABEL = re.compile(r"[^A-Za-z0-9_.:\-]")
 HOOK_ERR = re.compile(r"(PreToolUse|PostToolUse|UserPromptSubmit|Stop|SubagentStop)(?::([A-Za-z0-9_]+))? hook error: \[([^\]]*)\]")
 HOOK_SCRIPT = re.compile(r"([A-Za-z0-9_\-.]+\.(?:py|ps1|sh|js|mjs|cmd))")
@@ -166,16 +170,152 @@ def _home_res() -> list[re.Pattern]:
 
 HOME_RES = _home_res()
 TOKEN = re.compile(r"[^\s/\\:()'\"=,|;]+")
+# One folder-name word of a path: lower case and digits, a capitalised or CamelCase word (trailing
+# capitals or digits allowed), or a short capitals-and-digits id. A random key piece is none of these.
+PATH_WORD = re.compile(r"(?:[a-z0-9]+|[A-Z]?[a-z]+(?:[A-Z][a-z]+)*[A-Z0-9]*|[A-Z0-9]{1,8})")
+SUB_WORD = re.compile(r"[_\-]")
+
+
+def _path_span(span: str) -> bool:
+    """True when a secret-shaped span holding '/' reads as a path: no '+', and every '/' part is
+    folder words joined by '_' or '-'. Such a span keeps the narrower per-part test."""
+    if "/" not in span or "+" in span:
+        return False
+    return all(PATH_WORD.fullmatch(w) for part in span.split("/") for w in SUB_WORD.split(part) if w)
+
+
+WORD = re.compile(r"\S+")
+QUOTES = "'\"`"
+# The general key test (YA4): a run over the base64 and URL-safe alphabets, %XX escapes included.
+KEY_RUN = re.compile(r"(?:[A-Za-z0-9+/=_\-]|%[0-9A-Fa-f]{2})+")
+KEY_MIN = 20
+PLAIN_PART = re.compile(r"[A-Za-z0-9_\-]*")
+# 'name=' in front of a value (--key=, ZQ_K=): one-case name, so only the value is replaced.
+NAME_EQ = re.compile(r"-{0,2}(?:[a-z][a-z0-9_\-]{0,31}|[A-Z][A-Z0-9_\-]{0,31})=+")
+# The warden_fs 40-character shape, found linearly: its lookaheads rescan a long run from every
+# start. A maximal run of these characters, 40 or more, holding a digit and a letter, is a match.
+RUN40 = re.compile(r"[A-Za-z0-9+/_\-]{40,}")
+UPPER, LOWER, DIGIT, ALPHA = (re.compile(c) for c in ("[A-Z]", "[a-z]", "[0-9]", "[A-Za-z]"))
+# The work cap: a longer word is replaced whole as '<long>'; a longer narrow token is replaced
+# whole without the warden_fs shapes (they can rescan it from every start).
+LONG_WORD = 4000
+LONG_TOKEN = 128
+CUT_RUN = re.compile(rb"\x00+|\x01+|\x02+")
+_USER_RES: dict = {}
+
+
+def _mixed(w: str) -> bool:
+    return bool(DIGIT.search(w)) and bool(ALPHA.search(w))
+
+
+def _plain(run: str) -> bool:
+    """True when every '/' part of a run is a plain path part: letters, digits, '_' and '-' only,
+    each '_'/'-' word a folder word (PATH_WORD) and none a 20-character digit-and-letter mix."""
+    for part in run.split("/"):
+        if not PLAIN_PART.fullmatch(part):
+            return False
+        for w in SUB_WORD.split(part):
+            if w and ((len(w) >= KEY_MIN and _mixed(w)) or not PATH_WORD.fullmatch(w)):
+                return False
+    return True
+
+
+def _keyish(run: str) -> bool:
+    """The general rule: 20 or more characters that mix two of upper case, lower case and digits,
+    and do not read as a plain path."""
+    if len(run) < KEY_MIN:
+        return False
+    kinds = bool(UPPER.search(run)) + bool(LOWER.search(run)) + bool(DIGIT.search(run))
+    return kinds >= 2 and not _plain(run)
+
+
+def _user_re():
+    """One compiled pattern for every user-name form, built once per name set."""
+    names = tuple(sorted(wfs.USERS, key=len, reverse=True))
+    if names not in _USER_RES:
+        _USER_RES[names] = re.compile(
+            r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(u) for u in names) + r")(?![A-Za-z0-9])", re.I
+        ) if names else None
+    return _USER_RES[names]
+
+
+def _word_cuts(x: str, mark) -> None:
+    """Every cut one word needs, marked through mark(a, b) as spans of x. Linear in len(x)."""
+    pieces = [(m.start(), m.end()) for m in TOKEN.finditer(x)]
+    starts = [p[0] for p in pieces]
+
+    def piece_at(i):
+        k = bisect.bisect_right(starts, i) - 1
+        return pieces[k] if k >= 0 and pieces[k][0] <= i < pieces[k][1] else None
+
+    for a, b in pieces:
+        if b - a > LONG_TOKEN or wfs.looks_secret(x[a:b]):
+            mark(a, b)
+    for m in RUN40.finditer(x):
+        run = m.group()
+        if not _mixed(run) or _path_span(run):
+            continue
+        a, b = m.start(), m.end()
+        # Widened to the narrow token edges, as the old character-by-character walk did.
+        left, right = piece_at(a - 1) if a else None, piece_at(b)
+        mark(left[0] if left else a, right[1] if right else b)
+    for m in KEY_RUN.finditer(x):
+        run = m.group()
+        if not _keyish(run):
+            continue
+        a = m.start()
+        n = NAME_EQ.match(run)
+        if n and not _keyish(run[:n.end()]) and _keyish(run[n.end():]):
+            a += n.end()
+        mark(a, m.end())
 
 
 def redact_text(s: str) -> str:
-    """Home folder -> '~', the user name as a word -> '<user>', a secret-shaped token -> '<redacted>'."""
+    """Home folder -> '~', the user name as a word -> '<user>', a secret-shaped token -> '<redacted>'.
+
+    Every whitespace-delimited word is tested whole, and again with its quote marks taken out (a
+    quoted span, or a key split across quotes), before any narrower split. In each, a run of 20 or
+    more characters from the base64 and URL-safe alphabets (A-Z a-z 0-9 + / = _ - and %XX escapes)
+    that mixes two of upper case, lower case and digits is replaced whole, unless every '/' part is
+    a plain path part (see _plain); after a one-case 'name=' only the value goes. The warden_fs
+    secret shapes still run on each narrow token, and a 40-character secret-shaped span that does
+    not read as a path (see _path_span) is widened to the narrow token edges around it.
+
+    The work is linear in the input: every pattern is compiled once and none rescans a long run,
+    a word over 4,000 characters is replaced whole as '<long>', and a narrow token over 128 is
+    replaced whole without the warden_fs shapes.
+    """
     s = str(s)
     for r in HOME_RES:
         s = r.sub("~", s)
-    for u in wfs.USERS:
-        s = re.sub(rf"(?<![A-Za-z0-9]){re.escape(u)}(?![A-Za-z0-9])", "<user>", s, flags=re.I)
-    return TOKEN.sub(lambda m: "<redacted>" if wfs.looks_secret(m.group()) else m.group(), s)
+    user_re = _user_re()
+    if user_re:
+        s = user_re.sub("<user>", s)
+    cut = bytearray(len(s))  # 0 kept, 1 '<redacted>', 2 '<long>'
+    for wm in WORD.finditer(s):
+        w, o = wm.group(), wm.start()
+        if len(w) > LONG_WORD:
+            cut[o:o + len(w)] = b"\x02" * len(w)
+            continue
+
+        def mark(a, b, o=o):
+            cut[o + a:o + b] = b"\x01" * (b - a)
+
+        _word_cuts(w, mark)
+        keep = [i for i, c in enumerate(w) if c not in QUOTES]
+        if len(keep) < len(w):
+
+            def mark_d(a, b, o=o, keep=keep):
+                if b > a:
+                    lo, hi = o + keep[a], o + keep[b - 1] + 1
+                    cut[lo:hi] = b"\x01" * (hi - lo)
+
+            _word_cuts("".join(w[i] for i in keep), mark_d)
+    out = []
+    for m in CUT_RUN.finditer(cut):
+        v = cut[m.start()]
+        out.append(s[m.start():m.end()] if v == 0 else ("<long>" if v == 2 else "<redacted>"))
+    return "".join(out)
 
 
 def scrub(obj):
@@ -202,15 +342,23 @@ def prog_name(tok: str) -> str:
     `tok` is one quote-aware word (see first_word): quotes are removed here, so a quoted path
     with a space gives its base name. A quote left open, or a base name that is not a plain
     program word (a space, an odd character), prints <prog>.
+
+    A Windows path (a drive, or a backslash) names a program only by a part ending in exe, cmd,
+    bat, com or ps1. An unquoted one with a space is cut at the space, so its last part is a
+    folder word (a client or a user name); a Windows path with no such ending prints <prog>.
     """
     t = tok.lstrip("&")
     if t.count('"') % 2 or t.count("'") % 2:
         return "<prog>"
-    t = t.replace('"', "").replace("'", "").replace("\\", "/")
+    t = t.replace('"', "").replace("'", "")
+    windows = "\\" in t or bool(WIN_DRIVE.match(t))
+    t = t.replace("\\", "/")
     base = t.rsplit("/", 1)[-1]
     if SCRIPT.search(base) and not base.lower().endswith((".cmd", ".bat")):
         return "<script>"
-    base = re.sub(r"\.(exe|cmd|bat)$", "", base.lower())
+    if windows and not WIN_PROG.search(base):
+        return "<prog>"
+    base = re.sub(r"\.(exe|cmd|bat|com)$", "", base.lower())
     return base if PROG.match(base) else "<prog>"
 
 
@@ -242,8 +390,10 @@ def part_shape(part: str) -> str:
     only if it is a known subcommand; a flag is skipped and never printed; a multi-line part
     stops at its first line. The program word is read with quotes in mind, so a quoted path
     with a space prints its base name, never a folder word; a quote left open prints <prog>.
-    An unquoted path with a space cannot be told from a program and its argument: its first
-    folder word is checked against the plain program-word pattern like any program name.
+    An unquoted path with a space cannot be told from a program and its argument. A Windows
+    path (drive or backslash) whose first word does not end in a program extension prints
+    <prog> (see prog_name); a forward-slash path's first word is checked against the plain
+    program-word pattern like any program name.
     """
     first = part.strip().split("\n", 1)[0] if part.strip() else ""
     word, rest, closed = first_word(first)
@@ -313,14 +463,21 @@ def tool_shape(name: str, inp: dict) -> str:
 
 # ---------------------------------------------------------------- settings
 
-def settings_files(paths: list[str], project: str) -> list[dict]:
+def settings_files(paths: list[str], project: str) -> tuple[list[dict], list[str]]:
+    """(readable settings files, given --settings paths that could not be read).
+
+    A file named with --settings was asked for, so one that is missing or not JSON is reported
+    (build makes it NOT-RUN). A discovered file that cannot be read is skipped, as before.
+    """
     chosen = paths if paths else [p for _s, p in pc.discover(project)]
-    files = []
+    files, unread = [], []
     for p in chosen:
         info = pc.load(p)
         if info["data"] is not None:
             files.append({"path": redact(p), "rules": pc.rules_of(info["data"])})
-    return files
+        elif paths:
+            unread.append(p)
+    return files, unread
 
 
 def ask_rule_for(name: str, inp: dict, files: list[dict]) -> str | None:
@@ -587,7 +744,10 @@ def mode_check(rule: str, modes: dict, files: list[dict]) -> dict:
 
 def build(args) -> tuple[int, dict | str]:
     cutoff = time.time() - args.since * 86400
-    files = settings_files(args.settings or [], args.project)
+    files, unread = settings_files(args.settings or [], args.project)
+    if unread:
+        return 3, (f"NOT-RUN: no readable --settings file at {', '.join(redact(p) for p in unread)}; "
+                   "it was not read")
     root = os.path.expanduser(args.transcripts)
     events = os.path.expanduser(args.events)
     tfiles = transcript_files(root, cutoff)

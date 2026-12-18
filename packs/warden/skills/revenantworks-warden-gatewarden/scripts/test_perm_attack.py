@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import json
 import os
+import random
+import re
+import string
 import subprocess
 import sys
 import tempfile
@@ -20,6 +23,41 @@ from _scratch import force_rmtree
 HERE = Path(__file__).resolve().parent
 PY = sys.executable
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# Made-up 40-character secret-shaped words that hold '/' or '+' (YA3), built from parts so no
+# commit holds one whole.
+FX_SLASH = "Zq7RtKp2LmWx" + "/" + "qV9bNhS4yT" + "/" + "jD3fGyC8tZnAxE5u"
+FX_PLUS = "Zq8WmRt3Kp" + "+" + "LnXv5BcHs2" + "+" + "YtQ9dFgJ4aEr7Uo" + "+" + "Ni6"
+GEN_SEED = 20261218
+ALNUM = string.ascii_uppercase + string.ascii_lowercase + string.digits
+
+
+def gen_samples(seed=GEN_SEED, per=300):
+    """YA4: made-up key-shaped words joined from random parts at run time, never stored (the same
+    generator as test_perm_friction.py): `per` base64 (+ / =) and `per` URL-safe (- _), 32-64 chars."""
+    rng = random.Random(seed)
+    out = []
+    for marks, pad in (("+/", True), ("-_", False)):
+        for _ in range(per):
+            size = rng.randint(32, 64)
+            chars = [rng.choice(ALNUM + marks) for _ in range(size)]
+            if pad and rng.random() < 0.3:
+                n = rng.randint(1, 2)
+                chars[-n:] = ["="] * n
+            if not any(c in marks + "=" for c in chars):
+                chars[rng.randrange(1, size - 1)] = rng.choice(marks)
+            out.append("".join(chars))
+    return out
+
+
+def grams12(text):
+    low = text.lower()
+    return {low[i:i + 12] for i in range(len(low) - 11)}
+
+
+def kept12(sample, grams):
+    """Every 12-character run of `sample` found in the output's 12-grams (case folded)."""
+    s = sample.lower()
+    return [s[i:i + 12] for i in range(len(s) - 11) if s[i:i + 12] in grams]
 
 
 def run(script, *args, env=None):
@@ -193,6 +231,90 @@ class AttackTests(unittest.TestCase):
                 for bad in (user, shaped.lower()):
                     self.assertNotIn(bad, (out + err).lower(), (bad, fmt, args[-1][:20]))
                 self.assertIn("<redacted>", out)
+
+    def test_no_input_position_leaks_a_40_char_word_holding_slash_or_plus(self):
+        # YA3: the same walk with a made-up 40-character secret-shaped word that holds '/' or '+',
+        # built from parts at run time; text and --json, --allow rules and a staged file.
+        user = "zqleakuser"
+        for i, fx in enumerate((FX_SLASH, FX_PLUS)):
+            pieces = [p.lower() for p in re.split(r"[/+]", fx) if len(p) >= 5]
+            home = self.tmp / f"h{i}" / user
+            cfg = home / ".claude" / fx
+            cfg.mkdir(parents=True)
+            fwd = str(home).replace("\\", "/")
+            back = str(home).replace("/", "\\")
+            share = f"//srv/{user}/share"
+            deny = [f"Bash(python {back}\\tools\\x.py --key {fx} --force:*)", f"Bash(cat {share}/{fx} -rf:*)"]
+            allow = [f"Bash(python {back}\\tools\\x.py --key {fx}:*)", f"Bash(cat {share}/{fx}:*)",
+                     f"Bash({fwd}/bin/zqtool {fx} run:*)", f"WebFetch(domain:{fx}.example)",
+                     f"Bash(aws configure set aws_k {fx}:*)", f"Bash(zqtool --key={fx}:*)",
+                     f"PowerShell(& '{back}\\Zqfolderword Ltd\\{fx}.exe' go:*)"]
+            live = cfg / f"{fx}.json"
+            live.parent.mkdir(parents=True, exist_ok=True)
+            live.write_text(json.dumps({"permissions": {"deny": deny, "allow": []}}))
+            also = home / user / f"{fx}-also.json"
+            also.parent.mkdir(parents=True, exist_ok=True)
+            also.write_text(json.dumps({"permissions": {"deny": [f"Read({fwd}/{fx}/**)"]}}))
+            staged = cfg / f"{fx}.staged.json"
+            staged.write_text(json.dumps({"permissions": {"deny": deny, "allow": allow}}))
+            env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+            runs = [["--live", str(live), "--also", str(also)] + [x for r in allow for x in ("--allow", r)],
+                    ["--live", str(live), "--also", str(also), "--staged", str(staged)]]
+            for args in runs:
+                for fmt in (["--json"], []):
+                    code, out, err = run("perm_attack.py", *args, *fmt, env=env)
+                    self.assertEqual(code, 1, out + err)
+                    for bad in [user] + pieces:
+                        self.assertNotIn(bad, (out + err).lower(), (bad, fmt, args[-1][:20]))
+                    self.assertIn("<redacted>", out)
+
+    def test_generated_keys_never_print_12_chars_from_any_input_position(self):
+        # YA4 (MF1): proof by generation. Each generated key sits in a rule (--allow, live deny,
+        # staged allow, --also deny), a command, an argument, a file name and a settings path; text
+        # and --json. No output may hold 12 or more contiguous characters of any key. Fifty keys
+        # share one run.
+        samples = gen_samples()
+        self.assertEqual(len(samples), 600)
+        user = "zqleakuser"
+        checked = 0
+        for b in range(0, len(samples), 25):
+            group = samples[b:b + 25]  # 25 keep the command line well under the Windows limit
+            home = self.tmp / f"g{b}" / user
+            fwd = str(home).replace("\\", "/")
+            back = str(home).replace("/", "\\")
+            share = f"//srv/{user}/share"
+            cfg = home / ".claude" / group[0].strip("/")  # a leading '/' would make the path absolute
+            cfg.mkdir(parents=True)
+            deny, allow, staged_allow, also_args = [], [], [], []
+            for fx in group:
+                deny += [f"Bash(python {back}\\tools\\x.py --key {fx} --force:*)", f"Bash(cat {share}/{fx} -rf:*)"]
+                allow += [f"Bash(python {back}\\tools\\x.py --key {fx}:*)", f"Bash(zqtool --key={fx}:*)"]
+                staged_allow += [f"Bash(cat {share}/{fx}:*)", f"WebFetch(domain:{fx}.example)",
+                                 f"Bash(aws configure set aws_k {fx}:*)",
+                                 f"PowerShell(& '{back}\\Zqfolderword Ltd\\{fx}.exe' go:*)"]
+                also = home / "a" / fx.strip("/") / "also.json"
+                also.parent.mkdir(parents=True, exist_ok=True)
+                also.write_text(json.dumps({"permissions": {"deny": [f"Read({fwd}/{fx}/**)"]}}))
+                also_args += ["--also", str(also)]
+            live = cfg / f"{group[1].strip('/')}.json"
+            live.parent.mkdir(parents=True, exist_ok=True)
+            live.write_text(json.dumps({"permissions": {"deny": deny, "allow": []}}))
+            staged = cfg / f"{group[2].strip('/')}.staged.json"
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            staged.write_text(json.dumps({"permissions": {"deny": deny, "allow": allow + staged_allow}}))
+            env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+            runs = [["--live", str(live), *also_args] + [x for r in allow for x in ("--allow", r)],
+                    ["--live", str(live), *also_args, "--staged", str(staged)]]
+            for args in runs:
+                for fmt in (["--json"], []):
+                    code, out, err = run("perm_attack.py", *args, *fmt, env=env)
+                    self.assertEqual(code, 1, (out + err)[-3000:])
+                    self.assertIn("<redacted>", out)
+                    grams = grams12(out + err)
+                    for fx in group:
+                        self.assertEqual(kept12(fx, grams), [], (fmt, b, len(args)))
+                        checked += 1
+        self.assertEqual(checked, 2400)
 
     def test_non_shell_allow_is_named_and_skipped(self):
         code, data, _, _ = self.attack("--allow", "Read(~/notes/**)")

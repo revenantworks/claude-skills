@@ -217,7 +217,10 @@ _GRANT_FORM_SLOTS = {
     "id": r"(?P<id>[a-z]+\d+[a-z0-9]*)",
     "name": r"(?P<name>[a-z0-9]+(?:[ _-][a-z0-9]+){0,5})",
 }
-_GRANT_FORM_RES = tuple((label, re.compile(pat.format(**_GRANT_FORM_SLOTS) + _GRANT_FORM_PHRASE, re.I))
+# re.ASCII (fix unit YA3, verifier ZC): without it re.I folds the long s (U+017F) to s and the Kelvin
+# sign (U+212A) to k, so a look-alike starter matched a form. The phrase below has it for the same
+# reason. _GRANT_LOOSE and _GRANT_DOUBT keep the Unicode fold: they refuse, so folding there is safe.
+_GRANT_FORM_RES = tuple((label, re.compile(pat.format(**_GRANT_FORM_SLOTS) + _GRANT_FORM_PHRASE, re.I | re.ASCII))
                         for label, pat in GRANT_FORMS)
 GRANT_FORM_NOTE = ("dispatchwright grant: none written -- the message is not an accepted form. Send one starter ("
                    + " | ".join(f"`{label}`" for label, _ in GRANT_FORMS)
@@ -228,7 +231,7 @@ GRANT_FORM_NOTE = ("dispatchwright grant: none written -- the message is not an 
 # The phrase as a whole sentence of its own (review RB finding 1): at a line start or after . ! ?
 # and space; then `.` or `!` or the line end. "Do not turn Fable on", "Fable review on P9",
 # "Fable on, or ..." and "Fable on; no wait" do not match.
-_GRANT_PHRASE = re.compile(r"(?im)(?:^[ \t]*|[.!?][ \t]+)fable[ \t]+(?:review[ \t]+)?on[ \t]*(?:[.!](?=\s|$)|$)")
+_GRANT_PHRASE = re.compile(r"(?ima)(?:^[ \t]*|[.!?][ \t]+)fable[ \t]+(?:review[ \t]+)?on[ \t]*(?:[.!](?=\s|$)|$)")
 # Words that make the message something other than a plain request: a question mark anywhere, or
 # one of these anywhere in the message, before or after the phrase (review F1 finding 3, unit YB:
 # conditions, retractions, stops and reported speech too). Ambiguous means no grant.

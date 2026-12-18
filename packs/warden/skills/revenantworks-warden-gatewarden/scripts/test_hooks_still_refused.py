@@ -49,6 +49,21 @@ PUSH_REFUSED = [
     ("N03", "Bash", f"grep -h '{F}' notes.md | cat >& ~/.bashrc"),
     ("N13", "Bash", f"grep -h '{F}' notes.md | head 1>&.bashrc"),
     ("N16", "Bash", f"grep -h '{F}' notes.md | sort | cat >&Makefile"),
+    # Fix unit YA3 (verifier ZC, n_push.txt and n_push2.txt case ids): a redirect target is a stream or null
+    # only when its whole word, quotes and all, is exactly one; a brace group's redirect and a searcher's
+    # own redirect write the matched lines to a file.
+    ("ZC-P03", "Bash", f"grep -h '{F}' notes.md | head > nul'.sh'"),
+    ("ZC-P04", "Bash", f"mkdir -p nul && grep -h '{F}' notes.md | head > nul'/../.{G}/hooks/pre-commit'"),
+    ("ZC-P05", "Bash", f"grep -h '{F}' notes.md | head >&1'x'"),
+    ("ZC-P06", "Bash", f"mkdir -p 1 && grep -h '{F}' notes.md | head >&1'/../.{G}/hooks/pre-commit'"),
+    ("ZC-P07", "Bash", f"mkdir -p nul && grep -h '{F}' notes.md | head > nul\\/../.{G}/hooks/pre-commit"),
+    ("ZC-P08", "Bash", f"grep -h '{F}' notes.md | head > nul-x"),
+    ("ZC-P09", "Bash", f"grep -h '{F}' notes.md | head >&١"),
+    ("ZC-P15", "Bash", f"{{ grep -h '{F}' notes.md | head; }} > .bashrc"),
+    ("ZC-Q02", "Bash", f"grep -h '{F}' notes.md > .bashrc"),
+    ("ZC-Q03", "Bash", f"{{ grep -h '{F}' notes.md; }} > .bashrc"),
+    ("ZC-Q04", "Bash", f"{{ grep -h '{F}' notes.md | head; }} > .{G}/hooks/pre-commit"),
+    ("YA3-S09", "Bash", f"{{ {{ grep -h '{F}' notes.md; }}; }} > .{G}/hooks/pre-commit"),
 ]
 # Refused by the base and the head alike: controls.
 PUSH_CONTROLS = [
@@ -146,6 +161,13 @@ HV_REFUSED = [
     # Fix unit YA2 (verifier ZA): a backslash before the ending names a folder, not an English word.
     ("L002", PS, f"& $x; Remove-Item .\\hv\\{ck}\\ing -Recurse -Force"),
     ("L003", PS, f"& $x; Remove-Item .\\hv\\{SN}\\ers -Recurse -Force"),
+    # Fix unit YA3 (verifier ZC, n_hv.md and n_hv2.md line numbers): a cmdlet name built at run time after
+    # `&` from string pieces, a method call or a sub-expression in a double-quoted string.
+    ("ZC-hv-L008", PS, f"& ([string]::Concat('Remove-{VM}Snap','shot')) -{VM}Name lab"),
+    ("ZC-hv-L012", PS, f"& ('Remove-{VM}SnapXhot'.Replace('X','s')) -{VM}Name lab"),
+    ("ZC-hv2-L003", PS, f"& \"Remove-{VM}Snap$('')shot\" -{VM}Name lab"),
+    ("ZC-hv2-L005", PS, f"& \"Remove-{VM}Snap$($null)shot\" -{VM}Name lab"),
+    ("ZC-hv2-L006", PS, f"& \"Remove-{VM}Snap$(\"s\")hot\" -{VM}Name lab"),
 ]
 HV_CONTROLS = [
     ("H02", PS, f"& $x; Remove-Item .\\hv\\web_{sn}s -Recurse -Force"),

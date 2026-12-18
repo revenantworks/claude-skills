@@ -1431,14 +1431,10 @@ def write_redirect(seg: str) -> bool:
     """True when the segment writes its output to a file a shell or interpreter may run (`> x.sh`,
     `Set-Content run.ps1`). Output to null, a stream or a data or notes file (`>> todo.txt`,
     `> plan.json`, `Out-File notes.md`) is not (V-K8w2 FP-B): a script written and run on the same line
-    is still refused through ex.pending."""
-    s = QUOTES.sub("", seg)
-    for m in re.finditer(r">+\|?", s):
-        target = s[m.end():].lstrip()
-        if not (target.startswith("&") or re.match(r"(?i)(?:/dev/null|\$null|nul)(?![\w/])", target)):
-            word = re.match(r"[^\s;|&<>()]*", target).group(0)
-            if not word or RUNNABLE.search(hl.unquote(word)):
-                return True
+    is still refused through ex.pending. A target is read whole, quotes kept (redirect_targets, YA3)."""
+    for word, kind in redirect_targets(seg):
+        if kind == "file" and (not word or RUNNABLE.search(hl.unquote(word))):
+            return True
     toks = hl.tokens(seg)
     progs = [hl.prog(t) for t in toks]
     for k, p in enumerate(progs):
@@ -1555,22 +1551,45 @@ TEXT_READERS = {"head", "tail", "wc", "sort", "uniq", "cut", "tr", "cat", "less"
 PS_VARIABLE_PARAMS = ("-ov", "-outv", "-pv", "-pipelinev", "-ou", "-pi")
 
 
+REDIRECT_WORD = re.compile(r"[^\s;|&<>()]*")
+STREAM_WORD = re.compile(r"[0-9]+-?|-")
+NULL_WORD = re.compile(r"(?i)/dev/null|\$null|nul")
+
+
+def redirect_targets(seg: str) -> list[tuple[str, str]]:
+    """Each output redirect of the segment (`>`, `>>`, `>|`, `>&`, outside quotes) as (target word as
+    written, kind): kind is "stream" for a copy or close (`2>&1`, `>&-`), "null" for `/dev/null`, `$null`
+    or `nul`, and "file" for anything else. The word runs, quotes and all, to unquoted whitespace or an
+    operator, and only a word that is exactly a stream or null counts as one (YA3, verifier ZC P03-P09):
+    bash joins `nul'.sh'`, `>&1'x'` and `nul\\/../x` into the file names `nul.sh`, `1x` and `nul/../x`, and
+    `>&` then a non-ASCII digit or `> nul-x` writes a file too."""
+    masked = QUOTES.sub(lambda m: "_" * len(m.group(0)), seg)
+    out = []
+    for m in re.finditer(r">+\|?", masked):
+        at = m.end()
+        at += len(masked[at:]) - len(masked[at:].lstrip())
+        amp = masked.startswith("&", at)
+        if amp:
+            at += 1
+            at += len(masked[at:]) - len(masked[at:].lstrip())
+        end = at + len(REDIRECT_WORD.match(masked, at).group(0))
+        word = seg[at:end]
+        if amp and STREAM_WORD.fullmatch(word):
+            out.append((word, "stream"))
+        elif NULL_WORD.fullmatch(word):
+            out.append((word, "null"))
+        else:
+            out.append((word, "file"))
+    return out
+
+
 def output_to_file(seg: str) -> bool:
     """True when the segment sends output to any file (`> x`, `>> ~/.bashrc`, `&> x`, `>| x`); a copy
     onto a stream (`2>&1`, `>&2`), a close (`>&-`) or to null (`/dev/null`, `$null`, `nul`) is not (YA).
     In bash `>&word` and `1>&word` write to the file `word` like `&>word` (YA2, verifier ZA N01-N16): only
-    digits (with an optional trailing `-`) or a lone `-` after `>&` name a stream or a close."""
-    s = QUOTES.sub("", seg)
-    for m in re.finditer(r">+\|?", s):
-        target = s[m.end():].lstrip()
-        if target.startswith("&"):
-            rest = target[1:].lstrip()
-            if re.match(r"(?:\d+-?|-)(?=$|[\s;&|)])", rest):
-                continue
-            target = rest
-        if not re.match(r"(?i)(?:/dev/null|\$null|nul)(?![\w/.:])", target):
-            return True
-    return False
+    digits (with an optional trailing `-`) or a lone `-` after `>&` name a stream or a close. The target is
+    the whole word, quotes kept (redirect_targets, YA3)."""
+    return any(kind == "file" for _, kind in redirect_targets(seg))
 
 
 def text_reader(seg: str) -> bool:
@@ -1621,16 +1640,32 @@ def searcher_feeds_runner(cmd: str) -> str:
     is not a text reader (text_reader); empty when there is none. The searcher's matched lines hold the
     pattern's words, so a program that may run its input (`python -`, `xargs env`, `Sort-Object { iex … }`,
     `./head`) may run a push the gate never parsed (XA). Read on its own, so a pushed command the expander
-    reads out of the pattern cannot balance the count."""
-    for group in pipe_groups(cmd):
+    reads out of the pattern cannot balance the count.
+
+    YA3 (verifier ZC Q02, P15): the searcher's own output to a file (`grep … > .bashrc`) writes the lines
+    as a writer after it would. A brace group or subshell closed later on the line (`{ grep …|head; } >
+    x`, `{ grep …; } | sh`) sends the lines on through its closing segment, so that segment's redirect
+    and the pipe after it count as if they followed the searcher."""
+    groups = pipe_groups(cmd)
+    for n, group in enumerate(groups):
         for i, s in enumerate(group):
             toks = hl.tokens(s)
             k = command_index(toks)
             if k is None or hl.prog(toks[k]) not in SEARCHERS or not DETECT.search(hl.despliced(s).lower()):
                 continue
+            if output_to_file(s):
+                return " ".join(s.split())[:60]
             for t in group[i + 1:]:
                 if not text_reader(t):
                     return " ".join(t.split())[:60]
+            for later in groups[n + 1:]:
+                if not later[0].lstrip().startswith(("}", ")")):
+                    continue
+                if output_to_file(later[0]):
+                    return " ".join(later[0].split())[:60]
+                for t in later[1:]:
+                    if not text_reader(t):
+                        return " ".join(t.split())[:60]
     return ""
 
 
@@ -1778,7 +1813,7 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     if runner:
         raise PushBlock(f"push gate: the gate cannot parse a search whose pattern names `git push` and whose "
                         f"matched lines pipe into `{runner}`; that may run them or write them to a file "
-                        "that runs later. Blocked; search on its own (`grep ... > hits.txt` is fine), or pipe only into "
+                        "that runs later. Blocked; search with no output to a file, or pipe only into "
                         "a reader that prints (head, sort, wc, Select-Object), with no output to a file.")
     detected = detect_count(data)
     if detected > len(found):

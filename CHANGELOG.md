@@ -5,6 +5,64 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [foundation-v1.5.0] - 2026-12-18
+
+### New
+
+- **dispatchwright** 1.2.11: Designated slots. A run's start message that is one accepted starter sentence
+  naming the run's prompt, followed by `Fable review on.` as its own sentence, opens up to three top-tier
+  launches for the rows that prompt designates. The grant lasts 24 hours, holds for that session only and
+  ends when the prompt changes. Any other message, a pasted block included, grants nothing; it is a spend
+  control, not a security boundary.
+- **dispatchwright** 1.2.11: A run that uses a top-tier review places it at both ends, the first review and
+  the final review of the joined result. Writers, fix rounds and interim reviews keep the table's tier.
+- **dispatchwright** 1.2.11: A plan with review rows but no top-tier review suggests one final top-tier
+  review, once, with its estimated tokens. It never gates the run.
+
+### Improved
+
+- **dispatchwright** 1.2.11: The ledger guard writes one line per refusal to the gatewarden event log, never
+  the prompt or command text. The refusal of a malformed row lists the allowed status words.
+- **dispatchwright** 1.2.11: The grant forms match plain ASCII letters only, so a look-alike letter opens
+  no slot.
+
+## [warden-v1.5.0] - 2026-12-18
+
+### New
+
+- **gatewarden** 1.1.25: A new `friction` entry shows where approval prompts, denials and hook refusals come
+  from. It counts them over a number of days by command shape, cause, `ask` rule, permission mode and hook,
+  with every rule, path and reason redacted. It says what would decide a call once an `ask` rule is gone,
+  and reports NOT-RUN, never a zero, when it could not read the records.
+- **gatewarden** 1.1.25: A second script lists the lines a staged allow rule lets in that the live settings
+  stopped, so a file that asks less is checked before it is installed. A whole-tool shell allow is reported
+  as the finding itself.
+- **gatewarden** 1.1.25: The audit flags a wildcard allow that covers destructive commands.
+
+### Improved
+
+- **gatewarden** 1.1.25: The hooks refuse fewer harmless lines, and every attack fixture and bypass test
+  still refuses. The push gate passes a search whose quoted pattern only names a push, when nothing but a
+  text reader follows it in the pipe. The heredoc guard passes Python reading standard input when a closed
+  heredoc with a body, a file or a known producer feeds it.
+- **gatewarden** 1.1.25: The go-live block no longer counts git's upstream spellings as a stream word, and
+  the Hyper-V lock lets a hint word with a plain English ending pass as an ordinary word.
+- **gatewarden** 1.1.25: The compact gate names the file it refused and nudges once per file. File tools log
+  a keyed fingerprint of the path, never the path.
+- **gatewarden** 1.1.25: The hooks reference says the call cap's settings entry carries no failure key, since
+  one on a match-all hook turns a hook that cannot start into a refusal of every tool.
+
+### Security
+
+- **gatewarden** 1.1.25: The push gate reads `rg --pre` as running a program on every file it searches. It
+  also refuses `xargs` or `parallel` when the replace string stands where the program name goes on a line
+  that names a push, and `parallel` with no command word.
+- **gatewarden** 1.1.25: The Hyper-V lock refuses a cmdlet name built at run time after the call operator.
+  The push gate refuses a search that names a push and writes its own output to a file, and reads a quoted
+  redirect target as one whole word.
+- **gatewarden** 1.1.25: The friction scripts test a word for a secret shape before they split it, so a key
+  that holds a slash is redacted whole.
+
 ## [warden-v1.4.7] - 2026-12-17
 
 ### Security

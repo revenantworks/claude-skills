@@ -588,13 +588,16 @@ program that may run its input would run them. A text reader is `head`, `tail`, 
 `Sort-Object`, `Out-String`, `Format-Table` or `Format-List`, written bare (`./head` is a script),
 with no substitution, variable, script block, splat or input redirect, no output to any file (a
 copy onto a stream, `2>&1` or `>&2`, a close, `>&-`, or to `/dev/null`, `$null` or `nul` is fine;
-bash `>&word`, `1>&word`, `&>word` and `&>>word` write to the file `word`, fix round YA2), and none of `sort -o` or
+bash `>&word`, `1>&word`, `&>word` and `&>>word` write to the file `word`, fix round YA2; the target is
+read as one whole word with its quotes and backslashes joined, so `> nul'.sh'`, `> nul-x` and `>&1'x'`
+write a file, fix round YA3), and none of `sort -o` or
 `--compress-program`, `uniq IN OUT`, a `less` or `more` option outside `-RSNXFriI`, or a PowerShell
 `-OutVariable` or `-PipelineVariable`. A writer is never a reader (fix round YA, after the final
 review F1): `tee`, `Out-File`, `Set-Content`, `Add-Content`, `Tee-Object`, `sponge`, `dd of=`, or a
 reader whose output goes to a file (`| head -1 >> .bashrc`) puts the matched lines where a shell or
-hook may run them later, so it is refused. To keep the hits, redirect the search itself
-(`grep -rn 'git push' . > hits.txt`). A search whose pattern names `git push`, piped into anything
+hook may run them later, so it is refused. So is a search that redirects its own output to a file
+(`grep -rn 'git push' . > hits.txt`, fix round YA3): read the hits on screen, or search with a tool
+that is not a shell line. A search whose pattern names `git push`, piped into anything
 else (`grep -rn 'git push' . | python x.py`, `| xargs env`, `| ForEach-Object { iex $_ }`,
 `| tee notes.txt`), is refused; the refusal says the gate cannot parse it, names that program and
 says to search on its own or pipe only into a reader that prints, with no output to a file. Any
@@ -833,6 +836,8 @@ Re-pin after every hypervrunner update (install walkthrough, step 5).
 
 **Limits, stated plainly:** it binds Claude's commands, not the owner's. Hyper-V Administrators
 membership and admin rights let the owner run any of these in their own terminal. A cmdlet name
+built from quoted pieces after a call operator is joined before the check and blocked like the
+plain name (fix round YA3, verifier ZC). A cmdlet name
 built from variables at run time passes this lock unless the line also names a VM, disk, snapshot
 or checkpoint beside a remove or restore verb; hypervrunner's GUID lock is the first lock. The
 snapshot and checkpoint words skip only a lower-case English ending (2026-12-17, fix round YA, see

@@ -512,7 +512,61 @@ def command_reason(cmd: str, cwd: str = "") -> str | None:
         return (f"hyperv lock: {ex.opaque[0]} on a line that names a VM, disk, snapshot or checkpoint (rule "
                 "hyperv_lock.runtime), so the lock cannot read what runs. What passes: the same command written "
                 f"out plainly. {WRITE_FIRST}")
+    named = built_name_hint(cmd, ex)
+    if named:
+        return (f"hyperv lock: a command name built at run time after a call operator, on a line that reads "
+                f"`{hl.clip(named, 40)}` once its string pieces are joined (rule hyperv_lock.runtime-name), so the "
+                "lock cannot rule out a Hyper-V remove or restore. What passes: the same command written out "
+                f"plainly. {WRITE_FIRST}")
     return None
+
+
+# Fix unit YA3 (verifier ZC n_hv L008, L012; n_hv2 L003, L005, L006): a PowerShell call operator (`&`, a `.`
+# dot-source, `iex`, `Invoke-Expression`, `Invoke-Command -ScriptBlock`) whose command name is built at run time:
+# a double-quoted string holding `$(...)` or `$var`, a parenthesised expression, a `[type]::` call, a variable,
+# or a quoted string followed by a method call or an operator. A remove cmdlet whose noun was split by an empty
+# `$('')` or `$($null)` sub-expression ran past the lock: the splice left `$()` between the halves, so no hint
+# word showed.
+RT_CALL = re.compile(r"""(?ix)
+    (?:(?<![\w&>|])&(?!&)|(?:^|(?<=[;|{(\s]))\.(?=\s)|(?<![\w-])(?:iex|invoke-expression)(?![\w-])
+       |(?<![\w-])invoke-command(?![\w-])[^;|\n]*?\s-s(?:criptblock|c|cr|cri|crip|cript)?(?![\w-]))
+    \s*(?=[($\[{]|"[^"\n]*\$|'[^'\n]*'\s*(?:\.\w|-f\b|-c?replace\b|-join\b|\+))""")
+# A remove or restore verb glued to `-VM` or `-VHD` and any rest of a name: the rest may be rewritten at run
+# time (a `.Replace(` on the noun), so the shape is enough on such a line.
+RT_CMDLET = re.compile(r"(?i)\b(?:remove|restore)-(?:vm|vhd)\w*")
+RT_METHOD = re.compile(r"(?i)\.(?:replace|insert|remove|substring|tolower\w*|toupper\w*|trim\w*|padleft|padright"
+                       r"|join|concat|format|reverse)(?=\s*\()")
+
+
+def joined_view(text: str) -> str:
+    """The text with variables, sub-expression marks, `[type]::` calls, string method names, format and replace
+    operators, quotes, commas and `+` removed, so string pieces join: a `[string]::Concat(` of two quoted halves
+    of a cmdlet, or a double-quoted cmdlet split by `$($null)`, reads as the whole cmdlet. Only ever an extra
+    view: a hint found here refuses; nothing found here makes a line pass."""
+    t = re.sub(r"""(['"])\s*[,+]\s*(['"])""", "", text)
+    t = re.sub(r"\$\{[^}\n]*\}|\$(?!\()[\w:]+", "", t)
+    t = re.sub(r"\[[\w.]+\]\s*::\s*\w+", " ", t)
+    t = RT_METHOD.sub(" ", t)
+    t = re.sub(r"(?i)\s-(?:f|c?replace|i?replace|join)(?![\w-])", " ", t)
+    return re.sub(r"[$()'\"`,+\[\]]", "", t)
+
+
+def built_name_hint(cmd: str, ex: "hl.Expanded") -> str:
+    """The hint text on a line that runs a command name built at run time (RT_CALL, or a run-time command the
+    expander marked opaque), read as written and with its string pieces joined (joined_view). "" when none."""
+    texts = [cmd, *(t for t, _ in ex.shells)]
+    if not ex.opaque and not any(RT_CALL.search(t) for t in texts):
+        return ""
+    for t in texts:
+        v = hint_view(t)
+        for c in (v, joined_view(v), joined_view(hl.despliced(v))):
+            m = RT_CMDLET.search(c)
+            if m and HINT_VERB.search(c):
+                return m.group(0)
+            if hinted(c):
+                w = HINT_NOUN.search(c) or HINT_NOUN.search(hl.despliced(c)) or HINT_VERB.search(c)
+                return w.group(0) if w else c.strip()
+    return ""
 
 
 def first_hit(text: str) -> str:

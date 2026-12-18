@@ -20,17 +20,30 @@ They are the caller's choice; this skill names no tier.
    (`evidence-sources.md`, "The `permissionDecision` record"). Exit 3 is NOT-RUN: nothing to read,
    so report that and stop. It is also NOT-RUN when the transcripts folder is not there (it names
    the folder and the event rows it did read), and when every line of the event log fails to parse
-   as a JSON row with a numeric `at` time (the field may have been renamed). Some unreadable rows
+   as a JSON row with a numeric `at` time (the field may have been renamed), and when a `--settings`
+   file cannot be read or parsed (it names the file; fix round YA3). Some unreadable rows
    among good ones are counted, not dropped: `rows_unreadable` in the JSON, "N row(s) not read" in
    the text. Exit 4 with transcripts present means the record format moved; report it and stop.
    Never report a zero from it. Every rule, path, reason and shape it prints, text or JSON, goes
    through one redaction door: home to `~`, the user name to `<user>`, a secret-shaped token to
-   `<redacted>`.
+   `<redacted>`. Every whitespace-delimited word is tested whole, and again with its quote marks
+   taken out, before any narrower split: a run of 20 or more characters from the base64 and
+   URL-safe alphabets (`A-Z a-z 0-9 + / = _ -` and `%XX` escapes) that mixes two of upper case,
+   lower case and digits is replaced whole, unless every `/` part is a plain path part (letters,
+   digits, `_` and `-` only, each `_`/`-` word a folder word such as `scripts`, `p11`, `YA4`,
+   `MickMacPW` or `AppConfig2`, and none a 20-character mix of digits and letters). After a
+   one-case `name=` (`--key=`, `ZQ_K=`) only the value goes. So a key holding `/`, `+` or `=`
+   goes whole in every form, and a real path still prints with home and user parts redacted. The
+   `warden_fs` secret shapes still run on each narrow token (fix rounds YA3, YA4). A path made only
+   of CamelCase or lower-case folder words prints as a path even when it is a key; no rule can
+   tell the two apart. The door is linear in its input: a word over 4,000 characters prints as
+   `<long>`, and a narrow token over 128 characters is redacted whole without the shape tests.
 2. **Rank.** Take the top table (tool and shape: the program, plus its subcommand only when that
    word is on the program's known list; never an argument), the prompt causes,
    prompts per `ask` rule and, for hooks, refusals by hook and rule id. A quoted program path
    (`"<folder with a space>/app.exe" run`, `& '<folder>/app.exe'`) is named by its base name only; a
-   quote left open, or a base name that is not a plain program word, prints `<prog>`, and a script
+   quote left open, a drive or backslash path with no program ending (a bare drive letter, or a path ending in a backslash), or a base
+   name that is not a plain program word, prints `<prog>` (fix round YA3), and a script
    file prints `<script>`. An unquoted path with a space in it still prints the base name of its
    first word. The cause says what to fix:
    - `ask rule (<file>)`: an `ask` rule in that file asked. A candidate for removal (step 4).
