@@ -1557,11 +1557,18 @@ PS_VARIABLE_PARAMS = ("-ov", "-outv", "-pv", "-pipelinev", "-ou", "-pi")
 
 def output_to_file(seg: str) -> bool:
     """True when the segment sends output to any file (`> x`, `>> ~/.bashrc`, `&> x`, `>| x`); a copy
-    onto a stream (`2>&1`) or to null (`/dev/null`, `$null`, `nul`) is not (YA)."""
+    onto a stream (`2>&1`, `>&2`), a close (`>&-`) or to null (`/dev/null`, `$null`, `nul`) is not (YA).
+    In bash `>&word` and `1>&word` write to the file `word` like `&>word` (YA2, verifier ZA N01-N16): only
+    digits (with an optional trailing `-`) or a lone `-` after `>&` name a stream or a close."""
     s = QUOTES.sub("", seg)
     for m in re.finditer(r">+\|?", s):
         target = s[m.end():].lstrip()
-        if not (target.startswith("&") or re.match(r"(?i)(?:/dev/null|\$null|nul)(?![\w/.:])", target)):
+        if target.startswith("&"):
+            rest = target[1:].lstrip()
+            if re.match(r"(?:\d+-?|-)(?=$|[\s;&|)])", rest):
+                continue
+            target = rest
+        if not re.match(r"(?i)(?:/dev/null|\$null|nul)(?![\w/.:])", target):
             return True
     return False
 

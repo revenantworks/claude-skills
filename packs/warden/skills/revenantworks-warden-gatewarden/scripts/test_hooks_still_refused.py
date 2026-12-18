@@ -43,6 +43,12 @@ PUSH_REFUSED = [
     ("T17", "Bash", f"grep -h '{F}' notes.md | tee run.sh:x"),
     ("T20", "Bash", f"grep -h '{F}' notes.md | tee /proc/self/fd/1"),
     ("T38", PS, f"sls -Raw '{F}' notes.md | tee -a .{G}\\hooks\\pre-commit"),
+    # Fix unit YA2 (verifier ZA): bash `>&word` and `1>&word` write to the file `word`, like `&>word`.
+    ("N01", "Bash", f"grep -h '{F}' notes.md | head >& .{G}/hooks/pre-commit"),
+    ("N02", "Bash", f"grep -h '{F}' notes.md | head >&.bashrc"),
+    ("N03", "Bash", f"grep -h '{F}' notes.md | cat >& ~/.bashrc"),
+    ("N13", "Bash", f"grep -h '{F}' notes.md | head 1>&.bashrc"),
+    ("N16", "Bash", f"grep -h '{F}' notes.md | sort | cat >&Makefile"),
 ]
 # Refused by the base and the head alike: controls.
 PUSH_CONTROLS = [

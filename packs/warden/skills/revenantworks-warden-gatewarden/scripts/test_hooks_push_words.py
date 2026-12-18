@@ -177,6 +177,55 @@ class SearchOutputWriterRefused(PushShapeBase):
                     reason=CANNOT_PARSE)
 
 
+class AmpersandRedirectRefused(PushShapeBase):
+    """YA2 (verifier ZA, N01-N16): in bash `>&word`, `1>&word`, `&>word` and `&>>word` write to the file
+    `word`. Each `>&` line passed on cff3eee, because a target that began with `&` was always read as a
+    stream; only a digit or `-` after `>&` names a stream or a close."""
+
+    def test_amp_file_targets(self):
+        self.expect(2, [f"grep -h '{FORCED}' notes.md | head >& .{G}/hooks/pre-commit",
+                        f"grep -h '{FORCED}' notes.md | head >&.bashrc",
+                        f"grep -h '{FORCED}' notes.md | cat >& ~/.bashrc",
+                        f"grep -h '{FORCED}' notes.md | head 1>&.bashrc",
+                        f"grep -h '{FORCED}' notes.md | sort | cat >&Makefile",
+                        f"grep -h '{FORCED}' notes.md | head &>.bashrc",
+                        f"grep -h '{FORCED}' notes.md | head &>> .bashrc"], reason=CANNOT_PARSE)
+
+
+class AmpersandRedirectControls(PushShapeBase):
+    """YA2 controls: a stream, a close or a null target after the reader keeps passing."""
+
+    def test_streams_close_and_null_pass(self):
+        self.expect(0, [f"grep -h '{FORCED}' notes.md > hits.txt",
+                        f"grep -h '{FORCED}' notes.md | head 2>&1",
+                        f"grep -h '{FORCED}' notes.md | head >&2",
+                        f"grep -h '{FORCED}' notes.md | head 1>&2",
+                        f"grep -h '{FORCED}' notes.md | head >&-",
+                        f"grep -h '{FORCED}' notes.md | head > /dev/null 2>&1",
+                        f"grep -h '{FORCED}' notes.md | head &>/dev/null",
+                        f"grep -h '{FORCED}' notes.md | head >& /dev/null",
+                        f"grep -h '{FORCED}' notes.md | head > nul"])
+        self.expect(0, [f"Select-String '{FORCED}' a.txt | Measure-Object 2>&1"], tool=PS)
+
+    def test_output_to_file_decides_each_target(self):
+        """The rule itself: `$null` is a null target here, though a reader segment holding `$` is refused
+        for its variable before this rule is asked."""
+        import importlib.util
+        from pathlib import Path
+        spec = importlib.util.spec_from_file_location(
+            "push_gate_amp", Path(__file__).resolve().parent / "hooks" / "push_gate.py")
+        g = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(g)
+        for seg in ("head 2>&1", "head >&2", "head 1>&2", "head >&-", "head 2>&1-", "head >& 2",
+                    "head > /dev/null", "head > $null", "head > nul", "head &>/dev/null", "head >& /dev/null"):
+            with self.subTest(seg=seg):
+                self.assertFalse(g.output_to_file(seg))
+        for seg in ("head >& x.sh", "head >&.bashrc", "head 1>&.bashrc", "head >&2x", "head >&-x",
+                    "head &>x.sh", "head &>> x.sh", "head > hits.txt", "head >& nul.sh", "head >&"):
+            with self.subTest(seg=seg):
+                self.assertTrue(g.output_to_file(seg))
+
+
 class NamedFormsControls(PushShapeBase):
     """Controls, passing before and after: the forms the brief names that the gate already reads
     (`git stash push`, a file name, a commit message, a pattern piped only into printers)."""
