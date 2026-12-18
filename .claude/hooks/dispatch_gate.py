@@ -277,18 +277,16 @@ def grant_path() -> Path:
 
 
 def grant_slots(text: str) -> list[dict]:
-    """The `fable-*` slots of a prompt file's tier table. In a table whose header has an `agent`
-    column only that column is read, and the row's id (first column headed id, unit or unit_id) is
-    the slot's unit; `RV*` covers every unit that starts RV. A backticked `fable-*` on a line
-    outside any table is a slot with no unit. A table with no agent column is not read."""
+    """The `fable-*` slots of a prompt file's tier table. Only a table whose header has an `agent`
+    column and whose first column is headed id, unit or unit_id is read; only its agent column
+    counts, and the row's id is the slot's unit; `RV*` covers every unit that starts RV. Prose
+    makes no slot, and a row with no valid unit id makes none (review RB finding 2)."""
     slots: list[dict] = []
     header = None
     for line in text.splitlines():
         s = line.strip()
         if not s.startswith("|"):
             header = None
-            for m in _SLOT.finditer(line):
-                slots.append({"agent": m.group(1).lower(), "unit": None, "used": False})
             continue
         cells = [c.strip() for c in s.strip("|").split("|")]
         if header is None:
@@ -301,10 +299,11 @@ def grant_slots(text: str) -> list[dict]:
         col = header.index("agent")
         if col >= len(cells):
             continue
-        unit = None
-        if header and header[0] in ("id", "unit", "unit_id", "unitid"):
-            cand = re.sub(r"[`\s]", "", cells[0]).replace("**", "")
-            unit = cand if _SLOT_UNIT.match(cand) else None
+        if header[0] not in ("id", "unit", "unit_id", "unitid"):
+            continue
+        unit = cells[0].replace("`", "").replace("**", "").strip()   # "the pass" is no unit id
+        if not _SLOT_UNIT.match(unit):
+            continue
         for m in _SLOT.finditer(cells[col]):
             slots.append({"agent": m.group(1).lower(), "unit": unit, "used": False})
     return slots
@@ -411,6 +410,9 @@ def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> s
                     break
         slots = kept
         expires = float(old["expires"])
+        if not slots:   # zero slots is no grant: nothing is written (review RB finding 2)
+            return (f"dispatchwright grant: none written -- {prompt_file.name} shares no `fable-*` slot "
+                    f"with the live grant it would replace.")
     quote = " ".join(text.split())
     if len(quote) > GRANT_QUOTE_MAX:
         quote = quote[: GRANT_QUOTE_MAX - 3] + "..."

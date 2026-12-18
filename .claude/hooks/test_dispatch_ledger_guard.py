@@ -410,6 +410,32 @@ class DesignationGrant(unittest.TestCase):
     def test_rb1_a_retraction_on_the_next_line_gives_none(self):
         self.assertNoGrant(f"Start {self.prompt}. Fable review on.\nActually no, keep it off.")
 
+    # -- review RB finding 2: a slot needs a unit id from a table row ---------------------------
+    def test_rb2_prose_and_id_less_rows_make_no_slot(self):
+        p5 = self.run / "P5-prose.md"
+        p5.write_text("# P5\n\nNever launch `fable-high` for this.\n\n| id | task | agent |\n|---|---|---|\n"
+                      "| B2 | build | `opus-high` |\n| the pass | review | `fable-high` |\n", encoding="utf-8")
+        self.assertNoGrant(f"Start {p5}. Fable review on.")
+        p6 = self.run / "P6-nounit.md"
+        p6.write_text("| task | agent |\n|---|---|\n| review | `fable-high` |\n", encoding="utf-8")
+        self.assertNoGrant(f"Start {p6}. Fable review on.")
+        p7 = self.run / "P7-mixed.md"
+        p7.write_text("Do not use `fable-medium` here.\n\n" + self.TABLE, encoding="utf-8")
+        self.say(f"Start {p7}. Fable review on.")
+        self.assertEqual([(s["agent"], s["unit"]) for s in self.only_grant()["slots"]],
+                         [("fable-high", "S8"), ("fable-high", "M6"), ("fable-medium", "M6"),
+                          ("fable-medium", "RV*")])
+
+    def test_rb2_a_unit_less_slot_opens_no_unit(self):
+        self.start()
+        data = json.loads(self.grant_file.read_text(encoding="utf-8"))
+        for g in data["grants"].values():
+            g["slots"] = [{"agent": "fable-high", "unit": None, "used": False}]
+        self.grant_file.write_text(json.dumps(data), encoding="utf-8")
+        self.ledger([self.row("ZZ99")])
+        code, _, err = self.launch("ZZ99")
+        self.assertEqual(code, 2, err)
+
     def test_rb1_the_plain_request_still_grants(self):
         self.say(f"Start the red team from {self.prompt}.\nFable review on!")
         self.assertEqual(self.only_grant()["prompt_id"], "P4")

@@ -1092,9 +1092,10 @@ def _read_grant_file() -> dict:
 
 
 def _slot_covers(slot_unit, unit: str) -> bool:
-    """A slot with no unit covers any unit; `RV*` covers units that start RV; else the same id."""
+    """A slot with no unit covers no unit (review RB finding 2); `RV*` covers units that start RV;
+    else the same id."""
     if not slot_unit:
-        return True
+        return False
     su = str(slot_unit)
     if su.endswith("*"):
         prefix = _unit_cell(su[:-1])
@@ -1144,8 +1145,7 @@ def designation_slot(data: dict, row: dict | None, unit: str | None, session_id:
             why.append("the granted prompt file changed since the owner's message")
             continue
         slots = [(i, s) for i, s in enumerate(g.get("slots") or []) if isinstance(s, dict)]
-        # A slot that names this unit is spent before a slot that names none.
-        for i, s in sorted(slots, key=lambda t: 0 if t[1].get("unit") else 1):
+        for i, s in slots:
             if (not s.get("used") and str(s.get("agent") or "").lower() == agent
                     and _slot_covers(s.get("unit"), unit)):
                 return (key, i), ""
