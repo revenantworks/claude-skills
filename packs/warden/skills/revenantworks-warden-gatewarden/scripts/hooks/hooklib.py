@@ -279,6 +279,27 @@ def command_fingerprint(cmd: str) -> str:
     return keyed(hooks_key(), cmd) if cmd else ""
 
 
+def event_fingerprint(ev: dict) -> str:
+    """The event's fingerprint: the command's for a shell tool; for a file tool, the keyed hash of
+    its normalised path (`/` separators, resolved from cwd, `.` and `..` folded, case folded), never
+    the path itself. "path:" keeps a path from matching the same text run as a command. Permission
+    review 2026-12-17: file-tool rows carried a blank fingerprint, so one nudge covered every file."""
+    cmd = command_of(ev)
+    if cmd:
+        return command_fingerprint(cmd)
+    ti = ev.get("tool_input")
+    ti = ti if isinstance(ti, dict) else {}
+    p = ti.get("file_path") or ti.get("notebook_path")
+    if not isinstance(p, str) or not p.strip():
+        return ""
+    import posixpath
+    p = os.path.expanduser(p.strip()).replace("\\", "/")
+    base = str(ev.get("cwd") or "").replace("\\", "/")
+    if not (p.startswith("/") or (len(p) > 1 and p[1] == ":")) and base:
+        p = base.rstrip("/") + "/" + p
+    return keyed(hooks_key(), "path:" + posixpath.normpath(p).casefold())
+
+
 def _legacy_fingerprint(cmd: str) -> str:
     """Read only: the unkeyed form rows carried before the keyed one (no fingerprint_alg field)."""
     import hashlib
@@ -302,19 +323,19 @@ def scrub(text: str) -> str:
 
 
 def log_event(rule: str, mode: str, outcome: str, reason: str, hard: bool) -> None:
-    """Append one line to the event log. Never the command text: a keyed fingerprint only."""
+    """Append one line to the event log. Never the command text or a file path: a keyed
+    fingerprint only (event_fingerprint)."""
     import time
     try:
         path = events_path()
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         if os.path.exists(path) and os.path.getsize(path) > EVENTS_MAX_BYTES:
             os.replace(path, path + ".1")
-        cmd = command_of(_EVENT) if _EVENT else ""
         row = {
             "at": time.time(), "hook": rule.split(".", 1)[0], "rule": rule, "mode": mode,
             "outcome": outcome, "hard": hard, "tool": str(_EVENT.get("tool_name") or ""),
             "where": os.path.basename(str(_EVENT.get("cwd") or "").rstrip("/\\")),
-            "fingerprint": command_fingerprint(cmd), "fingerprint_alg": KEYED_ALGORITHM,
+            "fingerprint": event_fingerprint(_EVENT) if _EVENT else "", "fingerprint_alg": KEYED_ALGORITHM,
             "session": str(_EVENT.get("session_id") or "")[:12], "reason": scrub(reason),
         }
         with open(path, "a", encoding="utf-8") as fh:
@@ -324,9 +345,10 @@ def log_event(rule: str, mode: str, outcome: str, reason: str, hard: bool) -> No
 
 
 def _nudged_before(rule: str) -> bool:
-    """One nudge per rule, command and session: a repeated warning stops being read."""
+    """One nudge per rule, command (or file, for a file tool) and session: a repeated warning
+    stops being read."""
     cmd = command_of(_EVENT) if _EVENT else ""
-    fp = command_fingerprint(cmd)
+    fp = event_fingerprint(_EVENT) if _EVENT else ""
     old_fp = _legacy_fingerprint(cmd)  # rows written before the keyed fingerprint are still read
     sess = str(_EVENT.get("session_id") or "")[:12]
     try:
