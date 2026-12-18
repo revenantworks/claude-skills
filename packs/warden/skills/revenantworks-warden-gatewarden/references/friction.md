@@ -26,8 +26,17 @@ They are the caller's choice; this skill names no tier.
    the text. Exit 4 with transcripts present means the record format moved; report it and stop.
    Never report a zero from it. Every rule, path, reason and shape it prints, text or JSON, goes
    through one redaction door: home to `~`, the user name to `<user>`, a secret-shaped token to
-   `<redacted>`. A token is read as one whole word, so one holding `/` or `+` is redacted whole
-   (fix round YA3).
+   `<redacted>`. Every whitespace-delimited word is tested whole, and again with its quote marks
+   taken out, before any narrower split: a run of 20 or more characters from the base64 and
+   URL-safe alphabets (`A-Z a-z 0-9 + / = _ -` and `%XX` escapes) that mixes two of upper case,
+   lower case and digits is replaced whole, unless every `/` part is a plain path part (letters,
+   digits, `_` and `-` only, each `_`/`-` word a folder word such as `scripts`, `p11`, `YA4`,
+   `MickMacPW` or `AppConfig2`, and none a 20-character mix of digits and letters). After a
+   one-case `name=` (`--key=`, `ZQ_K=`) only the value goes. So a key holding `/`, `+` or `=`
+   goes whole in every form, and a real path still prints with home and user parts redacted. The
+   `warden_fs` secret shapes still run on each narrow token (fix rounds YA3, YA4). A path made only
+   of CamelCase or lower-case folder words prints as a path even when it is a key; no rule can
+   tell the two apart.
 2. **Rank.** Take the top table (tool and shape: the program, plus its subcommand only when that
    word is on the program's known list; never an argument), the prompt causes,
    prompts per `ask` rule and, for hooks, refusals by hook and rule id. A quoted program path

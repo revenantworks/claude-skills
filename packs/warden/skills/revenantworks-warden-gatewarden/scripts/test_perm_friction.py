@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
+import string
 import subprocess
 import sys
 import tempfile
@@ -29,6 +31,38 @@ CANARIES = ["QZBRANCH", "QZDIR", "QZMSG", "QZTITLE", "QZBODY"]
 # commit holds one whole.
 FX_SLASH = "Zq7RtKp2LmWx" + "/" + "qV9bNhS4yT" + "/" + "jD3fGyC8tZnAxE5u"
 FX_PLUS = "Zq8WmRt3Kp" + "+" + "LnXv5BcHs2" + "+" + "YtQ9dFgJ4aEr7Uo" + "+" + "Ni6"
+GEN_SEED = 20261218
+ALNUM = string.ascii_uppercase + string.ascii_lowercase + string.digits
+
+
+def gen_samples(seed=GEN_SEED, per=300):
+    """YA4: made-up key-shaped words joined from random parts at run time, never stored. `per` over
+    the base64 alphabet (each holds at least one of + / =) and `per` over the URL-safe one (each
+    holds - or _), 32 to 64 characters."""
+    rng = random.Random(seed)
+    out = []
+    for marks, pad in (("+/", True), ("-_", False)):
+        for _ in range(per):
+            size = rng.randint(32, 64)
+            chars = [rng.choice(ALNUM + marks) for _ in range(size)]
+            if pad and rng.random() < 0.3:
+                n = rng.randint(1, 2)
+                chars[-n:] = ["="] * n
+            if not any(c in marks + "=" for c in chars):
+                chars[rng.randrange(1, size - 1)] = rng.choice(marks)
+            out.append("".join(chars))
+    return out
+
+
+def grams12(text):
+    low = text.lower()
+    return {low[i:i + 12] for i in range(len(low) - 11)}
+
+
+def kept12(sample, grams):
+    """Every 12-character run of `sample` found in the output's 12-grams (case folded)."""
+    low = sample.lower()
+    return [low[i:i + 12] for i in range(len(low) - 11) if low[i:i + 12] in grams]
 
 
 def run(*args, env=None):
@@ -486,6 +520,101 @@ class FrictionTests(unittest.TestCase):
                 self.assertIn("<redacted>", got, text)
                 for p in pieces:
                     self.assertNotIn(p, got.lower(), (text, got))
+
+    def test_generated_keys_never_keep_12_chars_in_any_form(self):
+        # YA4 (MF1): 600 generated keys in every quoting form the ZD probe used, in process. The
+        # rule is general, so no form may keep 12 or more contiguous characters of a key.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        samples = gen_samples()
+        self.assertEqual(len(samples), 600)
+        for fx in samples:
+            half = len(fx) // 2
+            forms = (fx, f"--key={fx}", f"'{fx[:half]}'\"{fx[half:]}\"", f'"{fx}"', f"a{fx[:half]}'{fx[half:]}'",
+                     f"https://x.example/a?k={fx}&b=1", f"/opt/{fx}/bin", f"ZQ_K={fx} run", f"$env:ZQ_K='{fx}'",
+                     f"a\r\n{fx}\r\nb", f"a\x01{fx}\x02b", f"X-K:{fx}", f"Bash(set k {fx}:*)", f"({fx})",
+                     f"rw/p11/YA3/base/{fx}/x.py")
+            for text in forms:
+                got = pf.redact_text(text)
+                self.assertEqual(kept12(fx, grams12(got)), [], (text, got))
+
+    def test_plus_eq_and_percent_keys_are_redacted_whole(self):
+        # YA4 (MF1): the ZD shapes that printed whole: a key holding '/', '+' and '=', and one
+        # written with %XX escapes. Built from parts at run time.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        plus_eq = "Zq4Rt" + "/" + "Kp7Lm+Wx2" + "=" + "Vb9Nh" + "+" + "Sy3Td" + "/" + "Fg6Cz" + "=" + "Ae1Uo"
+        pct = "%2F".join(["abc", "def"]) + "%2B" + "ghi%3Djkl" + "%2F" + "mno%2Bpqr%3Dstu"
+        for fx in (plus_eq, pct):
+            for text in (fx, f"--key={fx}", f'"{fx}"', f"https://x.example/?k={fx}", f"ZQ_K={fx}",
+                         f"$env:K='{fx}'", f"a\r\n{fx}", f"a\x01{fx}"):
+                got = pf.redact_text(text)
+                self.assertIn("<redacted>", got, text)
+                self.assertEqual(kept12(fx, grams12(got)), [], (text, got))
+        # Real paths still print as paths, home and user parts redacted as before.
+        for plain in ("rw/p11/YA4/base/packs/warden/skills/revenantworks-warden-gatewarden/scripts",
+                      ".dispatch/runs/2026-12-17-permission-review/waves/YA4.md",
+                      "github/MickMacPW/estate/handbook/config/CLAUDE.global.REFERENCE.md",
+                      "node_modules/@types/node/index.d.ts", "src/main/java/com/example/AppConfig2.java"):
+            self.assertEqual(pf.redact_text(f"Read(./{plain})"), f"Read(./{plain})")
+
+    def test_generated_keys_never_print_12_chars_from_any_input_position(self):
+        # YA4 (MF1): proof by generation through the script. Each generated key sits in a rule
+        # (settings ask list and --remove-ask), a command, an argument, a file name, a settings
+        # path, the transcripts folder and an event row; text and --json. No output may hold 12
+        # or more contiguous characters of any key. Fifty keys share one run.
+        samples = gen_samples()
+        user = "zqleakuser"
+        checked = 0
+        acc = {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+               "reasonCode": "rule:userSettings"}
+        for b in range(0, len(samples), 50):
+            group = samples[b:b + 50]
+            home = self.tmp / f"g{b}" / user
+            (home / ".claude").mkdir(parents=True)
+            fwd = str(home).replace("\\", "/")
+            back = str(home).replace("/", "\\")
+            share = f"//srv/{user}/share"
+            tx = home / "p" / group[0].strip("/")  # a leading '/' would make the path absolute
+            tx.mkdir(parents=True)
+            ev = home / "e" / "events.jsonl"
+            ev.parent.mkdir(parents=True)
+            t = time.time()
+            ev.write_text("\n".join(json.dumps({"at": t, "hook": "push_gate", "rule": f"push_gate.{fx}",
+                                                "outcome": "blocked", "tool": "Bash"}) for fx in group) + "\n")
+            args = ["--transcripts", str(tx), "--events", str(ev), "--top", "1000"]
+            for j, fx in enumerate(group):
+                rules = [f"Bash(python {back}\\tools\\x.py --key {fx}:*)", f"Read({share}/{fx}/**)",
+                         f"Bash(curl -H 'X-K: {fx}' x)", f"Bash(zqtool --key={fx}:*)"]
+                cfg = home / ".claude" / fx.strip("/") / "settings.json"
+                cfg.parent.mkdir(parents=True, exist_ok=True)
+                cfg.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/{fx}.txt)"]}}))
+                args += ["--settings", str(cfg), "--remove-ask", rules[j % len(rules)]]
+                sid = f"s{j}"
+                recs = [mode(sid, "default"),
+                        use(sid, "v1", "Bash", {"command": f"python {back}\\tools\\x.py --key {fx}"}),
+                        result(sid, "v1", acc),
+                        use(sid, "v2", "Bash", {"command": f"zqtool --key={fx} '{fx}'"}),
+                        result(sid, "v2", acc),
+                        use(sid, "v3", "Read", {"file_path": f"{share}/{fx}/notes.txt"}),
+                        result(sid, "v3", dict(acc, reasonType="rule", ruleSource="userSettings")),
+                        use(sid, "v4", "Read", {"file_path": f"{fwd}/{fx}/x.txt"}),
+                        result(sid, "v4", {"decision": "reject", "source": "hook", "reasonType": "hook",
+                                           "reasonCode": "hook:PreToolUse"},
+                               text=f"PreToolUse:Read hook error: [python {back}\\{fx}\\guard.py]: no", err=True)]
+                log = tx / f"{fx.strip('/')}.jsonl"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+            env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+            for fmt in (["--json"], []):
+                code, out, err = run(*args, *fmt, env=env)
+                self.assertEqual(code, 0, err[-3000:])
+                self.assertIn("<redacted>", out)
+                grams = grams12(out + err)
+                for fx in group:
+                    self.assertEqual(kept12(fx, grams), [], (fmt, b))
+                    checked += 1
+        self.assertEqual(checked, 1200)
 
     def test_rules_and_paths_are_redacted(self):
         # A made-up home and user name; every rule, path and reason printed must lose them.

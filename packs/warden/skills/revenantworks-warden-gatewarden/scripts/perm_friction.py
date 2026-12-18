@@ -182,15 +182,78 @@ def _path_span(span: str) -> bool:
     return all(PATH_WORD.fullmatch(w) for part in span.split("/") for w in re.split(r"[_\-]", part) if w)
 
 
+WORD = re.compile(r"\S+")
+QUOTES = "'\"`"
+# The general key test (YA4): a run over the base64 and URL-safe alphabets, %XX escapes included.
+KEY_RUN = re.compile(r"(?:[A-Za-z0-9+/=_\-]|%[0-9A-Fa-f]{2})+")
+KEY_MIN = 20
+PLAIN_PART = re.compile(r"[A-Za-z0-9_\-]*")
+SUB_WORD = re.compile(r"[_\-]")
+# 'name=' in front of a value (--key=, ZQ_K=): one-case name, so only the value is replaced.
+NAME_EQ = re.compile(r"-{0,2}(?:[a-z][a-z0-9_\-]{0,31}|[A-Z][A-Z0-9_\-]{0,31})=+")
+
+
+def _mixed(w: str) -> bool:
+    return any(c.isdigit() for c in w) and any(c.isalpha() for c in w)
+
+
+def _plain(run: str) -> bool:
+    """True when every '/' part of a run is a plain path part: letters, digits, '_' and '-' only,
+    each '_'/'-' word a folder word (PATH_WORD) and none a 20-character digit-and-letter mix."""
+    for part in run.split("/"):
+        if not PLAIN_PART.fullmatch(part):
+            return False
+        for w in SUB_WORD.split(part):
+            if w and ((len(w) >= KEY_MIN and _mixed(w)) or not PATH_WORD.fullmatch(w)):
+                return False
+    return True
+
+
+def _keyish(run: str) -> bool:
+    """The general rule: 20 or more characters that mix two of upper case, lower case and digits,
+    and do not read as a plain path."""
+    if len(run) < KEY_MIN:
+        return False
+    kinds = any(c.isupper() for c in run) + any(c.islower() for c in run) + any(c.isdigit() for c in run)
+    return kinds >= 2 and not _plain(run)
+
+
+def _word_cuts(x: str, mark) -> None:
+    """Every cut one word needs, marked through mark(a, b) as spans of x."""
+    for m in TOKEN.finditer(x):
+        if wfs.looks_secret(m.group()):
+            mark(m.start(), m.end())
+    for rx in wfs.SECRET_RES:
+        for m in rx.finditer(x):
+            if _path_span(m.group()):
+                continue
+            a, b = m.start(), m.end()
+            while a > 0 and TOKEN.fullmatch(x[a - 1]):
+                a -= 1
+            while b < len(x) and TOKEN.fullmatch(x[b]):
+                b += 1
+            mark(a, b)
+    for m in KEY_RUN.finditer(x):
+        run = m.group()
+        if not _keyish(run):
+            continue
+        a = m.start()
+        n = NAME_EQ.match(run)
+        if n and not _keyish(run[:n.end()]) and _keyish(run[n.end():]):
+            a += n.end()
+        mark(a, m.end())
+
+
 def redact_text(s: str) -> str:
     """Home folder -> '~', the user name as a word -> '<user>', a secret-shaped token -> '<redacted>'.
 
-    The secret test runs on the whole word first (secret shapes never hold a space, so this is the
-    whitespace-split and quoted-span test): a key that holds '/' or '+' is redacted whole, never
-    printed in pieces. Only a span that reads as a path (see _path_span) falls back to the narrower
-    per-part test, so a secret-shaped folder name is still redacted and the rest of the path kept.
-    A redacted span is widened to the narrow token edges around it, so nothing the per-part test
-    redacts is ever printed.
+    Every whitespace-delimited word is tested whole, and again with its quote marks taken out (a
+    quoted span, or a key split across quotes), before any narrower split. In each, a run of 20 or
+    more characters from the base64 and URL-safe alphabets (A-Z a-z 0-9 + / = _ - and %XX escapes)
+    that mixes two of upper case, lower case and digits is replaced whole, unless every '/' part is
+    a plain path part (see _plain); after a one-case 'name=' only the value goes. The warden_fs
+    secret shapes still run on each narrow token, and a 40-character secret-shaped span that does
+    not read as a path (see _path_span) is widened to the narrow token edges around it.
     """
     s = str(s)
     for r in HOME_RES:
@@ -198,19 +261,22 @@ def redact_text(s: str) -> str:
     for u in wfs.USERS:
         s = re.sub(rf"(?<![A-Za-z0-9]){re.escape(u)}(?![A-Za-z0-9])", "<user>", s, flags=re.I)
     cut = [False] * len(s)
-    for m in TOKEN.finditer(s):
-        if wfs.looks_secret(m.group()):
-            cut[m.start():m.end()] = [True] * (m.end() - m.start())
-    for rx in wfs.SECRET_RES:
-        for m in rx.finditer(s):
-            if _path_span(m.group()):
-                continue
-            a, b = m.start(), m.end()
-            while a > 0 and TOKEN.fullmatch(s[a - 1]):
-                a -= 1
-            while b < len(s) and TOKEN.fullmatch(s[b]):
-                b += 1
-            cut[a:b] = [True] * (b - a)
+    for wm in WORD.finditer(s):
+        w, o = wm.group(), wm.start()
+
+        def mark(a, b, o=o):
+            cut[o + a:o + b] = [True] * (b - a)
+
+        _word_cuts(w, mark)
+        keep = [i for i, c in enumerate(w) if c not in QUOTES]
+        if len(keep) < len(w):
+
+            def mark_d(a, b, o=o, keep=keep):
+                if b > a:
+                    lo, hi = o + keep[a], o + keep[b - 1] + 1
+                    cut[lo:hi] = [True] * (hi - lo)
+
+            _word_cuts("".join(w[i] for i in keep), mark_d)
     out, i = [], 0
     while i < len(s):
         if cut[i]:
