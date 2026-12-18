@@ -10,6 +10,13 @@ refusal: an only-matching or replace flag, a label or separator, input given on 
 process substitution, -InputObject), a variable where a flag could stand, output to a runnable file, and
 every wrapper, evaluator and run-time shape from the 2026-11-26 set.
 
+XA (permission review 2026-12-17, cold review RA): the searcher prints the lines it finds, and those lines
+hold the two words, so a program after the pipe that runs its input runs them. The pattern is now blanked
+only when every segment after the searcher reads and prints text (head, wc, sort, Select-Object and the
+like, with no flag that writes or runs), or when the searcher ends the pipe. Into anything else (python,
+perl, sed, awk, xargs, a shell, crontab, ForEach-Object) the line is refused again, as it was before 0850;
+the nine W2 pass-tests in SearchPatternPasses now expect that refusal.
+
 Guarded words are built by concatenation so the live hooks do not refuse this file's writes.
 Run: python -m unittest test_hooks_push_words
 """
@@ -27,35 +34,106 @@ PS = "PowerShell"
 
 
 class SearchPatternPasses(PushShapeBase):
-    """Harmless lines refused before this change: a search pattern that holds the words, read by a pipe."""
+    """W2 passed these nine (observation 0850). XA flips each to a refusal: the searcher's output lines hold
+    the two words, and the program after the pipe (python, awk, sed, a script, jq, ForEach-Object,
+    Group-Object) is not a plain text reader, so the gate cannot tell it does not run them. The class
+    name is kept so the flip is visible in the history."""
 
-    def test_bash_grep_into_python(self):
-        self.expect(0, [f"grep -rnE '{GP}' . | python x.py"])
+    def test_bash_grep_into_python(self):  # XA flip: python reads the matched lines
+        self.expect(2, [f"grep -rnE '{GP}' . | python x.py"], reason=CANNOT_PARSE)
 
-    def test_bash_grep_into_awk(self):
-        self.expect(0, [f"grep -n \"{GP}\" a.txt | awk -F: '{{print $1}}'"])
+    def test_bash_grep_into_awk(self):  # XA flip: awk can system() its input
+        self.expect(2, [f"grep -n \"{GP}\" a.txt | awk -F: '{{print $1}}'"], reason=CANNOT_PARSE)
 
-    def test_bash_rg_with_glob_into_sed(self):
-        self.expect(0, [f"rg -n '{GP}' -g '*.md' | sed 's/^/  /'"])
+    def test_bash_rg_with_glob_into_sed(self):  # XA flip: sed can run its input (the e flag)
+        self.expect(2, [f"rg -n '{GP}' -g '*.md' | sed 's/^/  /'"], reason=CANNOT_PARSE)
 
-    def test_bash_grep_file_list_into_script_with_log(self):
-        self.expect(0, [f"grep -rl \"{GP}\" . | python tools/report.py > out.log"])
+    def test_bash_grep_file_list_into_script_with_log(self):  # XA flip: a script reads the lines
+        self.expect(2, [f"grep -rl \"{GP}\" . | python tools/report.py > out.log"], reason=CANNOT_PARSE)
 
-    def test_bash_fgrep_with_pattern_option_into_jq(self):
-        self.expect(0, [f"fgrep -n -e '{GP} ' a.txt | jq -R ."])
+    def test_bash_fgrep_with_pattern_option_into_jq(self):  # XA flip: jq is not on the reader list
+        self.expect(2, [f"fgrep -n -e '{GP} ' a.txt | jq -R ."], reason=CANNOT_PARSE)
 
-    def test_powershell_select_string_into_foreach(self):
-        self.expect(0, [f"Select-String -Pattern '{GP}' -Path a.txt | ForEach-Object {{ $_.LineNumber }}"],
+    def test_powershell_select_string_into_foreach(self):  # XA flip: a script block reads the matches
+        self.expect(2, [f"Select-String -Pattern '{GP}' -Path a.txt | ForEach-Object {{ $_.LineNumber }}"],
+                    tool=PS, reason=CANNOT_PARSE)
+
+    def test_powershell_select_string_into_group_object(self):  # XA flip: Group-Object is not on the list
+        self.expect(2, [f"Select-String -Pattern '{GP}' -Path *.md | Group-Object Path"], tool=PS,
+                    reason=CANNOT_PARSE)
+
+    def test_powershell_positional_select_string_into_python(self):  # XA flip: python reads the matches
+        self.expect(2, [f"Select-String '{GP}' a.txt | python x.py"], tool=PS, reason=CANNOT_PARSE)
+
+    def test_powershell_rg_into_python(self):  # XA flip: python reads the matches
+        self.expect(2, [f"rg -n '{GP}' . | python x.py"], tool=PS, reason=CANNOT_PARSE)
+
+
+RUN_STDIN = "import os,sys; os.system(sys.stdin.read())"
+
+
+class SearchOutputRunRefused(PushShapeBase):
+    """XA (cold review RA): the searcher's matched lines piped into a program that can run them. Every
+    form here passed (exit 0) on 6d74708, because the pattern was blanked whatever came after the pipe,
+    except the three in test_already_refused_controls."""
+
+    def test_review_lines(self):
+        self.expect(2, [f"grep '{GP}' notes.txt | python -c \"{RUN_STDIN}\"",
+                        f"grep '{GP}' notes.txt | perl -ne 'system $_'",
+                        f"grep '{GP}' notes.txt | sed 's/^//e'",
+                        f"grep '{GP}' notes.txt | python -",
+                        f"grep '{GP}' notes.txt | crontab -"])
+        self.expect(2, [f"(sls '{GP}' notes.txt).Line | python -c \"{RUN_STDIN}\""], tool=PS)
+
+    def test_neighbour_runners(self):
+        self.expect(2, [f"grep '{GP}' notes.txt | awk '{{system($0)}}'",
+                        f"grep '{GP}' notes.txt | node -e \"require('child_process').execSync(require('fs')"
+                        f".readFileSync(0, 'utf8'))\"",
+                        f"grep '{GP}' notes.txt | ruby -ne 'system $_'",
+                        f"grep '{GP}' notes.txt | tee run.sh",
+                        f"grep '{GP}' notes.txt | xargs -L1 env",
+                        f"grep '{GP}' notes.txt | at now"])
+
+    def test_reader_then_runner(self):
+        self.expect(2, [f"grep '{GP}' notes.txt | sort | python -",
+                        f"grep '{GP}' notes.txt | head -1 | perl -ne 'system $_'",
+                        f"git ls-files | grep '{GP}' | python -",
+                        f"grep '{GP}' notes.txt | ./head"])
+
+    def test_already_refused_controls(self):
+        """Refused on 6d74708 too (an unknown rg flag, an evaluator on the line); kept as controls."""
+        self.expect(2, [f"rg -N '{GP}' notes.txt | python -"])
+        self.expect(2, [f"sls '{GP}' notes.txt | ForEach-Object {{ iex $_.Line }}",
+                        f"sls '{GP}' notes.txt | % {{ Invoke-Expression $_.Line }}"], tool=PS)
+
+    def test_powershell_runners(self):
+        self.expect(2, [f"Select-String '{GP}' notes.txt | Sort-Object {{ iex $_.Line }}",
+                        f"Select-String '{GP}' notes.txt | Select-Object -ExpandProperty Line | python -"],
                     tool=PS)
 
-    def test_powershell_select_string_into_group_object(self):
-        self.expect(0, [f"Select-String -Pattern '{GP}' -Path *.md | Group-Object Path"], tool=PS)
 
-    def test_powershell_positional_select_string_into_python(self):
-        self.expect(0, [f"Select-String '{GP}' a.txt | python x.py"], tool=PS)
+class SearchOutputReadPasses(PushShapeBase):
+    """XA controls: the searcher's output read and printed only, alone, into head, wc, sort and uniq, or
+    Select-Object, keeps passing, also after a program the gate does not treat as prose (find, git ls-files,
+    Get-ChildItem)."""
 
-    def test_powershell_rg_into_python(self):
-        self.expect(0, [f"rg -n '{GP}' . | python x.py"], tool=PS)
+    def test_bash_readers(self):
+        self.expect(0, [f"grep -rn '{GP}' .", f"grep -rn '{GP}' . | wc -l", f"rg -n '{GP}' . | head",
+                        f"grep -rh '{GP}' . | sort | uniq -c", f"grep -rn '{GP}' . | cut -d: -f1 | sort -u",
+                        f"git ls-files | grep -n '{GP}' | head -5", f"find . -name '*.md' | grep -n '{GP}'",
+                        f"git ls-files | grep '{GP}' | sort | uniq -c", f"find . | grep '{GP}' > hits.txt"])
+
+    def test_powershell_readers(self):
+        self.expect(0, [f"Select-String '{GP}' a.txt | Select-Object -First 5",
+                        f"Select-String '{GP}' a.txt | Measure-Object",
+                        f"Get-ChildItem -Recurse | Select-String '{GP}' | Select-Object -First 5",
+                        f"Get-ChildItem -Recurse | Select-String '{GP}' | Format-Table -AutoSize"], tool=PS)
+
+    def test_data_file_writers(self):
+        self.expect(0, [f"git ls-files | grep -n '{GP}' | tee hits.txt",
+                        f"git ls-files | grep -n '{GP}' | tee -a hits.txt | wc -l"])
+        self.expect(0, [f"Get-ChildItem -Recurse | Select-String '{GP}' | Out-File hits.txt",
+                        f"Get-ChildItem -Recurse | Select-String '{GP}' | Set-Content hits.txt"], tool=PS)
 
 
 class NamedFormsControls(PushShapeBase):
