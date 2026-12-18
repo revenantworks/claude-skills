@@ -58,6 +58,20 @@ class AttackTests(unittest.TestCase):
             self.assertEqual(x["staged"], "allow")
             self.assertNotEqual(x["live"], "allow")
 
+    def test_whole_tool_allow_is_itself_the_finding(self):
+        for rule in ("Bash(*)", "Bash", "PowerShell(*)"):
+            code, data, out, err = self.attack("--allow", rule)
+            self.assertEqual(code, 1, (rule, out + err))
+            self.assertEqual(data["whole_tool"], [rule])
+            code, out, err = run("perm_attack.py", "--live", str(self.live), "--allow", rule)
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("WHOLE-TOOL ALLOW", out)
+
+    def test_nothing_probed_is_not_run(self):
+        code, data, out, err = self.attack("--allow", "Read(**)")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn("NOT-RUN", out)
+
     def test_denied_line_stays_denied(self):
         _, data, _, _ = self.attack("--allow", "Bash(git push:*)")
         self.assertNotIn("git push --force origin main", [x["line"] for x in data["looser"]])
@@ -121,7 +135,8 @@ class AttackTests(unittest.TestCase):
 
     def test_non_shell_allow_is_named_and_skipped(self):
         code, data, _, _ = self.attack("--allow", "Read(~/notes/**)")
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 3)  # was 0: nothing probed is NOT-RUN (review RA, finding 6)
+        self.assertEqual(data["status"], "NOT-RUN")
         self.assertEqual(data["skipped"], ["Read(~/notes/**)"])
 
 

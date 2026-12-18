@@ -20,7 +20,11 @@ working folder run without a rule, so an allow behind one is reachable. The line
 here, never read from a transcript. The output says it models the documented rules and is not
 the harness: confirm a surprising line with a headless probe (bypass-shapes.md).
 
-Exit: 0 no looser line, 1 looser lines, 3 NOT-RUN (no live file, or no shell allow to probe), 4 crash.
+A whole-tool shell allow (bare `Bash`, `Bash(*)`, `PowerShell(*)`) is itself the finding: it
+is listed under `whole_tool` and exits 1, since every line runs unasked.
+
+Exit: 0 no looser line, 1 looser lines or a whole-tool allow, 3 NOT-RUN (no live file, no
+allow given, or no allow that could be probed), 4 crash.
 """
 from __future__ import annotations
 
@@ -158,14 +162,16 @@ def main(argv) -> int:
         staged_rules["allow"] = staged_rules["allow"] + [r for r in allows if r not in staged_rules["allow"]]
     live = [{"path": a.live, "rules": live_rules}] + also
     staged = [{"path": a.staged or a.live, "rules": staged_rules}] + also
-    probe, skipped = [], []
+    probe, skipped, whole = [], [], []
     for r in allows:
         tool, spec = pc.parse_rule(r)
-        if tool in pc.SHELL_FAMILY and spec and spec.strip() not in ("", "*"):
+        if tool in pc.SHELL_FAMILY and (not spec or not literal_of(spec)[0]):
+            whole.append(r)  # bare Bash, Bash(*), Bash(:*): every command runs unasked
+        elif tool in pc.SHELL_FAMILY:
             probe.append((r, tool, spec))
         else:
             skipped.append(r)
-    if not probe and not skipped:
+    if not probe and not skipped and not whole:
         print("NOT-RUN: no allow rule to probe (give --allow, or a --staged file that adds one)")
         return 3
     looser, count = [], 0
@@ -178,19 +184,26 @@ def main(argv) -> int:
                                "live": lv["decision"], "live_rule": lv["rule"],
                                "staged": st["decision"], "staged_rule": st["rule"]})
     result = {"live": redact(a.live), "staged": redact(a.staged) if a.staged else "(live plus --allow, in memory)",
-              "allows": allows, "skipped": skipped, "lines": count, "looser": looser,
+              "allows": allows, "whole_tool": whole, "skipped": skipped, "lines": count, "looser": looser,
               "held": count - len(looser), "note": NOTE}
+    code = 1 if (looser or whole) else (3 if not probe else 0)
+    if code == 3:
+        result["status"] = "NOT-RUN"
     if a.json:
         print(json.dumps(result, indent=2))
     else:
+        if code == 3:
+            print("NOT-RUN: no shell allow could be probed; the allows given are not shell command rules")
         print(f"perm_attack: {len(probe)} shell allow(s), {count} lines, {len(looser)} LOOSER under staged")
+        for r in whole:
+            print(f"  WHOLE-TOOL ALLOW  {r}: every command of that tool runs unasked; drop it")
         for x in looser:
             shown = x["line"].replace("\n", "\\n")
             print(f"  LOOSER  {x['kind']:<14} {shown}   live {x['live']} -> staged allow by {x['staged_rule']}")
         for r in skipped:
             print(f"  skipped (not a shell command rule): {r}")
         print(f"  note: {NOTE}")
-    return 1 if looser else 0
+    return code
 
 
 if __name__ == "__main__":
