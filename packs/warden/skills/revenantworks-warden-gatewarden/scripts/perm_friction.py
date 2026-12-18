@@ -16,7 +16,8 @@ event log over the last N days and counts:
 rule is gone, in each mode seen in the sample. An `ask` on a destructive shape is
 "keep" while any bypass session exists. It never proposes an allow.
 
-Writes nothing. Paths in the output are redacted to `~`.
+Writes nothing. Every printed rule, path and reason, in text and JSON, is redacted:
+the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
 
 Exit: 0 data, 3 NOT-RUN (nothing to read in the window), 4 error (transcripts
 were read but none had a known record shape, or a crash).
@@ -38,6 +39,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perm_common as pc  # noqa: E402
 import perm_audit as pa  # noqa: E402
+import warden_fs as wfs  # noqa: E402
 
 NOTE = ("counts come from the transcripts' permissionDecision records and the gatewarden event log; "
         "shapes are program and subcommand only. The mode check models the documented rules; "
@@ -123,7 +125,50 @@ def redact(path: str) -> str:
     p = os.path.abspath(path)
     if HOME and p.lower().startswith(HOME.lower()):
         p = "~" + p[len(HOME):]
-    return p.replace("\\", "/")
+    return redact_text(p.replace("\\", "/"))
+
+
+def _home_res() -> list[re.Pattern]:
+    """One pattern per home form: either slash, any drive-letter case, and the Git Bash /c/ form."""
+    out = []
+    for h in wfs.HOMES:
+        parts = [re.escape(s) for s in h.split("/") if s]
+        if not parts:
+            continue
+        body = r"[\\/]+".join(parts)
+        m = re.match(r"^([a-z]):$", parts[0])
+        if m:
+            tail = r"[\\/]+".join(parts[1:])
+            body = rf"(?:{m.group(1)}:|/{m.group(1)})" + (r"[\\/]+" + tail if tail else "")
+        elif h.startswith("/"):
+            body = "/" + body
+        out.append(re.compile(body + r"(?![A-Za-z0-9_.\-])", re.I))
+    return out
+
+
+HOME_RES = _home_res()
+TOKEN = re.compile(r"[^\s/\\:()'\"=,|;]+")
+
+
+def redact_text(s: str) -> str:
+    """Home folder -> '~', the user name as a word -> '<user>', a secret-shaped token -> '<redacted>'."""
+    s = str(s)
+    for r in HOME_RES:
+        s = r.sub("~", s)
+    for u in wfs.USERS:
+        s = re.sub(rf"(?<![A-Za-z0-9]){re.escape(u)}(?![A-Za-z0-9])", "<user>", s, flags=re.I)
+    return TOKEN.sub(lambda m: "<redacted>" if wfs.looks_secret(m.group()) else m.group(), s)
+
+
+def scrub(obj):
+    """Every printed string, keys included, through redact_text."""
+    if isinstance(obj, str):
+        return redact_text(obj)
+    if isinstance(obj, dict):
+        return {scrub(k) if isinstance(k, str) else k: scrub(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [scrub(v) for v in obj]
+    return obj
 
 
 def label(text, limit: int = 60) -> str:
@@ -561,6 +606,7 @@ def main(argv=None) -> int:
     except Exception as exc:  # never echo record content
         print(f"ERROR: perm_friction crashed ({type(exc).__name__})")
         return 4
+    data = scrub(data)  # every rule, path and reason, in text and JSON
     if isinstance(data, str):
         print(json.dumps({"status": "NOT-RUN" if code == 3 else "ERROR", "message": data}) if args.json else data)
         return code

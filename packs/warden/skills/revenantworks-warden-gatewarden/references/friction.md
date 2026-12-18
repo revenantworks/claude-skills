@@ -19,8 +19,10 @@ They are the caller's choice; this skill names no tier.
    It reads the transcripts' `permissionDecision` records and the gatewarden event log
    (`evidence-sources.md`, "The `permissionDecision` record"). Exit 3 is NOT-RUN: nothing to read,
    so report that and stop. Exit 4 with transcripts present means the record format moved; report
-   it and stop. Never report a zero from it.
-2. **Rank.** Take the top table (tool and shape, program and subcommand only), the prompt causes,
+   it and stop. Never report a zero from it. Every rule, path and reason it prints is redacted:
+   home to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
+2. **Rank.** Take the top table (tool and shape: the program, plus its subcommand only when that
+   word is on the program's known list; never an argument), the prompt causes,
    prompts per `ask` rule and, for hooks, refusals by hook and rule id. The cause says what to fix:
    - `ask rule (<file>)`: an `ask` rule in that file asked. A candidate for removal (step 4).
    - `no rule for a part (<why>)`: no rule matched one part of the line. `cd-compound-*` means a

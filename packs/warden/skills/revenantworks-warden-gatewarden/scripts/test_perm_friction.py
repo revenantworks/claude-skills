@@ -26,9 +26,9 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CANARIES = ["QZBRANCH", "QZDIR", "QZMSG", "QZTITLE", "QZBODY"]
 
 
-def run(*args):
+def run(*args, env=None):
     p = subprocess.run([PY, str(HERE / "perm_friction.py"), *args], capture_output=True, text=True,
-                       timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+                       timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, env=env)
     return p.returncode, p.stdout, p.stderr
 
 
@@ -234,6 +234,31 @@ class FrictionTests(unittest.TestCase):
         for line in ("echo hi\nzqsecretline", "printf zqsecret | sshpass zqpass2 ssh"):
             shape = pf.tool_shape("Bash", {"command": line})
             self.assertNotIn("zq", shape.lower(), (line, shape))
+
+    def test_rules_and_paths_are_redacted(self):
+        # A made-up home and user name; every rule, path and reason printed must lose them.
+        user = "zqfakeuser"
+        home = self.tmp / "home" / user
+        (home / ".claude").mkdir(parents=True)
+        fwd = str(home).replace("\\", "/")
+        back = str(home).replace("/", "\\")
+        rules = [f"Read({fwd}/private/**)", f"Bash(cat {back}\\private\\notes:*)", f"Read(//srv/{user}/share/**)"]
+        settings = home / ".claude" / "settings.json"
+        settings.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/private/open.txt)"]}}))
+        self.session("s1", S1)
+        env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+        base = ["--transcripts", str(self.tx), "--events", str(self.events), "--settings", str(settings)]
+        for r in rules:
+            base += ["--remove-ask", r]
+        for fmt in (["--json"], []):
+            code, out, err = run(*base, *fmt, env=env)
+            self.assertEqual(code, 0, err)
+            self.assertNotIn(user, (out + err).lower())
+            self.assertIn("~/private", out.replace("\\\\", "/").replace("\\", "/"))
+            self.assertIn("<user>", out)
+        code, out, err = run("--transcripts", str(home / "none"), "--events", str(home / "none.jsonl"), env=env)
+        self.assertEqual(code, 3, out + err)
+        self.assertNotIn(user, (out + err).lower())
 
     def test_top_limits_the_table(self):
         self.all_sessions()
