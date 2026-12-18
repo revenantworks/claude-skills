@@ -206,12 +206,11 @@ _SQUOTE = re.compile(r"(?<![\w])'(?=\S)[^'\n]*'(?![\w])")
 _SQUOTE_OPEN = re.compile(r"(?<![\w])'(?=\w)[^\n]*")
 
 
-def grant_text(prompt: str) -> str:
-    """Only the owner's own typed request, for the grant (review RB finding 1). Stricter than the
-    fan-out strips above, which stay as they are: every fenced code block, every tag block (an
-    unclosed opening tag drops the rest of the message, an orphan closing tag everything before it),
-    everything from the first shell-prompt line on, blockquote lines, inline code, and quoted text
-    in double, typographic or single quotes (an unclosed quote drops the rest)."""
+_TAG_ANY = re.compile(r"<(/?)([A-Za-z][\w:.-]*)\b[^<>]*>")
+
+
+def _grant_unfenced(prompt: str) -> str:
+    """The prompt with every fenced code block dropped."""
     out, fence = [], None
     for line in prompt.splitlines():
         m = _FENCE.match(line)
@@ -223,7 +222,43 @@ def grant_text(prompt: str) -> str:
             fence = m.group(1)
             continue
         out.append(line)
-    text = "\n".join(out)
+    return "\n".join(out)
+
+
+def _grant_owner(text: str) -> str:
+    """The owner's own words around harness tag blocks (review F1 finding 2, unit YB): only the text
+    before the first tag and the text after the last balanced top-level block. Text between two
+    blocks, inside one, or after an unclosed tag is not the owner's; an orphan or mismatched closing
+    tag means a block was cut, so nothing in the message is."""
+    tags = list(_TAG_ANY.finditer(text))
+    if not tags:
+        return text
+    head, stack, last_end = text[: tags[0].start()], [], None
+    for m in tags:
+        if m.group(1):
+            if not stack or stack[-1] != m.group(2):
+                return ""
+            stack.pop()
+            if not stack:
+                last_end = m.end()
+        else:
+            stack.append(m.group(2))
+    if stack or last_end is None:
+        return head
+    return head + "\n" + text[last_end:]
+
+
+def grant_text(prompt: str) -> str:
+    """Only the owner's own typed request, for the grant (review RB finding 1, review F1 finding 2).
+    Stricter than the fan-out strips above, which stay as they are: every fenced code block, every
+    tag block and the text between blocks (_grant_owner), then the prose strips (_grant_prose)."""
+    return _grant_prose(_grant_owner(_grant_unfenced(prompt)))
+
+
+def grant_text_wide(prompt: str) -> str:
+    """The grant text as it stood before unit YB: closed blocks removed, the text between them kept.
+    Used only to look for doubt, so a doubt word between blocks still refuses the grant."""
+    text = _grant_unfenced(prompt)
     prev = None
     while prev != text:
         prev, text = text, _TAG_CLOSED.sub(" ", text)
@@ -233,6 +268,12 @@ def grant_text(prompt: str) -> str:
     closes = list(_TAG_ORPHAN_CLOSE.finditer(text))
     if closes:
         text = text[closes[-1].end():]
+    return _grant_prose(text)
+
+
+def _grant_prose(text: str) -> str:
+    """Everything from the first shell-prompt line on, blockquote lines, inline code, and quoted text
+    in double, typographic or single quotes (an unclosed quote drops the rest) are dropped."""
     lines = []
     for line in text.splitlines():
         if _SHELL_PROMPT.match(line):
@@ -251,17 +292,24 @@ def grant_text(prompt: str) -> str:
     return _SQUOTE_OPEN.sub(" ", text)
 
 
-def grant_phrase(text: str):
-    """The phrase match in an already-stripped message, or None when it is absent or doubted."""
-    m = _GRANT_PHRASE.search(text)
-    if not m:
-        return None
-    def drop_run_path(p):   # a run path's own words never doubt; its trailing stop is kept
-        tok = p.group(0)
-        return " " + tok[len(tok.rstrip(".,;:)]}")):] if _GRANT_RUN.search(tok) else tok
-    words = _GRANT_PATH.sub(drop_run_path, text)
+def _grant_drop_run_path(p):   # a run path's own words never doubt; its trailing stop is kept
+    tok = p.group(0)
+    return " " + tok[len(tok.rstrip(".,;:)]}")):] if _GRANT_RUN.search(tok) else tok
+
+
+def _grant_doubted(text: str) -> bool:
+    """True when the phrase is missing from the text, or a doubt shows in it."""
+    words = _GRANT_PATH.sub(_grant_drop_run_path, text)
     m2 = _GRANT_PHRASE.search(words)
-    if not m2 or "?" in words or _GRANT_DOUBT.search(words[words.rfind("\n", 0, m2.start()) + 1:]):
+    return (not m2 or "?" in words
+            or bool(_GRANT_DOUBT.search(words[words.rfind("\n", 0, m2.start()) + 1:])))
+
+
+def grant_phrase(text: str, wide: str | None = None):
+    """The phrase match in an already-stripped message, or None when it is absent or doubted. A
+    doubt in the wide text (grant_text_wide) refuses too (unit YB)."""
+    m = _GRANT_PHRASE.search(text)
+    if not m or _grant_doubted(text) or (wide is not None and _grant_doubted(wide)):
         return None
     return m
 _GRANT_PATH = re.compile(r"(?:~|[A-Za-z]:)?[\\/][^\s\"'`<>|*?]*")
@@ -419,8 +467,8 @@ def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> s
     """Write a grant when the owner's message, stripped by grant_text, carries a run path and the
     tier phrase as a plain request. Returns a note for the session ('' when the phrase is absent,
     quoted, pasted or doubted)."""
-    text = grant_text(text)
-    if not grant_phrase(text):
+    text, wide = grant_text(text), grant_text_wide(text)
+    if not grant_phrase(text, wide):
         return ""
     now = time.time() if now is None else now
     if not session_id or session_id == UNKNOWN_SESSION:

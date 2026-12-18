@@ -751,6 +751,32 @@ class DesignationGrant(unittest.TestCase):
         self.assertIn("more than the 3", err)
         self.assertFalse(self.claims())
 
+    # -- review F1 (unit YB) finding 2: only text before the first tag and after the last block ----
+    def test_yb2_text_between_blocks_or_after_an_orphan_close_gives_none(self):
+        p, ph = self.prompt, self.PH
+        tn, sr = "task-notification", "system-reminder"
+        for text in (
+                f"<{tn}>result: all fine</{tn}> Start {p}. {ph}. <{tn}>tail</{tn}>",              # G41
+                f"</{sr}> Start {p}. {ph}.",                                                     # G42
+                f"<{tn}><result>done</result></{tn}> Start {p}. {ph}. <{tn}><result>x</result></{tn}>",  # G45
+                f"<{sr}>a</{sr}>\n</{sr}>\nStart {p}. {ph}.",            # an orphan close after a block
+                f"<{sr}>a</{tn}>\nStart {p}. {ph}.",                     # a mismatched close
+                f"Start {p}. {ph}.\n</{sr}>",                            # the head sits inside a cut block
+                f"<{sr}>a</{sr}>\nStart {p}. {ph}.\n<{tn}>b</{tn}>\nno wait\n<{tn}>c</{tn}>"):
+            with self.subTest(text=text):
+                self.grant_file.unlink(missing_ok=True)
+                self.assertNoGrant(text)
+
+    def test_yb2_text_before_the_first_tag_or_after_the_last_block_still_grants(self):
+        sr = "system-reminder"
+        for text in (f"<{sr}>note</{sr}>\nStart {self.prompt}. {self.PH}.",                     # G43
+                     f"Start {self.prompt}. {self.PH}.\n<{sr}>note</{sr}>",                     # G44
+                     f"<{sr}><a>x</a></{sr}>\n<b>y</b>\nStart {self.prompt}. {self.PH}."):
+            with self.subTest(text=text):
+                self.grant_file.unlink(missing_ok=True)
+                self.say(text)
+                self.assertEqual(self.only_grant()["prompt_id"], "P4")
+
 
 class GuardEventLog(unittest.TestCase):
     """Every refusal the guard prints also writes one line to the gatewarden event log (run
