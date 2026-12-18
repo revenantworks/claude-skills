@@ -1,5 +1,11 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.26] — 2026-12-18
+
+Public-repo hygiene: no account name in a shipped file.
+
+- `references/friction.md` and `scripts/test_perm_friction.py` named an account handle as an example folder word; both now use the neutral `ExampleOrg` (the test still checks that a mixed-case letters-only folder word in a real path prints unredacted). New `scripts/test_no_account_name.py` counts that handle over the member tree (2 before, 0 after) and holds it only in joined parts.
+
 ## [1.1.25] — 2026-12-17
 
 Permission review 2026-12-17, lane A: narrower false refusals; every attack fixture and bypass test still refuses.
