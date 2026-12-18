@@ -579,13 +579,17 @@ input (here-string, heredoc, `<(`, `$(`, backtick), nothing is written to a file
 program that may run its input would run them. A text reader is `head`, `tail`, `wc`, `sort`,
 `uniq`, `cut`, `tr`, `cat`, `less`, `more`, `column`, `nl`, `Select-Object`, `Measure-Object`,
 `Sort-Object`, `Out-String`, `Format-Table` or `Format-List`, written bare (`./head` is a script),
-with no substitution, variable, script block, splat or input redirect, no output to a runnable
-file, and none of `sort -o` or `--compress-program`, `uniq IN OUT`, a `less` or `more` option
-outside `-RSNXFriI`, or a PowerShell `-OutVariable` or `-PipelineVariable`; a write to a plain data
-file (`Out-File`, `Set-Content`, `Add-Content`, or `tee` with only `-a`, to named files that are not
-runnable or a device) counts too. A search whose pattern names `git push`, piped into anything else
-(`grep -rn 'git push' . | python x.py`, `| xargs env`, `| ForEach-Object { iex $_ }`), is refused,
-and the refusal names that program and says to search on its own or pipe only into a reader. Any
+with no substitution, variable, script block, splat or input redirect, no output to any file (a
+copy onto a stream, `2>&1`, or to `/dev/null`, `$null` or `nul` is fine), and none of `sort -o` or
+`--compress-program`, `uniq IN OUT`, a `less` or `more` option outside `-RSNXFriI`, or a PowerShell
+`-OutVariable` or `-PipelineVariable`. A writer is never a reader (fix round YA, after the final
+review F1): `tee`, `Out-File`, `Set-Content`, `Add-Content`, `Tee-Object`, `sponge`, `dd of=`, or a
+reader whose output goes to a file (`| head -1 >> .bashrc`) puts the matched lines where a shell or
+hook may run them later, so it is refused. To keep the hits, redirect the search itself
+(`grep -rn 'git push' . > hits.txt`). A search whose pattern names `git push`, piped into anything
+else (`grep -rn 'git push' . | python x.py`, `| xargs env`, `| ForEach-Object { iex $_ }`,
+`| tee notes.txt`), is refused; the refusal says the gate cannot parse it, names that program and
+says to search on its own or pipe only into a reader that prints, with no output to a file. Any
 other searcher flag (only-matching, replace, a label or separator) keeps the loose count. Two false
 refusals are kept on purpose: a script argument that holds the words (`python x.py 'git push'`),
 and a program name built at run time.

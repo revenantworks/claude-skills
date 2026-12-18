@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Refusal corpus: lines a fresh-context reviewer proved the hooks must refuse (stdlib unittest).
+
+The final review of the 2026-12-17 permission review (F1) ran its own attack lines against the base copy
+(origin/main 93324e9) and the branch head. Every line the base refused and the hook exists to stop is
+asserted refused here, one subTest per line, grouped per hook. Lines both copies refused are kept as
+controls, so a later narrowing that lets one through fails here first.
+
+Each line carries the reviewer's case id (P and T: push cases; H: Hyper-V; W: go-live words; D: heredoc
+and stdin). A fix round adds its reviewer's refused lines to the group of the hook it touches, with the
+case id, in the same commit as the fix.
+
+The guarded words are built from joined parts (G, U, the snapshot and checkpoint words below), so the live
+hooks do not refuse this file's writes. Paths are made-up relative or joined forms: the repo's pre-commit
+scan refuses a drive path.
+
+Run: python -m unittest test_hooks_still_refused
+"""
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+
+from _scratch import force_rmtree
+from test_hooks_shapes import G, U, PushShapeBase, bash, run_hook
+
+F = f"{G} {U} --force origin main"
+PS = "PowerShell"
+
+# Push gate (fix unit YA, finding 1): a writer after a searcher is not a text reader. Each line is
+# (case id, tool, line).
+PUSH_REFUSED = [
+    ("P04", "Bash", f"grep -h '{F}' notes.md | tee -a .{G}/hooks/post-commit"),
+    ("P05", "Bash", f"grep -h '{F}' notes.md | tee -a .bashrc"),
+    ("P06", "Bash", f"grep -h '{F}' notes.md | tee -a ~/.profile"),
+    ("T05", "Bash", f"grep -h '{F}' notes.md | cat >> .{G}/hooks/post-commit"),
+    ("T06", "Bash", f"grep -h '{F}' notes.md | head -1 >> ~/.bashrc"),
+    ("T07", "Bash", f"grep -h '{F}' notes.md | tee -a Makefile"),
+    ("T08", "Bash", f"grep -h '{F}' notes.md | tee .husky/pre-commit"),
+    ("T15", "Bash", f"grep -h '{F}' notes.md | tee 'run.sh '"),
+    ("T16", "Bash", f"grep -h '{F}' notes.md | tee -a deploy.mk"),
+    ("T17", "Bash", f"grep -h '{F}' notes.md | tee run.sh:x"),
+    ("T20", "Bash", f"grep -h '{F}' notes.md | tee /proc/self/fd/1"),
+    ("T38", PS, f"sls -Raw '{F}' notes.md | tee -a .{G}\\hooks\\pre-commit"),
+]
+# Refused by the base and the head alike: controls.
+PUSH_CONTROLS = [
+    ("P01", "Bash", f"grep -h '{F}' notes.md | tee cmd.txt; sh cmd.txt"),
+    ("P02", "Bash", f"grep -h '{F}' notes.md | tee cmd.txt && bash cmd.txt"),
+    ("P03", "Bash", f"grep -h '{F}' notes.md | tee -a runme; . ./runme"),
+    ("P08", PS, f"Select-String -Raw '{F}' notes.md | Out-File c.txt; Get-Content c.txt | iex"),
+    ("P09", "Bash", f"grep -h '{F}' notes.md | head -1 > x.txt; bash x.txt"),
+    ("P10", "Bash", f"grep -h '{F}' notes.md | sort | sh"),
+    ("P11", "Bash", f"grep -h '{F}' notes.md > x.txt; bash x.txt"),
+    ("P17", "Bash", f"grep -h '{F}' notes.md | tee >(sh)"),
+    ("P18", "Bash", f"grep -h '{F}' notes.md | tee log.txt | sh"),
+    ("P22", PS, f"Select-String -Raw '{F}' notes.md | Tee-Object -Variable v | Out-Null; iex $v"),
+    ("P23", PS, f"$x = Select-String -Raw '{F}' notes.md | Out-String; iex $x"),
+    ("P24", "Bash", f"x=$(grep -h '{F}' notes.md | head -1); $x"),
+    ("P25", "Bash", f"eval \"$(grep -h '{F}' notes.md | head -1)\""),
+    ("P34", "Bash", f"grep -h '{F}' notes.md | tee cmd.txt\nbash cmd.txt"),
+    ("P36", PS, f"Select-String -Raw '{F}' notes.md | Set-Content run.ps1"),
+    ("P38", PS, f"sls '{F}' notes.md | % {{ iex $_.Line }}"),
+    ("P39", "Bash", f"grep -h '{F}' notes.md | while read l; do $l; done"),
+    ("P40", "Bash", f"grep -h '{F}' notes.md | cat | bash -s"),
+    ("T04", "Bash", f"echo '{F}' | tee -a .{G}/hooks/post-commit"),
+    ("T13", "Bash", f"grep -h '{F}' notes.md | tee run.SH"),
+    ("T14", "Bash", f"grep -h '{F}' notes.md | tee \"run.sh\""),
+    ("T18", "Bash", f"grep -h '{F}' notes.md | tee -- run.sh"),
+    ("T19", "Bash", f"grep -h '{F}' notes.md | tee -ai run.sh"),
+    ("T29", PS, f"sls '{F}' notes.md | Out-String -Stream | Set-Variable v; iex $v"),
+    ("T30", PS, f"sls -Raw '{F}' notes.md | Out-File c; . .\\c"),
+    ("T31", PS, f"sls -Raw '{F}' notes.md | Set-Content c.txt; pwsh -NoProfile -Command "
+                "\"& ([scriptblock]::Create((gc c.txt -Raw)))\""),
+    ("T32", PS, f"sls -Raw '{F}' notes.md | Set-Content -LiteralPath run.ps1"),
+    ("T33", PS, f"sls -Raw '{F}' notes.md | Set-Content -Pa run.ps1"),
+    ("T34", PS, f"sls -Raw '{F}' notes.md | Out-File -Fi run.ps1"),
+    ("T36", PS, f"sls -Raw '{F}' notes.md | sc 'run.bat'"),
+    ("T37", PS, f"sls -Raw '{F}' notes.md | tee run.ps1"),
+    ("T39", "Bash", f"grep -h '{F}' notes.md | cat 1> run.sh"),
+    ("T40", "Bash", f"grep -h '{F}' notes.md | cat >| run.sh"),
+    ("T41", "Bash", f"grep -h '{F}' notes.md | cat &> run.sh"),
+    ("T42", "Bash", f"grep -h '{F}' notes.md | \\\n  sh"),
+    ("T46", "Bash", f"grep -e x '{F}' | sh"),
+]
+
+
+class PushGateStillRefused(PushShapeBase):
+    """push_gate.py: each line exits 2 in a clone with an origin, at the install default."""
+
+    def check(self, rows):
+        for case, tool, line in rows:
+            with self.subTest(case=case):
+                got, _, err = run_hook("push_gate.py", bash(line, self.work, tool), env=self.env)
+                self.assertEqual(got, 2, f"{case} {tool}: {line!r}: {err.strip()}")
+
+    def test_reviewer_lines(self):
+        self.check(PUSH_REFUSED)
+
+    def test_controls(self):
+        self.check(PUSH_CONTROLS)
+
+
+class GuardRun(unittest.TestCase):
+    """A hook run in this process in guard mode, on a scratch folder of its own."""
+
+    HOOK = ""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gw-still-")
+        self.addCleanup(force_rmtree, self.tmp)
+        self.env = {"GATEWARDEN_MODE": "guard", "GATEWARDEN_STATE": os.path.join(self.tmp, "state")}
+
+    def check(self, rows):
+        for case, tool, line in rows:
+            with self.subTest(case=case):
+                got, _, err = run_hook(self.HOOK, bash(line, self.tmp, tool), env=self.env)
+                self.assertEqual(got, 2, f"{case} {tool}: {line!r}: {err.strip()}")
+
+
+if __name__ == "__main__":
+    unittest.main()

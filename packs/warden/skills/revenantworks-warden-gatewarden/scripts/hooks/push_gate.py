@@ -1548,34 +1548,38 @@ def search_pattern_blanked(seg: str) -> str:
 # XA (permission review 2026-12-17, cold review RA): the lines a searcher prints hold the words of its
 # pattern, so a program after the pipe that runs its input (python -, perl -ne 'system $_', sed 's///e',
 # crontab -, ForEach-Object { iex … }) runs them. A pattern is blanked only before programs that read and
-# print text, written bare (no path: `./head` is a script), with no flag that writes or runs.
+# print text, written bare (no path: `./head` is a script), with no flag that writes or runs, and no output
+# to a file (YA: a writer such as `tee -a .bashrc` puts the lines where a shell runs them later).
 TEXT_READERS = {"head", "tail", "wc", "sort", "uniq", "cut", "tr", "cat", "less", "more", "column", "nl",
                 "select-object", "measure-object", "sort-object", "out-string", "format-table", "format-list"}
 PS_VARIABLE_PARAMS = ("-ov", "-outv", "-pv", "-pipelinev", "-ou", "-pi")
 
 
+def output_to_file(seg: str) -> bool:
+    """True when the segment sends output to any file (`> x`, `>> ~/.bashrc`, `&> x`, `>| x`); a copy
+    onto a stream (`2>&1`) or to null (`/dev/null`, `$null`, `nul`) is not (YA)."""
+    s = QUOTES.sub("", seg)
+    for m in re.finditer(r">+\|?", s):
+        target = s[m.end():].lstrip()
+        if not (target.startswith("&") or re.match(r"(?i)(?:/dev/null|\$null|nul)(?![\w/.:])", target)):
+            return True
+    return False
+
+
 def text_reader(seg: str) -> bool:
     """True when the segment is a TEXT_READERS program that only reads its input and prints it: no
     substitution, variable, script block, splat or input redirect anywhere outside single quotes, no
-    output to a runnable file, and none of `sort -o` / `--compress-program`, `uniq IN OUT`, a less or
-    more option that logs or runs (only -R -S -N -X -F -r -i -I), or a PowerShell -OutVariable or
-    -PipelineVariable. A writer to a plain data file counts too (Out-File, Set-Content, Add-Content, or
-    `tee` with only -a, to named files none of them runnable or a device). Anything unsure is not a
-    reader (XA)."""
-    if write_redirect(seg) or re.search(r"[$`{}()@<]", re.sub(r"'[^']*'", "''", seg)):
+    output to a file, and none of `sort -o` / `--compress-program`, `uniq IN OUT`, a less or more option
+    that logs or runs (only -R -S -N -X -F -r -i -I), or a PowerShell -OutVariable or -PipelineVariable.
+    Anything unsure is not a reader (XA). A writer never is (YA, final review F1): `tee`, Out-File,
+    Set-Content, Add-Content, Tee-Object, sponge and `dd of=` write the matched lines to a file a shell
+    may run later (`.git/hooks/x`, `.bashrc`, `Makefile`) whatever its name, so none is on the list."""
+    if output_to_file(seg) or re.search(r"[$`{}()@<]", re.sub(r"'[^']*'", "''", seg)):
         return False
     toks = hl.tokens(seg)
     if not toks:
         return False
     p, args = toks[0].lower(), [hl.unquote(t) for t in toks[1:]]
-    if p in PS_WRITERS | {"tee"}:  # output to a plain data file: never one a shell may run
-        if any(a.lower().startswith(PS_VARIABLE_PARAMS) for a in args):
-            return False
-        if p == "tee":
-            files = [a for a in args if not a.startswith("-")]
-            return bool(files) and all(re.fullmatch(r"-a|--append", a) for a in args if a.startswith("-")) \
-                and not any(RUNNABLE.search(f) or "/dev/" in f for f in files)
-        return True  # write_redirect above checked the paths: named, none runnable
     if p not in TEXT_READERS:
         return False
     for a in args:
@@ -1765,9 +1769,10 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     data = inert_writer_bodies(hl.data_view(cmd))
     runner = searcher_feeds_runner(data)
     if runner:
-        raise PushBlock(f"push gate: a search whose pattern names `git push` pipes its matched lines into "
-                        f"`{runner}`, which may run them; the gate cannot parse that. Blocked; search on its "
-                        "own, or pipe only into a reader (head, sort, wc, Select-Object).")
+        raise PushBlock(f"push gate: the gate cannot parse a search whose pattern names `git push` and whose "
+                        f"matched lines pipe into `{runner}`; that may run them or write them to a file "
+                        "that runs later. Blocked; search on its own (`grep ... > hits.txt` is fine), or pipe only into "
+                        "a reader that prints (head, sort, wc, Select-Object), with no output to a file.")
     detected = detect_count(data)
     if detected > len(found):
         raise PushBlock("push gate: this line holds a push the gate cannot parse. Blocked; run the push "

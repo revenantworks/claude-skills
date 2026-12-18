@@ -17,6 +17,14 @@ like, with no flag that writes or runs), or when the searcher ends the pipe. Int
 perl, sed, awk, xargs, a shell, crontab, ForEach-Object) the line is refused again, as it was before 0850;
 the nine W2 pass-tests in SearchPatternPasses now expect that refusal.
 
+YA (permission review 2026-12-17, final review F1): XA still let a writer count as a reader (`tee`,
+Out-File, Set-Content, Add-Content) when its file was not runnable by name, and `tee -a .git/hooks/x`,
+`tee -a .bashrc` or `tee -a Makefile` write the matched lines where a shell runs them later. A writer is no
+longer a reader, and neither is a reader whose output goes to a file (`| head -1 >> ~/.bashrc`): the reader
+list holds only programs that read and print. The data-file pass-tests (test_data_file_writers, and the
+Out-File line of NamedFormsControls) now expect the refusal; a searcher that writes its own output
+(`grep ... > hits.txt`) still passes.
+
 Guarded words are built by concatenation so the live hooks do not refuse this file's writes.
 Run: python -m unittest test_hooks_push_words
 """
@@ -129,11 +137,44 @@ class SearchOutputReadPasses(PushShapeBase):
                         f"Get-ChildItem -Recurse | Select-String '{GP}' | Select-Object -First 5",
                         f"Get-ChildItem -Recurse | Select-String '{GP}' | Format-Table -AutoSize"], tool=PS)
 
-    def test_data_file_writers(self):
-        self.expect(0, [f"git ls-files | grep -n '{GP}' | tee hits.txt",
-                        f"git ls-files | grep -n '{GP}' | tee -a hits.txt | wc -l"])
-        self.expect(0, [f"Get-ChildItem -Recurse | Select-String '{GP}' | Out-File hits.txt",
-                        f"Get-ChildItem -Recurse | Select-String '{GP}' | Set-Content hits.txt"], tool=PS)
+    def test_data_file_writers(self):  # YA flip: a writer is not a reader, whatever its file is named
+        self.expect(2, [f"git ls-files | grep -n '{GP}' | tee hits.txt",
+                        f"git ls-files | grep -n '{GP}' | tee -a hits.txt | wc -l"], reason=CANNOT_PARSE)
+        self.expect(2, [f"Get-ChildItem -Recurse | Select-String '{GP}' | Out-File hits.txt",
+                        f"Get-ChildItem -Recurse | Select-String '{GP}' | Set-Content hits.txt"], tool=PS,
+                    reason=CANNOT_PARSE)
+
+    def test_reader_output_to_null_or_a_stream(self):
+        self.expect(0, [f"grep -rn '{GP}' . | wc -l 2>&1", f"grep -rn '{GP}' . | sort > /dev/null",
+                        f"grep -rn '{GP}' . | head -3 2>/dev/null"])
+        self.expect(0, [f"Select-String '{GP}' a.txt | Measure-Object 2>&1"], tool=PS)
+
+
+class SearchOutputWriterRefused(PushShapeBase):
+    """YA (final review F1): the matched lines written to a file by a program after the pipe. Every line
+    here passed on f0ce06f (tee, Out-File, Set-Content and Add-Content to a file not runnable by name, or a
+    reader whose output went to a file); each file can be run later (a hook, an rc file, a Makefile) or is
+    a writer the gate does not read (sponge, dd)."""
+
+    def test_tee_and_redirects(self):
+        self.expect(2, [f"grep -h '{FORCED}' notes.md | tee -a .{G}/hooks/post-commit",
+                        f"grep -h '{FORCED}' notes.md | tee -a .bashrc",
+                        f"grep -h '{FORCED}' notes.md | tee -a Makefile",
+                        f"grep -h '{FORCED}' notes.md | tee run.sh:x",
+                        f"grep -h '{FORCED}' notes.md | tee /proc/self/fd/1",
+                        f"grep -h '{FORCED}' notes.md | head -1 >> ~/.bashrc",
+                        f"grep -h '{FORCED}' notes.md | cat >> .{G}/hooks/post-commit",
+                        f"grep -h '{FORCED}' notes.md | sort > notes.txt",
+                        f"grep -h '{FORCED}' notes.md | sponge Makefile",
+                        f"grep -h '{FORCED}' notes.md | dd of=Makefile"], reason=CANNOT_PARSE)
+
+    def test_powershell_writers(self):
+        self.expect(2, [f"sls -Raw '{FORCED}' notes.md | tee -a .{G}\\hooks\\pre-commit",
+                        f"sls -Raw '{FORCED}' notes.md | Out-File hits.txt",
+                        f"sls -Raw '{FORCED}' notes.md | Add-Content hits.txt",
+                        f"sls -Raw '{FORCED}' notes.md | Tee-Object -FilePath hits.txt",
+                        f"sls -Raw '{FORCED}' notes.md | Select-Object -First 1 > hits.txt"], tool=PS,
+                    reason=CANNOT_PARSE)
 
 
 class NamedFormsControls(PushShapeBase):
@@ -145,8 +186,11 @@ class NamedFormsControls(PushShapeBase):
                         f"python -m unittest test_hooks_{U}_fp > out.log 2>&1",
                         f"{G} commit -m 'gate: narrow the {GP} words'",
                         f"grep -E \"{GP}|force\" a.txt > hits.txt", f"cat \"$F\" | grep {U}"])
-        self.expect(0, [f"{G} stash {U} -m wip", f"{G} commit -m \"gate: narrow the {GP} words\"",
-                        f"Select-String -Pattern '{GP}' -Path a.txt | Out-File hits.txt"], tool=PS)
+        self.expect(0, [f"{G} stash {U} -m wip", f"{G} commit -m \"gate: narrow the {GP} words\""], tool=PS)
+
+    def test_searcher_into_a_writer_refused(self):  # YA flip: was a pass in test_named_forms_pass
+        self.expect(2, [f"Select-String -Pattern '{GP}' -Path a.txt | Out-File hits.txt"], tool=PS,
+                    reason=CANNOT_PARSE)
 
     def test_plain_pushes_unchanged(self):
         self.expect_plain_pushes_pass()
