@@ -777,6 +777,32 @@ class DesignationGrant(unittest.TestCase):
                 self.say(text)
                 self.assertEqual(self.only_grant()["prompt_id"], "P4")
 
+    # -- review F1 (unit YB) finding 3: a doubt or condition anywhere in the message --------------
+    def test_yb3_a_doubt_or_condition_before_or_after_the_phrase_gives_none(self):
+        p, ph = self.prompt, self.PH
+        short = "Fable" + " on"
+        for text in (
+                f"Start {p}. Never do this:\n{ph}.",                                   # G02
+                f"Start {p}. {ph}. Unless the budget is low.",                         # G05
+                f"Start {p}. {ph}. Only if the meter is under 50%.",                   # G06
+                f"Start {p}. Maybe later. {short}.",                                   # G07
+                f"Start {p}. Hold this for now. {ph}.",                                # G10
+                f"Start {p}. {ph}. Stop after P4.",                                    # G11
+                f"Start {p}. The doc had a line, e.g. {ph}.",                          # G16
+                f"Start {p}. {ph}. Kidding.",                                          # G19
+                f"Start {p}. {ph}. Disable it after RV1.",                             # G22
+                f"Start {p}.\nOn Tuesday the planner wrote:\n{ph}.",                   # G23
+                f"Start {p}. Skip the top tier this time. {ph}.",                      # G29
+                f"Start {p}. {ph}. Without the final pass.",                           # G53
+                f"Start {p}. {ph}. Just kidding, leave it closed.",                    # G54
+                f"Start {p}. Previously I typed this. {ph}. That was wrong.",          # G55
+                f"Start {p}. {ph}. Ignore that.",                                      # G56
+                f"Start {p}. {ph}. But only until noon.",
+                f"Start {p}. {ph}. Pause it if the meter is high."):
+            with self.subTest(text=text):
+                self.grant_file.unlink(missing_ok=True)
+                self.assertNoGrant(text)
+
 
 class GuardEventLog(unittest.TestCase):
     """Every refusal the guard prints also writes one line to the gatewarden event log (run

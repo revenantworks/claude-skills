@@ -195,8 +195,14 @@ GRANT_SLOT_MAX = 3
 # "Fable on, or ..." and "Fable on; no wait" do not match.
 _GRANT_PHRASE = re.compile(r"(?im)(?:^[ \t]*|[.!?][ \t]+)fable[ \t]+(?:review[ \t]+)?on[ \t]*(?:[.!](?=\s|$)|$)")
 # Words that make the message something other than a plain request: a question mark anywhere, or
-# one of these in the phrase's line or any line after it. Ambiguous means no grant.
-_GRANT_DOUBT = re.compile(r"(?i)(?<![\w'’])(?:or|no|not|off|wait|never|cancel|don[’']?t|\w+n[’']t)(?![\w'’])")
+# one of these anywhere in the message, before or after the phrase (review F1 finding 3, unit YB:
+# conditions, retractions, stops and reported speech too). Ambiguous means no grant.
+_GRANT_DOUBT = re.compile(
+    r"(?i)(?<![\w'’])(?:or|no|not|off|wait|never|cancel|don[’']?t|\w+n[’']t"
+    r"|if|unless|until|only|but|except|without|instead|stop(?:s|ped)?|disabled?|disables|ignored?|ignores"
+    r"|skip(?:s|ped)?|hold|pause[sd]?|undo|revert(?:ed)?|wrong|kidding|joking|joke|maybe|perhaps|later"
+    r"|e\.g|i\.e|example|wrote|said|says|typed|previously|earlier|yesterday|paste[sd]?|status"
+    r"|suppose|imagine|hypothetically)(?![\w'’])")
 _FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 _TAG_CLOSED = re.compile(r"<([A-Za-z][\w:.-]*)\b[^<>]*>.*?</\1\s*>", re.S)
 _TAG_OPEN = re.compile(r"<[A-Za-z][\w:.-]*\b[^<>]*>")
@@ -298,11 +304,10 @@ def _grant_drop_run_path(p):   # a run path's own words never doubt; its trailin
 
 
 def _grant_doubted(text: str) -> bool:
-    """True when the phrase is missing from the text, or a doubt shows in it."""
+    """True when the phrase is missing from the text, or a doubt shows anywhere in it (before or
+    after the phrase: review F1 finding 3, unit YB)."""
     words = _GRANT_PATH.sub(_grant_drop_run_path, text)
-    m2 = _GRANT_PHRASE.search(words)
-    return (not m2 or "?" in words
-            or bool(_GRANT_DOUBT.search(words[words.rfind("\n", 0, m2.start()) + 1:])))
+    return not _GRANT_PHRASE.search(words) or "?" in words or bool(_GRANT_DOUBT.search(words))
 
 
 def grant_phrase(text: str, wide: str | None = None):
