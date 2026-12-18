@@ -174,9 +174,10 @@ def write_flag(session_id: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The designation grant (dispatchwright 1.2.11). The owner's own start message that names a run's
-# prompt file and says `Fable review on` (or `Fable on`) as a sentence of its own opens the
-# `fable-*` slots of that prompt's tier table: one launch per slot, this session, 24 hours.
+# The designation grant (dispatchwright 1.2.11). The owner's own start message that is exactly one
+# accepted form (GRANT_FORMS: a starter naming a run's prompt file, then `Fable review on` or
+# `Fable on` as a sentence of its own, and nothing else) opens the `fable-*` slots of that prompt's
+# tier table: one launch per slot, this session, 24 hours. Any other message grants nothing.
 # dispatch_ledger_guard.py reads the grant; it never opens the tier outside dispatch mode or for a
 # launch with no ledger row. A path alone never grants, and neither does pasted terminal output or
 # a harness block (both are stripped before this runs). The payload carries no reliable
@@ -190,6 +191,37 @@ GRANT_QUOTE_MAX = 300
 # A grant opens at most this many slots (review F1, unit YB): a message whose prompt file lists more
 # opens none. The same number is in dispatch_ledger_guard.py, SKILL.md and tier-routing.md.
 GRANT_SLOT_MAX = 3
+# The accepted forms (review ZB, unit YB2). The owner's whole message, harness blocks aside, must
+# be one of these starter sentences, then the phrase as a sentence of its own, and nothing else: no
+# other sentence, list marker, bracket, quote, code mark or continued line. Anything else grants
+# nothing. A new form is added here and nowhere else. Each is matched whole and case-insensitive on
+# the text with its whitespace collapsed; its slots must name the same run folder, prompt file and
+# prompt id that _grant_target finds. {file} is a prompt file path, {run} a run folder path, {id} a
+# prompt id (P4), {name} the prompt file's name after its id ("red team" for P4-redteam.md).
+GRANT_FORMS = (
+    ("Start <prompt file>.", r"start {file}\."),
+    ("Start <run folder> <prompt id>.", r"start {run} {id}\."),
+    ("Read <prompt file> and follow it.", r"read {file} and follow it(?: exactly)?\."),
+    ("Run <prompt id> from <run folder>.", r"run {id} from {run}\."),
+    ("Start the <prompt name> from <prompt file>.", r"start (?:the )?{name} from {file}\."),
+)
+_GRANT_FORM_PHRASE = r" fable (?:review )?on[.!]?"
+_GRANT_FORM_SEG = r"[^\s\"'`<>|*?()\[\]{}]"     # one path character: no space, quote, code mark or bracket
+_GRANT_FORM_SLOTS = {
+    "file": rf"(?P<file>(?:~|[a-z]:)?[\\/]{_GRANT_FORM_SEG}*?[\\/]\.dispatch[\\/]runs[\\/][a-z0-9._-]+[\\/]"
+            rf"(?:(?![\\/]){_GRANT_FORM_SEG})+\.md)",
+    "run": rf"(?P<run>(?:~|[a-z]:)?[\\/]{_GRANT_FORM_SEG}*?[\\/]\.dispatch[\\/]runs[\\/][a-z0-9._-]+[\\/]?)",
+    "id": r"(?P<id>[a-z]+\d+[a-z0-9]*)",
+    "name": r"(?P<name>[a-z0-9]+(?:[ _-][a-z0-9]+){0,5})",
+}
+_GRANT_FORM_RES = tuple((label, re.compile(pat.format(**_GRANT_FORM_SLOTS) + _GRANT_FORM_PHRASE, re.I))
+                        for label, pat in GRANT_FORMS)
+GRANT_FORM_NOTE = ("dispatchwright grant: none written -- the message is not an accepted form. Send one starter ("
+                   + " | ".join(f"`{label}`" for label, _ in GRANT_FORMS)
+                   + ") then `Fable review on.`, and nothing else.")
+# The checks below (the doubt words, _grant_nonprose, the prose strips) stay as a second lock under
+# the forms: a message must pass both. They still refuse three messages a form alone would take: an
+# HTML comment inside a harness block, a fence opened inside one, and a doubt word in a prompt name.
 # The phrase as a whole sentence of its own (review RB finding 1): at a line start or after . ! ?
 # and space; then `.` or `!` or the line end. "Do not turn Fable on", "Fable review on P9",
 # "Fable on, or ..." and "Fable on; no wait" do not match.
@@ -451,6 +483,65 @@ def _grant_target(text: str):
     return run, target, _PROMPT_NAME.match(target.name).group(1)
 
 
+def _grant_owner_segment(prompt: str):
+    """The owner's one stretch of text outside harness tag blocks (unit YB2), or None. An orphan,
+    mismatched or unclosed tag means None, and so does text in more than one stretch (before,
+    between or after blocks): the owner's message is one piece."""
+    pieces, stack, pos = [], [], 0
+    for m in _TAG_ANY.finditer(prompt):
+        if m.group(1):
+            if not stack or stack[-1] != m.group(2):
+                return None
+            stack.pop()
+            if not stack:
+                pos = m.end()
+        else:
+            if not stack:
+                pieces.append(prompt[pos:m.start()])
+            stack.append(m.group(2))
+    if stack:
+        return None
+    pieces.append(prompt[pos:])
+    filled = [p for p in pieces if p.strip()]
+    return filled[0] if len(filled) == 1 else None
+
+
+def grant_form(prompt: str):
+    """The accepted form the owner's message is (GRANT_FORMS), as a dict of its label and slots, or
+    None when it is no accepted form."""
+    seg = _grant_owner_segment(prompt)
+    if seg is None:
+        return None
+    flat = " ".join(seg.split())
+    for label, rx in _GRANT_FORM_RES:
+        m = rx.fullmatch(flat)
+        if m:
+            return {"form": label, **{k: v for k, v in m.groupdict().items() if v}}
+    return None
+
+
+def _grant_form_agrees(form: dict, target) -> bool:
+    """True when every slot of the form names the run folder, prompt file and id that
+    _grant_target found; a prompt name must equal the file's name after its id."""
+    run, prompt_file, prompt_id = target
+
+    def same(a: str, b: Path) -> bool:
+        a = str(Path.home()) + a[1:] if a.startswith("~") else a
+        return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(str(b)))
+
+    if "file" in form and not same(form["file"], prompt_file):
+        return False
+    if "run" in form and not same(form["run"].rstrip("\\/"), run):
+        return False
+    if "id" in form and form["id"] != prompt_id:
+        return False
+    if "name" in form:
+        slug = prompt_file.name[len(prompt_id) + 1: -len(".md")]
+        if re.sub(r"[ _-]", "", form["name"]).lower() != re.sub(r"[ _-]", "", slug).lower():
+            return False
+    return True
+
+
 def _write_json_atomic(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
@@ -504,19 +595,24 @@ def prune_grant_claims(grants: dict, now: float) -> None:
 
 
 def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> str:
-    """Write a grant when the owner's message, stripped by grant_text, carries a run path and the
-    tier phrase as a plain request. Returns a note for the session ('' when the phrase is absent,
-    quoted, pasted or doubted)."""
+    """Write a grant when the owner's message is exactly one accepted form (grant_form) whose slots
+    agree with the run path it names, and it passes the older checks too. Returns a note for the
+    session ('' when the phrase is absent, quoted, pasted or doubted)."""
     raw = text
     text, wide = grant_text(text), grant_text_wide(text)
-    if not grant_phrase(text, wide) or _grant_nonprose(raw):
+    if not grant_phrase(text, wide) or _grant_nonprose(raw):   # the second lock (see GRANT_FORMS)
         return ""
+    form = grant_form(raw)                                     # the first lock: an accepted form
+    if form is None:
+        return GRANT_FORM_NOTE
     now = time.time() if now is None else now
     if not session_id or session_id == UNKNOWN_SESSION:
         return "dispatchwright grant: none written -- the prompt carried no session id."
     target = _grant_target(text)
     if isinstance(target, str):
         return f"dispatchwright grant: none written -- {target}. A path and the phrase are both needed."
+    if not _grant_form_agrees(form, target):
+        return GRANT_FORM_NOTE
     run, prompt_file, prompt_id = target
     body = prompt_file.read_bytes()
     slots = grant_slots(body.decode("utf-8", errors="replace"))

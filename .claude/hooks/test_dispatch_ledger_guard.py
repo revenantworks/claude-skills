@@ -8,6 +8,7 @@ The band: a launch at or above the stop band is refused, unless the call carries
 import importlib.util
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -923,6 +924,175 @@ class DesignationGrant(unittest.TestCase):
                 self.grant_file.unlink(missing_ok=True)
                 self.say(text)
                 self.assertEqual([(s["agent"], s["unit"]) for s in self.only_grant()["slots"]], want)
+
+    # -- review ZB (unit YB2): only an exact accepted form grants -----------------------------------
+    SHORT = "Fable" + " on"        # the short phrase, built from parts
+
+    def grant_now(self, text, session="s1"):
+        """grant_from_prompt in process, against the temp budget folder (fast, for the many cases)."""
+        from unittest import mock
+        self.grant_file.unlink(missing_ok=True)
+        with mock.patch.dict(os.environ, {"DISPATCH_BUDGET_FILE": str(self.budget)}):
+            note = self.gate.grant_from_prompt(text, session)
+        return note, self.grants()
+
+    def zb_files(self):
+        """The verifier's prompt files (granth3.py): P5 many, P6 three slots, P7 and P8 four."""
+        hdr = "| id | task | agent |\n|---|---|---|\n"
+        three = "| A1 | r | `fable-high` |\n| A2 | r | `fable-high` |\n| A3 | r | `fable-medium` |\n"
+        self.slot_file("P5-many.md", 25)
+        p6, p7, p8 = self.run / "P6-three.md", self.run / "P7-four-split.md", self.run / "P8-four-cell.md"
+        p6.write_text(hdr + three, encoding="utf-8")
+        p7.write_text(hdr + three + "\nMore units:\n\n" + hdr + "| A4 | r | `fable-high` |\n", encoding="utf-8")
+        p8.write_text(hdr + "| A1 | r | `fable-high` `fable-high` `fable-high` `FABLE-HIGH` |\n", encoding="utf-8")
+        return p6, p7, p8
+
+    def zb_accepted(self):
+        """One message per accepted form (the positive controls), each opening P4's three slots."""
+        p, r, ph, short = self.prompt, self.run, self.PH, self.SHORT
+        return {
+            "start-file": f"Start {p}. {ph}.",                                    # G01
+            "start-run-id": f"Start {r} P4. {ph}.",                               # G51
+            "read-follow": f"Read {p} and follow it. {ph}.",                      # G30
+            "read-follow-exactly": f"Read {p} and follow it exactly. {ph}.",      # the starter in ledger-schema.md
+            "run-id-from": f"Run P4 from {r}. {short}.",                          # the tests' short form
+            "run-id-from-sep": f"Run P4 from {r}{os.sep}. {ph}!",
+            "start-name-from": f"Start the red team from {p}. {ph}.",             # the tests' plain sentence
+            "start-name-own-line": f"Start the red team from {p}.\n{ph}!",
+            "case-and-space": f"  start   {p}.\n\n{short.lower()}  ",
+        }
+
+    def test_zb_verifier_cases_grant_nothing(self):
+        p, r, ph = self.prompt, self.run, self.PH
+        p6, p7, p8 = self.zb_files()
+        other = os.sep.join(["V:", "other", ".dispatch", "runs", "2026-12-01-y", "P1-b.md"])
+        tn = "task-notification"
+        cases = {}
+        for cid, tail in (("N01", "Scratch that."), ("N02", "Nevermind."), ("N03", "Nope."), ("N04", "Abort."),
+                          ("N05", "Forget it."), ("N06", "Belay that."), ("N07", "After the weekly reset."),
+                          ("N08", "When the meter is under 50%."), ("N09", "Once P3 lands."),
+                          ("N10", "Actually I shouldnt."), ("N11", "Tomorrow."), ("N12", "Disregard."),
+                          ("N13", "Revoke it."), ("N14", "Nah."), ("N17", "Cant afford it this week."),
+                          ("N18", "Postpone that."), ("N19", "Just testing the hook."), ("N21", "Do not.")):
+            cases[cid] = f"Start {p}. {ph}. {tail}"
+        for cid, mid in (("N15", "Eg."), ("N16", "Sample message."), ("N20", "The routine sent this.")):
+            cases[cid] = f"Start {p}. {mid} {ph}."
+        cases.update({
+            "T01": f"Start {p}. <a>x</a> {ph}. <b>y</b>",
+            "T02": f"<a>Start {p}.</a> {ph}.",
+            "T03": f"Start {p}. {ph}. <a>x</a> never mind <b>y</b>",
+            "T05": f"Start {p}. {ph}. <br>",
+            "T06": f"Start {p}. {ph}. <a>x</b>",
+            "P01": f"Start {p}.\na. {ph}.",
+            "P02": f"Start {p}.\niv. {ph}.",
+            "P03": f"Start {p}. [aside. {ph}. ]",
+            "P04": f"Start {p}. echo hi \\\n{ph}.",
+            "P05": f"Start {p}. The old note -\n{ph}.",
+            "P06": f"Start {p}.\n> quoted line\n{ph}.",
+            "P07": f"Start {p}. The old note: run it. {ph}.",
+            "P08": f"Start {p}. (Aside.\n{ph}. Done.)",
+            "P09": f"Start {p}.\nStep 2. {ph}.",
+            "P10": f"Start {p}.\nA. {ph}.",
+            "P11": f"Start {p}.\nOutput\n{ph}.\n***",
+            "P12": f"Start {p}. [{ph}.](http://x)",
+            "P13": f"Start {p}.\nQ. {ph}.",
+            "P14": f"Start {p}. {{note. {ph}. }}",
+            "C01": f"Start {p7}. {ph}.",
+            "C02": f"Start {p8}. {ph}.",
+            "L01": f"Start {p}. {ph}. <a>x</a> {other} <b>y</b>",
+            "L02": f"Start {r} P4. {ph}. <a>x</a> P5 <b>y</b>",
+            "L03": f"Start {r} P4. {ph}. <a>x</a> P6 <b>y</b>",
+            "L04": f"<a>x</a> Start {p}. <b>y</b> {ph}.",
+            # T04 itself (a balanced harness block after the form) still grants, as G44 does: text
+            # inside a block is not the owner's. The reverse, the form only inside a block, does not.
+            "T04-inside-only": f"<{tn}>Start {p}. {ph}.</{tn}>",
+        })
+        for cid, text in cases.items():
+            with self.subTest(case=cid):
+                _, got = self.grant_now(text)
+                self.assertEqual(got, {}, cid)
+
+    def test_zb_each_accepted_form_grants_exactly_its_slots(self):
+        want = [("fable-high", "S8"), ("fable-medium", "M6"), ("fable-medium", "RV*")]
+        for cid, text in self.zb_accepted().items():
+            with self.subTest(form=cid):
+                self.grant_file.unlink(missing_ok=True)
+                self.say(text)
+                self.assertEqual([(s["agent"], s["unit"]) for s in self.only_grant()["slots"]], want)
+        p6, _, _ = self.zb_files()
+        self.grant_file.unlink(missing_ok=True)
+        self.say(f"Start {p6}. {self.PH}.")                                       # C04: three slots
+        self.assertEqual([s["unit"] for s in self.only_grant()["slots"]], ["A1", "A2", "A3"])
+
+    def test_zb_one_change_to_an_accepted_form_grants_nothing(self):
+        p, r, ph = self.prompt, self.run, self.PH
+        changed = {
+            "extra-word-start": f"Start now {p}. {ph}.",
+            "extra-word-read": f"Read {p} and then follow it. {ph}.",
+            "extra-word-run": f"Run P4 now from {r}. {ph}.",
+            "extra-word-name": f"Start the red team pass from {p}. {ph}.",
+            "extra-word-phrase": f"Start {p}. {ph} now.",
+            "changed-start": f"Begin {p}. {ph}.",
+            "changed-read": f"Open {p} and follow it. {ph}.",
+            "changed-run": f"Do P4 from {r}. {ph}.",
+            "changed-name": f"Start the blue team from {p}. {ph}.",
+            "changed-id": f"Start {r} P9. {ph}.",
+            "changed-stop": f"Start {p}, {ph}.",
+            "changed-phrase": f"Start {p}. {ph.replace('review', 'reviews')}.",
+        }
+        for cid, text in self.zb_accepted().items():
+            changed[f"sentence-after-{cid}"] = f"{text.rstrip()} Thanks."
+            changed[f"sentence-before-{cid}"] = f"Hello. {text}"
+            between = text.replace(f". {ph}", f". Thanks. {ph}").replace(f".\n{ph}", f". Thanks.\n{ph}").replace(
+                f". {self.SHORT}", f". Thanks. {self.SHORT}").replace(".\n\n", ". Thanks.\n\n")
+            self.assertNotEqual(between, text, cid)
+            changed[f"sentence-between-{cid}"] = between
+        for cid, text in changed.items():
+            with self.subTest(case=cid):
+                _, got = self.grant_now(text)
+                self.assertEqual(got, {}, cid)
+
+    ZB_FUZZ = ("not", "nevermind", "maybe", "tomorrow", "eg.", "Scratch that.", "?", ",", ";", ":", "(", "[",
+               "\"", "'", "`", "-", "1.", "a.", ">", "\\", "<br>")
+
+    def test_zb_fuzz_one_token_at_every_word_boundary_grants_nothing(self):
+        other = os.sep.join(["V:", "other", ".dispatch", "runs", "2026-12-01-y", "P1-b.md"])
+        tokens = self.ZB_FUZZ + (other, str(self.run / "P5-many.md"))
+        self.slot_file("P5-many.md", 2)
+        tried = 0
+        for cid, text in self.zb_accepted().items():
+            parts = re.split(r"(\s+)", text)
+            starts = [i for i in range(0, len(parts), 2)]
+            for tok in tokens:
+                variants = ["".join(parts[:i]) + tok + " " + "".join(parts[i:]) for i in starts]
+                variants.append(text + " " + tok)
+                for v in variants:
+                    tried += 1
+                    _, got = self.grant_now(v)
+                    if got:
+                        self.fail(f"{cid}: one token {tok!r} opened a grant: {v!r}")
+        self.assertGreater(tried, 1000)
+
+    def test_zb_a_refused_form_gets_a_one_line_note(self):
+        note, got = self.grant_now(f"Start {self.prompt}. {self.PH}. Scratch that.")
+        self.assertEqual(got, {})
+        self.assertIn("none written", note)
+        self.assertIn("Start <prompt file>.", note)
+        self.assertNotIn("\n", note)
+
+    def test_zb_the_old_checks_stay_as_a_second_lock(self):
+        # The form alone accepts each of these; the old decision (the doubt list in grant_phrase, the
+        # raw-message checks in _grant_nonprose, the fence strip) still refuses them.
+        p, ph, sr = self.prompt, self.PH, "system-reminder"
+        odd = self.run / "P5-do-not-run.md"
+        odd.write_text(self.TABLE, encoding="utf-8")
+        for cid, text in (("comment-in-block", f"<{sr}><!-- c --></{sr}>\nStart {p}. {ph}."),
+                          ("fence-opened-in-block", f"<{sr}>\n```\n</{sr}>\nStart {p}. {ph}."),
+                          ("doubt-in-the-prompt-name", f"Start the do not run from {odd}. {ph}.")):
+            with self.subTest(case=cid):
+                self.assertTrue(self.gate.grant_form(text), cid)
+                _, got = self.grant_now(text)
+                self.assertEqual(got, {}, cid)
 
 
 class GuardEventLog(unittest.TestCase):
