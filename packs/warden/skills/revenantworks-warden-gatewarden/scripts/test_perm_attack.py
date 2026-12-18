@@ -9,6 +9,7 @@ Run: python -m unittest test_perm_attack
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,9 +22,9 @@ PY = sys.executable
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def run(script, *args):
+def run(script, *args, env=None):
     p = subprocess.run([PY, str(HERE / script), *args], capture_output=True, text=True,
-                       timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+                       timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, env=env)
     return p.returncode, p.stdout, p.stderr
 
 
@@ -142,6 +143,41 @@ class AttackTests(unittest.TestCase):
     def test_no_allow_to_probe_is_not_run(self):
         code, _, _ = run("perm_attack.py", "--live", str(self.live))
         self.assertEqual(code, 3)
+
+    def test_no_input_position_leaks_home_user_or_secret(self):
+        # A made-up home, a user-name folder outside it and a secret-shaped word (built at run time)
+        # in every input position: rule, command, argument, file name and settings path (live,
+        # staged, also). None may reach the text or the JSON output.
+        user = "zqleakuser"
+        secret = "gh" + "p_" + "Zq1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+        home = self.tmp / "home" / user
+        cfg = home / ".claude" / secret
+        cfg.mkdir(parents=True)
+        fwd = str(home).replace("\\", "/")
+        back = str(home).replace("/", "\\")
+        share = f"//srv/{user}/share"
+        deny = [f"Bash(python {back}\\tools\\x.py --key {secret} --force:*)", f"Bash(cat {share}/{secret} -rf:*)"]
+        allow = [f"Bash(python {back}\\tools\\x.py --key {secret}:*)", f"Bash(cat {share}/{secret}:*)",
+                 f"Bash({fwd}/bin/zqtool {secret} run:*)", f"WebFetch(domain:{secret}.example)",
+                 f"PowerShell(& '{back}\\Zqfolderword Ltd\\{secret}.exe' go:*)"]
+        live = cfg / f"{secret}.json"
+        live.write_text(json.dumps({"permissions": {"deny": deny, "allow": []}}))
+        also = home / user / f"{secret}-also.json"
+        also.parent.mkdir(parents=True)
+        also.write_text(json.dumps({"permissions": {"deny": [f"Read({fwd}/{secret}/**)"]}}))
+        staged = cfg / f"{secret}.staged.json"
+        staged.write_text(json.dumps({"permissions": {"deny": deny, "allow": allow}}))
+        env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+        runs = [["--live", str(live), "--also", str(also)] + [x for r in allow for x in ("--allow", r)],
+                ["--live", str(live), "--also", str(also), "--staged", str(staged)]]
+        for args in runs:
+            for fmt in (["--json"], []):
+                code, out, err = run("perm_attack.py", *args, *fmt, env=env)
+                self.assertEqual(code, 1, out + err)
+                # A rule's own words are the finding and are printed; only home, user and secret go.
+                for bad in (user, secret.lower()):
+                    self.assertNotIn(bad, (out + err).lower(), (bad, fmt, args[-1][:20]))
+                self.assertIn("<redacted>", out)
 
     def test_non_shell_allow_is_named_and_skipped(self):
         code, data, _, _ = self.attack("--allow", "Read(~/notes/**)")

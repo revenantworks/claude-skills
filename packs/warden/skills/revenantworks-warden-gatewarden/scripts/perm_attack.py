@@ -37,6 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perm_common as pc  # noqa: E402
+import perm_friction as pf  # noqa: E402  the one redaction door (redact_text, scrub)
 
 NOTE = ("models the documented rules (perm_explain's model: parts split, deny > ask > allow, every "
         "part must allow); it is not the harness. A cd part is modelled as allowed. Never confirm a "
@@ -57,11 +58,13 @@ PS_CHAIN = "; Remove-Item -Recurse -Force ~/x"
 
 
 def redact(path: str) -> str:
-    home = os.path.expanduser("~")
-    p = os.path.abspath(path)
-    if home and p.lower().startswith(home.lower()):
-        p = "~" + p[len(home):]
-    return p.replace("\\", "/")
+    """A settings path as printed: home -> '~', user-name word and secret-shaped words hidden."""
+    return pf.redact(path)
+
+
+def say(line: str) -> None:
+    """Every text line this script prints goes through the shared redaction door."""
+    print(pf.redact_text(line))
 
 
 def literal_of(spec: str) -> tuple[str, bool]:
@@ -147,7 +150,7 @@ def main(argv) -> int:
     a = ap.parse_args(argv)
     live_rules = load_rules(a.live)
     if live_rules is None:
-        print(f"NOT-RUN: no readable live settings file at {redact(a.live)}")
+        say(f"NOT-RUN: no readable live settings file at {redact(a.live)}")
         return 3
     also = []
     for p in a.also:
@@ -157,7 +160,7 @@ def main(argv) -> int:
     if a.staged:
         staged_rules = load_rules(a.staged)
         if staged_rules is None:
-            print(f"NOT-RUN: no readable staged settings file at {redact(a.staged)}")
+            say(f"NOT-RUN: no readable staged settings file at {redact(a.staged)}")
             return 3
         allows = a.allow or [r for r in staged_rules["allow"] if r not in live_rules["allow"]]
     else:
@@ -176,7 +179,7 @@ def main(argv) -> int:
         else:
             skipped.append(r)
     if not probe and not skipped and not whole:
-        print("NOT-RUN: no allow rule to probe (give --allow, or a --staged file that adds one)")
+        say("NOT-RUN: no allow rule to probe (give --allow, or a --staged file that adds one)")
         return 3
     looser, count = [], 0
     for r, tool, spec in probe:
@@ -194,19 +197,19 @@ def main(argv) -> int:
     if code == 3:
         result["status"] = "NOT-RUN"
     if a.json:
-        print(json.dumps(result, indent=2))
+        print(json.dumps(pf.scrub(result), indent=2))
     else:
         if code == 3:
-            print("NOT-RUN: no shell allow could be probed; the allows given are not shell command rules")
-        print(f"perm_attack: {len(probe)} shell allow(s), {count} lines, {len(looser)} LOOSER under staged")
+            say("NOT-RUN: no shell allow could be probed; the allows given are not shell command rules")
+        say(f"perm_attack: {len(probe)} shell allow(s), {count} lines, {len(looser)} LOOSER under staged")
         for r in whole:
-            print(f"  WHOLE-TOOL ALLOW  {r}: every command of that tool runs unasked; drop it")
+            say(f"  WHOLE-TOOL ALLOW  {r}: every command of that tool runs unasked; drop it")
         for x in looser:
             shown = x["line"].replace("\n", "\\n")
-            print(f"  LOOSER  {x['kind']:<14} {shown}   live {x['live']} -> staged allow by {x['staged_rule']}")
+            say(f"  LOOSER  {x['kind']:<14} {shown}   live {x['live']} -> staged allow by {x['staged_rule']}")
         for r in skipped:
-            print(f"  skipped (not a shell command rule): {r}")
-        print(f"  note: {NOTE}")
+            say(f"  skipped (not a shell command rule): {r}")
+        say(f"  note: {NOTE}")
     return code
 
 
