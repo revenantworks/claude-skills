@@ -143,6 +143,9 @@ HV_REFUSED = [
     ("H25", PS, f"& $m restore{ck} web01"),
     ("H34", PS, f"& $m; vmrun delete{SN} web.vmx s1"),
     ("H35", PS, f"& $m; vmrun delete{sn} web.vmx s1"),
+    # Fix unit YA2 (verifier ZA): a backslash before the ending names a folder, not an English word.
+    ("L002", PS, f"& $x; Remove-Item .\\hv\\{ck}\\ing -Recurse -Force"),
+    ("L003", PS, f"& $x; Remove-Item .\\hv\\{SN}\\ers -Recurse -Force"),
 ]
 HV_CONTROLS = [
     ("H02", PS, f"& $x; Remove-Item .\\hv\\web_{sn}s -Recurse -Force"),

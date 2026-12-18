@@ -164,6 +164,35 @@ class HyperVWordEdges(HookRun):
             self.assertFalse(hv.HV_WORD.search(word), word)
 
 
+class HyperVSplicedEnding(HookRun):
+    """YA2 (verifier ZA, L002 and L003): `hv\\<checkpoint>\\ing` names the folder `<checkpoint>`, but the
+    splice rule drops a backslash between letters, so the despliced text read `<checkpoint>ing` and the
+    lower-case ending kept the noun out. The verb-and-noun hint now reads the noun in the line as written
+    too. Both lines passed on cff3eee; the whole-word controls keep passing."""
+
+    CK, SN = "check" + "point", "Snap" + "shot"
+    REFUSED = [f"& $x; Remove-Item .\\hv\\{CK}\\ing -Recurse -Force",
+               f"& $x; Remove-Item .\\hv\\{SN}\\ers -Recurse -Force",
+               f"& $x; Remove-Item hv\\{CK}\\ers -Recurse -Force"]
+    CONTROLS = ["& $x; Remove-Item .\\notes\\checkpointing.md -Force",
+                "& $x; Remove-Item .\\logs\\autocheckpointer.log -Force",
+                "& $x; Remove-Item .\\build\\snapshotting.log -Force",
+                "& $x; Remove-Item .\\notes\\checkpointers.txt -Force"]
+
+    def test_a_spliced_ending_is_refused(self):
+        self.expect(2, "hyperv_lock.py", self.REFUSED, tool="PowerShell")
+
+    def test_whole_words_with_an_ending_pass(self):
+        self.expect(0, "hyperv_lock.py", self.CONTROLS, tool="PowerShell")
+
+    def test_hinted_reads_the_noun_as_written(self):
+        import hyperv_lock as hv
+        self.assertTrue(hv.hinted(f"Remove-Item hv\\{self.CK}\\ing"))
+        self.assertTrue(hv.hinted(f"Remove-Item hv\\{self.SN}\\ers"))
+        for line in self.CONTROLS:
+            self.assertFalse(hv.hinted(line), line)
+
+
 class CompactGateNamesTheFile(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gw-edges-cg-"))

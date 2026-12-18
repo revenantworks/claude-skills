@@ -368,8 +368,12 @@ def hint_view(cmd: str) -> str:
 
 
 def hinted(cmd: str) -> bool:
+    """A verb and a noun anywhere, or a dangerous form. The noun is read in the despliced text and in the
+    line as written (YA2, verifier ZA L002, L003): splicing drops a backslash between letters, so the
+    folder `hv\\<checkpoint>\\ing` read as the English word `<checkpoint>ing` and slipped past SNAP_WORD."""
     flat = hl.despliced(cmd)
-    return bool(HINT_VERB.search(flat) and HINT_NOUN.search(flat)) or dangerous(flat)
+    return bool(HINT_VERB.search(flat) and (HINT_NOUN.search(flat) or HINT_NOUN.search(cmd))) \
+        or dangerous(flat)
 
 
 # A Hyper-V word: the module, a *-VM* cmdlet, the services and WMI classes, the hypervisor boot switch, a
