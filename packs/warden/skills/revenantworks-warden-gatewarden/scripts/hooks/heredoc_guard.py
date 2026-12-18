@@ -275,10 +275,22 @@ NULL_INPUTS = {"null", "nul", "con", "$null", "-"}
 # they feed only when their own input does (a `<` file, a fed heredoc, or a fed producer up the chain).
 # Any other program on the left of the pipe, a group, a subshell or a variable as the command word, is
 # not a feed: the hook cannot see that it ends.
-PRINTERS = {"echo", "printf", "write-output", "write"}
+# Fix round YA (final review F1): `write` left PRINTERS (in Bash it is the terminal-message program, which
+# reads stdin) and `awk`/`gawk` left FILTERS (a BEGIN block may never read its input or never end).
+PRINTERS = {"echo", "printf", "write-output"}
 READERS = {"cat", "tac", "type", "get-content", "gc"}
-FILTERS = {"cat", "tac", "tr", "base64", "sed", "awk", "gawk", "grep", "egrep", "fgrep", "head", "sort",
+FILTERS = {"cat", "tac", "tr", "base64", "sed", "grep", "egrep", "fgrep", "head", "sort",
            "uniq", "cut", "rev", "nl", "fold", "fmt", "tee"}
+# YA: a Windows device name read as a file (`cat COM1`, `< LPT1`), with or without an extension or colon,
+# waits on the device; `$input` is PowerShell's pipeline enumerator, not text the hook can see.
+DEVICE = re.compile(r"(?i)(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)")
+HOST_INPUT = re.compile(r"(?i)\$(?:\{input\}|input\b)")
+
+
+def _stdin_dup(t: str) -> bool:
+    """YA: a stdin operator the hook cannot follow: `<&3` (a copy of another descriptor), `<&-` (closed),
+    `<>` (read-write). Its source is out of view, so it never counts as a feed."""
+    return t.startswith("<") and t not in ("<", "<<", "<<<") and "(" not in t
 PS_VALUE_PARAMS = {"-encoding", "-totalcount", "-tail", "-head", "-first", "-last", "-readcount", "-delimiter",
                    "-stream", "-filter", "-include", "-exclude", "-credential"}
 PS_PATH_PARAMS = {"-path", "-literalpath", "-pspath", "-lp"}
@@ -302,7 +314,9 @@ def _null_input(word: str) -> bool:
     if not w or "$" in w or "`" in w or set(w) <= OPERATORS:
         return True
     low = w.replace("\\", "/").lower()
-    return low.lstrip("/").startswith(("dev/", "proc/")) or low.rsplit("/", 1)[-1].rstrip(":") in NULL_INPUTS
+    base = low.rsplit("/", 1)[-1].rstrip(":")
+    return (low.lstrip("/").startswith(("dev/", "proc/")) or base in NULL_INPUTS
+            or bool(DEVICE.fullmatch(base.split(".", 1)[0])))
 
 
 def _stdin_fed(toks: list[str], i: int) -> bool:
@@ -315,9 +329,12 @@ def _stdin_fed(toks: list[str], i: int) -> bool:
     verdict = None
     for k in range(a, b):
         t = toks[k]
-        if t not in ("<", "<<", "<<<"):
+        if t not in ("<", "<<", "<<<") and not _stdin_dup(t):
             continue
         if k > a and toks[k - 1].isdigit() and toks[k - 1] != "0":
+            continue
+        if _stdin_dup(t):
+            verdict = False
             continue
         nxt = toks[k + 1] if k + 1 < b else ""
         if t == "<":
@@ -405,7 +422,9 @@ def _pipe_fed(toks: list[str], a: int) -> bool:
             continue
         fd = words.pop() if words and words[-1].isdigit() and k > 0 and seg[k - 1] == words[-1] else None
         nxt = seg[k + 1] if k + 1 < len(seg) else ""
-        if t in ("<", "<<", "<<<") and fd in (None, "0"):
+        if _stdin_dup(t) and fd in (None, "0"):
+            redir = False
+        elif t in ("<", "<<", "<<<") and fd in (None, "0"):
             if t == "<":
                 redir = not _null_input(nxt)
             elif t == "<<<":
@@ -415,7 +434,7 @@ def _pipe_fed(toks: list[str], a: int) -> bool:
         k += 2
         if k < len(seg) and seg[k] == FED_MARK:
             k += 1
-    if any("$(" in w or "`" in w or "<(" in w for w in words):
+    if any("$(" in w or "`" in w or "<(" in w or HOST_INPUT.search(w) for w in words):
         return False
     words = _launched(words)
     if not words or words[0][:1] in ("$", "{", "}", "@", "`", "'", '"'):
@@ -779,8 +798,11 @@ def unbounded_follow(cmd: str, cwd: str = "", depth: int = 0) -> str:
 
 
 STDIN_REASON = ("heredoc guard: `{slip}` makes Python read its program from standard input, and nothing "
-                "this hook can see feeds it: no pipe, no `<` file, no closed heredoc with a body. An empty, "
-                "unclosed or missing heredoc, or `< /dev/null`, leaves the call waiting until it times out "
+                "this hook can see feeds it. A feed is a `<` file, a closed heredoc with a body, a `<<<` word, "
+                "or a pipe from a known producer with its own input in view (`echo`, `printf`, "
+                "`Write-Output`, a `cat` or `Get-Content` of named files, or `sed`, `grep`, `head` and kin fed "
+                "in turn); any other program, `awk`, a device, `<&3` or `$input` is not. An empty, unclosed "
+                "or missing heredoc, or `< /dev/null`, leaves the call waiting until it times out "
                 "(observation 0352). Write the script with the Write tool, then run `python <file>`.")
 OTHER_REASON = ("heredoc guard: `{slip}` starts a shell or REPL that reads standard input, and nothing feeds "
                 "it; the call waits until it times out. Run a script file, pass the code inline (`-c`, `-e`, "

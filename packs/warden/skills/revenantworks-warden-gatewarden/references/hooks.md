@@ -977,16 +977,22 @@ with no heredoc at all (observation 0352). **Fed passes (owner 2026-12-17):** a 
 here-string, a closed heredoc with a body, or a pipe from a known producer feeds `python -`, and the
 call runs. Since the fix round after review RA a pipe feeds only from a producer whose own input is
 in view: a printer (`echo`, `printf`, `Write-Output`), a reader that names only files (`cat a.py`,
-`type`, `Get-Content`, no `-Wait`), or a filter (`cat`, `tac`, `tr`, `base64`, `sed`, `awk`, `grep`,
+`type`, `Get-Content`, no `-Wait`), or a filter (`cat`, `tac`, `tr`, `base64`, `sed`, `grep`,
 `head`, `sort`, `uniq`, `cut`, `tee` and kin) whose own stdin is fed by a `<` file, a closed heredoc
 with a body, a `<<<` word or a fed producer further up the pipe. Still refused: no feed, `<
 /dev/null`, an empty or unclosed heredoc, and a pipe from anything else: any other program
 (`python gen.py | python -`, `git show HEAD:x.py | python /dev/stdin`), a filter with nothing fed
 upstream (`sed s/a/b/ a.py | python -`, an unfed `cat` or `tee`), a group or subshell, a variable
 or substitution as the command word or in an argument (`cat "$f" | python -`), or a launcher used
-another way (`env -i cat a.py`, `sudo cat a.py`). The refusal names the slip and says what counts
-as a feed ("no pipe, no `<` file, no closed heredoc with a body"; a pipe from an unknown producer
-gets the same text), then: write the script with the Write tool, then run `python <file>`. Passes: `python -c`, `python -m`, `python script.py -` (the dash is the
+another way (`env -i cat a.py`, `sudo cat a.py`). Since fix round YA (final review F1) these are not
+feeds either: `write` (the Bash terminal-message program, and the PowerShell alias with it), `awk`
+and `gawk` (a `BEGIN` block may never read or never end), a printer of `$input`, a Windows device
+read as a file (`cat COM1`, `< LPT1`, `CON`, `PRN`, `AUX`, `NUL`, with or without an extension or
+colon), and a stdin taken from another descriptor or closed (`<&3`, `0<&3`, `<&-`, `<>`), on the
+Python call or on a producer up the pipe; `2>&1` is not stdin and still passes. The refusal names
+the slip and says what counts as a feed (a `<` file, a closed heredoc with a body, a `<<<` word, or
+a pipe from a known producer with its own input in view, and what is not), then: write the script
+with the Write tool, then run `python <file>`. Passes: `python -c`, `python -m`, `python script.py -` (the dash is the
 script's argument), a quoted string that names it, a heredoc body or a comment that names it, and a
 here-string (`python <<<'...'`).
 

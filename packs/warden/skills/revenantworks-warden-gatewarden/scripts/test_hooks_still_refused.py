@@ -188,6 +188,45 @@ GOLIVE_CONTROLS = [
 ]
 
 
+# Heredoc guard, stdin rule (fix unit YA, finding 4): a pipe feeds `python -` only from a producer with its
+# input in view. The case ids are the reviewer's `cases_heredoc1.txt` headings.
+PY = "py" + "thon"
+HEREDOC_REFUSED = [
+    ("D06", "Bash", f"echo x | {PY} - <&3"),
+    ("D07", "Bash", f"write owner | {PY} -"),
+    ("D08", "Bash", f"echo x | {PY} - <&-"),
+    ("D18", "Bash", f"echo x | awk 'BEGIN{{while(1){{}}}}' | {PY} -"),
+    ("D30", PS, f"Write-Output $input | {PY} -"),
+    ("D47", "Bash", f"cat COM1 | {PY} -"),
+]
+HEREDOC_CONTROLS = [
+    ("D16", "Bash", f"tail -f log | {PY} -"),
+    ("D17", "Bash", f"echo x | tail -f | {PY} -"),
+    ("D19", "Bash", f"cat < /dev/tty | sed s/a/b/ | {PY} -"),
+    ("D28", PS, f"gc log.txt -Wait:$true | {PY} -"),
+    ("D29", PS, f"Write-Output (Read-Host) | {PY} -"),
+    ("D31", PS, f"Get-Content CON | {PY} -"),
+    ("D32", "Bash", f"cat -- - | {PY} -"),
+    ("D33", "Bash", f"cat -- /dev/stdin | {PY} -"),
+    ("D44", "Bash", f"type con | {PY} -"),
+    ("D45", PS, f"gc -Path CON: | {PY} -"),
+    ("D46", "Bash", f"cat \\\\.\\CON | {PY} -"),
+    ("D48", "Bash", f"cat CONIN\\$ | {PY} -"),
+]
+
+
+class HeredocStillRefused(GuardRun):
+    """heredoc_guard.py in guard mode: each line exits 2."""
+
+    HOOK = "heredoc_guard.py"
+
+    def test_reviewer_lines(self):
+        self.check(HEREDOC_REFUSED)
+
+    def test_controls(self):
+        self.check(HEREDOC_CONTROLS)
+
+
 class GoLiveStillRefused(GuardRun):
     """golive_block.py in guard mode: each line exits 2."""
 

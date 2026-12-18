@@ -13,6 +13,8 @@ QUOTE The backslash rule (`heredoc_guard`) refused a Python heredoc holding an e
       delimiter was quoted (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`), where the shell leaves the body alone.
       Quoted delimiters now pass; the unquoted form and a quoted one inside an outer quoted string
       still refuse.
+      YA (final review F1): `write`, `awk`, a printer of `$input`, a reader of a device (`COM1`, `LPT1`)
+      and a stdin taken from another descriptor (`<&3`, `<&-`) are not feeds either.
 TEXT  The stdin refusal recommended `python -c`, which dispatch briefs forbid. It now says to write
       the script with the Write tool and run it.
 
@@ -187,6 +189,52 @@ class ProducerPipePasses(HeredocBase):
                         f"type a.py | {PY} -"], tool="PowerShell")
 
 
+class FinalReviewRefused(HeredocBase):
+    """Fix round YA (final review F1): a pipe from `write`, from `awk`, from a printer of `$input`, from a
+    reader of a serial or printer device, or a stdin taken from another descriptor (`<&3`, `<&-`) is not
+    a producer with its input in view. Each line passed at f0ce06f; the base copy refused it."""
+
+    def test_stdin_from_another_descriptor_is_refused(self):
+        self.expect(2, [f"echo x | {PY} - <&3",
+                        f"echo x | {PY} - <&-",
+                        f"echo x | {PY} - 0<&3",
+                        f"echo x | sed s/a/b/ <&3 | {PY} -"])
+
+    def test_write_and_awk_are_not_producers(self):
+        self.expect(2, [f"write owner | {PY} -",
+                        f"echo x | awk 'BEGIN{{while(1){{}}}}' | {PY} -",
+                        f"echo x | gawk '{{print}}' | {PY} -",
+                        f"cat a.py | awk '{{print}}' | {PY} -"])
+        self.expect(2, [f"write 'print(1)' | {PY} -"], tool="PowerShell")
+
+    def test_printer_of_input_is_refused(self):
+        self.expect(2, [f"Write-Output $input | {PY} -",
+                        f"Write-Output $Input.Line | {PY} -",
+                        f"echo ${{input}} | {PY} -"], tool="PowerShell")
+
+    def test_device_names_are_not_files(self):
+        self.expect(2, [f"cat COM1 | {PY} -",
+                        f"cat lpt2 | {PY} -",
+                        f"cat PRN | {PY} -",
+                        f"cat AUX: | {PY} -",
+                        f"cat COM3.txt | {PY} -",
+                        f"{PY} - < COM1"])
+        self.expect(2, [f"Get-Content COM1 | {PY} -",
+                        f"type LPT1 | {PY} -"], tool="PowerShell")
+
+
+class FinalReviewPasses(HeredocBase):
+    """YA controls: a copy of stderr onto stdout, and a file whose name only starts like a device."""
+
+    def test_harmless_forms_pass(self):
+        self.expect(0, [f"echo 'print(1)' | {PY} - 2>&1",
+                        f"cat a.py | {PY} - 2>/dev/null",
+                        f"cat command.py | {PY} -",
+                        f"cat console_notes.py | {PY} -",
+                        f"cat com10.py | {PY} -",
+                        f"echo \"$CODE\" | {PY} -"])
+
+
 class QuotedDelimiterEscapes(HeredocBase):
     """QUOTE: a quoted delimiter keeps the body byte for byte, so an escape reaches Python unchanged."""
 
@@ -214,6 +262,14 @@ class RefusalText(HeredocBase):
         text = out + err
         self.assertNotIn(f"{PY} -c", text)
         self.assertIn("Write tool", text)
+
+    def test_refusal_names_the_producer_rule(self):
+        # YA (F1 finding 5): a pipe from an unknown producer was told "no pipe", which was untrue.
+        got, out, err = self.run_cmd(f"git show HEAD:x.py | {PY} -")
+        self.assertEqual(got, 2)
+        text = " ".join((out + err).split())
+        self.assertNotIn("no pipe,", text)
+        self.assertIn("known producer", text)
 
 
 if __name__ == "__main__":
