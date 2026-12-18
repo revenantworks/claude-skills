@@ -71,8 +71,10 @@ SCRIPT_EXT = re.compile(r"(?i)\.(ps1|psm1|psd1|bat|cmd|py|sh|vbs|js|ts|mjs)$")
 # The words that make a line this hook cannot read a go-live risk: a stream, the virtual camera, a hotkey,
 # or an OBS client that sends requests. Merely naming OBS is not one (observation 0384): `obs64` in a
 # Get-Command inventory, an `obs-studio` install folder, `find_spec('obsws_python')` or an `observer`
-# folder on a file-create line sends nothing.
-HINT = re.compile(r"(?i)stream|virtual_?cam|hotkey|reqclient|send_request|websocket|obs_ws\b"
+# folder on a file-create line sends nothing. Permission review 2026-12-17 (H1, 102 refusals): `stream` right
+# after `up` or `down` is another word (git's `--set-upstream`, `@{upstream}`, a `downstream` branch), so
+# it is not a hint. Every other `stream` still is, glued or not (`livestream`, `--startstreaming`).
+HINT = re.compile(r"(?i)(?<!up)(?<!down)stream|virtual_?cam|hotkey|reqclient|send_request|websocket|obs_ws\b"
                   r"|obs-c(?:md|li)(?![\w-])|(?<!\d)4455(?!\d)")
 CLIENT = re.compile(r"(?i)obsws|obs[-_]?websocket")
 # On a line the hook cannot read, an OBS client script run or imported still fails closed (ADV1 HK-2); a

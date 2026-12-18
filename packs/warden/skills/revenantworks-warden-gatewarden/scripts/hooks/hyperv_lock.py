@@ -162,7 +162,14 @@ DUE = re.compile(r"(?i)(?<![\w-])--due(?![\w-])")
 ENTRY = re.compile(r"(?i)(?<![\w-])--entry(?![\w-])")
 DOC_EXT = re.compile(r"(?i)\.(md|markdown)$")
 HINT_VERB = re.compile(r"(?i)\b(?:remove|restore|destroy|apply|delete|del|erase|unlink|rm)")
-HINT_NOUN = re.compile(r"(?i)(?:vm\b|vhd|snapshot|checkpoint)")
+# Permission review 2026-12-17 (H1, 103 refusals): `snapshot` and `checkpoint` count only at a word edge, so a
+# file named `mysnapshot_cache` or `checkpointing.md` is not a Hyper-V word. The left edge is case-sensitive: a
+# camel-case join (`VMSnapshot`, `SystemSnapshot`) and the lower-case `vm` and `system` joins that the cmdlet
+# and WMI class names make when written in lower case still count. On the right an `s` (a plural, or the
+# lower-case service class) or a camel-case join (`SnapshotName`) still counts; another lower-case letter
+# does not.
+SNAP_WORD = r"(?-i:(?<![a-z])|(?<=[Vv][Mm])|(?<=[Ss]ystem))(?:snapshot|checkpoint)(?-i:(?![a-rt-z]))"
+HINT_NOUN = re.compile(r"(?i)(?:vm\b|vhd|" + SNAP_WORD + ")")
 PINNED = ("teardown", "cleanroom", "vmctl")
 PIN_FILE = "hyperv_lock.pins.json"
 PIN_NAME = re.compile(r"(?i)hyperv_lock\.pins\b")
@@ -367,9 +374,9 @@ def hinted(cmd: str) -> bool:
 
 
 # A Hyper-V word: the module, a *-VM* cmdlet, the services and WMI classes, the hypervisor boot switch, a
-# disk file, a VM, snapshot or checkpoint (observation 0384).
+# disk file, a VM, snapshot or checkpoint (observation 0384); the last two at a word edge (SNAP_WORD).
 HV_WORD = re.compile(r"(?i)hyper-?v|(?<![\w-])\w+-vm\w*|\bvmms\b|vmcompute|vmwp|msvm_|hypervisor|bcdedit|"
-                     + EXT + r"|\bvms?\b|snapshot|checkpoint")
+                     + EXT + r"|\bvms?\b|" + SNAP_WORD)
 
 
 def hyperv_words(text: str) -> bool:
