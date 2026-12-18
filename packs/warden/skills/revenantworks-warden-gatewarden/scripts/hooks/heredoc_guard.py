@@ -16,9 +16,12 @@ It also refuses Python told to read its program from standard input when nothing
 `heredoc_guard.stdin`, hard): a dash, `/dev/stdin`, `/dev/fd/0` or `/proc/self/fd/0` where the
 script name goes, for any Python name (python, python3.12t, python2, pythonw, pypy3, py, a full
 Windows path), also inside `sh -c`, `bash -c`, `eval`, `pwsh -Command` strings and after a line
-continuation or `${IFS}`. A pipe from another command, a `<` file, a `<<<` here-string or a closed
-heredoc with a body feeds the call, and it passes (owner 2026-12-17); no feed, `< /dev/null`, an
-empty or unclosed heredoc, or a pipe from a bare `cat` or `tee` that is itself unfed is refused.
+continuation or `${IFS}`. A `<` file, a `<<<` here-string or a closed heredoc with a body feeds the
+call, and it passes (owner 2026-12-17); so does a pipe from a known producer with its own input in
+view: `echo`, `printf` or `Write-Output`, `cat`, `type` or `Get-Content` naming files, or a filter
+(`sed`, `tr`, `grep`, `head`, ...) whose own input is such a feed (review RA). No feed, `< /dev/null`,
+an empty or unclosed heredoc, and a pipe from anything else (a bare or `-` reader, a filter with no fed
+input, a group, a subshell, a variable as the command word, `Read-Host`, any other program) are refused.
 The raw-text fallback below still refuses every shape. A Python REPL started with no script, `-c` or `-m` (bare `python`,
 `python -u`, `python -i`), at the start of a command, is the same hang unless a pipe, a `<` file or a
 `<<<` here-string feeds it; so are `ipython`, `python -m code` and `winpty python` (V-K8w2 B10). The
@@ -267,9 +270,18 @@ def _fed(toks: list[str], i: int, j: int) -> bool:
 
 SEG_END = {";", "|", "|&", "||", "&&", "&", "\n", "(", ")"}
 NULL_INPUTS = {"null", "nul", "con", "$null", "-"}
-# A pipe source that reads its own stdin when it names no file: `cat | python -` still waits.
-STDIN_PASS = {"cat", "tac", "head", "tail", "sort", "uniq", "more", "less", "rev", "nl", "fold", "fmt"}
-STDIN_ALWAYS = {"tee", "tr"}
+# Review RA, unit XA: a pipe feeds only from a known producer with its own input in view. PRINTERS print
+# their arguments; READERS print the files they name; FILTERS read stdin to its end and pass it on, so
+# they feed only when their own input does (a `<` file, a fed heredoc, or a fed producer up the chain).
+# Any other program on the left of the pipe, a group, a subshell or a variable as the command word, is
+# not a feed: the hook cannot see that it ends.
+PRINTERS = {"echo", "printf", "write-output", "write"}
+READERS = {"cat", "tac", "type", "get-content", "gc"}
+FILTERS = {"cat", "tac", "tr", "base64", "sed", "awk", "gawk", "grep", "egrep", "fgrep", "head", "sort",
+           "uniq", "cut", "rev", "nl", "fold", "fmt", "tee"}
+PS_VALUE_PARAMS = {"-encoding", "-totalcount", "-tail", "-head", "-first", "-last", "-readcount", "-delimiter",
+                   "-stream", "-filter", "-include", "-exclude", "-credential"}
+PS_PATH_PARAMS = {"-path", "-literalpath", "-pspath", "-lp"}
 
 
 def _segment(toks: list[str], i: int) -> tuple[int, int]:
@@ -296,8 +308,8 @@ def _null_input(word: str) -> bool:
 def _stdin_fed(toks: list[str], i: int) -> bool:
     """Owner 2026-12-17: True when something the hook can see feeds the stdin of the command at toks[i].
     The last stdin redirect of the command decides: a `<` file (not /dev/null and the like), a `<<<`
-    word, or a heredoc the stdin view marked as closed with a body. With no redirect, a pipe from
-    another command feeds it, unless that command is itself a bare stdin reader (`cat |`) left unfed.
+    word, or a heredoc the stdin view marked as closed with a body. With no redirect, a pipe feeds it
+    only from a known producer with its own input in view (_pipe_fed, review RA).
     A redirect on a numbered descriptor (`3<<EOF`) is not stdin."""
     a, b = _segment(toks, i)
     verdict = None
@@ -316,24 +328,108 @@ def _stdin_fed(toks: list[str], i: int) -> bool:
             verdict = k + 2 < b and toks[k + 2] == FED_MARK
     if verdict is not None:
         return verdict
+    return _pipe_fed(toks, a)
+
+
+def _launched(words: list[str]) -> list[str]:
+    """The words past leading assignments and plain launchers (`command`, `builtin`, `stdbuf`, `nice`,
+    `time`, `env` with only assignments). A launcher used another way (`command -v`, `env -i`) is left
+    as the command word, which no producer list holds."""
+    while words and SH_ASSIGN.match(words[0]):
+        words = words[1:]
+    while words:
+        w = words[0].lower()
+        rest = words[1:]
+        if w in ("command", "builtin"):
+            if rest and rest[0].startswith("-"):
+                if rest[0] != "-p":
+                    return words
+                rest = rest[1:]
+        elif w == "time":
+            rest = rest[1:] if rest and rest[0] == "-p" else rest
+        elif w in ("stdbuf", "nice"):
+            while rest and rest[0].startswith("-") and rest[0] != "-":
+                opt, rest = rest[0], rest[1:]
+                if opt in ("-i", "-o", "-e", "-n") and rest:
+                    rest = rest[1:]
+        elif w == "env":
+            while rest and SH_ASSIGN.match(rest[0]):
+                rest = rest[1:]
+        else:
+            return words
+        words = rest
+    return words
+
+
+def _reader_files(args: list[str]) -> bool:
+    """True when a reader (`cat`, `type`, `Get-Content`) names at least one file and every operand it
+    reads is a file: no `-`, /dev/stdin and the like, variable or substitution, and no `-Wait`."""
+    ops, k = [], 0
+    while k < len(args):
+        w, low = args[k], args[k].lower()
+        k += 1
+        if w == "--":
+            ops.extend(args[k:])
+            break
+        if w.startswith("-") and w != "-":
+            if low.startswith("-w"):
+                return False  # Get-Content -Wait follows the file and never ends
+            if low in PS_PATH_PARAMS and k < len(args):
+                ops.append(args[k])
+                k += 1
+            elif low in PS_VALUE_PARAMS:
+                k += 1
+            continue
+        ops.append(w)
+    return bool(ops) and not any(_null_input(w) for w in ops)
+
+
+def _pipe_fed(toks: list[str], a: int) -> bool:
+    """Review RA, unit XA: True when the command left of the pipe that ends at toks[a - 1] is a known
+    producer with its own input in view. A printer (`echo`, `printf`, `Write-Output`) feeds; a reader
+    feeds when it names files only; a filter, or a reader with no file, feeds only when its own stdin is
+    fed (a `<` file, a fed heredoc or `<<<` word, or a fed producer up the chain). Anything else is not
+    a feed: a group, a subshell, a variable or substitution as the command word or in an argument, any
+    other program, or a PowerShell command that reads the host (`Read-Host`, `$input`)."""
     if a == 0 or toks[a - 1] not in ("|", "|&"):
         return False
     s = a - 1
     while s > 0 and toks[s - 1] not in SEG_END:
         s -= 1
-    src = [t for t in toks[s:a - 1] if not SH_ASSIGN.match(t)]
-    while src and src[0].lower() in LAUNCH:
-        src = src[1:]
-    if not src:
+    seg, words, redir, k = toks[s:a - 1], [], None, 0
+    while k < len(seg):
+        t = seg[k]
+        if not set(t) <= OPERATORS:
+            words.append(t)
+            k += 1
+            continue
+        fd = words.pop() if words and words[-1].isdigit() and k > 0 and seg[k - 1] == words[-1] else None
+        nxt = seg[k + 1] if k + 1 < len(seg) else ""
+        if t in ("<", "<<", "<<<") and fd in (None, "0"):
+            if t == "<":
+                redir = not _null_input(nxt)
+            elif t == "<<<":
+                redir = bool(nxt) and not set(nxt) <= OPERATORS
+            else:
+                redir = k + 2 < len(seg) and seg[k + 2] == FED_MARK
+        k += 2
+        if k < len(seg) and seg[k] == FED_MARK:
+            k += 1
+    if any("$(" in w or "`" in w or "<(" in w for w in words):
         return False
-    prog = re.sub(r"(?i)\.exe$", "", re.split(r"[\\/]", src[0])[-1]).lower()
-    if prog not in STDIN_PASS and prog not in STDIN_ALWAYS:
+    words = _launched(words)
+    if not words or words[0][:1] in ("$", "{", "}", "@", "`", "'", '"'):
+        return False
+    prog = re.sub(r"(?i)\.exe$", "", re.split(r"[\\/]", words[0])[-1]).lower()
+    if prog in PRINTERS:
         return True
-    if prog in STDIN_ALWAYS or any(t in ("<", "<<", "<<<") for t in src):
-        return _stdin_fed(toks, s)
-    named = [w for k, w in enumerate(src[1:], 1) if not w.startswith("-") and not w.isdigit()
-             and not set(w) <= OPERATORS and not set(src[k - 1]) <= OPERATORS]
-    return True if named else _stdin_fed(toks, s)
+    if prog in READERS and _reader_files(words[1:]):
+        return True
+    if prog not in FILTERS or any(w.lower().startswith("-w") for w in words[1:] if prog in READERS):
+        return False
+    if redir is not None:
+        return redir
+    return _pipe_fed(toks, s)
 
 
 SH_ASSIGN = re.compile(r"^[A-Za-z_]\w*=")

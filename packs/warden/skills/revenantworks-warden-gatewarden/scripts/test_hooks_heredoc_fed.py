@@ -6,6 +6,9 @@ FED   The stdin rule (`heredoc_guard.stdin`) refused `python -` and `python /dev
       for a feed. A closed heredoc with a body, a pipe from another command, a `<` file or a `<<<`
       here-string now passes. Still refused: no feed at all, `< /dev/null`, an empty or blank heredoc
       body, a heredoc with no closing line, a pipe from a bare `cat`, and a feed on another command.
+      XA (review RA): a pipe counts only from a known producer with its own input in view (`echo`,
+      `printf`, `Write-Output`; `cat`, `type`, `Get-Content` with a file; a fed heredoc or `<` file
+      on that command). A filter, a group, a variable or any other program on the left is refused.
 QUOTE The backslash rule (`heredoc_guard`) refused a Python heredoc holding an escape even when the
       delimiter was quoted (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`), where the shell leaves the body alone.
       Quoted delimiters now pass; the unquoted form and a quoted one inside an outer quoted string
@@ -66,9 +69,10 @@ class FedStdinPasses(HeredocBase):
         self.expect(0, [f"{PY3} - <<'EOF'\nprint(1)\nEOF"], tool="PowerShell")
 
     def test_pipe_from_another_command_passes(self):
+        # XA 2026-12-17: `git show HEAD:x.py | python /dev/stdin` left this list. git is not a known
+        # producer, so the pipe no longer counts as a feed (ProducerPipeRefused).
         self.expect(0, [f"cat a.py | {PY3} -u -",
                         f"echo 'print(1)' | {PY} -",
-                        f"git show HEAD:x.py | {PY} /dev/stdin",
                         f"cat <<'EOF' | {PY} -\nprint(1)\nEOF"])
 
     def test_file_and_here_string_pass(self):
@@ -107,6 +111,80 @@ class UnfedStdinRefused(HeredocBase):
     def test_wrapped_unfed_is_refused(self):
         self.expect(2, [f"bash -c '{PY} -'",
                         f"sh -c \"{PY3} - < /dev/null\""])
+
+
+class ProducerPipeRefused(HeredocBase):
+    """XA (review RA, must-fix 1): a pipe feeds only from a known producer with its own input in view.
+    Each line below passed at 6d74708 and can leave Python waiting on stdin."""
+
+    def test_review_inputs_are_refused(self):
+        self.expect(2, [f"cat /dev/stdin | {PY} -",
+                        f"{{ cat; }} | {PY} -",
+                        f"command cat | {PY} -",
+                        f"${{CAT:-cat}} | {PY} -",
+                        f"sed -e 's/a/b/' | {PY} -",
+                        f"base64 -d | {PY} -"])
+        self.expect(2, [f"Read-Host | {PY} -"], tool="PowerShell")
+
+    def test_reader_with_stdin_operand_or_launcher_is_refused(self):
+        self.expect(2, [f"cat a.txt - | {PY} -",
+                        f"cat /dev/fd/0 | {PY} -",
+                        f"cat $F | {PY} -",
+                        f"stdbuf -oL cat | {PY} -",
+                        f"busybox cat | {PY} -",
+                        f"time cat | {PY} -",
+                        f"nice -n 5 cat - | {PY} -",
+                        f"(cat) | {PY} -"])
+
+    def test_filter_with_no_file_operand_is_refused(self):
+        self.expect(2, [f"awk '{{print}}' | {PY} -",
+                        f"grep -v x | {PY} -",
+                        f"tail -c +1 | {PY} -",
+                        f"sort -o out.txt | {PY} -",
+                        f"head -c 1k | {PY} -",
+                        f"tee log.txt | {PY} -",
+                        f"cat | sed 's/a/b/' | {PY} -"])
+
+    def test_unknown_program_or_substitution_is_refused(self):
+        self.expect(2, [f"xargs echo | {PY} -",
+                        f"git show HEAD:x.py | {PY} /dev/stdin",
+                        f"{PY} gen.py | {PY} -",
+                        f"echo \"$(cat)\" | {PY} -",
+                        f"$(which cat) | {PY} -"])
+
+    def test_powershell_host_readers_are_refused(self):
+        self.expect(2, [f"$null | {PY} -",
+                        f"$input | {PY} -",
+                        f"Get-Content -Wait a.log | {PY} -"], tool="PowerShell")
+
+
+class ProducerPipePasses(HeredocBase):
+    """XA controls: a producer that prints its arguments, a reader with a file, or a fed heredoc."""
+
+    def test_known_producers_pass(self):
+        self.expect(0, [f"cat a.py | {PY} -",
+                        f"echo 'print(1)' | {PY} -",
+                        f"printf 'print(1)' | {PY} -",
+                        f"cat <<'EOF' | {PY} -\nprint(1)\nEOF",
+                        f"cat a.py 2>/dev/null | {PY} -",
+                        f"/bin/cat a.py | {PY} -"])
+
+    def test_plain_launchers_resolve(self):
+        self.expect(0, [f"command cat a.py | {PY} -",
+                        f"env A=1 cat a.py | {PY} -",
+                        f"time cat a.py | {PY} -",
+                        f"stdbuf -oL cat a.py | {PY} -",
+                        f"nice -n 5 cat a.py | {PY} -"])
+
+    def test_chain_from_a_fed_producer_passes(self):
+        self.expect(0, [f"cat a.py | sed 's/a/b/' | {PY} -",
+                        f"sed 's/a/b/' < a.py | {PY} -"])
+
+    def test_powershell_producers_pass(self):
+        self.expect(0, [f"Get-Content a.py | {PY} -",
+                        f"Get-Content -Raw -Path a.py | {PY} -",
+                        f"Write-Output 'print(1)' | {PY} -",
+                        f"type a.py | {PY} -"], tool="PowerShell")
 
 
 class QuotedDelimiterEscapes(HeredocBase):
