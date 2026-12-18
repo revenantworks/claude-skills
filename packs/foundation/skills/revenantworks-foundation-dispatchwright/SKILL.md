@@ -254,8 +254,8 @@ one unit at 80% by default.
   missing permission, a closed gate or queue): tier-routing.md — Raise effort before tier.
 - **Stop and ask the user before** any escalation into the top tier (Fable needs their word)
   or any irreversible action the brief did not name. The word is the budget file's quoted word
-  plus `owner-called` in the row, or a start message's **designated slots**, at most 3
-  (tier-routing.md, Designated slots). The **harness's own call and token count is
+  plus `owner-called` in the row, or a start message in one accepted form (any other opens
+  none): at most 3 **designated slots** (tier-routing.md). The **harness's own call and token count is
   the only evidence** for the 2x-estimate stuck rule and the brief's `call_cap`.
 - **A unit stopped by the call cap:** run `gatewarden capreview` (warden pack, optional) before relaunching it.
 - **A PR this run did not open** gets a fresh review unit before any merge (meters.md; #0459).
