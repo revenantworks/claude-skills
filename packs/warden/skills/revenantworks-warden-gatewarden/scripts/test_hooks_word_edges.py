@@ -96,11 +96,18 @@ class HyperVWordEdges(HookRun):
     """Observation in H1 (2026-12-17): 103 refusals, `snapshot` and `checkpoint` with no word edge."""
 
     # As above: each line holds a part the lock cannot read, so it is judged on its words.
+    # Fix round YA (final review F1): only a lower-case English ending glued on the right (`-ing`, `-ting`,
+    # `-er`, `-ers`) keeps the word out; a join on the left counts again (`websnapshots`, `deletesnapshot`).
     INSIDE_A_WORD = [
-        'rm -f build/mysnapshot_cache.txt; eval "$NEXT"',
         'del notes/checkpointing.md; eval "$NEXT"',
-        'rm -rf .pysnapshots "$(git rev-parse --show-toplevel"',
         'rm ./logs/autocheckpointer.log; eval "$NEXT"',
+        'rm -f build/snapshotting.log; eval "$NEXT"',
+    ]
+    # YA flip: these two passed after W3; a left join cannot be told from `websnapshots` or
+    # `-restoresnapshot`, so they are refused again on a line the lock cannot read.
+    LEFT_JOIN_REFUSED = [
+        'rm -f build/mysnapshot_cache.txt; eval "$NEXT"',
+        'rm -rf .pysnapshots "$(git rev-parse --show-toplevel"',
     ]
     STILL_REFUSED = [
         f'{RM_SNAP} -VMName lab; eval "$NEXT"',
@@ -123,14 +130,22 @@ class HyperVWordEdges(HookRun):
     def test_real_destroy_forms_stay_refused(self):
         self.expect(2, "hyperv_lock.py", self.STILL_REFUSED)
 
+    def test_a_left_joined_word_is_refused(self):
+        self.expect(2, "hyperv_lock.py", self.LEFT_JOIN_REFUSED)
+
     def test_the_word_patterns_keep_their_edges(self):
         import hyperv_lock as hv
+        sn, ck = "snap" + "shot", "check" + "point"
         for word in ("Restore-VMSnapshot", "restore-vmsnapshot", "Remove-VMCheckpoint", "snapshot",
                      "Snapshots", "checkpoint", "-SnapshotName", "VirtualSystemSnapshotService",
-                     "virtualsystemsnapshotservice", "VmCheckpoint"):
+                     "virtualsystemsnapshotservice", "VmCheckpoint",
+                     # YA: left joins and camel-case tails count again (final review F1).
+                     "my" + sn, "py" + sn + "s", "web" + sn + "s", "-restore" + sn, "delete" + ck + "s",
+                     "restore" + ck, "Destroy" + sn.title() + "Tree", "destroy" + sn + "tree",
+                     "hv" + sn.title() + "s"):
             self.assertTrue(hv.HINT_NOUN.search(word), word)
             self.assertTrue(hv.HV_WORD.search(word), word)
-        for word in ("mysnapshot", "checkpointing", "pysnapshots", "autocheckpointer", "snapshotting"):
+        for word in ("checkpointing", "autocheckpointer", "snapshotting", "checkpointers"):
             self.assertFalse(hv.HINT_NOUN.search(word), word)
             self.assertFalse(hv.HV_WORD.search(word), word)
 

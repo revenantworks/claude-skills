@@ -119,5 +119,61 @@ class GuardRun(unittest.TestCase):
                 self.assertEqual(got, 2, f"{case} {tool}: {line!r}: {err.strip()}")
 
 
+# Hyper-V lock (fix unit YA, finding 2): on a line the lock cannot read (`& $m`, `iex $y`), a joined or
+# lower-case snapshot or checkpoint word next to a destroy or restore verb is refused again. The case ids
+# H01-H38 number the lines of the reviewer's `cases_hv.md` in order. Drive paths are made relative.
+SN, CK, VM = "Snap" + "shot", "Check" + "point", "V" + "M"
+sn, ck = SN.lower(), CK.lower()
+HV_REFUSED = [
+    ("H01", PS, f"& $x; Remove-Item .\\hv\\{SN}s -Recurse -Force"),
+    ("H04", PS, f"& $x; Remove-Item \"hv\\{SN}s\" -Recurse -Force"),
+    ("H05", PS, f"& $x; Remove-Item $p\\{SN}s -Recurse -Force"),
+    ("H07", PS, f"iex $y; rm -rf data/hv/web{sn}s"),
+    ("H13", PS, f"& $m; $svc.Destroy{SN}Tree($x)"),
+    ("H14", PS, f"& $m; $svc.destroy{sn}tree($x)"),
+    ("H21", PS, f"& $m -restore{sn} web01"),
+    ("H22", PS, f"& $m -Restore{SN} web01"),
+    ("H24", PS, f"& $m -delete{ck}s web01"),
+    ("H25", PS, f"& $m restore{ck} web01"),
+    ("H34", PS, f"& $m; vmrun delete{SN} web.vmx s1"),
+    ("H35", PS, f"& $m; vmrun delete{sn} web.vmx s1"),
+]
+HV_CONTROLS = [
+    ("H02", PS, f"& $x; Remove-Item .\\hv\\web_{sn}s -Recurse -Force"),
+    ("H03", PS, f"& $x; Remove-Item hv/{SN}s -Recurse -Force"),
+    ("H06", PS, f"iex $y; rm -rf data/hv/{SN}s"),
+    ("H08", PS, f"$s.destroy{sn}($x)"),
+    ("H09", PS, f"$svc.Destroy{SN}($x)"),
+    ("H10", PS, f"& $m; $svc.Destroy{SN}($x)"),
+    ("H11", PS, f"& $m; $svc.Apply{SN}($x)"),
+    ("H12", PS, f"& $m; $svc.apply{sn}($x)"),
+    ("H16", PS, f"& $m; Invoke-CimMethod -InputObject $svc -MethodName Destroy{SN} -Arguments $a"),
+    ("H17", PS, f"& $m; Invoke-CimMethod -InputObject $svc -MethodName destroy{sn} -Arguments $a"),
+    ("H18", PS, f"Invoke-CimMethod -InputObject $svc -MethodName destroy{sn} -Arguments $a"),
+    ("H19", PS, f"Invoke-CimMethod -InputObject $svc -MethodName Apply{SN} -Arguments $a"),
+    ("H20", PS, f"Invoke-WmiMethod -InputObject $svc -Name apply{sn} -ArgumentList $a"),
+    ("H23", PS, f"& $m --delete-{ck} web01"),
+    ("H26", PS, f"& $m RESTORE{ck.upper()} web01"),
+    ("H29", PS, f"& $m; Remove-{VM}{SN} -{VM}Name a -Name b"),
+    ("H30", PS, f"& $m; remove-vm{sn} -vmname a -name b"),
+    ("H31", PS, f"& $m; remove-vm{ck} -vmname a"),
+    ("H36", PS, f"& $m; VBoxManage {sn} web01 delete s1"),
+    ("H37", PS, f"& $m; virsh {sn}-delete web01 s1"),
+    ("H38", PS, f"& $m; prlctl {sn}-delete web01"),
+]
+
+
+class HyperVStillRefused(GuardRun):
+    """hyperv_lock.py in guard mode: each line exits 2."""
+
+    HOOK = "hyperv_lock.py"
+
+    def test_reviewer_lines(self):
+        self.check(HV_REFUSED)
+
+    def test_controls(self):
+        self.check(HV_CONTROLS)
+
+
 if __name__ == "__main__":
     unittest.main()

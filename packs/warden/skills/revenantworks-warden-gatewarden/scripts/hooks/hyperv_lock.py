@@ -162,13 +162,12 @@ DUE = re.compile(r"(?i)(?<![\w-])--due(?![\w-])")
 ENTRY = re.compile(r"(?i)(?<![\w-])--entry(?![\w-])")
 DOC_EXT = re.compile(r"(?i)\.(md|markdown)$")
 HINT_VERB = re.compile(r"(?i)\b(?:remove|restore|destroy|apply|delete|del|erase|unlink|rm)")
-# Permission review 2026-12-17 (H1, 103 refusals): `snapshot` and `checkpoint` count only at a word edge, so a
-# file named `mysnapshot_cache` or `checkpointing.md` is not a Hyper-V word. The left edge is case-sensitive: a
-# camel-case join (`VMSnapshot`, `SystemSnapshot`) and the lower-case `vm` and `system` joins that the cmdlet
-# and WMI class names make when written in lower case still count. On the right an `s` (a plural, or the
-# lower-case service class) or a camel-case join (`SnapshotName`) still counts; another lower-case letter
-# does not.
-SNAP_WORD = r"(?-i:(?<![a-z])|(?<=[Vv][Mm])|(?<=[Ss]ystem))(?:snapshot|checkpoint)(?-i:(?![a-rt-z]))"
+# Permission review 2026-12-17 (H1, 103 refusals) narrowed `snapshot` and `checkpoint` to a word edge; the
+# final review (F1, fix round YA) proved a left edge cannot tell a file name from a VM verb: `-restoresnapshot`,
+# `vmrun deletesnapshot`, `DestroySnapshotTree`, `websnapshots` and `hv\Snapshots` (its backslash spliced out)
+# all join on the left. So any left join counts again, as before H1. Only a lower-case English ending glued on
+# the right keeps the word out (`checkpointing`, `snapshotting`, `autocheckpointer`): it names no VM action.
+SNAP_WORD = r"(?:snapshot|checkpoint)(?-i:(?!(?:t?ing|ers?)(?![A-Za-z])))"
 HINT_NOUN = re.compile(r"(?i)(?:vm\b|vhd|" + SNAP_WORD + ")")
 PINNED = ("teardown", "cleanroom", "vmctl")
 PIN_FILE = "hyperv_lock.pins.json"
@@ -374,7 +373,8 @@ def hinted(cmd: str) -> bool:
 
 
 # A Hyper-V word: the module, a *-VM* cmdlet, the services and WMI classes, the hypervisor boot switch, a
-# disk file, a VM, snapshot or checkpoint (observation 0384); the last two at a word edge (SNAP_WORD).
+# disk file, a VM, snapshot or checkpoint (observation 0384); the last two anywhere but before a lower-case
+# English ending (SNAP_WORD).
 HV_WORD = re.compile(r"(?i)hyper-?v|(?<![\w-])\w+-vm\w*|\bvmms\b|vmcompute|vmwp|msvm_|hypervisor|bcdedit|"
                      + EXT + r"|\bvms?\b|" + SNAP_WORD)
 

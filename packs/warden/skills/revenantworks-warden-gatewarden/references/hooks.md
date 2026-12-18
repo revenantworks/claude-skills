@@ -237,9 +237,11 @@ a script piped in from a source the hook cannot read, an unclosed `$(`) is block
 carries that hook's hint words (`push`; a VM, disk, snapshot or checkpoint word beside a remove or
 restore verb; `stream`, `virtualcam`, `hotkey` or `obs`). The hint words keep a word edge (permission
 review 2026-12-17): `stream` does not count inside `upstream` or `downstream` (`--set-upstream`,
-`@{upstream}`), and `snapshot` or `checkpoint` counts only at the start of a word or after `vm` or
-`system`, ending the word or followed by `s` (`mysnapshot_cache`, `checkpointing.md` pass;
-`snapshot.bin`, `checkpoints/`, `vmcheckpoint.bin` stay hints). The test battery in `test_hooks.py`
+`@{upstream}`), and `snapshot` or `checkpoint` counts anywhere in a word, a left join included,
+except before a lower-case English ending (`-ing`, `-ting`, `-er`, `-ers`): `checkpointing.md` and
+`snapshotting.log` pass; `snapshot.bin`, `checkpoints/`, `mysnapshot_cache`, `websnapshots`,
+`-restoresnapshot`, `vmrun deletesnapshot` and `DestroySnapshotTree` stay hints (fix round YA after
+the final review F1: a left join cannot be told from a VM verb). The test battery in `test_hooks.py`
 (`PushGateBypassTests`, `HyperVBypassTests`, `GoLiveBypassTests`) runs each shape above.
 
 **Stored or printed, not run (observation 0392, 2026-12-14).** Words a command stores or prints are
@@ -827,8 +829,9 @@ Re-pin after every hypervrunner update (install walkthrough, step 5).
 membership and admin rights let the owner run any of these in their own terminal. A cmdlet name
 built from variables at run time passes this lock unless the line also names a VM, disk, snapshot
 or checkpoint beside a remove or restore verb; hypervrunner's GUID lock is the first lock. The
-snapshot and checkpoint words need a word edge (2026-12-17, see "What the command hooks read"), so a
-file such as `mysnapshot_cache` or `checkpointing.md` is no hint; every cmdlet, disk file and WMI
+snapshot and checkpoint words skip only a lower-case English ending (2026-12-17, fix round YA, see
+"What the command hooks read"), so a file such as `checkpointing.md` is no hint but `mysnapshot_cache`
+is; every cmdlet, disk file and WMI
 name in the table above still is. Two more
 shapes pass (V-K8w F15): deleting a whole folder that holds disk files (`rm -rf <vm folder>`: the
 line names no disk file) and a cmdlet looked up by wildcard (`& (gcm <prefix>*)`). The pin
