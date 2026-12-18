@@ -36,6 +36,7 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 | Why a command was allowed; dead or bypassable permission rules | gatewarden `explain`, `audit` | rigwright (where a config file lives) |
 | Write or review a hook that gates a command | gatewarden `hooks` | agentwright (the design of the agent) |
 | One map of every settings level, rule and hook, with a proposed home for each | gatewarden `layout` | rigwright (writing the config) |
+| Too many approval prompts or hook refusals; which rule or hook caused them; is a quieter settings file still safe | gatewarden `friction` | pacewright (usage, not prompts) |
 | Disk space, or where Claude read and wrote against what it is granted | gatewarden `map`, `footprint` | dockerrunner (a growing Docker disk image) |
 
 **Featured:** trustwarden also ships on its own as a one-skill plugin (`/plugin install trustwarden@revenantworks`).
