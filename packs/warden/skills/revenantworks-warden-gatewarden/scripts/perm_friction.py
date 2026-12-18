@@ -21,7 +21,8 @@ Writes nothing. Every printed rule, path and reason, in text and JSON, is redact
 the home folder to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
 
 Exit: 0 data, 3 NOT-RUN (nothing to read in the window, a transcripts folder that
-does not exist, or event lines none of which has a readable `at` time), 4 error (transcripts
+does not exist, a --settings file that is missing or not JSON, or event lines none of
+which has a readable `at` time), 4 error (transcripts
 were read but none had a known record shape; tool results were found but no
 permissionDecision record at all; or a crash).
 
@@ -355,14 +356,21 @@ def tool_shape(name: str, inp: dict) -> str:
 
 # ---------------------------------------------------------------- settings
 
-def settings_files(paths: list[str], project: str) -> list[dict]:
+def settings_files(paths: list[str], project: str) -> tuple[list[dict], list[str]]:
+    """(readable settings files, given --settings paths that could not be read).
+
+    A file named with --settings was asked for, so one that is missing or not JSON is reported
+    (build makes it NOT-RUN). A discovered file that cannot be read is skipped, as before.
+    """
     chosen = paths if paths else [p for _s, p in pc.discover(project)]
-    files = []
+    files, unread = [], []
     for p in chosen:
         info = pc.load(p)
         if info["data"] is not None:
             files.append({"path": redact(p), "rules": pc.rules_of(info["data"])})
-    return files
+        elif paths:
+            unread.append(p)
+    return files, unread
 
 
 def ask_rule_for(name: str, inp: dict, files: list[dict]) -> str | None:
@@ -629,7 +637,10 @@ def mode_check(rule: str, modes: dict, files: list[dict]) -> dict:
 
 def build(args) -> tuple[int, dict | str]:
     cutoff = time.time() - args.since * 86400
-    files = settings_files(args.settings or [], args.project)
+    files, unread = settings_files(args.settings or [], args.project)
+    if unread:
+        return 3, (f"NOT-RUN: no readable --settings file at {', '.join(redact(p) for p in unread)}; "
+                   "it was not read")
     root = os.path.expanduser(args.transcripts)
     events = os.path.expanduser(args.events)
     tfiles = transcript_files(root, cutoff)

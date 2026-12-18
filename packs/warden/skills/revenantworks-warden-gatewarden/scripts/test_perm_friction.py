@@ -262,6 +262,23 @@ class FrictionTests(unittest.TestCase):
             self.assertIn("not read", out)
             self.assertNotIn("0 rows", out)
 
+    def test_unreadable_settings_file_is_not_run(self):
+        # YA3 (SF4): a --settings file that is missing, or not JSON, was given on purpose; a run
+        # without its ask rules is not a count of them. The message names the file, as perm_attack
+        # does for --also.
+        self.session("s1", S1)
+        bad = self.tmp / "settings-not-json.json"
+        bad.write_text("{not json")
+        for path in (self.tmp / "settings-missing.json", bad):
+            for fmt in (["--json"], []):
+                code, out, err = run("--transcripts", str(self.tx), "--events", str(self.events),
+                                     "--settings", str(self.settings), "--settings", str(path), *fmt)
+                self.assertEqual(code, 3, (path.name, fmt, out + err))
+                self.assertIn("NOT-RUN", out)
+                self.assertIn("--settings", out)
+                self.assertIn(path.name, out)
+                self.assertNotIn('"totals"', out)
+
     def test_some_unreadable_event_rows_are_named(self):
         # Most rows read; the ones with no time are counted and named, never silently dropped.
         self.session("s1", S1)
