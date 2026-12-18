@@ -1,12 +1,15 @@
 # Trigger evals — revenantworks-warden-gatewarden
 
-Counts: 59 queries (32 should, 27 should-not, 13 pairs)
+Counts: 62 queries (35 should, 27 should-not, 14 pairs)
 
 Provenance: authored against SKILL.md v0.1.0 (2026-10-01), by the unit that wrote the **Re-anchored to v1.1.14, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.1.15, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.1.16, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.1.17, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
 description. Judged from **name + description only**, as a cold router would. Not a cold judge —
-the reader wrote the clauses — so a cold re-judge is owed. **Re-anchored to v1.1.4, 2026-11-28:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.1.5, 2026-11-30, and to v1.1.6, 2026-12-02 — provenance only, nothing executed here:** the `description` is byte-identical, so no row moved. **Re-anchored to v1.1.8, 2026-12-05:** provenance only, nothing executed here; no row moved. **Re-anchored to v1.1.10, 2026-12-08:** script-suite load tolerance only; suite content unchanged. **Re-anchored to v1.1.22, 2026-12-14:** provenance only, nothing executed here; the `description` is byte-identical, so no row moved. **Re-anchored to v1.1.23, 2026-12-17:** provenance only, nothing executed here; no row moved. **Re-anchored to v1.1.24, 2026-12-17:** provenance only, nothing executed here; the `description` is byte-identical, so no row moved. **Re-anchored to v1.1.25, 2026-12-17:** provenance only, nothing executed here; the `description` is byte-identical, so no row moved.
+the reader wrote the clauses — so a cold re-judge is owed. **Re-anchored to v1.1.4, 2026-11-28:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.1.5, 2026-11-30, and to v1.1.6, 2026-12-02 — provenance only, nothing executed here:** the `description` is byte-identical, so no row moved. **Re-anchored to v1.1.8, 2026-12-05:** provenance only, nothing executed here; no row moved. **Re-anchored to v1.1.10, 2026-12-08:** script-suite load tolerance only; suite content unchanged. **Re-anchored to v1.1.22, 2026-12-14:** provenance only, nothing executed here; the `description` is byte-identical, so no row moved. **Re-anchored to v1.1.23, 2026-12-17:** provenance only, nothing executed here; no row moved. **Re-anchored to v1.1.24, 2026-12-17:** provenance only, nothing executed here; the `description` is byte-identical, so no row moved. **Re-anchored to v1.1.25, 2026-12-17:** nothing executed here; lane A left the `description` byte-identical, then the `friction` entry added words to it and rows 60-62 (below); no earlier row moved.
 
-Balance: 32 should-fire · 27 should-not (22 near-misses, 5 off-topic or no skill) — 59 in all. Row 27 added
+Balance: 35 should-fire · 27 should-not (22 near-misses, 5 off-topic or no skill) — 62 in all.
+**Rows 60-62 added 2026-12-17 (v1.1.25) with the `friction` entry**, judged by hand against the
+description that gained "too many approval prompts or which ask rules can go" and `friction`; not
+cold-judged, nothing executed. Row 27 added
 2026-10-02 with `capreview`, judged the same way. Rows 25-26 added
 in P1 (2026-10-01) with the go-live block; judged the same way. **Consolidation (2026-10-08, owner):**
 filewarden's map, footprint, drift, loads and status entries merged in and the `layout` entry was
@@ -51,6 +54,9 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 43 | "Which of my gatewarden rules keep interrupting me the most, and where should each rule live?" | layout, event log and homes (new) |
 | 44 | "Are dispatchwright's hooks wired twice, once in my user settings and again in this repo?" | layout, hook-twice (new) |
 | 45 | "Should my git push deny rule live in my user settings or in the repo's settings.json?" | layout, a permission rule's home (new; rigwright keeps standing instructions) |
+| 60 | "I keep getting approval prompts all day. Where are they coming from, and which of my ask rules could go without opening anything up?" | friction, plain words (new 2026-12-17) |
+| 61 | "gatewarden friction 30" | Named subcommand (new 2026-12-17) |
+| 62 | "Too many permission prompts in my routines. Can I drop some ask rules without letting deletes through?" | friction, ask removal with the mode check (new 2026-12-17) |
 
 ## Should not fire
 
@@ -89,4 +95,6 @@ Boundary pairs: 2↔15 (denied command vs leaked token), 3↔18 (rule content vs
 5↔13 (scope of a loaded server vs installing one), 9↔22 (enforce a cap vs set a budget),
 25↔26 (guard go-live vs drive OBS), 28↔56 (measure the disk vs compact it), 29↔46 (where Claude
 wrote vs what is inside), 45↔49 (a permission rule's home vs a standing instruction's home),
-38↔51 (find the doubles vs write the override), 28↔47 (a size map vs names that advertise secrets).
+38↔51 (find the doubles vs write the override), 28↔47 (a size map vs names that advertise secrets),
+60↔1 (where prompts come from, `friction`, vs whether denies stop anything, `audit`; both fire here,
+and the native pair `friction-trigger-prompt-count` / `friction-nearmiss-audit` checks the entry).
