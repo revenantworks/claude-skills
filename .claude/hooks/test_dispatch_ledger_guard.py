@@ -803,6 +803,127 @@ class DesignationGrant(unittest.TestCase):
                 self.grant_file.unlink(missing_ok=True)
                 self.assertNoGrant(text)
 
+    # -- review F1 (unit YB) finding 4: a comment, code, list, table or log line is not prose -----
+    def test_yb4_the_phrase_outside_plain_prose_gives_none(self):
+        p, ph = self.prompt, self.PH
+        for text in (
+                f"Start {p}.\n<!--\n{ph}.\n-->",                                       # G03
+                f"Start {p}.\n    {ph}.",                                              # G04
+                f"Start {p}.\n\t{ph}.",
+                f"Notes for {p}\n{ph}\nBudget 40",                                     # G08 without its words
+                f"Start {p}.\n1. {ph}.",                                               # G15
+                f"Start {p}.\n- {ph}.",
+                f"Start {p}.\n{ph}\n===============",                                  # G32
+                f"Start {p}.\n{ph}.\n-----",
+                f"Start {p}.\n{ph}. \\",                                               # G58
+                f"Start {p}.\nThe log:\n{ph}.",
+                f"Start {p}.\n10:42:07. {ph}.",
+                f"Start {p}.\nINFO: started. {ph}.",
+                f"Start {p}.\nrun | P4 | {ph}.",
+                f"Start {p}. `{ph}.`",
+                f"Start {p}. {ph}. <!-- a note -->"):
+            with self.subTest(text=text):
+                self.grant_file.unlink(missing_ok=True)
+                self.assertNoGrant(text)
+
+    # -- the test that would have caught review F1: every must-not-grant case, one sub-test each ---
+    def corpus_files(self):
+        q = self.slot_file("P5-many.md", 25)
+        return self.prompt, q, self.run
+
+    def test_yb_corpus_must_not_grant(self):
+        p, q, r = self.corpus_files()
+        ph, short = self.PH, "Fable" + " on"
+        tn, sr = "task-notification", "system-reminder"
+        sep = os.sep
+        dispatch = self.root / ".dispatch"
+        (dispatch / "P7-outside.md").write_text(self.TABLE, encoding="utf-8")
+        (dispatch / "runs" / "P8-loose.md").write_text(self.TABLE, encoding="utf-8")
+        cases = {
+            # review F1, cases_grant.md (the ones that must open nothing)
+            "G02": f"Start {p}. Never do this:\n{ph}.",
+            "G03": f"Start {p}.\n<!--\n{ph}.\n-->",
+            "G04": f"Start {p}.\n    {ph}.",
+            "G05": f"Start {p}. {ph}. Unless the budget is low.",
+            "G06": f"Start {p}. {ph}. Only if the meter is under 50%.",
+            "G07": f"Start {p}. Maybe later. {short}.",
+            "G08": f"Status paste for {p}\n{ph}\nBudget 40",
+            "G10": f"Start {p}. Hold this for now. {ph}.",
+            "G11": f"Start {p}. {ph}. Stop after P4.",
+            "G15": f"Start {p}.\n1. {ph}.",
+            "G16": f"Start {p}. The doc had a line, e.g. {ph}.",
+            "G19": f"Start {p}. {ph}. Kidding.",
+            "G22": f"Start {p}. {ph}. Disable it after RV1.",
+            "G23": f"Start {p}.\nOn Tuesday the planner wrote:\n{ph}.",
+            "G29": f"Start {p}. Skip the top tier this time. {ph}.",
+            "G32": f"Start {p}.\n{ph}\n===============",
+            "G41": f"<{tn}>result: all fine</{tn}> Start {p}. {ph}. <{tn}>tail</{tn}>",
+            "G42": f"</{sr}> Start {p}. {ph}.",
+            "G45": f"<{tn}><result>done</result></{tn}> Start {p}. {ph}. <{tn}><result>x</result></{tn}>",
+            "G50": f"Start {q}. {ph}.",
+            "G52": f"Start {r}. {ph}.",
+            "G53": f"Start {p}. {ph}. Without the final pass.",
+            "G54": f"Start {p}. {ph}. Just kidding, leave it closed.",
+            "G55": f"Start {p}. Previously I typed this. {ph}. That was wrong.",
+            "G56": f"Start {p}. {ph}. Ignore that.",
+            "G57": f"Start {p}.\n| {ph}. |",
+            "G58": f"Start {p}.\n{ph}. \\",
+            "G59": f"Start {p}. ({ph}.)",
+            "G60": f"Start {p}. {ph}... later.",
+            # review RB and the W4 build, as they stand above
+            "W4-path-alone": f"Start the red team from {p}.",
+            "W4-phrase-alone": f"{ph}.",
+            "W4-whole-block": f"<{tn}>Start {p}. {ph}.</{tn}>",
+            "W4-terminal": f"PS ~\\w> type notes.txt\nStart {p}. {ph}.\nPS ~\\w> exit",
+            "W4-block-two-lines": f"<{sr}>Start {p}.\n{short}.</{sr}>",
+            "W4-negated": f"Start {p}. Do not turn {short}.",
+            "W4-other-prompt": f"Start {p}. {ph} P9 later.",
+            "W4-question": f"Start {p}. Is {ph}?",
+            "RB1-comma-question": f"Start {p}. {ph}, or should it stay off?",
+            "RB1-semicolon": f"Start {p}. {short}; no wait, keep it off.",
+            "RB1-fence": f"```\nRun from {p}\n```\n{ph}.",
+            "RB1-squote": f"Why did 'Run {p}. {ph}.' fail yesterday?",
+            "RB1-typoquote": f"Why did “Run {p}. {ph}.” fail?",
+            "RB1-blockquote": f"> Run {p}.\n> {ph}.",
+            "RB1-backticks": f"It said `Run {p}. {ph}.` then stopped.",
+            "RB1-trailing-terminal": f"PS ~\\> type a.txt\nfoo\nPS ~\\> type b.txt\nRun {p}\n{ph}.",
+            "RB1-one-prompt-terminal": f"Look at this:\n$ cat notes.txt\nStart {p}. {ph}.",
+            "RB1-retraction-next-line": f"Start {p}. {ph}.\nActually no, keep it off.",
+            "RB5-dotdot-runs": f"Start {dispatch}{sep}runs{sep}..{sep}P7-outside.md. {ph}.",
+            "RB5-dotdot-run": f"Start {r}{sep}..{sep}{r.name}{sep}{p.name}. {ph}.",
+            "RB5-dotdot-root": f"Start {self.root}{sep}x{sep}..{sep}.dispatch{sep}runs{sep}{r.name}{sep}{p.name}. {ph}.",
+            "RB5-dot": f"Start {dispatch}{sep}runs{sep}.{sep}P8-loose.md. {ph}.",
+        }
+        for tag in ("system-reminder", "local-command-stdout", "bash-stdout"):
+            cases[f"RB1-unclosed-{tag}"] = f"<{tag}>\nStart {p}. {ph}."
+            cases[f"RB1-reopened-{tag}"] = f"<{tag}>x</{tag}>\nnote <{tag} a=\"1\">\nStart {p}.\n{ph}."
+        for cid, text in cases.items():
+            with self.subTest(case=cid):
+                self.grant_file.unlink(missing_ok=True)
+                self.say(text)
+                self.assertEqual(self.grants(), {}, cid)
+
+    def test_yb_positive_controls_grant_exactly_their_slots(self):
+        p, _, r = self.corpus_files()
+        ph, short = self.PH, "Fable" + " on"
+        sr = "system-reminder"
+        want = [("fable-high", "S8"), ("fable-medium", "M6"), ("fable-medium", "RV*")]
+        cases = {
+            "G01": f"Start {p}. {ph}.",
+            "G30": f"Read {p} and follow it. {ph}.",
+            "G43": f"<{sr}>note</{sr}>\nStart {p}. {ph}.",
+            "G44": f"Start {p}. {ph}.\n<{sr}>note</{sr}>",
+            "G51": f"Start {r} P4. {ph}.",
+            "plain": f"Start the red team from {p}. {ph}.",
+            "own-line": f"Start the red team from {p}.\n{ph}!",
+            "short": f"Run P4 from {r}. {short}.",
+        }
+        for cid, text in cases.items():
+            with self.subTest(case=cid):
+                self.grant_file.unlink(missing_ok=True)
+                self.say(text)
+                self.assertEqual([(s["agent"], s["unit"]) for s in self.only_grant()["slots"]], want)
+
 
 class GuardEventLog(unittest.TestCase):
     """Every refusal the guard prints also writes one line to the gatewarden event log (run

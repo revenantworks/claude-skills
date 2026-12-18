@@ -310,6 +310,41 @@ def _grant_doubted(text: str) -> bool:
     return not _GRANT_PHRASE.search(words) or "?" in words or bool(_GRANT_DOUBT.search(words))
 
 
+# The phrase anywhere, sentence or not, for the non-prose check (review F1 finding 4, unit YB).
+_GRANT_LOOSE = re.compile(r"(?i)(?<![\w])fable[ \t]+(?:review[ \t]+)?on(?![\w])")
+_NP_INDENT = re.compile(r"^(?: {4}|\t)")                                 # an indented code line
+_NP_LIST = re.compile(r"^\s*(?:[-*+•]|\d+[.)]|#+)\s")                   # a list item or heading
+_NP_LOG = re.compile(r"^\s*(?:\[|\d{1,4}[-/:.]\d|[\w.-]+[ \t]*[:=][ \t])")  # a log or status line
+_NP_UNDERLINE = re.compile(r"^\s*(?:=+|-+)\s*$")                         # a setext heading's rule
+
+
+def _grant_nonprose(prompt: str) -> bool:
+    """True when the phrase stands anywhere but a plain prose line of the owner's text (review F1
+    finding 4, unit YB): an HTML comment in the message; the phrase in an inline code span; or a
+    line holding the phrase that is indented code, a list item or heading, a log or status line, a
+    table row, a continued line, a setext heading, under a line ending in a colon, inside
+    parentheses, or a bare phrase with no stop that is not the message's last line."""
+    if "<!--" in prompt or "-->" in prompt:
+        return True
+    owner = _grant_owner(_grant_unfenced(prompt))
+    if any(_GRANT_LOOSE.search(span) for span in re.findall(r"`[^`]*`", owner)):
+        return True
+    lines = owner.splitlines()
+    filled = [i for i, ln in enumerate(lines) if ln.strip()]
+    for i, line in enumerate(lines):
+        for m in _GRANT_LOOSE.finditer(line):
+            before = line[: m.start()]
+            prev = [j for j in filled if j < i]
+            if (_NP_INDENT.match(line) or _NP_LIST.match(line) or _NP_LOG.match(line) or "|" in line
+                    or line.rstrip().endswith("\\")
+                    or (prev and lines[prev[-1]].rstrip().endswith(":"))
+                    or (i + 1 < len(lines) and _NP_UNDERLINE.match(lines[i + 1]))
+                    or before.count("(") > before.count(")")
+                    or (not re.match(r"[ \t]*[.!]", line[m.end():]) and i != filled[-1])):
+                return True
+    return False
+
+
 def grant_phrase(text: str, wide: str | None = None):
     """The phrase match in an already-stripped message, or None when it is absent or doubted. A
     doubt in the wide text (grant_text_wide) refuses too (unit YB)."""
@@ -472,8 +507,9 @@ def grant_from_prompt(text: str, session_id: str, now: float | None = None) -> s
     """Write a grant when the owner's message, stripped by grant_text, carries a run path and the
     tier phrase as a plain request. Returns a note for the session ('' when the phrase is absent,
     quoted, pasted or doubted)."""
+    raw = text
     text, wide = grant_text(text), grant_text_wide(text)
-    if not grant_phrase(text, wide):
+    if not grant_phrase(text, wide) or _grant_nonprose(raw):
         return ""
     now = time.time() if now is None else now
     if not session_id or session_id == UNKNOWN_SESSION:
