@@ -1224,5 +1224,216 @@ class GuardEventLog(unittest.TestCase):
         self.assertEqual([e["rule"] for e in self.lines()], ["dispatch_ledger_guard.malformed-v2"])
 
 
+class PerSessionDispatchMode(unittest.TestCase):
+    """Dispatch mode is per session (S9 R8, observation 0876).
+
+    On 2026-12-18 three controller sessions ran side by side and shared one flag file that held one
+    session id. The last session to arm owned it: the P4 session's guard checked no row on seven
+    launches, then refused a review slot its own start message had designated. Here the gate and
+    the guard run as real hooks in subprocesses against one scratch home, with two sessions A and
+    B, and nothing else shares the flag."""
+
+    A, B, C = "sess-a-0876", "sess-b-0876", "sess-c-never-armed"
+    FAN_OUT = "Rebuild the whole estate once you have read this."
+
+    @classmethod
+    def setUpClass(cls):
+        cls.gate = load_gate()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.home = self.dir / "home"
+        (self.home / ".claude").mkdir(parents=True)
+        self.flag = self.home / ".claude" / "dispatch-mode.json"
+        self.root = self.dir / "proj"
+        self.run = self.root / ".dispatch" / "runs" / "2026-12-18-x"
+        self.run.mkdir(parents=True)
+        self.prompt = self.run / "P4-redteam.md"
+        self.prompt.write_text(DesignationGrant.TABLE, encoding="utf-8")
+        (self.run / "COMMON.md").write_text("| work | agent definition |\n|---|---|\n| review | `fable-high` |\n",
+                                            encoding="utf-8")
+        self.empty = self.dir / "no-ledger-here"
+        self.empty.mkdir()
+        self.bdir = self.dir / "home-dispatch"
+        self.bdir.mkdir()
+        self.budget = self.bdir / "budget-decision.json"
+
+    # -- helpers -------------------------------------------------------------------------------
+    def env(self):
+        env = dict(os.environ)
+        env.pop("CLAUDE_DISPATCH_LEDGER", None)
+        env.update({
+            "HOME": str(self.home), "USERPROFILE": str(self.home),
+            "CLAUDE_DISPATCH_FLAG": str(self.flag),
+            "CLAUDE_USAGE_WINDOWS": str(self.dir / "no-usage-windows.json"),
+            "CLAUDE_USAGE_CALIBRATION": str(self.dir / "no-usage-calibration.json"),
+            "DISPATCH_BUDGET_FILE": str(self.budget),
+            "DISPATCH_RIG_GATE": str(self.dir / "no-rig-gate.py"),
+            "GATEWARDEN_EVENTS": str(self.dir / "events.jsonl"),
+            "CLAUDE_DISPATCH_HOME_POINTER": str(self.dir / "no-pointer" / "ledger-path"),
+        })
+        return env
+
+    def run_hook(self, path, payload):
+        import subprocess
+        import sys
+        proc = subprocess.run([sys.executable, str(path)], input=json.dumps(payload), capture_output=True,
+                              text=True, env=self.env())
+        return proc.returncode, proc.stdout, proc.stderr
+
+    def arm(self, session, text=None):
+        code, out, _ = self.run_hook(HOOK.parent / "dispatch_gate.py",
+                                     {"session_id": session, "prompt": text or self.FAN_OUT, "cwd": str(self.root)})
+        self.assertEqual(code, 0)
+        self.assertIn("additionalContext", out)
+        return out
+
+    def arm_with_grant(self, session):
+        out = self.arm(session, f"Start the red team from {self.prompt}. Fable review on.")
+        self.assertIn("dispatchwright grant: the owner's", out)
+        return out
+
+    def launch(self, session, unit="U9", agent="opus-medium", cwd=None):
+        payload = {"tool_name": "Agent", "session_id": session, "cwd": str(cwd or self.root),
+                   "tool_input": {"description": "u", "prompt": f"You are unit {unit} of the run.",
+                                  "subagent_type": agent}}
+        return self.run_hook(HOOK, payload)
+
+    def ledger(self, rows):
+        (self.run / "ledger.md").write_text(DesignationGrant.HEAD + "\n".join(rows) + "\n", encoding="utf-8")
+
+    def clear(self, session):
+        saved = os.environ.get("CLAUDE_DISPATCH_FLAG")
+        os.environ["CLAUDE_DISPATCH_FLAG"] = str(self.flag)
+        try:
+            self.gate.clear_flag(session)
+        finally:
+            if saved is None:
+                os.environ.pop("CLAUDE_DISPATCH_FLAG", None)
+            else:
+                os.environ["CLAUDE_DISPATCH_FLAG"] = saved
+
+    def entries(self):
+        d = self.flag.with_name(self.flag.stem + ".d")
+        return sorted(p.name for p in d.glob("*.json")) if d.is_dir() else []
+
+    # -- the two failing-first cases -------------------------------------------------------------
+    def test_1_a_second_session_arming_leaves_the_first_checked(self):
+        self.arm(self.A)
+        self.arm(self.B)
+        code, _, err = self.launch(self.A, cwd=self.empty)
+        self.assertEqual(code, 2, "A armed first and launched with no ledger row: must be refused")
+        self.assertIn("no current run ledger", err)
+
+    def test_2_a_designated_slot_stays_spendable_after_another_session_arms(self):
+        self.arm_with_grant(self.A)
+        self.arm(self.B)
+        self.ledger([DesignationGrant.row("S8")])
+        code, _, err = self.launch(self.A, unit="S8", agent="fable-high")
+        self.assertEqual(code, 0, err)
+
+    # -- the neighbours ----------------------------------------------------------------------------
+    def test_b_clearing_its_entry_leaves_a_armed(self):
+        self.arm(self.A)
+        self.arm(self.B)
+        self.clear(self.B)
+        self.assertEqual(self.launch(self.A, cwd=self.empty)[0], 2)
+        self.assertEqual(self.launch(self.B, cwd=self.empty)[0], 0)
+
+    def test_a_session_that_never_armed_is_treated_as_today(self):
+        self.arm(self.A)
+        self.arm(self.B)
+        code, _, err = self.launch(self.C, cwd=self.empty)
+        self.assertEqual(code, 0, err)
+        code, _, err = self.launch(self.C, unit="S8", agent="fable-high", cwd=self.empty)
+        self.assertEqual(code, 2)
+        self.assertIn("top tier", err)
+
+    def test_the_top_tier_with_no_owner_word_is_refused_in_every_case(self):
+        self.ledger([DesignationGrant.row("S8", notes="n")])
+        for session in (self.A, self.B, self.C):
+            self.assertEqual(self.launch(session, unit="S8", agent="fable-high")[0], 2, session)
+        self.arm(self.A)
+        for session in (self.A, self.B, self.C):
+            self.assertEqual(self.launch(session, unit="S8", agent="fable-high")[0], 2, session)
+        self.arm(self.B)
+        for session in (self.A, self.B, self.C):
+            self.assertEqual(self.launch(session, unit="S8", agent="fable-high")[0], 2, session)
+        self.arm_with_grant(self.A)     # a grant is A's alone: B cannot spend it
+        self.ledger([DesignationGrant.row("S8")])
+        self.assertEqual(self.launch(self.B, unit="S8", agent="fable-high")[0], 2)
+        self.assertEqual(self.launch(self.C, unit="S8", agent="fable-high")[0], 2)
+
+    def test_a_session_less_entry_still_checks_every_session(self):
+        self.arm("")
+        for session in (self.A, ""):
+            code, _, err = self.launch(session, cwd=self.empty)
+            self.assertEqual(code, 2, f"{session!r}: {err}")
+
+    def test_a_session_less_launch_is_checked_while_any_session_is_armed(self):
+        self.arm(self.A)
+        self.assertEqual(self.launch("", cwd=self.empty)[0], 2)
+
+    def test_two_sessions_arming_at_once_lose_no_entry(self):
+        import subprocess
+        import sys
+        sessions = [f"sess-par-{i}" for i in range(8)]
+        procs = [subprocess.Popen([sys.executable, str(HOOK.parent / "dispatch_gate.py")], stdin=subprocess.PIPE,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True, env=self.env())
+                 for _ in sessions]
+        for p, s in zip(procs, sessions):
+            p.stdin.write(json.dumps({"session_id": s, "prompt": self.FAN_OUT, "cwd": str(self.root)}))
+            p.stdin.close()
+        for p in procs:
+            self.assertEqual(p.wait(timeout=60), 0)
+        self.assertEqual(len(self.entries()), len(sessions))
+        for s in sessions:
+            self.assertEqual(self.launch(s, cwd=self.empty)[0], 2, s)
+
+    # -- the old single file ------------------------------------------------------------------------
+    def test_a_live_old_flag_is_read_once_as_its_session_and_never_written(self):
+        old = {"session_id": self.A, "ts": time.time(), "written_by": "dispatch_gate.py"}
+        self.flag.write_text(json.dumps(old), encoding="utf-8")
+        before = self.flag.read_bytes()
+        self.assertEqual(self.launch(self.A, cwd=self.empty)[0], 2)
+        self.assertEqual(self.launch(self.C, cwd=self.empty)[0], 0)
+        self.arm(self.B)
+        self.assertEqual(self.flag.read_bytes(), before, "the gate must never write the old file again")
+        self.assertEqual(self.launch(self.A, cwd=self.empty)[0], 2, "A's run must survive B arming")
+        self.assertEqual(self.launch(self.B, cwd=self.empty)[0], 2)
+        self.clear(self.A)
+        self.assertEqual(self.launch(self.A, cwd=self.empty)[0], 0, "once read, the old file arms nothing")
+
+    def test_a_stale_old_flag_arms_nothing(self):
+        old = {"session_id": self.A, "ts": time.time() - 13 * 3600}
+        self.flag.write_text(json.dumps(old), encoding="utf-8")
+        self.arm(self.B)
+        self.assertEqual(self.launch(self.A, cwd=self.empty)[0], 0)
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_the_gate_drops_only_entries_past_the_stated_age(self):
+        self.arm(self.A)
+        self.arm(self.B)
+        d = self.flag.with_name(self.flag.stem + ".d")
+        dead = d / "0123456789abcdef0123456789abcdef.json"
+        dead.write_text(json.dumps({"session_id": "sess-dead", "ts": time.time() - 13 * 3600}), encoding="utf-8")
+        self.arm(self.C)
+        self.assertFalse(dead.exists())
+        self.assertEqual(len(self.entries()), 3)
+        for s in (self.A, self.B, self.C):
+            self.assertEqual(self.launch(s, cwd=self.empty)[0], 2, s)
+
+    def test_a_refusal_says_whether_this_session_is_in_dispatch_mode(self):
+        self.arm(self.A)
+        _, _, err = self.launch(self.A, cwd=self.empty)
+        self.assertIn("This session is in dispatch mode", err)
+        _, _, err = self.launch(self.C, unit="S8", agent="fable-high", cwd=self.empty)
+        self.assertIn("This session is not in dispatch mode", err)
+        self.assertEqual(sum("dispatch mode" in ln and ln.startswith("dispatch_ledger_guard: This session")
+                             for ln in err.splitlines()), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

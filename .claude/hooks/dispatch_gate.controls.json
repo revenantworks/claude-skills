@@ -8,6 +8,8 @@
         0
       ],
       "touches": [
+        "~/.claude/dispatch-mode.d/854e631050d54ef58fd2319397f0cc0e.json",
+        "~/.claude/dispatch-mode.d/legacy-read",
         "~/.claude/dispatch-mode.json"
       ],
       "expect_contains": "additionalContext"
@@ -25,6 +27,8 @@
         0
       ],
       "touches": [
+        "~/.claude/dispatch-mode.d/854e631050d54ef58fd2319397f0cc0e.json",
+        "~/.claude/dispatch-mode.d/legacy-read",
         "~/.claude/dispatch-mode.json"
       ],
       "expect_contains": "5h 23.5% used"
@@ -40,6 +44,8 @@
         0
       ],
       "touches": [
+        "~/.claude/dispatch-mode.d/854e631050d54ef58fd2319397f0cc0e.json",
+        "~/.claude/dispatch-mode.d/legacy-read",
         "~/.claude/dispatch-mode.json"
       ],
       "expect_contains": "must ASK"
@@ -59,6 +65,8 @@
         0
       ],
       "touches": [
+        "~/.claude/dispatch-mode.d/854e631050d54ef58fd2319397f0cc0e.json",
+        "~/.claude/dispatch-mode.d/legacy-read",
         "~/.claude/dispatch-mode.json"
       ],
       "expect_not_contains": "additionalContext"
@@ -76,6 +84,8 @@
         0
       ],
       "touches": [
+        "~/.claude/dispatch-mode.d/854e631050d54ef58fd2319397f0cc0e.json",
+        "~/.claude/dispatch-mode.d/legacy-read",
         "~/.claude/dispatch-mode.json"
       ],
       "expect_not_contains": "additionalContext"

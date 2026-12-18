@@ -31,15 +31,21 @@ file, run `--selftest` and expect it to fail loudly rather than quietly pass.
       em dash, so a row of TBD / ? / x satisfied "names its model, effort and
       surface". The three cells are now validated per field.
 
-Pairs with dispatch_gate.py. That hook sets a mode-flag file
-(`~/.claude/dispatch-mode.json`, session id + timestamp) when a prompt looks
-like a fan-out. This hook reads it on every Task/Agent/Workflow call:
+Pairs with dispatch_gate.py. That hook writes this session's own entry
+(`~/.claude/dispatch-mode.d/<hash of the session id>.json`, session id +
+timestamp) when a prompt looks like a fan-out; one entry per session (S9 R8,
+observation 0876), so a second session can neither arm nor disarm the first.
+The old single file `~/.claude/dispatch-mode.json` is read only until the gate
+has read it once. This hook reads its own session's entry on every
+Task/Agent/Workflow call:
 
-  - Flag absent, unreadable, stale, or owned by a DIFFERENT session -> exit 0.
+  - Entry absent, unreadable, stale, or naming a DIFFERENT session -> exit 0.
     Dispatch mode is not active here; there is nothing to enforce.
-  - Flag live for this session, or fresh but not correlatable -> the run ledger
-    must exist, must be current, and must carry a properly tiered row. Anything
-    else exits 2 with a short reason on stderr.
+  - Entry live for this session, or a fresh entry that is not correlatable
+    (the session-less entry, or a payload with no session id while any entry
+    is fresh) -> the run ledger must exist, must be current, and must carry a
+    properly tiered row. Anything else exits 2 with a short reason on stderr,
+    plus one line saying whether this session is in dispatch mode.
 
 This started as a coarse check: it confirms *a* tiered row exists in the run's
 current ledger. Extended 2026-10-16 (observation 0425, a failed ledger write
@@ -70,7 +76,7 @@ dispatchwright's scripts/rig_gate.py (DISPATCH_RIG_GATE, beside this hook, or
 launch. `checking` (a check queued, no verdict yet) counts as open. A `fable*`
 subagent type or model is refused in every mode unless the stamped budget file
 says `top_tier_open` with the user's quoted word and the unit's own row says
-`owner-called`; outside dispatch mode (no live flag) the stamped
+`owner-called`; outside dispatch mode (no live entry) the stamped
 `top_tier_open` alone opens it, since no row exists there.
 
 RV-SKILLS-WF fixes (2026-10-20). REGISTER THIS HOOK WITH `"timeout": 10` OR
@@ -254,6 +260,90 @@ def flag_is_live(flag: dict | None, session_id: str) -> bool:
     """Kept for callers that only want the yes/no. `flag_state` carries the
     reason, and main() uses that."""
     return flag_state(flag, session_id) == "live"
+
+
+# Per-session dispatch mode (S9 R8, observation 0876). The gate keeps one entry file per session in a
+# folder beside the old single file: `~/.claude/dispatch-mode.d/<hash of the session id>.json`. A
+# second session arming wrote over the old single file, which turned the row checks off for the first
+# session and closed its designated slots. Now this guard reads only its own session's entry, plus the
+# session-less (UNKNOWN_SESSION) entry, which still means "cannot correlate" for every session (D1).
+# The old single file is still read until the gate has read it once (the `legacy-read` marker), so a
+# run that was live at install survives; the gate never writes it again.
+UNKNOWN_SESSION = "unknown-session"      # must match dispatch_gate.UNKNOWN_SESSION
+LEGACY_MARKER = "legacy-read"            # must match dispatch_gate.LEGACY_MARKER
+FLAG_SCAN_MAX = 256                      # entries looked at for a session-less payload: bounded
+_STATE_RANK = {"absent": 0, "stale": 1, "other-session": 2, "uncorrelated": 3, "live": 4}
+
+
+def flag_dir() -> Path:
+    """The per-session entry folder beside the old flag file. Must match the gate's."""
+    p = flag_path()
+    return p.with_name(p.stem + ".d")
+
+
+def entry_path(session_id) -> Path:
+    """One session's entry; the name is a hash of the id. Must match dispatch_gate.entry_path."""
+    sid = str(session_id or "").strip()
+    if sid.lower() in UNCORRELATABLE_SESSION_IDS:
+        sid = UNKNOWN_SESSION
+    return flag_dir() / (hashlib.sha256(sid.encode("utf-8")).hexdigest()[:32] + ".json")
+
+
+def _read_entry(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def legacy_flag() -> dict | None:
+    """The old single file, only until the gate has read it once into the folder."""
+    if (flag_dir() / LEGACY_MARKER).exists():
+        return None
+    return read_flag()
+
+
+def session_flag_state(session_id: str) -> str:
+    """This session's dispatch-mode state: absent, stale, other-session, uncorrelated or live.
+
+    Reads this session's own entry, the session-less entry and (until read once) the old single file,
+    and takes the strongest: live > uncorrelated > other-session > stale > absent. Another session's
+    entry is never read for a session that has an id, so a second session can neither arm nor disarm
+    this one. A payload with no usable id cannot be correlated: any fresh entry of any session makes
+    it "uncorrelated", and the ledger check runs (D1, fail closed on the doubt)."""
+    payload = str(session_id or "").strip()
+    states = [flag_state(legacy_flag(), payload)]
+    if payload.lower() in UNCORRELATABLE_SESSION_IDS:
+        try:
+            for n, p in enumerate(flag_dir().iterdir()):
+                if n >= FLAG_SCAN_MAX:
+                    break
+                if p.suffix == ".json" and p.is_file():
+                    states.append(flag_state(_read_entry(p), payload))
+        except OSError:
+            pass
+    else:
+        states.append(flag_state(_read_entry(entry_path(payload)), payload))
+        states.append(flag_state(_read_entry(entry_path(UNKNOWN_SESSION)), payload))
+    return max(states, key=lambda s: _STATE_RANK.get(s, 0))
+
+
+# The mode this guard read for the current call, for main()'s one-line note on a refusal.
+_MODE = {"state": None}
+
+
+def mode_line() -> str:
+    """One line: is this session in dispatch mode? Printed with every refusal (S9 R8)."""
+    state = _MODE["state"]
+    if state in ("live", "uncorrelated"):
+        return ("dispatch_ledger_guard: This session is in dispatch mode (" + state + "), so the row "
+                "checks apply; it leaves only by deleting this session's own entry in "
+                "~/.claude/dispatch-mode.d/ or after 12 hours.")
+    if state is None:
+        return "dispatch_ledger_guard: Whether this session is in dispatch mode was not read before this refusal."
+    return ("dispatch_ledger_guard: This session is not in dispatch mode (" + state + "); another "
+            "session's dispatch mode never applies here.")
 
 
 def ledger_names_session(path: Path, session_id: str) -> bool:
@@ -3736,7 +3826,8 @@ def _guard(data: dict) -> int:
         return 0
 
     session_id = str(data.get("session_id") or "")
-    state = flag_state(read_flag(), session_id)
+    state = session_flag_state(session_id)
+    _MODE["state"] = state
     if state in ("absent", "stale", "other-session"):
         # The top tier holds in every mode (owner 2026-10-20: "hold Fable till I call it";
         # RV-SKILLS-WF F17). Outside dispatch mode there is no ledger row to say owner-called, so
@@ -4017,7 +4108,8 @@ def main() -> int:
         print(
             f"dispatch_ledger_guard: blocking because the guard itself failed -- {type(e).__name__}: {e}. "
             "It cannot prove this dispatch is tiered, so it fails closed. Fix the fault, or disarm the "
-            "guard by deleting the flag file (~/.claude/dispatch-mode.json); removing the PreToolUse "
+            "guard for this session by deleting its own entry in ~/.claude/dispatch-mode.d/ (and the "
+            "old ~/.claude/dispatch-mode.json, if it is still there); removing the PreToolUse "
             "block from ~/.claude/settings.json turns it off for good.",
             file=sys.stderr,
         )
@@ -4025,6 +4117,10 @@ def main() -> int:
         code = 2
     # The verdict is fixed above; the record is best effort and can never change it.
     if code == 2:
+        try:
+            print(mode_line(), file=sys.stderr)   # S9 R8: one line, is this session in dispatch mode
+        except Exception:
+            pass
         try:
             log_refusal(data, _REFUSAL["rule"] or "unknown", _REFUSAL["unit"])
         except Exception:

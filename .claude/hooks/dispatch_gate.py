@@ -10,10 +10,14 @@ line, `re.search`, case-insensitive), and on a match:
      — a note telling the model this turn looks like a fan-out and that
      dispatchwright's target table (tier, model, effort, surface per unit) must be
      produced before any Task/Agent/Workflow call.
-  2. Writes a mode-flag file at `~/.claude/dispatch-mode.json` carrying the
-     session id and a timestamp. `dispatch_ledger_guard.py` (the paired
-     PreToolUse hook) reads this flag to decide whether to enforce the ledger
-     requirement on a later Task/Agent/Workflow call in the SAME session.
+  2. Arms dispatch mode for THIS session only: writes this session's own entry
+     `~/.claude/dispatch-mode.d/<hash of the session id>.json` (session id and a
+     timestamp). `dispatch_ledger_guard.py` (the paired PreToolUse hook) reads only
+     the launching session's entry to decide whether to enforce the ledger
+     requirement on a later Task/Agent/Workflow call. A second session arming
+     writes its own entry and can neither arm nor disarm the first (S9 R8,
+     observation 0876). The old single file `~/.claude/dispatch-mode.json` is
+     read once and never written again; see write_flag.
 
 FAILS OPEN, always, and that is not negotiable. This hook only ever adds context
 or writes a small flag file; it never blocks a prompt. Any exception anywhere in
@@ -161,16 +165,133 @@ def first_match(prompt: str, patterns: list[str]) -> str | None:
     return None
 
 
+# Dispatch mode is per session (S9 R8, observation 0876). Until 2026-12-18 the flag was one file
+# holding one session id, so the last session to arm owned it: a second controller session silently
+# disarmed the first (no row checks) and closed its designated slots. Now each session has its own
+# small entry file in a folder beside the old file (`~/.claude/dispatch-mode.d/<hash>.json`). A
+# folder of files, not one file keyed by session id: each session replaces only its own file
+# (temp file + os.replace), so two sessions arming at once can never drop each other's entry. One
+# shared keyed file would need a read-modify-write, and two gates racing on it lose one entry
+# without a lock this stdlib-only hook does not have.
+#
+# The old single file is read once: the first gate write after the install copies a fresh old flag
+# into the folder as the entry of the session it names, then writes the `legacy-read` marker. Until
+# that marker exists the guard still reads the old file, so a run that was live at install survives.
+# Nothing writes or deletes the old file again; it ages out after FLAG_STALE_SECONDS.
+FLAG_STALE_SECONDS = 12 * 60 * 60        # must match dispatch_ledger_guard.STALE_SECONDS
+FLAG_CLOCK_SKEW_SECONDS = 5 * 60         # must match dispatch_ledger_guard.CLOCK_SKEW_SECONDS
+FLAG_PRUNE_MAX = 256                     # files looked at per prune: the prune is bounded
+LEGACY_MARKER = "legacy-read"            # must match dispatch_ledger_guard.LEGACY_MARKER
+# Must match dispatch_ledger_guard.UNCORRELATABLE_SESSION_IDS. Any of these is stored as the
+# UNKNOWN_SESSION entry, which the guard reads as "cannot correlate" for every session (D1).
+UNCORRELATABLE_SESSION_IDS = {"", "unknown-session", "unknown", "none", "null"}
+
+
+def flag_dir() -> Path:
+    """The per-session entry folder beside the old flag file. Must match the guard's."""
+    p = flag_path()
+    return p.with_name(p.stem + ".d")
+
+
+def entry_session(session_id) -> str:
+    sid = str(session_id or "").strip()
+    return UNKNOWN_SESSION if sid.lower() in UNCORRELATABLE_SESSION_IDS else sid
+
+
+def entry_path(session_id) -> Path:
+    """One session's entry. The name is a hash, so a session id is never a path. Must match the guard's."""
+    sid = entry_session(session_id)
+    return flag_dir() / (hashlib.sha256(sid.encode("utf-8")).hexdigest()[:32] + ".json")
+
+
+def _flag_fresh(ts) -> bool:
+    if not isinstance(ts, (int, float)) or isinstance(ts, bool):
+        return False
+    age = time.time() - ts
+    return -FLAG_CLOCK_SKEW_SECONDS <= age <= FLAG_STALE_SECONDS
+
+
+def read_legacy_once(d: Path) -> None:
+    """Copy a fresh old single-file flag into the folder as its session's entry, once, then mark it read.
+    Never writes or deletes the old file."""
+    if (d / LEGACY_MARKER).exists():
+        return
+    try:
+        old = json.loads(flag_path().read_text(encoding="utf-8"))
+    except Exception:
+        old = None
+    if isinstance(old, dict) and _flag_fresh(old.get("ts")):
+        target = entry_path(old.get("session_id"))
+        if not target.exists():
+            _write_json_atomic(target, {"session_id": entry_session(old.get("session_id")), "ts": old["ts"],
+                                        "iso": old.get("iso", ""), "written_by": "dispatch_gate.py (old flag)"})
+    (d / LEGACY_MARKER).write_text("the old single flag file was read once; it is never read again\n",
+                                   encoding="utf-8")
+
+
+def prune_entries(d: Path, keep: Path) -> int:
+    """Drop entries older than FLAG_STALE_SECONDS (and leftover temp files that old). Bounded to
+    FLAG_PRUNE_MAX files; never touches an entry whose ts is inside the window, so another session's
+    live entry always stays. Returns how many it removed."""
+    removed = 0
+    now = time.time()
+    for n, p in enumerate(d.iterdir()):
+        if n >= FLAG_PRUNE_MAX:
+            break
+        if p == keep or p.name == LEGACY_MARKER or not p.is_file():
+            continue
+        try:
+            if p.suffix == ".json":
+                try:
+                    ts = json.loads(p.read_text(encoding="utf-8")).get("ts")
+                except Exception:
+                    ts = None
+                if not isinstance(ts, (int, float)) or isinstance(ts, bool):
+                    ts = p.stat().st_mtime
+            else:
+                ts = p.stat().st_mtime
+            if now - ts > FLAG_STALE_SECONDS:
+                p.unlink()
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
 def write_flag(session_id: str) -> None:
-    path = flag_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Arm dispatch mode for this session only: replace this session's own entry, nothing else."""
+    sid = entry_session(session_id)
+    d = flag_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    try:
+        read_legacy_once(d)
+    except Exception:
+        pass
+    path = entry_path(sid)
     payload = {
-        "session_id": session_id or UNKNOWN_SESSION,
+        "session_id": sid,
         "ts": time.time(),
         "iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "written_by": "dispatch_gate.py",
     }
-    path.write_text(json.dumps(payload), encoding="utf-8")
+    _write_json_atomic(path, payload)
+    try:
+        prune_entries(d, path)
+    except Exception:
+        pass
+
+
+def clear_flag(session_id: str) -> bool:
+    """Disarm dispatch mode for this session only: remove its own entry, never another's. The old
+    file is read once first, so it cannot re-arm the session afterwards. Returns whether an entry went."""
+    d = flag_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    read_legacy_once(d)
+    try:
+        entry_path(session_id).unlink()
+        return True
+    except FileNotFoundError:
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -979,12 +1100,18 @@ def windows_context() -> str:
 def _run_gate(payload, tmp: Path, env_extra: dict | None = None) -> tuple[int, str, Path]:
     """Run this file as the real hook, in a subprocess, against a temp flag and
     a temp patterns file. Asserting on the real exit code is the point: the one
-    property this hook must never lose is that it exits 0 no matter what."""
-    flag_file = tmp / "flag.json"
-    if flag_file.exists():
-        flag_file.unlink()
+    property this hook must never lose is that it exits 0 no matter what.
+
+    The third value is the payload session's own entry (S9 R8): the gate no longer writes the old
+    single file, so "the flag" a case checks is the entry the guard reads for that session. Every
+    entry is cleared first, as the old single file was."""
+    import shutil
+    base = tmp / "flag.json"
+    if base.exists():
+        base.unlink()
+    shutil.rmtree(base.with_name(base.stem + ".d"), ignore_errors=True)
     env = dict(os.environ)
-    env["CLAUDE_DISPATCH_FLAG"] = str(flag_file)
+    env["CLAUDE_DISPATCH_FLAG"] = str(base)
     env["CLAUDE_DISPATCH_PATTERNS"] = str(patterns_path())
     # Isolate every case from the live windows file: a fresh reading on the rig
     # must not change what the older cases see.
@@ -992,6 +1119,10 @@ def _run_gate(payload, tmp: Path, env_extra: dict | None = None) -> tuple[int, s
     env["CLAUDE_USAGE_CALIBRATION"] = str(tmp / "no-usage-calibration.json")
     env["DISPATCH_BUDGET_FILE"] = str(tmp / "no-budget-decision.json")   # and the live budget file
     env.update(env_extra or {})
+    flag_base = Path(env["CLAUDE_DISPATCH_FLAG"])
+    sid = entry_session(payload.get("session_id") if isinstance(payload, dict) else None)
+    flag_file = (flag_base.with_name(flag_base.stem + ".d")
+                 / (hashlib.sha256(sid.encode("utf-8")).hexdigest()[:32] + ".json"))
     proc = subprocess.run(
         [sys.executable, str(Path(__file__).resolve())],
         input=payload if isinstance(payload, str) else json.dumps(payload),
@@ -1006,7 +1137,7 @@ def selftest() -> int:
     """Exit non-zero if the pattern file is unusable, the two sample prompts
     don't discriminate, the flag written is one the guard cannot use, or the
     hook exits non-zero on any input. Checks the machinery, not live hook I/O:
-    the real ~/.claude/dispatch-mode.json is never touched."""
+    the real ~/.claude/dispatch-mode.d/ folder and old dispatch-mode.json are never touched."""
     problems = []
     try:
         patterns = load_patterns()
@@ -1126,8 +1257,18 @@ def selftest() -> int:
         os.environ["CLAUDE_DISPATCH_FLAG"] = str(direct)
         try:
             write_flag("")
-            if json.loads(direct.read_text(encoding="utf-8")).get("session_id") != UNKNOWN_SESSION:
+            # S9 R8: the sentinel lands in the session-less entry, and the old single file is never
+            # written again.
+            if json.loads(entry_path("").read_text(encoding="utf-8")).get("session_id") != UNKNOWN_SESSION:
                 problems.append(f"write_flag('') must record the {UNKNOWN_SESSION!r} sentinel")
+            if direct.exists():
+                problems.append("write_flag wrote the old single flag file; it must never write it again")
+            # Per session: a second session's write and clear leave the first one's entry alone.
+            write_flag("sess-a")
+            write_flag("sess-b")
+            clear_flag("sess-b")
+            if not entry_path("sess-a").exists() or entry_path("sess-b").exists():
+                problems.append("S9 R8: clearing one session's entry touched another, or did not clear its own")
         finally:
             os.environ.pop("CLAUDE_DISPATCH_FLAG", None)
 

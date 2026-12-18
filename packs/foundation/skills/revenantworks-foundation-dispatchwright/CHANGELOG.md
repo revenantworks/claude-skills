@@ -1,5 +1,13 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.12] — 2026-12-18
+
+Security: dispatch mode is per session (red-team S9 R8, observation 0876).
+
+- Dispatch mode was one shared file, `~/.claude/dispatch-mode.json`, so a second session's prompt could arm or clear it for every session: arming closed another session's designated top-tier slot, and clearing let another session launch with no ledger row. `dispatch_gate.py` now writes one entry per session in `~/.claude/dispatch-mode.d/` (a file named by a hash of the session id, written by atomic replace, so no lock is needed and no entry is lost to a race) and clears only its own. `dispatch_ledger_guard.py` reads only its own session's entry; a payload with no usable session id still counts any fresh entry, so it fails closed. A session-less prompt arms a shared `unknown-session` entry, as the old file did.
+- The old file is read once: the gate copies a fresh one into its session's entry and leaves a `legacy-read` marker, the guard reads it only while the marker is absent, and nothing writes it again. Entries past 12 hours are dropped, at most 256 looked at per prompt, and another session's live entry is never removed.
+- Every refusal adds one line saying whether this session is in dispatch mode. The stop band default, the grant and budget file formats, the top-tier rule and every other refusal are unchanged; the old and new hooks give equal verdicts on every fixture and control case with one session id. references/tier-routing.md (Designated slots) says so. New tests: `PerSessionDispatchMode` in `.claude/hooks/test_dispatch_ledger_guard.py`, sessions A and B.
+
 ## [1.2.11] — 2026-12-17
 
 - The designation grant. The user's own start message that names a run's prompt file under `.dispatch/runs/` and says `Fable review on` (or `Fable on`) as a sentence of its own makes `dispatch_gate.py` write `dispatch-grant.json` beside the budget file: session, prompt file and SHA-256, one slot per `fable-*` entry in the prompt's tier table, a 24-hour expiry and the quoted message. A path alone, a pasted terminal or a harness block never grants; a second message replaces and never widens. In dispatch mode `dispatch_ledger_guard.py` opens one `fable-*` launch per slot for the same session, while the prompt file is unchanged, for a row whose notes say `designated: <prompt id>`; outside dispatch mode nothing changes, and the owner-word path (budget file plus `owner-called`) is unchanged. The top-tier refusal names both ways. SKILL.md §7, references/tier-routing.md and references/ledger-schema.md say so, including that the grant is a spend control, not tamper-proof, and that a routine's pointer prompt must never carry the phrase.
