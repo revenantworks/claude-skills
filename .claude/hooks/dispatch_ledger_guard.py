@@ -3678,6 +3678,20 @@ def guard_events_path() -> Path:
     return Path(state) / "events.jsonl"
 
 
+def _log_where(cwd: str) -> str:
+    """The working folder's base name for the event log, never a full path. The home folder's base
+    name is the account name, so it is written `~` (review RB finding 6)."""
+    if not cwd:
+        return ""
+    try:
+        home = os.path.normcase(os.path.abspath(str(Path.home())))
+        if os.path.normcase(os.path.abspath(cwd)) == home:
+            return "~"
+    except Exception:
+        return ""
+    return os.path.basename(cwd.rstrip("\\/"))
+
+
 def log_refusal(data, rule: str, unit=None) -> bool:
     """Append one refusal line to the gatewarden event log. Never raises; returns whether it wrote."""
     try:
@@ -3698,7 +3712,7 @@ def log_refusal(data, rule: str, unit=None) -> bool:
             "outcome": "blocked",
             "hard": False,
             "tool": str(data.get("tool_name") or ""),
-            "where": os.path.basename(cwd.rstrip("\\/")) if cwd else "",
+            "where": _log_where(cwd),
             "session": str(data.get("session_id") or "")[:12],
             "unit": unit,
             "reason": REFUSAL_REASONS.get(rule, rule),

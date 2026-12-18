@@ -482,6 +482,25 @@ class DesignationGrant(unittest.TestCase):
                            f"{self.prompt.name}. Fable review on.")
         self.assertNoGrant(f"Start {dispatch}{sep}runs{sep}.{sep}P8-loose.md. Fable review on.")
 
+    # -- review RB finding 6: a refusal logged from the home folder names it `~` ------------------
+    def test_rb6_a_refusal_from_the_home_folder_logs_where_as_tilde(self):
+        home = self.dir / "hf-owner-name"
+        home.mkdir()
+        payload = {"tool_name": "Agent", "session_id": "s1", "cwd": str(home),
+                   "tool_input": {"description": "u", "prompt": "Look into it.", "subagent_type": "fable-high"}}
+        env = {"DISPATCH_BUDGET_FILE": str(self.budget), "DISPATCH_RIG_GATE": str(self.ktmp / "no-gate.py"),
+               "GATEWARDEN_EVENTS": str(self.events), "USERPROFILE": str(home), "HOME": str(home)}
+        code, _, err = self.g._run_guard_full(payload, None, self.ktmp, env)
+        self.assertEqual(code, 2, err)
+        rows = [json.loads(x) for x in self.events.read_text(encoding="utf-8").splitlines() if x.strip()]
+        self.assertTrue(rows, "no refusal was logged")
+        self.assertEqual(rows[-1]["where"], "~")
+        self.assertNotIn("hf-owner-name", self.events.read_text(encoding="utf-8"))
+        payload["cwd"] = str(self.root)      # any other folder still logs its own name
+        self.g._run_guard_full(payload, None, self.ktmp, env)
+        rows = [json.loads(x) for x in self.events.read_text(encoding="utf-8").splitlines() if x.strip()]
+        self.assertEqual(rows[-1]["where"], "proj")
+
     # -- review RB finding 4: a slot is spent by an O_EXCL claim file, exactly once ----------------
     def spend(self, slot, unit, agent):
         import inspect
