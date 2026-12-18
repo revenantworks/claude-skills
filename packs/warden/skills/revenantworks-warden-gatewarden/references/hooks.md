@@ -243,7 +243,10 @@ round YA), and `snapshot` or `checkpoint` counts anywhere in a word, a left join
 except before a lower-case English ending (`-ing`, `-ting`, `-er`, `-ers`): `checkpointing.md` and
 `snapshotting.log` pass; `snapshot.bin`, `checkpoints/`, `mysnapshot_cache`, `websnapshots`,
 `-restoresnapshot`, `vmrun deletesnapshot` and `DestroySnapshotTree` stay hints (fix round YA after
-the final review F1: a left join cannot be told from a VM verb). The test battery in `test_hooks.py`
+the final review F1: a left join cannot be told from a VM verb). The noun is read in the line as
+written as well as with splices removed (fix round YA2): splicing drops a backslash between letters,
+so a folder named by the bare word with an ending as the next path part (`hv\<word>\ing`) is a hint,
+not an English word. The test battery in `test_hooks.py`
 (`PushGateBypassTests`, `HyperVBypassTests`, `GoLiveBypassTests`) runs each shape above.
 
 **Stored or printed, not run (observation 0392, 2026-12-14).** Words a command stores or prints are
@@ -584,7 +587,8 @@ program that may run its input would run them. A text reader is `head`, `tail`, 
 `uniq`, `cut`, `tr`, `cat`, `less`, `more`, `column`, `nl`, `Select-Object`, `Measure-Object`,
 `Sort-Object`, `Out-String`, `Format-Table` or `Format-List`, written bare (`./head` is a script),
 with no substitution, variable, script block, splat or input redirect, no output to any file (a
-copy onto a stream, `2>&1`, or to `/dev/null`, `$null` or `nul` is fine), and none of `sort -o` or
+copy onto a stream, `2>&1` or `>&2`, a close, `>&-`, or to `/dev/null`, `$null` or `nul` is fine;
+bash `>&word`, `1>&word`, `&>word` and `&>>word` write to the file `word`, fix round YA2), and none of `sort -o` or
 `--compress-program`, `uniq IN OUT`, a `less` or `more` option outside `-RSNXFriI`, or a PowerShell
 `-OutVariable` or `-PipelineVariable`. A writer is never a reader (fix round YA, after the final
 review F1): `tee`, `Out-File`, `Set-Content`, `Add-Content`, `Tee-Object`, `sponge`, `dd of=`, or a
@@ -988,7 +992,8 @@ another way (`env -i cat a.py`, `sudo cat a.py`). Since fix round YA (final revi
 feeds either: `write` (the Bash terminal-message program, and the PowerShell alias with it), `awk`
 and `gawk` (a `BEGIN` block may never read or never end), a printer of `$input`, a Windows device
 read as a file (`cat COM1`, `< LPT1`, `CON`, `PRN`, `AUX`, `NUL`, with or without an extension or
-colon), and a stdin taken from another descriptor or closed (`<&3`, `0<&3`, `<&-`, `<>`), on the
+colon, and, since fix round YA2, followed by a space or a colon before more text: `'CON .txt'`,
+`COM1:.txt`, `"CON "`; `com10.py` and `console_notes.py` stay files), and a stdin taken from another descriptor or closed (`<&3`, `0<&3`, `<&-`, `<>`), on the
 Python call or on a producer up the pipe; `2>&1` is not stdin and still passes. The refusal names
 the slip and says what counts as a feed (a `<` file, a closed heredoc with a body, a `<<<` word, or
 a pipe from a known producer with its own input in view, and what is not), then: write the script

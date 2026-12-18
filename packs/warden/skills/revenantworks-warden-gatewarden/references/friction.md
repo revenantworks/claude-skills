@@ -18,12 +18,21 @@ They are the caller's choice; this skill names no tier.
 1. **Count.** `python scripts/perm_friction.py --since <days> --json [--settings F ...]`.
    It reads the transcripts' `permissionDecision` records and the gatewarden event log
    (`evidence-sources.md`, "The `permissionDecision` record"). Exit 3 is NOT-RUN: nothing to read,
-   so report that and stop. Exit 4 with transcripts present means the record format moved; report
-   it and stop. Never report a zero from it. Every rule, path and reason it prints is redacted:
-   home to `~`, the user name to `<user>`, a secret-shaped token to `<redacted>`.
+   so report that and stop. It is also NOT-RUN when the transcripts folder is not there (it names
+   the folder and the event rows it did read), and when every line of the event log fails to parse
+   as a JSON row with a numeric `at` time (the field may have been renamed). Some unreadable rows
+   among good ones are counted, not dropped: `rows_unreadable` in the JSON, "N row(s) not read" in
+   the text. Exit 4 with transcripts present means the record format moved; report it and stop.
+   Never report a zero from it. Every rule, path, reason and shape it prints, text or JSON, goes
+   through one redaction door: home to `~`, the user name to `<user>`, a secret-shaped token to
+   `<redacted>`.
 2. **Rank.** Take the top table (tool and shape: the program, plus its subcommand only when that
    word is on the program's known list; never an argument), the prompt causes,
-   prompts per `ask` rule and, for hooks, refusals by hook and rule id. The cause says what to fix:
+   prompts per `ask` rule and, for hooks, refusals by hook and rule id. A quoted program path
+   (`"C:/Program Files/x/app.exe" run`, `& 'C:/x/app.exe'`) is named by its base name only; a
+   quote left open, or a base name that is not a plain program word, prints `<prog>`, and a script
+   file prints `<script>`. An unquoted path with a space in it still prints the base name of its
+   first word. The cause says what to fix:
    - `ask rule (<file>)`: an `ask` rule in that file asked. A candidate for removal (step 4).
    - `no rule for a part (<why>)`: no rule matched one part of the line. `cd-compound-*` means a
      `cd` joined to the command; `flag-validation` and `too-complex` mean the harness would not
