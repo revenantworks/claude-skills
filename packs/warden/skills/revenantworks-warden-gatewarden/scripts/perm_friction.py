@@ -196,12 +196,42 @@ def label(text, limit: int = 60) -> str:
 # ---------------------------------------------------------------- shapes
 
 def prog_name(tok: str) -> str:
-    t = tok.strip("\"'&").replace("\\", "/")
-    if SCRIPT.search(t) and not t.lower().endswith((".cmd", ".bat")):
+    """The program's base name only, never a folder part; <prog> when it cannot be named safely.
+
+    `tok` is one quote-aware word (see first_word): quotes are removed here, so a quoted path
+    with a space gives its base name. A quote left open, or a base name that is not a plain
+    program word (a space, an odd character), prints <prog>.
+    """
+    t = tok.lstrip("&")
+    if t.count('"') % 2 or t.count("'") % 2:
+        return "<prog>"
+    t = t.replace('"', "").replace("'", "").replace("\\", "/")
+    base = t.rsplit("/", 1)[-1]
+    if SCRIPT.search(base) and not base.lower().endswith((".cmd", ".bat")):
         return "<script>"
-    base = t.rsplit("/", 1)[-1].lower()
-    base = re.sub(r"\.(exe|cmd|bat)$", "", base)
+    base = re.sub(r"\.(exe|cmd|bat)$", "", base.lower())
     return base if PROG.match(base) else "<prog>"
+
+
+def first_word(line: str) -> tuple[str, str, bool]:
+    """Split off the first word with quotes in mind: (word, rest, closed).
+
+    A space inside '...' or "..." does not end the word; backslash is not an escape (Windows
+    paths). `closed` is False when a quote opens and does not close on the line.
+    """
+    line = line.lstrip()
+    quote, i = "", 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == quote:
+                quote = ""
+        elif c in "\"'":
+            quote = c
+        elif c.isspace():
+            break
+        i += 1
+    return line[:i], line[i:], not quote
 
 
 def part_shape(part: str) -> str:
@@ -209,14 +239,20 @@ def part_shape(part: str) -> str:
 
     Never a third word, never an argument: the first non-flag word after the program is kept
     only if it is a known subcommand; a flag is skipped and never printed; a multi-line part
-    stops at its first line.
+    stops at its first line. The program word is read with quotes in mind, so a quoted path
+    with a space prints its base name, never a folder word; a quote left open prints <prog>.
+    An unquoted path with a space cannot be told from a program and its argument: its first
+    folder word is checked against the plain program-word pattern like any program name.
     """
     first = part.strip().split("\n", 1)[0] if part.strip() else ""
-    toks = first.split()
-    while toks and toks[0] in ("&", "."):
-        toks = toks[1:]
-    if not toks:
+    word, rest, closed = first_word(first)
+    while word in ("&", "."):
+        word, rest, closed = first_word(rest)
+    if not word:
         return "<empty>"
+    if not closed:
+        return "<prog>"
+    toks = [word] + rest.split()
     prog = prog_name(toks[0])
     known = SUBCOMMANDS.get(prog)
     if prog in ("<prog>", "<script>") or not known:

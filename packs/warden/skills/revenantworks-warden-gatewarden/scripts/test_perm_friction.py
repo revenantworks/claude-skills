@@ -259,6 +259,76 @@ class FrictionTests(unittest.TestCase):
             shape = pf.tool_shape("Bash", {"command": line})
             self.assertNotIn("zq", shape.lower(), (line, shape))
 
+    def test_quoted_program_path_prints_no_folder_word(self):
+        # A quoted program path with a space: the shape is the base name only, never a folder word;
+        # a quote that opens and does not close prints <prog>. Drive paths built so the scan passes.
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        q = "Q" + ":"
+        cases = {
+            f'"{q}\\zqclients\\Zqacme Ltd\\run.exe" go': "run",
+            f"& '{q}\\zqprojects\\Zqbluebird Deal\\x.exe' -go": "x",
+            f"&'{q}\\zqprojects\\Zqbluebird Deal\\x.exe' -go": "x",
+            f'"{q}\\Program Files\\Git\\bin\\git.exe" push origin zqbranch': "git push",
+            f'{q}\\zqa\\"Zqmid dir"\\tool.exe zqarg': "tool",
+            f'"{q}\\zqdir\\Zqopen folder\\run.exe go': "<prog>",
+            f"'{q}\\zqdir\\Zqopen folder\\run.exe go": "<prog>",
+            f'"{q}\\zqd\\run zqme.exe" go': "<prog>",
+            f'. "{q}\\zqd\\Zqdot dir\\setup.ps1"': "<script>",
+        }
+        for line, want in cases.items():
+            self.assertEqual(pf.part_shape(line), want, line)
+            shape = pf.tool_shape("PowerShell", {"command": line})
+            self.assertNotIn("zq", shape.lower(), (line, shape))
+
+    def test_no_input_position_leaks_home_user_or_secret(self):
+        # A made-up home, a user-name folder outside it and a secret-shaped word (built at run time)
+        # in every input position: rule, command, argument, file name, settings path, and the
+        # transcripts and events paths. None may reach the text or the JSON output.
+        user = "zqleakuser"
+        secret = "gh" + "p_" + "Zq1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+        home = self.tmp / "home" / user
+        (home / ".claude").mkdir(parents=True)
+        fwd = str(home).replace("\\", "/")
+        back = str(home).replace("/", "\\")
+        share = f"//srv/{user}/share"
+        tx = home / "projects" / secret
+        ev = home / secret / "events.jsonl"
+        ev.parent.mkdir(parents=True)
+        ev.write_text(self.events.read_text())
+        rules = [f"Bash(python {back}\\tools\\x.py --key {secret}:*)", f"Read({share}/{secret}/**)",
+                 f"Bash(cat {fwd}/{secret}/notes:*)"]
+        settings = home / ".claude" / secret / "settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/{secret}.txt)"]}}))
+        recs = [mode("s9", "default"),
+                use("s9", "v1", "Bash", {"command": f'"{back}\\Zqfolderword Ltd\\run.exe" --key {secret}'}),
+                result("s9", "v1", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                    "reasonCode": "rule:userSettings"}),
+                use("s9", "v2", "Bash", {"command": f"python {back}\\tools\\x.py --key {secret}"}),
+                result("s9", "v2", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                    "reasonCode": "rule:userSettings"}),
+                use("s9", "v3", "Read", {"file_path": f"{share}/{secret}/notes.txt"}),
+                result("s9", "v3", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
+                                    "reasonType": "rule", "ruleSource": "userSettings",
+                                    "reasonCode": "rule:userSettings"}),
+                use("s9", "v4", "Read", {"file_path": f"{fwd}/{secret}/x.txt"}),
+                result("s9", "v4", {"decision": "reject", "source": "hook", "reasonType": "hook",
+                                    "reasonCode": "hook:PreToolUse"},
+                       text=f"PreToolUse:Read hook error: [python {back}\\{secret}\\guard.py]: no", err=True)]
+        tx.mkdir(parents=True)
+        (tx / f"{secret}.jsonl").write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+        env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
+        base = ["--transcripts", str(tx), "--events", str(ev), "--settings", str(settings)]
+        for r in rules + [f"Bash(git push {secret}:*)"]:
+            base += ["--remove-ask", r]
+        for fmt in (["--json"], []):
+            code, out, err = run(*base, *fmt, env=env)
+            self.assertEqual(code, 0, out + err)
+            for bad in (user, secret.lower(), "zqfolderword"):
+                self.assertNotIn(bad, (out + err).lower(), (bad, fmt))
+            self.assertIn("<redacted>", out)
+
     def test_rules_and_paths_are_redacted(self):
         # A made-up home and user name; every rule, path and reason printed must lose them.
         user = "zqfakeuser"
