@@ -284,6 +284,23 @@ class FrictionTests(unittest.TestCase):
         self.assertEqual(code, 3, out + err)
         self.assertNotIn(user, (out + err).lower())
 
+    def test_inline_hook_attachment_name_is_not_printed(self):
+        # A hook wired as inline command text: its name is the text itself, so it prints as <inline>.
+        def att(name):
+            return {"type": "attachment", "sessionId": "s1", "timestamp": now_iso(),
+                    "attachment": {"type": "hook_blocking_error", "hookName": name}}
+        self.session("s1", S1 + [att("python3 -c 'import os; QZINLINE'"), att("PreToolUse:Bash"),
+                                 att("python ~/.claude/hooks/push_gate.py QZARG")])
+        for js in (True, False):
+            code, d, out, err = self.friction(json_out=js)
+            self.assertEqual(code, 0, out + err)
+            self.assertNotIn("QZINLINE", out + err)
+            self.assertNotIn("QZARG", out + err)
+            self.assertNotIn("importos", out)
+            if js:
+                got = {r["hook"]: r["count"] for r in d["hook_blocking_attachments"]}
+                self.assertEqual(got, {"<inline>": 1, "PreToolUse:Bash": 1, "push_gate.py": 1})
+
     def test_top_limits_the_table(self):
         self.all_sessions()
         _, d, _, _ = self.friction("--top", "1")

@@ -120,6 +120,19 @@ CAUSE = {"rule": "ask rule", "subcommandResults": "no rule for a part", "classif
 CODE_TYPE = {"rule": "rule", "subcommands": "subcommandResults", "classifier": "classifier", "mode": "mode",
              "safetyCheck": "safetyCheck", "hook": "hook", "other": "other", "unknown": "unknown"}
 HOOK_INDEX = re.compile(r"^\s*([a-z]+) hook (\d+)\s*$")
+HOOK_EVENT = re.compile(r"^[A-Za-z]+(?::[A-Za-z0-9_|*]+)?$")
+
+
+def attach_name(name) -> str:
+    """A hook attachment's name as printed: the script's file name, an event and matcher
+    (`PreToolUse:Bash`), or `<inline>` for anything else, never the inline command text."""
+    text = str(name or "")
+    if not text.strip():
+        return "<none>"
+    script = HOOK_SCRIPT.search(text)
+    if script:
+        return script.group(1)
+    return label(text, 40) if HOOK_EVENT.match(text.strip()) else "<inline>"
 
 
 def redact(path: str) -> str:
@@ -374,8 +387,7 @@ class Tally:
                 if kind == "attachment":
                     att = rec.get("attachment") or {}
                     if isinstance(att, dict) and att.get("type") == "hook_blocking_error":
-                        name = HOOK_SCRIPT.search(str(att.get("hookName") or ""))
-                        self.hook_attach[label(att.get("hookName"), 40) if not name else name.group(1)] += 1
+                        self.hook_attach[attach_name(att.get("hookName"))] += 1
                     continue
                 if kind not in ("user", "assistant") or not isinstance(rec.get("message"), dict):
                     continue
