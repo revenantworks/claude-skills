@@ -164,23 +164,23 @@ class AttackTests(unittest.TestCase):
         # in every input position: rule, command, argument, file name and settings path (live,
         # staged, also). None may reach the text or the JSON output.
         user = "zqleakuser"
-        secret = "gh" + "p_" + "Zq1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+        shaped = "gh" + "p_" + "Zq1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
         home = self.tmp / "home" / user
-        cfg = home / ".claude" / secret
+        cfg = home / ".claude" / shaped
         cfg.mkdir(parents=True)
         fwd = str(home).replace("\\", "/")
         back = str(home).replace("/", "\\")
         share = f"//srv/{user}/share"
-        deny = [f"Bash(python {back}\\tools\\x.py --key {secret} --force:*)", f"Bash(cat {share}/{secret} -rf:*)"]
-        allow = [f"Bash(python {back}\\tools\\x.py --key {secret}:*)", f"Bash(cat {share}/{secret}:*)",
-                 f"Bash({fwd}/bin/zqtool {secret} run:*)", f"WebFetch(domain:{secret}.example)",
-                 f"PowerShell(& '{back}\\Zqfolderword Ltd\\{secret}.exe' go:*)"]
-        live = cfg / f"{secret}.json"
+        deny = [f"Bash(python {back}\\tools\\x.py --key {shaped} --force:*)", f"Bash(cat {share}/{shaped} -rf:*)"]
+        allow = [f"Bash(python {back}\\tools\\x.py --key {shaped}:*)", f"Bash(cat {share}/{shaped}:*)",
+                 f"Bash({fwd}/bin/zqtool {shaped} run:*)", f"WebFetch(domain:{shaped}.example)",
+                 f"PowerShell(& '{back}\\Zqfolderword Ltd\\{shaped}.exe' go:*)"]
+        live = cfg / f"{shaped}.json"
         live.write_text(json.dumps({"permissions": {"deny": deny, "allow": []}}))
-        also = home / user / f"{secret}-also.json"
+        also = home / user / f"{shaped}-also.json"
         also.parent.mkdir(parents=True)
-        also.write_text(json.dumps({"permissions": {"deny": [f"Read({fwd}/{secret}/**)"]}}))
-        staged = cfg / f"{secret}.staged.json"
+        also.write_text(json.dumps({"permissions": {"deny": [f"Read({fwd}/{shaped}/**)"]}}))
+        staged = cfg / f"{shaped}.staged.json"
         staged.write_text(json.dumps({"permissions": {"deny": deny, "allow": allow}}))
         env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
         runs = [["--live", str(live), "--also", str(also)] + [x for r in allow for x in ("--allow", r)],
@@ -190,7 +190,7 @@ class AttackTests(unittest.TestCase):
                 code, out, err = run("perm_attack.py", *args, *fmt, env=env)
                 self.assertEqual(code, 1, out + err)
                 # A rule's own words are the finding and are printed; only home, user and secret go.
-                for bad in (user, secret.lower()):
+                for bad in (user, shaped.lower()):
                     self.assertNotIn(bad, (out + err).lower(), (bad, fmt, args[-1][:20]))
                 self.assertIn("<redacted>", out)
 

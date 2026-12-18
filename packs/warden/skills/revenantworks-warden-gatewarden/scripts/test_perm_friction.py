@@ -325,46 +325,46 @@ class FrictionTests(unittest.TestCase):
         # in every input position: rule, command, argument, file name, settings path, and the
         # transcripts and events paths. None may reach the text or the JSON output.
         user = "zqleakuser"
-        secret = "gh" + "p_" + "Zq1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+        shaped = "gh" + "p_" + "Zq1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
         home = self.tmp / "home" / user
         (home / ".claude").mkdir(parents=True)
         fwd = str(home).replace("\\", "/")
         back = str(home).replace("/", "\\")
         share = f"//srv/{user}/share"
-        tx = home / "projects" / secret
-        ev = home / secret / "events.jsonl"
+        tx = home / "projects" / shaped
+        ev = home / shaped / "events.jsonl"
         ev.parent.mkdir(parents=True)
         ev.write_text(self.events.read_text())
-        rules = [f"Bash(python {back}\\tools\\x.py --key {secret}:*)", f"Read({share}/{secret}/**)",
-                 f"Bash(cat {fwd}/{secret}/notes:*)"]
-        settings = home / ".claude" / secret / "settings.json"
+        rules = [f"Bash(python {back}\\tools\\x.py --key {shaped}:*)", f"Read({share}/{shaped}/**)",
+                 f"Bash(cat {fwd}/{shaped}/notes:*)"]
+        settings = home / ".claude" / shaped / "settings.json"
         settings.parent.mkdir(parents=True)
-        settings.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/{secret}.txt)"]}}))
+        settings.write_text(json.dumps({"permissions": {"ask": rules, "allow": [f"Read({fwd}/{shaped}.txt)"]}}))
         recs = [mode("s9", "default"),
-                use("s9", "v1", "Bash", {"command": f'"{back}\\Zqfolderword Ltd\\run.exe" --key {secret}'}),
+                use("s9", "v1", "Bash", {"command": f'"{back}\\Zqfolderword Ltd\\run.exe" --key {shaped}'}),
                 result("s9", "v1", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
                                     "reasonCode": "rule:userSettings"}),
-                use("s9", "v2", "Bash", {"command": f"python {back}\\tools\\x.py --key {secret}"}),
+                use("s9", "v2", "Bash", {"command": f"python {back}\\tools\\x.py --key {shaped}"}),
                 result("s9", "v2", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
                                     "reasonCode": "rule:userSettings"}),
-                use("s9", "v3", "Read", {"file_path": f"{share}/{secret}/notes.txt"}),
+                use("s9", "v3", "Read", {"file_path": f"{share}/{shaped}/notes.txt"}),
                 result("s9", "v3", {"decision": "accept", "source": "user_temporary", "grantScope": "once",
                                     "reasonType": "rule", "ruleSource": "userSettings",
                                     "reasonCode": "rule:userSettings"}),
-                use("s9", "v4", "Read", {"file_path": f"{fwd}/{secret}/x.txt"}),
+                use("s9", "v4", "Read", {"file_path": f"{fwd}/{shaped}/x.txt"}),
                 result("s9", "v4", {"decision": "reject", "source": "hook", "reasonType": "hook",
                                     "reasonCode": "hook:PreToolUse"},
-                       text=f"PreToolUse:Read hook error: [python {back}\\{secret}\\guard.py]: no", err=True)]
+                       text=f"PreToolUse:Read hook error: [python {back}\\{shaped}\\guard.py]: no", err=True)]
         tx.mkdir(parents=True)
-        (tx / f"{secret}.jsonl").write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+        (tx / f"{shaped}.jsonl").write_text("\n".join(json.dumps(r) for r in recs) + "\n")
         env = dict(os.environ, USERPROFILE=str(home), HOME=str(home), USERNAME=user, USER=user, LOGNAME=user)
         base = ["--transcripts", str(tx), "--events", str(ev), "--settings", str(settings)]
-        for r in rules + [f"Bash(git push {secret}:*)"]:
+        for r in rules + [f"Bash(git push {shaped}:*)"]:
             base += ["--remove-ask", r]
         for fmt in (["--json"], []):
             code, out, err = run(*base, *fmt, env=env)
             self.assertEqual(code, 0, out + err)
-            for bad in (user, secret.lower(), "zqfolderword"):
+            for bad in (user, shaped.lower(), "zqfolderword"):
                 self.assertNotIn(bad, (out + err).lower(), (bad, fmt))
             self.assertIn("<redacted>", out)
 
