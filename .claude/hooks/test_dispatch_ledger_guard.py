@@ -1090,6 +1090,24 @@ class DesignationGrant(unittest.TestCase):
         self.assertIn("Start <prompt file>.", note)
         self.assertNotIn("\n", note)
 
+    def test_ya3_a_letter_that_only_folds_to_ascii_grants_nothing(self):
+        # Fix unit YA3 (verifier ZC, n_grant.md H15): case-insensitive matching without re.ASCII folds
+        # the long s (U+017F) to s and the Kelvin sign (U+212A) to k, so a look-alike form granted.
+        kit = self.slot_file("P5-kit.md", 1)
+        _, got = self.grant_now(f"Start the kit from {kit}. {self.PH}.")         # the plain control
+        self.assertEqual([s["unit"] for s in self.only_grant()["slots"]], ["U1"], got)
+        cases = {
+            "H15-long-s": f"ſtart {self.prompt}. {self.PH}.",
+            "long-s-in-common": (f"Run P4 from {self.run}: read COMMON.md there, then the file whose name "
+                                 f"ſtarts with P4- and follow it. {self.PH}."),
+            "kelvin-in-name": f"Start the Kit from {kit}. {self.PH}.",
+            "long-s-before-name": f"ſtart the kit from {kit}. {self.PH}.",
+        }
+        for cid, text in cases.items():
+            with self.subTest(case=cid):
+                _, got = self.grant_now(text)
+                self.assertEqual(got, {}, cid)
+
     def test_zb_the_old_checks_stay_as_a_second_lock(self):
         # The form alone accepts each of these; the old decision (the doubt list in grant_phrase, the
         # raw-message checks in _grant_nonprose, the fence strip) still refuses them.
