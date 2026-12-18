@@ -5,8 +5,9 @@ Reads Claude Code transcripts (`permissionDecision` records) and the gatewarden
 event log over the last N days and counts:
 
 - prompts (approved, rejected), denials, hook refusals, reuse of earlier grants;
-- a top-N table by tool and command shape: program and subcommand only, never an
-  argument, a full command line or file contents (SKILL.md safety rule 9);
+- a top-N table by tool and command shape: the program's base name, plus its
+  subcommand only when that word is on the program's known list; never a third
+  word, an argument, a full command line or file contents (SKILL.md safety rule 9);
 - prompts per `ask` rule, the cause the harness recorded for each prompt;
 - the permission modes in use, with session counts;
 - hook refusals by hook script and by gatewarden rule id.
@@ -42,16 +43,64 @@ NOTE = ("counts come from the transcripts' permissionDecision records and the ga
         "shapes are program and subcommand only. The mode check models the documented rules; "
         "it is not the harness.")
 HOME = os.path.expanduser("~")
-WORD = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,30}$")
 PROG = re.compile(r"^[a-z0-9][a-z0-9_.+\-]{0,40}$")
 SCRIPT = re.compile(r"\.(py|ps1|sh|js|mjs|ts|rb|pl|cmd|bat)$", re.I)
-PATHLIKE = re.compile(r"[\\/]|^[A-Za-z]:|^~")
 LABEL = re.compile(r"[^A-Za-z0-9_.:\-]")
 HOOK_ERR = re.compile(r"(PreToolUse|PostToolUse|UserPromptSubmit|Stop|SubagentStop)(?::([A-Za-z0-9_]+))? hook error: \[([^\]]*)\]")
 HOOK_SCRIPT = re.compile(r"([A-Za-z0-9_\-.]+\.(?:py|ps1|sh|js|mjs|cmd))")
-# Programs whose second word is a subcommand, not an argument.
-NESTED = {"gh", "az", "aws", "gcloud", "docker", "kubectl", "dotnet", "winget", "scoop"}
-GIT_NESTED = {"stash", "remote", "worktree", "submodule", "lfs", "notes", "bisect"}
+# The second word of a shape is printed only when it is on its program's list of known
+# subcommands; anything else could be an argument (a password, a branch, a message).
+_NPM = ("install i ci run test start publish init update uninstall ls list audit outdated exec pack version "
+        "view link cache config login logout whoami prune dedupe rebuild root prefix help fund doctor owner "
+        "access token unpublish deprecate dist-tag search set get ping add remove dlx why create")
+_PIP = "install uninstall list show freeze download check config cache wheel index inspect hash debug"
+_SUB = {
+    "git": ("add am apply archive bisect blame branch bundle checkout cherry-pick clean clone commit config describe "
+            "diff fetch format-patch gc grep init log ls-files ls-remote ls-tree merge merge-base mv notes prune "
+            "pull push range-diff rebase reflog remote reset restore rev-list rev-parse revert rm shortlog show "
+            "show-ref sparse-checkout stash status submodule switch tag update-index update-ref verify-commit "
+            "worktree lfs cat-file count-objects fsck for-each-ref symbolic-ref check-ignore hash-object help "
+            "version maintenance filter-branch repack"),
+    "gh": ("pr issue repo run workflow api release auth gist label search secret variable browse cache codespace "
+           "extension project ruleset status config alias attestation org ssh-key gpg-key"),
+    "docker": ("run build ps images pull push exec compose login logout logs stop start rm rmi tag inspect network "
+               "volume system container image buildx context version info kill restart cp"),
+    "npm": _NPM, "pnpm": _NPM, "yarn": _NPM, "pip": _PIP, "pip3": _PIP,
+    "uv": "pip run sync add remove venv lock tool python init build publish tree export cache self",
+    "cargo": ("build run test check clippy fmt doc new init add remove install uninstall publish update bench "
+              "clean tree metadata search fix vendor login package yank"),
+    "go": "build run test get install mod vet fmt env version list clean generate work tool doc",
+    "kubectl": ("get describe apply delete create edit logs exec port-forward rollout scale config top patch label "
+                "annotate cp run expose set wait diff explain version auth cluster-info drain cordon uncordon taint"),
+    "helm": ("install upgrade uninstall list repo template package push pull show status rollback history "
+             "dependency lint create search get version"),
+    "aws": ("s3 s3api ec2 iam sts lambda cloudformation ecr ecs eks logs dynamodb sqs sns ssm secretsmanager kms "
+            "rds route53 cloudfront configure sso cloudwatch apigateway elbv2 autoscaling organizations events "
+            "kinesis glue athena stepfunctions codebuild codepipeline sagemaker bedrock acm"),
+    "az": ("login logout account group vm storage webapp functionapp aks acr keyvault network ad role deployment "
+           "resource monitor sql cosmosdb devops pipelines repos extension config version upgrade bicep"),
+    "gcloud": ("auth config compute container projects iam run functions storage sql app builds logging services "
+               "secrets artifacts components kms pubsub dns beta alpha init info version"),
+    "dotnet": ("build run test publish restore new add remove pack clean tool sln list nuget format watch workload "
+               "ef sdk help"),
+    "winget": ("install uninstall upgrade list search show source export import settings configure pin download "
+               "repair validate hash features"),
+    "scoop": ("install uninstall update list search bucket info status cleanup cache checkup config export import "
+              "hold unhold reset which home prefix alias shim depends cat download create help"),
+    "choco": "install uninstall upgrade list search info outdated pin source config feature",
+    "brew": "install uninstall update upgrade list search info services tap cleanup doctor",
+    "apt": "install remove purge update upgrade autoremove list search show",
+    "apt-get": "install remove purge update upgrade autoremove",
+    "terraform": ("init plan apply destroy validate fmt output state import workspace providers show refresh taint "
+                  "untaint console graph login logout version get test force-unlock"),
+    "wrangler": ("deploy dev publish login logout whoami init tail secret kv r2 d1 pages versions deployments "
+                 "rollback types queues vectorize ai hyperdrive workflows containers"),
+    "poetry": "install add remove run build publish lock update show init new shell env config version export check",
+    "conda": "install create activate deactivate remove list env update info config search run",
+    "systemctl": "start stop restart status enable disable reload daemon-reload is-active list-units",
+    "claude": "mcp config plugin update doctor install migrate-installer setup-token",
+}
+SUBCOMMANDS = {prog: frozenset(words.split()) for prog, words in _SUB.items()}
 FILE_TOOLS = {"Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Grep", "Glob"}
 NAMED_TOOLS = {"WebFetch", "WebSearch", "Skill", "ToolSearch", "SendMessage", "AskUserQuestion",
                "TodoWrite", "ExitPlanMode", "Monitor", "TaskStop"}
@@ -94,23 +143,28 @@ def prog_name(tok: str) -> str:
 
 
 def part_shape(part: str) -> str:
-    toks = part.split()
+    """Program, plus its subcommand only when that word is on the program's known list.
+
+    Never a third word, never an argument: the first non-flag word after the program is kept
+    only if it is a known subcommand; a flag is skipped and never printed; a multi-line part
+    stops at its first line.
+    """
+    first = part.strip().split("\n", 1)[0] if part.strip() else ""
+    toks = first.split()
     while toks and toks[0] in ("&", "."):
         toks = toks[1:]
     if not toks:
         return "<empty>"
     prog = prog_name(toks[0])
-    words = [prog]
-    if prog in ("<prog>", "<script>"):
+    known = SUBCOMMANDS.get(prog)
+    if prog in ("<prog>", "<script>") or not known:
         return prog
-    limit = 2 if prog in NESTED else 1
     for t in toks[1:]:
-        if len(words) > limit or not WORD.match(t) or PATHLIKE.search(t) or SCRIPT.search(t):
-            break
-        words.append(t.lower() if prog != "<prog>" else t)
-        if prog == "git" and len(words) == 2 and t.lower() in GIT_NESTED:
-            limit = 2
-    return " ".join(words)
+        if t.startswith("-"):
+            continue
+        word = t.lower()
+        return f"{prog} {word}" if word in known else prog
+    return prog
 
 
 def shell_parts(tool: str, command: str) -> list[str]:

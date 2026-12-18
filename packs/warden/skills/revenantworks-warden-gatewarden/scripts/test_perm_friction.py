@@ -136,7 +136,7 @@ class FrictionTests(unittest.TestCase):
         modes = {m["mode"]: m["sessions"] for m in d["modes"]}
         self.assertEqual(modes, {"default": 1, "auto": 1, "bypassPermissions": 1})
         shapes = {r["shape"]: r["prompts"] for r in d["top"]}
-        self.assertEqual(shapes, {"Bash: rm": 2, "Bash: git push": 1, "Bash: gh pr create": 1})
+        self.assertEqual(shapes, {"Bash: rm": 2, "Bash: git push": 1, "Bash: gh pr": 1})
         hooks = {r["hook"]: r["count"] for r in d["hook_refusals"]}
         self.assertEqual(hooks, {"PreToolUse:Bash push_gate.py": 1, "PreToolUse:PowerShell command hook #3": 1})
         causes = {r["cause"]: r["prompts"] for r in d["causes"]}
@@ -206,6 +206,34 @@ class FrictionTests(unittest.TestCase):
         code, out, _ = run("--transcripts", str(self.tmp / "nothing"), "--events", str(self.events), "--json")
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)["events"]["rows"][0]["blocked"], 2)
+
+    def test_shape_keeps_only_a_known_subcommand(self):
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        cases = {
+            "echo hunter2secretvalue": "echo",
+            "docker login Pa55wordXyz": "docker login",
+            "aws akiaiosfodnn7example s3": "aws",
+            "aws s3 cp zqsecret.txt s3://zqbucket": "aws s3",
+            "sshpass Zq9xSecretPass rsync": "sshpass",
+            "mytool " + "gh" + "p_" + "shortTokenValue123": "mytool",
+            "mytool deploy": "mytool",
+            "gh pr create --title zqtitle": "gh pr",
+            "git stash drop zqref": "git stash",
+            "git push origin zqbranch": "git push",
+            "npm run zqscript": "npm run",
+            "/opt/zqsecretdir/bin/git status": "git status",
+            "Q" + ":" + "\\zqsecretdir\\tools\\mytool.exe zqarg": "mytool",  # a drive path, built so the scan passes
+            "git status\nzqsecretline push": "git status",
+            "docker --password=zqpass login": "docker login",
+            "git -zqflagvalue": "git",
+            "echo -zqflagsecret": "echo",
+        }
+        for line, want in cases.items():
+            self.assertEqual(pf.part_shape(line), want, line)
+        for line in ("echo hi\nzqsecretline", "printf zqsecret | sshpass zqpass2 ssh"):
+            shape = pf.tool_shape("Bash", {"command": line})
+            self.assertNotIn("zq", shape.lower(), (line, shape))
 
     def test_top_limits_the_table(self):
         self.all_sessions()
