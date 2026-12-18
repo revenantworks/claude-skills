@@ -825,6 +825,12 @@ own transcript (`agent_transcript_path`) naming `Call cap N`, `call cap N` or `c
 with the same grace. The transcript is read at most five times per agent while no number is found.
 An agent with no entry and no number in its launch is counted and never stopped.
 
+**Fail mode: open.** An unreadable event, caps file or transcript lets the call run: a broken
+counter must not freeze every subagent. The settings entry must say the same, so wire it with no
+`onFailure` key, as the settings block below and `perm_audit.py harden --add-hooks` do. An
+`onFailure: block` on matcher `*` makes a hook that cannot start, or that runs past its timeout,
+refuse every tool in every session, the main session too (permission review 2026-12-17).
+
 ### The event log
 
 The same file is also wired on `SubagentStop` (no matcher). It appends one JSON line to
@@ -1087,7 +1093,9 @@ What the mods show for this skill is in `references/mods.md`. Every hook here wo
 `perm_audit.py harden --settings <file> --add-hooks <hooks dir> [--hooks push_gate,hyperv_lock]`
 writes this into the finished file (one entry per hook, `timeout` 30 seconds), plus the hooks-folder
 denies (owner HV2). `--hook-denies` writes the denies alone; a hooks folder outside `~/.claude/hooks/`
-gets its own `Edit(<folder>/**)` rule (a Windows path in POSIX form, `//d/rig/hooks/**`):
+gets its own `Edit(<folder>/**)` rule (a Windows path in POSIX form, `//d/rig/hooks/**`). No entry
+carries an `onFailure` key: each hook states its fail mode in its own code (the Summary table), and
+a settings-level `onFailure: block` would override an open one (see call_cap):
 
 ```json
 {"permissions": {"deny": ["Edit(~/.claude/hooks/**)"]},
