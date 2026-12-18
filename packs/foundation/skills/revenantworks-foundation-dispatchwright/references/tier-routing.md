@@ -123,7 +123,9 @@ verifiable signal (Escalation, §7) — never pre-emptively, and never because a
 §7, and the ledger guard refuses a `fable-*` launch without it). A prompt whose tier table
 lists `fable-*` rows for planned designs or reviews opens them only by the user's start message
 (an accepted form, Designated slots below) or by the budget file's quoted word
-(`dispatch_budget_write.py --top-open --owner-word`, plus `owner-called` in the row); each
+(`dispatch_budget_write.py --top-open --owner-word`, plus `owner-called` in the row; the writer
+signs that file with the hooks key through gatewarden's signing door, `gatewarden/hooklib.py`
+beside the hooks, and an unsigned file keeps the tier closed); each
 designated unit's row says
 `designated: <prompt id>`, and each table entry opens one launch. A unit is never
 *planned* onto the top tier to skip the xhigh step. Fix rounds on a design the top tier wrote go

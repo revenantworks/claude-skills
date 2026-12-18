@@ -1,5 +1,14 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.13] — 2026-12-18
+
+Security: three gaps from the closing review (red-team S8-01, S8-02, S8-10). Every change tightens.
+
+- Outside dispatch mode `dispatch_ledger_guard.py` now works out the model a launch would really run: the `model` field, the named agent's definition file (project, then user), the built-in tier agents, or, for an agent that inherits, the session's own model from its transcript; `CLAUDE_CODE_SUBAGENT_MODEL` and the alias env overrides count. A launch that resolves to the top tier, or that it cannot resolve (an unknown agent, an unknown model string, a Workflow, an input key it does not know), is refused without the user's word, and the refusal says in one line how to launch instead (a named tier agent, or model `opus`, `sonnet` or `haiku`).
+- The top tier opens only on a budget file signed with the hooks key. `dispatch_budget_write.py --top-open` signs the file through gatewarden's signing door (`gatewarden/hooklib.py` beside the hooks, no second copy of the signing code) and refuses to open the tier when the door is absent; the guard checks the signature through the same door. A file with only the old plain-hash stamp, a signed file edited afterwards, or any file while the door is missing keeps the tier closed. Closed files are written as before.
+- Past the per-session folder's 256-entry scan cap a session-less launch now fails closed instead of passing, and a session whose dispatch-mode entry aged out after 12 hours gets one line saying so instead of passing silently.
+- New tests: `.claude/hooks/test_dispatch_closing.py`. Changed: `DesignationGrant.test_the_owner_word_path_is_unchanged_and_uses_no_slot` (a plain-hash owner-word file is now refused), the budget writer's R5 selftest control, the guard's T8 and T14 selftest controls, and three guard selftest exit-code cases that now name a tier agent. references/tier-routing.md says so.
+
 ## [1.2.12] — 2026-12-18
 
 Security: dispatch mode is per session (red-team S9 R8, observation 0876).

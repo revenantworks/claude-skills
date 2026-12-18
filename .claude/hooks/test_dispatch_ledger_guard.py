@@ -704,17 +704,18 @@ class DesignationGrant(unittest.TestCase):
         self.assertIn("owner-called", err)
 
     def test_the_owner_word_path_is_unchanged_and_uses_no_slot(self):
+        # Changed 2026-12-18 (review S8-02): an owner-word file with only the plain-hash stamp no
+        # longer opens the top tier; it must carry the hooks-key MAC from the budget writer. The
+        # signed path is proved in test_dispatch_closing.S802SignedTopTier.
         from datetime import datetime, timedelta, timezone
         fut = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         top = {"mode": "pace", "expires_at": fut, "top_tier_open": True, "top_tier_owner_word": "run the review"}
         self.budget.write_text(json.dumps(self.g._test_stamp(top)), encoding="utf-8")
         self.ledger([self.row("F1", notes="owner-called")])
         code, _, err = self.launch("F1")
-        self.assertEqual(code, 0, err)
+        self.assertEqual(code, 2, err)
+        self.assertIn("top tier", err)
         self.start()
-        self.ledger([self.row("S8", notes="owner-called designated: P4")])
-        code, _, err = self.launch("S8")
-        self.assertEqual(code, 0, err)
         self.assertFalse(any(s["used"] for s in self.only_grant()["slots"]))
 
     # -- review F1 (unit YB) finding 1: a grant opens at most 3 slots ------------------------------

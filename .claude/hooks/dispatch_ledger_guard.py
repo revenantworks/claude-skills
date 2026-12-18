@@ -318,6 +318,8 @@ def session_flag_state(session_id: str) -> str:
         try:
             for n, p in enumerate(flag_dir().iterdir()):
                 if n >= FLAG_SCAN_MAX:
+                    # S8-10: past the cap an unread entry may be live; fail closed, never allow.
+                    states.append("uncorrelated")
                     break
                 if p.suffix == ".json" and p.is_file():
                     states.append(flag_state(_read_entry(p), payload))
@@ -756,12 +758,51 @@ def budget_file() -> dict | None:
 
 def budget_stamp_ok(d: dict | None) -> bool:
     """True when the file carries dispatch_budget_write's writer id and a content hash that
-    matches it (SHA-256 of the canonical JSON without the hash key). A hand edit breaks it."""
+    matches it (SHA-256 of the canonical JSON without the hash key and the signature). A hand edit
+    breaks it. A file that carries a signature (`mac`) passes only when the signature verifies."""
     if not isinstance(d, dict) or d.get("writer") != BUDGET_WRITER_ID:
         return False
-    body = {k: v for k, v in d.items() if k != BUDGET_STAMP_KEY}
+    body = {k: v for k, v in d.items() if k not in (BUDGET_STAMP_KEY, BUDGET_MAC_KEY)}
     want = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-    return d.get(BUDGET_STAMP_KEY) == want
+    if d.get(BUDGET_STAMP_KEY) != want:
+        return False
+    return BUDGET_MAC_KEY not in d or budget_signed() is not None
+
+
+# S8-02 (2026-12-18): the top tier opens only on a budget file signed with the hooks key through
+# gatewarden's signing door (hooklib.sign_stamp / load_signed, F2). A plain SHA-256 is a stamp any
+# script can compute. The door is the installed gatewarden/hooklib.py beside these hooks (gatewarden
+# installs into ~/.claude/hooks/gatewarden/); nothing here copies it. No door, no key, an unsigned
+# or altered file: the top tier is closed. Other budget verdicts (turbo, caps) keep the hash stamp.
+BUDGET_MAC_KEY = "mac"
+BUDGET_SIGN_KIND = "dispatch-budget"     # must match dispatch_budget_write.SIGN_KIND
+
+
+def signing_door():
+    """gatewarden's hooklib from the gatewarden folder beside this file, or None when absent."""
+    path = Path(__file__).resolve().parent / "gatewarden" / "hooklib.py"
+    if not path.is_file():
+        return None
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_dispatch_signing_door", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception:
+        return None
+    return mod if callable(getattr(mod, "load_signed", None)) else None
+
+
+def budget_signed() -> dict | None:
+    """The budget file when its hooks-key signature verifies through the door, else None."""
+    door = signing_door()
+    if door is None:
+        return None
+    try:
+        data, _why = door.load_signed(budget_path(), BUDGET_SIGN_KIND)
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def turbo_file() -> dict | None:
@@ -1143,13 +1184,156 @@ def run_rig_gate(gate: Path, kind: str = "build", fixer: str | None = None) -> t
 def top_tier_open() -> bool:
     """The stamped, unexpired budget file says top_tier_open with the user's quoted word."""
     bf = budget_file()
-    return bool(bf and budget_stamp_ok(bf) and bf.get("top_tier_open") is True
-                and str(bf.get("top_tier_owner_word") or "").strip())
+    if not (bf and budget_stamp_ok(bf)):
+        return False
+    signed = budget_signed()   # S8-02: the fields are read from the signed copy only
+    return bool(signed and signed.get("expires_at") == bf.get("expires_at")
+                and signed.get("top_tier_open") is True
+                and str(signed.get("top_tier_owner_word") or "").strip())
 
 
 def is_top_tier_launch(data: dict) -> bool:
     ti = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
     return any(str(ti.get(k) or "").strip().lower().startswith("fable") for k in ("subagent_type", "model"))
+
+
+# S8-01 (2026-12-18): the guard works out which model would really run, from an allow-list, and
+# reads anything it cannot work out as possibly the top tier. A name that merely avoids "fable" no
+# longer passes: an unknown key, an unknown model string, an agent type with no definition, an
+# inherited model with no readable transcript, a Workflow (its agents are not in the payload).
+AGENT_INPUT_KEYS = frozenset(("subagent_type", "model", "prompt", "description", "isolation",
+                              "run_in_background", "name", "team_name", "mode", "cwd"))
+BELOW_TOP_ALIASES = ("opus", "sonnet", "haiku")
+_BELOW_TOP_ID = re.compile(r"claude-(opus|sonnet|haiku)-[0-9][0-9a-z.\-]*(\[1m\])?")
+# The tier agents this pack defines (dispatchwright tier-routing.md), used when no definition file
+# is found. A definition file on disk wins: it is what would run.
+TIER_AGENT_MODELS = {"opus-medium": "opus", "opus-high": "opus", "opus-xhigh": "opus",
+                     "sonnet-medium": "claude-sonnet-5-5", "sonnet5-medium": "claude-sonnet-5",
+                     "fable-medium": "fable", "fable-high": "fable"}
+INHERITING_AGENTS = frozenset(("general-purpose", "fork", "explore", "plan", "statusline-setup",
+                               "claude-code-guide"))
+LAUNCH_INSTEAD = ("Launch a named tier agent instead (subagent_type opus-medium, opus-high, opus-xhigh "
+                  "or sonnet-medium), or set model to opus, sonnet or haiku.")
+
+
+def classify_model(value) -> str:
+    """'below', 'top', 'inherit' or 'unknown' for one model string (allow-list, fail closed)."""
+    if not isinstance(value, str):
+        return "unknown"
+    if "fable" in value.lower():
+        return "top"
+    if value == "inherit":
+        return "inherit"
+    if value in BELOW_TOP_ALIASES:
+        mapped = os.environ.get("ANTHROPIC_DEFAULT_" + value.upper() + "_MODEL")
+        return classify_model(mapped) if mapped else "below"
+    return "below" if _BELOW_TOP_ID.fullmatch(value) else "unknown"
+
+
+def _frontmatter_model(path: Path):
+    """(name, model) from an agent definition's front matter; model None when it names none."""
+    try:
+        text = path.read_text(encoding="utf-8")[:8192]
+    except OSError:
+        return None, None
+    if not text.startswith("---"):
+        return path.stem, None
+    head = text[3:].split("\n---", 1)[0]
+    found = {}
+    for line in head.splitlines():
+        m = re.match(r"(name|model)\s*:\s*(.*?)\s*$", line)
+        if m and m.group(1) not in found:
+            found[m.group(1)] = m.group(2).strip("\"'")
+    return found.get("name") or path.stem, found.get("model")
+
+
+def agent_definition_model(agent_type: str, cwd: str):
+    """(found, model) for a named agent: project definitions (cwd and its parents), then the user's."""
+    dirs = []
+    try:
+        here = Path(cwd).resolve()
+        dirs += [p / ".claude" / "agents" for p in (here, *here.parents)]
+    except (OSError, ValueError):
+        pass
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR")
+    dirs.append((Path(cfg) if cfg else Path.home() / ".claude") / "agents")
+    for d in dirs:
+        try:
+            files = sorted(d.glob("*.md")) if d.is_dir() else []
+        except OSError:
+            files = []
+        for f in files[:200]:
+            name, model = _frontmatter_model(f)
+            if name == agent_type:
+                return True, (model or "inherit")
+    return False, None
+
+
+def transcript_model(data: dict):
+    """The model of the last assistant turn in this session's transcript, or None."""
+    path = data.get("transcript_path")
+    if not isinstance(path, str) or not path:
+        return None
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - 512 * 1024))
+            tail = fh.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(tail):
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        msg = rec.get("message") if isinstance(rec, dict) else None
+        model = msg.get("model") if isinstance(msg, dict) else None
+        if rec.get("type") == "assistant" and isinstance(model, str) and model != "<synthetic>":
+            return model
+    return None
+
+
+def launch_model_verdict(data: dict) -> tuple[str, str]:
+    """('below' | 'top' | 'unknown', why) for the model this launch would really run."""
+    if data.get("tool_name") == "Workflow":
+        return "unknown", "a Workflow launch names its agents inside its script, which this guard cannot read"
+    ti = data.get("tool_input")
+    if not isinstance(ti, dict):
+        return "unknown", "the launch input is not an object"
+    extra = sorted(str(k) for k in ti if k not in AGENT_INPUT_KEYS)
+    if extra:
+        return "unknown", "the launch input has keys this guard does not know (" + ", ".join(extra)[:120] + ")"
+    sub_env = os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL")
+    if sub_env:
+        verdict = classify_model(sub_env)
+        if verdict != "below":
+            return ("top" if verdict == "top" else "unknown"), "the subagent model setting is not a known model below the top tier"
+    model = ti.get("model")
+    if model is not None:
+        verdict = classify_model(model)
+        why = "the model field names the top tier" if verdict == "top" else "the model field is not a known model below the top tier"
+    else:
+        agent = ti.get("subagent_type", "general-purpose")
+        if not isinstance(agent, str) or not agent:
+            return "unknown", "the agent type is not a name"
+        found, model = agent_definition_model(agent, str(data.get("cwd") or os.getcwd()))
+        if not found:
+            if agent in TIER_AGENT_MODELS:
+                model = TIER_AGENT_MODELS[agent]
+            elif agent.lower() in INHERITING_AGENTS:
+                model = "inherit"
+            else:
+                return "unknown", f"no definition of the agent type {agent[:60]!r} was found"
+        verdict = classify_model(model)
+        why = f"the agent type {agent[:60]!r} runs " + ("the top tier" if verdict == "top" else "a model this guard does not know")
+    if verdict == "inherit":
+        parent = transcript_model(data)
+        verdict = "unknown" if parent is None else classify_model(parent)
+        verdict = "unknown" if verdict == "inherit" else verdict
+        why = ("the launch inherits this session's model, which is the top tier" if verdict == "top"
+               else "the launch inherits this session's model, which this guard could not read")
+    return verdict, ("" if verdict == "below" else why)
 
 
 # ---------------------------------------------------------------------------
@@ -2024,13 +2208,20 @@ def selftest() -> int:
             # (label, payload, flag, expected exit)
             ("a non-gated tool is never touched",
              {"tool_name": "Read", "session_id": "abc", "cwd": str(no_ledger_dir)}, fresh_flag, 0),
+            # 2026-12-18 (review S8-01): outside dispatch mode the launch's model must resolve below
+            # the top tier, so these three name a tier agent; the bare launch is now refused.
             ("no flag on disk means nothing is armed",
-             {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir)}, None, 0),
+             {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir),
+              "tool_input": {"subagent_type": "opus-medium", "prompt": "x"}}, None, 0),
+            ("S8-01: no flag, a launch whose model cannot be worked out is refused",
+             {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir)}, None, 2),
             ("a stale flag means nothing is armed",
-             {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir)},
+             {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir),
+              "tool_input": {"subagent_type": "opus-medium", "prompt": "x"}},
              {"session_id": "abc", "ts": now - STALE_SECONDS - 3600}, 0),
             ("another session's flag is not ours",
-             {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir)},
+             {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir),
+              "tool_input": {"subagent_type": "opus-medium", "prompt": "x"}},
              {"session_id": "zzz", "ts": now}, 0),
             ("armed and no ledger blocks",
              {"tool_name": "Task", "session_id": "abc", "cwd": str(no_ledger_dir)}, fresh_flag, 2),
@@ -2735,8 +2926,10 @@ def _selftest_rig_turbo(problems: list) -> int:
         code, _, err = launch(run_dir([row("F1", notes="owner-called")]), "F1", None, tool_input=fable)
         check(code == 2 and "top tier" in err, f"T8: a fable-high launch with no open top tier was allowed ({code}: {err[:200]!r})")
         top = {"mode": "pace", "expires_at": fut, "top_tier_open": True, "top_tier_owner_word": "run the review"}
+        # S8-02 (changed 2026-12-18): a top_tier_open stamped with the plain hash only, no hooks-key
+        # signature, no longer opens the top tier; the signed path is tested in test_dispatch_closing.
         code, _, err = launch(run_dir([row("F1", notes="owner-called")]), "F1", budget(top), tool_input=fable)
-        check(code == 0, f"T8 control: an owner-called fable row with the top tier open was refused ({code}: {err[:200]!r})")
+        check(code == 2 and "top tier" in err, f"T8: a hash-only top_tier_open let an owner-called fable row go ({code}: {err[:200]!r})")
         code, _, err = launch(run_dir([row("F1", notes="escalation")]), "F1", budget(top), tool_input=fable)
         check(code == 2 and "owner-called" in err, f"T8: a fable row without owner-called was allowed ({code}: {err[:200]!r})")
         code, _, err = launch(run_dir([row("F1", notes="owner-called")]), "F1", budget(top, False), tool_input=fable)
@@ -2820,8 +3013,10 @@ def _selftest_rig_turbo(problems: list) -> int:
         check(code == 2 and "top tier" in err, f"T14: a fable launch outside dispatch mode was allowed ({code}: {err[:200]!r})")
         code, _, err = bare({"model": "fable"})
         check(code == 2, f"T14: a fable model outside dispatch mode was allowed ({code})")
+        # S8-02 (changed 2026-12-18): a hash-only top_tier_open is refused; the signed path is in
+        # test_dispatch_closing.
         code, _, err = bare({"subagent_type": "fable-high"}, budget(top))
-        check(code == 0, f"T14 control: a fable launch with the top tier open was refused outside dispatch ({code}: {err[:200]!r})")
+        check(code == 2 and "top tier" in err, f"T14: a hash-only top_tier_open let a fable launch go outside dispatch ({code}: {err[:200]!r})")
         code, _, err = bare({"subagent_type": "opus-high"})
         check(code == 0, f"T14 control: an opus launch outside dispatch mode was refused ({code}: {err[:200]!r})")
 
@@ -3844,6 +4039,19 @@ def _guard(data: dict) -> int:
                 file=sys.stderr,
             )
             return _refuse("top-tier-outside")
+        # S8-01: resolve the model that would really run; the top tier or a model that cannot be
+        # worked out needs the same signed word.
+        verdict, why = launch_model_verdict(data)
+        if verdict != "below" and not top_tier_open():
+            print(f"dispatch_ledger_guard: refused: {why}, so this launch may run the top tier, which is "
+                  "closed without the user's word (dispatch_budget_write.py --top-open --owner-word "
+                  "\"<quote>\"). " + LAUNCH_INSTEAD, file=sys.stderr)
+            return _refuse("top-tier-outside")
+        if state == "stale":
+            # S8-10: an entry over 12 hours old no longer applies; say so once, never silently.
+            print(json.dumps({"systemMessage": "dispatch_ledger_guard: this session's dispatch-mode entry "
+                              "is over 12 hours old and no longer applies; the session is outside dispatch "
+                              "mode until the gate arms it again."}))
         return 0  # dispatch mode is not active for this session
 
     cwd = data.get("cwd") or os.getcwd()
@@ -3932,7 +4140,9 @@ def _guard(data: dict) -> int:
     # The top tier (owner 2026-10-20: "hold Fable till I call it"; dispatchwright SKILL.md section 7).
     row = launch_row(ledger, unit)
     grant_slot = None
-    if is_top_tier_launch(data):
+    # S8-01: a launch that resolves to the top tier (an inherited fable model, a fable agent
+    # definition) meets the same rule as one that names it.
+    if is_top_tier_launch(data) or launch_model_verdict(data)[0] == "top":
         top_open = top_tier_open()
         called = bool(row and "owner-called" in row.get("_raw", "").lower())
         if not (top_open and called):
