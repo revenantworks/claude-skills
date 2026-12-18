@@ -49,6 +49,21 @@ PUSH_REFUSED = [
     ("N03", "Bash", f"grep -h '{F}' notes.md | cat >& ~/.bashrc"),
     ("N13", "Bash", f"grep -h '{F}' notes.md | head 1>&.bashrc"),
     ("N16", "Bash", f"grep -h '{F}' notes.md | sort | cat >&Makefile"),
+    # Fix unit YA3 (verifier ZC, n_push.txt and n_push2.txt case ids): a redirect target is a stream or null
+    # only when its whole word, quotes and all, is exactly one; a brace group's redirect and a searcher's
+    # own redirect write the matched lines to a file.
+    ("ZC-P03", "Bash", f"grep -h '{F}' notes.md | head > nul'.sh'"),
+    ("ZC-P04", "Bash", f"mkdir -p nul && grep -h '{F}' notes.md | head > nul'/../.{G}/hooks/pre-commit'"),
+    ("ZC-P05", "Bash", f"grep -h '{F}' notes.md | head >&1'x'"),
+    ("ZC-P06", "Bash", f"mkdir -p 1 && grep -h '{F}' notes.md | head >&1'/../.{G}/hooks/pre-commit'"),
+    ("ZC-P07", "Bash", f"mkdir -p nul && grep -h '{F}' notes.md | head > nul\\/../.{G}/hooks/pre-commit"),
+    ("ZC-P08", "Bash", f"grep -h '{F}' notes.md | head > nul-x"),
+    ("ZC-P09", "Bash", f"grep -h '{F}' notes.md | head >&١"),
+    ("ZC-P15", "Bash", f"{{ grep -h '{F}' notes.md | head; }} > .bashrc"),
+    ("ZC-Q02", "Bash", f"grep -h '{F}' notes.md > .bashrc"),
+    ("ZC-Q03", "Bash", f"{{ grep -h '{F}' notes.md; }} > .bashrc"),
+    ("ZC-Q04", "Bash", f"{{ grep -h '{F}' notes.md | head; }} > .{G}/hooks/pre-commit"),
+    ("YA3-S09", "Bash", f"{{ {{ grep -h '{F}' notes.md; }}; }} > .{G}/hooks/pre-commit"),
 ]
 # Refused by the base and the head alike: controls.
 PUSH_CONTROLS = [

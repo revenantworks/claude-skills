@@ -129,7 +129,16 @@ class SearchOutputReadPasses(PushShapeBase):
         self.expect(0, [f"grep -rn '{GP}' .", f"grep -rn '{GP}' . | wc -l", f"rg -n '{GP}' . | head",
                         f"grep -rh '{GP}' . | sort | uniq -c", f"grep -rn '{GP}' . | cut -d: -f1 | sort -u",
                         f"git ls-files | grep -n '{GP}' | head -5", f"find . -name '*.md' | grep -n '{GP}'",
-                        f"git ls-files | grep '{GP}' | sort | uniq -c", f"find . | grep '{GP}' > hits.txt"])
+                        f"git ls-files | grep '{GP}' | sort | uniq -c"])
+
+    def test_searcher_output_to_a_file_refused(self):
+        """YA3 flip (verifier ZC Q02): a searcher's own `> file` writes the matched lines like a writer
+        after it, whatever the file is named; these five were passes in test_bash_readers,
+        test_streams_close_and_null_pass, test_named_forms_pass and test_feeders_pass (two)."""
+        self.expect(2, [f"find . | grep '{GP}' > hits.txt", f"grep -h '{FORCED}' notes.md > hits.txt",
+                        f"grep -E \"{GP}|force\" a.txt > hits.txt",
+                        f"git ls-files | xargs -I{{}} grep -n '{GP}' {{}} > hits.txt",
+                        f"git ls-files | xargs grep -n '{GP}' > hits.txt"], reason=CANNOT_PARSE)
 
     def test_powershell_readers(self):
         self.expect(0, [f"Select-String '{GP}' a.txt | Select-Object -First 5",
@@ -196,8 +205,7 @@ class AmpersandRedirectControls(PushShapeBase):
     """YA2 controls: a stream, a close or a null target after the reader keeps passing."""
 
     def test_streams_close_and_null_pass(self):
-        self.expect(0, [f"grep -h '{FORCED}' notes.md > hits.txt",
-                        f"grep -h '{FORCED}' notes.md | head 2>&1",
+        self.expect(0, [f"grep -h '{FORCED}' notes.md | head 2>&1",
                         f"grep -h '{FORCED}' notes.md | head >&2",
                         f"grep -h '{FORCED}' notes.md | head 1>&2",
                         f"grep -h '{FORCED}' notes.md | head >&-",
@@ -234,7 +242,7 @@ class NamedFormsControls(PushShapeBase):
         self.expect(0, [f"{G} stash {U} -m wip", f"{G} stash {U} -m wip && {G} status",
                         f"python -m unittest test_hooks_{U}_fp > out.log 2>&1",
                         f"{G} commit -m 'gate: narrow the {GP} words'",
-                        f"grep -E \"{GP}|force\" a.txt > hits.txt", f"cat \"$F\" | grep {U}"])
+                        f"cat \"$F\" | grep {U}"])
         self.expect(0, [f"{G} stash {U} -m wip", f"{G} commit -m \"gate: narrow the {GP} words\""], tool=PS)
 
     def test_searcher_into_a_writer_refused(self):  # YA flip: was a pass in test_named_forms_pass
@@ -358,8 +366,7 @@ class FeederControlsPass(PushShapeBase):
 
     def test_feeders_pass(self):
         self.expect(0, ["find . -name '*.py' | xargs wc -l", "git ls-files | xargs -I{} wc -l {}",
-                        f"git ls-files | xargs -I{{}} grep -n '{GP}' {{}} > hits.txt",
-                        f"git ls-files | xargs grep -n '{GP}' > hits.txt", "echo a.txt | xargs -I{} git add {}",
+                        "echo a.txt | xargs -I{} git add {}",
                         "ls | parallel wc -l {}"])
 
 
