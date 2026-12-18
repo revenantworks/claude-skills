@@ -274,6 +274,63 @@ def hooks_key() -> str:
         return _MEMORY_KEYS.setdefault(path, k)
 
 
+# The push gate's stamps (ci-pass.json, push-intent.json) are signed through keyed() so a plain file
+# write can't clear the gate (red-team R6, 2026-12-18). The MAC covers every other field in one
+# canonical form (sorted keys, compact, ASCII) plus the stamp's kind, so an intent can't pass as a
+# CI stamp. Format 1 is the only one: a stamp with no signature is no stamp.
+STAMP_FORMAT = 1
+
+
+def _stamp_text(kind: str, data: dict) -> str:
+    body = {k: v for k, v in data.items() if k != "mac"}
+    return f"gatewarden-stamp:{kind}:" + json.dumps(body, sort_keys=True, separators=(",", ":"),
+                                                     ensure_ascii=True)
+
+
+def sign_stamp(kind: str, data: dict) -> dict:
+    """The stamp to write: data plus its format, its algorithm's name and the MAC under hooks.key."""
+    out = {k: v for k, v in data.items() if k not in ("mac", "mac_alg", "stamp_format")}
+    out["stamp_format"] = STAMP_FORMAT
+    out["mac_alg"] = KEYED_ALGORITHM
+    out["mac"] = keyed(hooks_key(), _stamp_text(kind, out), 64)
+    return out
+
+
+def read_hooks_key() -> str:
+    """Read only: the key file's value, or "" when there is none. A gate checks with this; it never
+    makes a key, so a missing key file is a stamp nobody can check."""
+    try:
+        with open(hooks_key_path(), encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
+
+def load_signed(path: str, kind: str):
+    """(data, why). data is the stamp only when its MAC checks under this install's key (constant-time
+    compare); else None, and why is "absent", "unreadable", "unsigned or altered" or "no hooks key"."""
+    try:
+        data = load_json(path)
+    except FileNotFoundError:
+        return None, "absent"
+    except (OSError, ValueError):
+        return None, "unreadable"
+    if not isinstance(data, dict):
+        return None, "unsigned or altered"
+    mac = data.get("mac")
+    if data.get("stamp_format") != STAMP_FORMAT or data.get("mac_alg") != KEYED_ALGORITHM \
+            or not isinstance(mac, str):
+        return None, "unsigned or altered"
+    key = read_hooks_key()
+    if not key:
+        return None, "no hooks key"
+    import hmac
+    want = keyed(key, _stamp_text(kind, data), 64)
+    if not hmac.compare_digest(mac.encode("utf-8", "replace"), want.encode("ascii")):
+        return None, "unsigned or altered"
+    return data, ""
+
+
 def command_fingerprint(cmd: str) -> str:
     """A command's fingerprint for the event log: keyed, so a guessed command can't be checked."""
     return keyed(hooks_key(), cmd) if cmd else ""

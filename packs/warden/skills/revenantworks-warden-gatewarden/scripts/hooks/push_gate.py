@@ -32,7 +32,8 @@ Record an intent (the range the request named) before pushing:
   python push_gate.py intend --repo <dir> --max <N> [--head <sha>] [--ttl 900]
 Write a CI stamp by running the repo's own CI steps through ci_stamp.py.
 
-Files, per worktree, under `<git dir>/gatewarden/`: push-intent.json, ci-pass.json.
+Files, per worktree, under `<git dir>/gatewarden/`: push-intent.json, ci-pass.json. Both are signed
+with hooklib.sign_stamp (HMAC-SHA-256 under hooks.key); an unsigned or altered one counts as absent.
 GATEWARDEN_PUSH_NO_INTENT=1 turns the intent check off (range and CI still apply).
 
 Fail mode: closed for anything that names a push. If the event cannot be read, the range cannot be
@@ -2406,20 +2407,20 @@ def check_push(push: dict) -> dict:
 
     if os.environ.get("GATEWARDEN_PUSH_NO_INTENT") != "1":
         intent_path = os.path.join(d, "push-intent.json")
-        try:
-            intent = hl.load_json(intent_path)
-        except (OSError, ValueError):
-            intent = None
+        # R6: only an intent signed under this install's key counts; any other is no intent.
+        intent, why = hl.load_signed(intent_path, "push-intent")
         if not intent or float(intent.get("expires_at", 0)) < time.time():
+            state = "expired" if intent else why if why in ("absent", "unreadable") else (
+                f"the file on disk is {why}: run the intend command again")
             if push.get("intend_on_line"):
                 # Review 2026-11-11: the gate reads the whole line before any of it runs, so an intend
                 # chained before the push has not been recorded yet. That is by design; say so.
-                refuse(f"no live push intent for this repo ({'expired' if intent else 'absent'}). The intend "
+                refuse(f"no live push intent for this repo ({state}). The intend "
                        "on this line has not run yet: the gate checks the whole line before any part runs. "
                        "Run intend as its own command, then the push.",
                        f"{intend} --max {total} --head {head}   (its own command, then the push)",
                        "push_gate.no_intent")
-            refuse(f"no live push intent for this repo ({'expired' if intent else 'absent'}). Record the "
+            refuse(f"no live push intent for this repo ({state}). Record the "
                    "range the request named first.", f"{intend} --max {total} --head {head}", "push_gate.no_intent")
         if total > int(intent.get("max_commits", 0)):
             refuse(f"this push sends {total} commits; the request named at most {intent.get('max_commits')}.",
@@ -2431,18 +2432,18 @@ def check_push(push: dict) -> dict:
                    f"{', '.join(r['sha'][:12] for r in rows)}.",
                    f"push the named head, or if the request named this one: {intend} --max {total} --head {head}",
                    "push_gate.head")
-    try:
-        stamp = hl.load_json(os.path.join(d, "ci-pass.json"))
-    except (OSError, ValueError):
-        stamp = {}
+    # R6: a stamp whose signature does not check under this install's key is no stamp at all.
+    stamp, why = hl.load_signed(os.path.join(d, "ci-pass.json"), "ci-pass")
+    stamp = stamp or {}
+    bad = "" if why in ("", "absent") else f" The stamp on disk is {why}: run the stamp command again."
     for r in rows:
         if stamp.get("head") != r["sha"]:
             stamp_cmd = f'python "{os.path.join(HERE, "ci_stamp.py")}" run --repo "{repo}"'
             if not has_ci(repo):  # observation 0455: a repo with no CI gets the gate's baseline, not improvised steps
-                refuse(f"no local CI pass for {r['sha'][:12]}. This repo has no CI (no tracked workflow or "
+                refuse(f"no local CI pass for {r['sha'][:12]}.{bad} This repo has no CI (no tracked workflow or "
                        "ci-local script): stamp it with ci_stamp.py --no-ci, the gate's own baseline. Then push.",
                        f"{stamp_cmd} --no-ci", "push_gate.no_ci")
-            refuse(f"no local CI pass for {r['sha'][:12]}. Run the repo's CI steps through ci_stamp.py, one "
+            refuse(f"no local CI pass for {r['sha'][:12]}.{bad} Run the repo's CI steps through ci_stamp.py, one "
                    "--step each (or one command after --), with no `bash -c` wrapper: on Windows it can start "
                    "WSL instead of Git Bash. Then push.",
                    f'{stamp_cmd} --step "<step 1>" --step "<step 2>"', "push_gate.no_ci")
@@ -2659,7 +2660,7 @@ def intend_main(argv: list[str]) -> int:
             return 2
     data = {"max_commits": a.max_commits, "head": head, "written_at": time.time(),
             "expires_at": time.time() + a.ttl}
-    hl.write_json_atomic(os.path.join(d, "push-intent.json"), data)
+    hl.write_json_atomic(os.path.join(d, "push-intent.json"), hl.sign_stamp("push-intent", data))
     print(f"push intent recorded: at most {a.max_commits} commit(s)"
           + (f", head {head[:12]}" if head else "") + f", for {a.ttl} s")
     return 0
@@ -2705,10 +2706,9 @@ def preflight_main(argv: list[str]) -> int:
     if p.returncode != 0:
         print(f"preflight: no stamp, no intent ({hl.clip(said, 200)})", file=sys.stderr)
         return p.returncode
-    try:
-        stamp = hl.load_json(os.path.join(gw_dir(a.repo), "ci-pass.json"))
-    except (OSError, ValueError):
-        print("preflight: the stamp could not be read back; no intent recorded", file=sys.stderr)
+    stamp, why = hl.load_signed(os.path.join(gw_dir(a.repo), "ci-pass.json"), "ci-pass")
+    if stamp is None:
+        print(f"preflight: the stamp could not be read back ({why}); no intent recorded", file=sys.stderr)
         return 2
     head = a.head or stamp.get("head")
     import contextlib

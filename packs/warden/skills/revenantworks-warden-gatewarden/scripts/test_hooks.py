@@ -33,6 +33,9 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _STATE = tempfile.mkdtemp(prefix="gw-state-")
 atexit.register(force_rmtree, _STATE)  # one shared state folder per run, removed at exit
+# The stamp writers (intend, ci_stamp) sign with the state folder's key and the gate checks with
+# run_hook's (R6, 2026-12-18): one scratch state for both, and never the install's own key.
+os.environ["GATEWARDEN_STATE"] = _STATE
 
 
 def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = None, timeout: float = 60):

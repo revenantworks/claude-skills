@@ -1,5 +1,16 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.27] — 2026-12-18
+
+Security: the push gate's stamps are signed (red-team R6).
+
+- `ci_stamp.py` (CI pass) and `push_gate.py intend` (push intent) were plain JSON, so any process that could write a file could name the push's head and clear the gate with no CI run. Both now sign through hooklib's one keyed door: HMAC-SHA-256 under the install's `hooks.key`, over every field in canonical form (sorted keys, compact, ASCII) plus the file's kind. The stored file names its format and algorithm (`stamp_format`, `mac_alg`).
+- The gate (`check_push`, and `preflight` reading its stamp back) checks the signature in constant time before it trusts any field. No signature, a changed field, another key, or no key file counts as no stamp: the existing no-intent or no-CI refusal fires and says to run the command again. Force, range, head-mismatch and no-intent refusals are unchanged.
+- No key: install makes no key; the first hook or writer run makes it. A gate with no key file to check against refuses (fails closed).
+- Upgrade note: stamps and intents written before this version are unsigned and are refused after it. Run the stamp and intend commands again.
+- Known limit: a process that runs as the user can call the stamp writer or read the key. The signature stops a plain file write, not code.
+- Tests: new `scripts/test_hooks_stamp_sign.py` (unsigned stamp and intent, a field changed after signing, a dropped signature, another key, no key, the writer's own stamp for its exact head only, preflight, and the neighbouring refusals). The test writers now use the gate's scratch state folder, so tests never use the install's own key.
+
 ## [1.1.26] — 2026-12-18
 
 Public-repo hygiene: no account name in a shipped file.

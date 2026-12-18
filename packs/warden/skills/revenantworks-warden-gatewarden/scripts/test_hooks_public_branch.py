@@ -122,12 +122,15 @@ class PublicBranchBase(unittest.TestCase):
 
     def ready(self, n):
         """A live intent and a CI stamp for HEAD, so only the public-branch rule can refuse."""
+        # Signed under the gate's own scratch key (R6): the writers use the same state folder.
+        env = {**os.environ, "GATEWARDEN_STATE": self.state}
         p = subprocess.run([PY, str(HOOKS / "push_gate.py"), "intend", "--repo", self.work, "--max", str(n)],
-                           capture_output=True, text=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+                           capture_output=True, text=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
+                           env=env)
         self.assertEqual(p.returncode, 0, p.stderr)
         p = subprocess.run([PY, str(HOOKS / "ci_stamp.py"), "run", "--repo", self.work, "--", PY, "-c",
                             "raise SystemExit(0)"], capture_output=True, text=True, creationflags=NO_WINDOW,
-                           stdin=subprocess.DEVNULL)
+                           stdin=subprocess.DEVNULL, env=env)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     def feature(self, n=2):

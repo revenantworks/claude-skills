@@ -366,6 +366,17 @@ push do not count, and the hard refusals still fire first. Force, delete, mirror
 refused outright: the owner runs those. `GATEWARDEN_PUSH_NO_INTENT=1` turns the intent check off.
 Files: `<git dir>/gatewarden/push-intent.json` and `ci-pass.json`, per worktree.
 
+**Both files are signed** (red-team R6, 1.1.27). `intend` and `ci_stamp.py` sign what they write
+through the hooks' one keyed door: HMAC-SHA-256 under the install's `hooks.key` in the state
+folder, over every field in one canonical form plus the file's kind. The file names its format
+(`stamp_format`) and algorithm (`mac_alg`). The gate checks the signature, in constant time, before
+it reads any field. A file with no signature, a changed field, another install's key, or no key file
+to check against counts as no file: the usual no-intent or no-CI refusal fires and says to run the
+command again. The key is made on first use by any hook or writer; install makes none, so the
+writer's run makes it before the gate needs it. Stamps written before 1.1.27 are unsigned and are
+refused once; stamp again. Known limit: a process that runs as the user can call the writer or read
+the key. The signature stops a plain file write, not code.
+
 **A shared checkout another session left dirty** (observation 0451). `ci_stamp` refuses a dirty
 tree, and the stamp and the intent are kept per worktree, so a stamp made in a second worktree
 does not clear a push from the first. Take the clean-worktree route end to end: add a worktree at

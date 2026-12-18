@@ -565,7 +565,7 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
                      covers_source=source)
         if stated and stated[2] != workflow[2]:
             stamp["steps_covered_stated"] = stated[2]
-    hl.write_json_atomic(path, stamp)
+    hl.write_json_atomic(path, hl.sign_stamp("ci-pass", stamp))  # signed: the gate refuses an unsigned one (R6)
     record = ""
     if ran:
         record += f"; ran {len(ran)} step{'s' if len(ran) != 1 else ''}: {name_list(ran)}"
