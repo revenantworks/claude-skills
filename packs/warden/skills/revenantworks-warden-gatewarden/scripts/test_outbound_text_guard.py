@@ -68,10 +68,12 @@ class OutboundTextGuardTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(self.run_hook("mcp__github__get_file_contents", {"path": ENTRY})[0], 0)
 
-    def test_missing_list_allows_with_a_warning(self):
-        code, out, _ = self.run_hook("Bash", {"command": f"gh pr create --body {ENTRY}"}, names=False)
-        self.assertEqual(code, 0)
-        self.assertIn("not checked", out)
+    def test_missing_list_allows_with_a_warning(self):  # R16: a configured list that is missing refuses writers
+        code, _, err = self.run_hook("Bash", {"command": f"gh pr create --body {ENTRY}"}, names=False)
+        self.assertEqual(code, 2, err)
+        self.assertIn("configured names list", err)
+        self.assertIn("missing", err)
+        self.assertEqual(self.run_hook("Bash", {"command": "ls"}, names=False)[0], 0)
 
 
 if __name__ == "__main__":

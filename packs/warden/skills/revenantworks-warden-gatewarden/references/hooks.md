@@ -33,9 +33,9 @@ inside subagents), never the owner's own terminal.
 | `hyperv_lock.py` | `Bash\|PowerShell\|Write\|Edit\|MultiEdit\|NotebookEdit` | Hyper-V restore and remove commands outside hypervrunner's one allowed script for each (`teardown.py` for remove, `cleanroom.py` for restore), the owner's `purge --entry`, writing them into any other script, and a run of those scripts that fails the owner's sha256 pin | closed for anything naming a blocked cmdlet or disk file | hard (guard) |
 | `call_cap.py` | `*`, and `SubagentStop` | a subagent's calls past its cap plus grace; logs warn, cap, block and each subagent's end to a local event log | open | watch |
 | `launch_throttle.py` | `Agent\|Task\|Workflow` | a launch in the stop band, or with `parallel_ceiling` 0 | open, with a "not enforced" note | watch |
-| `heredoc_guard.py` | `Bash\|PowerShell` | a heredoc with an unquoted (or outer-quoted) delimiter that feeds Python code holding a backslash escape; Python told to read its program from stdin (`python -`, `python /dev/stdin`) with nothing feeding it, or started with no script and no input; `node`, a shell or `pwsh` left on stdin with nothing feeding it; a follow with no end (`tail -f`/`-F`/`--follow` without `--pid`, `Get-Content -Wait`) | open; the stdin rule fails closed | watch; the stdin and follow rules are hard |
+| `heredoc_guard.py` | `Bash\|PowerShell` | a heredoc with an unquoted (or outer-quoted) delimiter that feeds Python code holding a backslash escape; Python told to read its program from stdin (`python -`, `python /dev/stdin`) with nothing feeding it, or started with no script and no input; `node`, a shell or `pwsh` left on stdin with nothing feeding it; a follow with no end (`tail -f`/`-F`/`--follow` without `--pid`, `Get-Content -Wait`) | closed on input it cannot read (not a JSON object, or no command string); the stdin rule fails closed | watch; the stdin, follow and input rules are hard |
 | `golive_block.py` | `Bash\|PowerShell\|Read\|Write\|Edit\|MultiEdit\|mcp__.*` | OBS go-live and stream-key requests from any tool call, and reading an OBS profile's `service.json` | closed for anything naming a blocked request or `service.json` | hard (guard) |
-| `outbound_text_guard.py` | `Bash\|PowerShell\|mcp__.*` | an entry of the private names list in a PR, issue, comment or release text sent through `gh`, or in a GitHub MCP tool that writes text or files | closed for a hit; open with a warning when the names list is missing | hard (guard) |
+| `outbound_text_guard.py` | `Bash\|PowerShell\|mcp__.*` | an entry of the private names list in a PR, issue, comment or release text sent through `gh`, or in a GitHub MCP tool that writes text or files | closed for a hit; off, with a "not checked" warning, when no list is set up (`WARDEN_NAMES_FILE` unset and no `~/.warden/wordlist.txt`); a configured list that is missing or unreadable, or a crash, refuses outward writers and allows every other tool | hard (guard) |
 | `work_guard.py` | `Bash\|PowerShell` | `git stash` in a checkout with more than one worktree; `sed -i`; a git hook skip (`--no-verify`, commit `-n`, `-c core.hooksPath=`) with no recorded owner word; a commit after another session switched the branch; `gh pr merge` on the line that read the checks; `git reset --hard` in any spelling; a whole-tree `git checkout -- .`, `git restore .` or `git clean -f` with something to lose | open | hard (guard) |
 | `compact_gate.py` | `Write\|Edit\|MultiEdit\|NotebookEdit` | a subagent's write to an existing file when its context was compacted after it last read that file | open | watch |
 
@@ -1033,7 +1033,9 @@ heredoc exception for a bare start is theirs only; Python's REPL keeps the stric
 `node --test`, `bash x.sh`, `bash -c '…'`, `pwsh -File x.ps1` and `which sh` pass. The raw-text
 fallback below still matches the Python shapes only. The stdin rule fails closed: an
 event that is not JSON, a command over 256 KB, a crash or a check past its time budget is matched as
-raw text and a hit is refused. The heredoc-escape rule still fails open.
+raw text and a hit is refused. Input the hook cannot read at all (an event that is not a JSON
+object, or a shell call with no command string) is refused with a one-line reason, rule
+`heredoc_guard.input`, hard (red-team R16, 2026-12-18). A crash with no stdin hit still allows.
 
 ## golive_block
 
@@ -1106,8 +1108,11 @@ list pii_guard reads; whole word, any case):
   `push_files`, `create_repository`): every string in its input. The two file tools commit on the
   host, so pii_guard never sees them either.
 
-The refusal never prints the entry it matched. A missing names list allows the call with a warning
-that it was not checked. **Limit:** text built at run time inside a script file is out of reach;
+The refusal never prints the entry it matched. With no list set up (`WARDEN_NAMES_FILE` unset and
+no `~/.warden/wordlist.txt`) the guard is off: it allows the call with a warning that it was not
+checked. A list that `WARDEN_NAMES_FILE` names but that is missing or unreadable, an unreadable
+event that reads like a writer, or a crash refuses an outward writer and allows every other tool,
+so a broken guard never blocks every call (red-team R16, 2026-12-18). **Limit:** text built at run time inside a script file is out of reach;
 the release-time whole-tree scan (shieldwarden) is the later layer.
 
 ## work_guard

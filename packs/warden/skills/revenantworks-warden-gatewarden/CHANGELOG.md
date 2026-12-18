@@ -1,5 +1,14 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.28] — 2026-12-18
+
+Security: two guards fail closed instead of open (red-team R16).
+
+- `heredoc_guard.py` refuses input it cannot read: an event that is not a JSON object, or a shell call with no command string. One-line reason, rule `heredoc_guard.input`, hard. Before, such input was allowed. The raw-text stdin refusal keeps its own reason and runs first.
+- `outbound_text_guard.py` keeps its off switch: with `WARDEN_NAMES_FILE` unset and no `~/.warden/wordlist.txt` it allows with the "not checked" warning, as before. A list that `WARDEN_NAMES_FILE` names but that is missing or unreadable now refuses outward writers (`gh` text commands and GitHub MCP writers) and allows every other tool. An unreadable event that reads like a writer, and a crash, take the same split, so a crash never blocks every tool. The crash path decides "outward writer" without hooklib.
+- Changed asserts (named by the fix brief): `test_hooks.py` `test_unreadable_event_is_matched_as_raw_text` now expects a refusal for unreadable input; `test_outbound_text_guard.py` `test_missing_list_allows_with_a_warning` now expects a writer refused for a missing configured list and a non-writer allowed.
+- Tests: new `scripts/test_hooks_fail_closed.py` (unreadable inputs, missing and unreadable configured lists, the unset off switch, crashes through a harness, and a timing check: each guard refuses input at the 256 KB cap well inside its registered 30 s timeout).
+
 ## [1.1.27] — 2026-12-18
 
 Security: the push gate's stamps are signed (red-team R6).

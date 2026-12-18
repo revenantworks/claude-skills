@@ -2258,7 +2258,10 @@ class VerifierStdinTests(InstallDefaultBase):
     def test_unreadable_event_is_matched_as_raw_text(self):  # F9
         code, _, err = run_hook("heredoc_guard.py", {}, env=self.env, raw="not json " + PYN + " -")
         self.assertEqual(code, 2, err)
-        self.assertEqual(run_hook("heredoc_guard.py", {}, env=self.env, raw="not json")[0], 0)
+        code, _, err = run_hook("heredoc_guard.py", {}, env=self.env, raw="not json")  # R16: refused
+        self.assertEqual(code, 2, err)
+        self.assertIn("the hook input could not be read as a shell command, so the call was refused",
+                      " ".join(err.split()))  # one sentence; the refusal box wraps it
 
 
 class VerifierHardTextTests(InstallDefaultBase):
