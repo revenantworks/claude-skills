@@ -2441,6 +2441,54 @@ def _shipped(root: Path):
         yield p.relative_to(root)
 
 
+def _tracked_files(folder: Path):
+    """Files git tracks under `folder` that exist on disk, sorted; None outside a git work tree.
+
+    A dist zip takes its list from the index, never from the working tree: a gitignored or
+    untracked file (an eval run's results, a log, a local note) must not ship (S3-3). Inside a
+    work tree any git failure, or no tracked file at all, stops the build. Outside one (a
+    source copy with no `.git`, a test fixture) there is no index, so the caller walks the
+    folder as before and says so, as `_git_ignored` does for parity.
+    """
+    try:
+        inside = subprocess.run(["git", "-C", str(folder), "rev-parse", "--is-inside-work-tree"],
+                                capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None                                # no git on this machine
+    if inside.returncode != 0 or inside.stdout.strip() != "true":
+        return None
+    try:
+        p = subprocess.run(["git", "-C", str(folder), "ls-files", "-z", "--cached", "--", "."],
+                           capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise SystemExit(f"build: cannot list git's tracked files in {folder.name}: {e}")
+    if p.returncode != 0:
+        raise SystemExit(f"build: cannot list git's tracked files in {folder.name} "
+                         f"(git exit {p.returncode}); a dist zip is built from tracked files only")
+    files = []
+    for rel in p.stdout.decode("utf-8", "replace").split("\0"):
+        if not rel:
+            continue
+        f = folder / rel
+        if f.is_file() and "__pycache__" not in f.parts and f.suffix != ".pyc":
+            files.append(f)
+    if not files:
+        raise SystemExit(f"build: git tracks no file in {folder.name}; commit or add it first")
+    return sorted(files)
+
+
+def write_member_zip(folder: Path, skills_dir: Path, out: Path) -> None:
+    """Zip one member folder's tracked files into `out`, paths relative to `skills_dir`."""
+    files = _tracked_files(folder)
+    if files is None:
+        print(f"  ! {folder.name}: not in a git work tree; zipping the working tree")
+        files = sorted(p for p in folder.rglob("*")
+                       if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in files:
+            z.write(p, p.relative_to(skills_dir))
+
+
 def _compare_tree(repo_root: Path, inst_root: Path, label: str) -> int:
     """Diff every shipped file, not just SKILL.md frontmatter. Returns the drift count.
 
@@ -2826,10 +2874,7 @@ def main() -> int:
                 continue
             folder = skills_dir / member
             out = DIST / f"{member}-{ver}.zip"
-            with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-                for p in sorted(folder.rglob("*")):
-                    if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc":
-                        z.write(p, p.relative_to(skills_dir))
+            write_member_zip(folder, skills_dir, out)
             print(f"  ▣ dist/{out.name}")
             # Prune this member's superseded builds. Without it dist/ accumulates one zip
             # per version ever built, and release-doctrine treats these as the upload

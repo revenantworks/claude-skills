@@ -554,7 +554,7 @@ class FrictionTests(unittest.TestCase):
         # Real paths still print as paths, home and user parts redacted as before.
         for plain in ("rw/p11/YA4/base/packs/warden/skills/revenantworks-warden-gatewarden/scripts",
                       ".dispatch/runs/2026-12-17-permission-review/waves/YA4.md",
-                      "github/MickMacPW/estate/handbook/config/CLAUDE.global.REFERENCE.md",
+                      "github/ExampleOrg/project/handbook/config/CLAUDE.global.REFERENCE.md",
                       "node_modules/@types/node/index.d.ts", "src/main/java/com/example/AppConfig2.java"):
             self.assertEqual(pf.redact_text(f"Read(./{plain})"), f"Read(./{plain})")
 

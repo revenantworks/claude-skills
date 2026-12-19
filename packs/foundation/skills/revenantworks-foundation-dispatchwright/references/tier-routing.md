@@ -123,7 +123,9 @@ verifiable signal (Escalation, §7) — never pre-emptively, and never because a
 §7, and the ledger guard refuses a `fable-*` launch without it). A prompt whose tier table
 lists `fable-*` rows for planned designs or reviews opens them only by the user's start message
 (an accepted form, Designated slots below) or by the budget file's quoted word
-(`dispatch_budget_write.py --top-open --owner-word`, plus `owner-called` in the row); each
+(`dispatch_budget_write.py --top-open --owner-word`, plus `owner-called` in the row; the writer
+signs that file with the hooks key through gatewarden's signing door, `gatewarden/hooklib.py`
+beside the hooks, and an unsigned file keeps the tier closed); each
 designated unit's row says
 `designated: <prompt id>`, and each table entry opens one launch. A unit is never
 *planned* onto the top tier to skip the xhigh step. Fix rounds on a design the top tier wrote go
@@ -176,6 +178,14 @@ in the row).
   slot's agent and unit. A slot is spent by creating a claim file beside the grant (exclusive
   create), so two launches racing for it get one win; a claim file is removed only after its grant
   has expired.
+- **Dispatch mode is per session** (observation 0876). The gate writes one entry per session in
+  `~/.claude/dispatch-mode.d/` (a file named by a hash of the session id) and clears only its own;
+  the guard reads only its own session's entry. A second session can neither arm nor disarm the
+  first, so another session's fan-out never closes this session's designated slot. Entries older
+  than 12 hours are dropped, at most 256 looked at per prompt, and a live entry of another session
+  is never removed. The old single file `~/.claude/dispatch-mode.json` is read once (the gate
+  copies a fresh one into its session's entry and leaves a `legacy-read` marker) and never written
+  again. A refusal that depends on dispatch mode adds one line saying whether this session is in it.
 - **Its limits.** The grant is a **spend control, not a security boundary**: a shell can write the
   file, as it can the budget file. The hook cannot tell a scheduled run from the user, so a
   routine's pointer prompt never carries the phrase; nor a `claude -p` child session's prompt, since

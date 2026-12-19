@@ -33,6 +33,9 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _STATE = tempfile.mkdtemp(prefix="gw-state-")
 atexit.register(force_rmtree, _STATE)  # one shared state folder per run, removed at exit
+# The stamp writers (intend, ci_stamp) sign with the state folder's key and the gate checks with
+# run_hook's (R6, 2026-12-18): one scratch state for both, and never the install's own key.
+os.environ["GATEWARDEN_STATE"] = _STATE
 
 
 def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = None, timeout: float = 60):
@@ -2255,7 +2258,10 @@ class VerifierStdinTests(InstallDefaultBase):
     def test_unreadable_event_is_matched_as_raw_text(self):  # F9
         code, _, err = run_hook("heredoc_guard.py", {}, env=self.env, raw="not json " + PYN + " -")
         self.assertEqual(code, 2, err)
-        self.assertEqual(run_hook("heredoc_guard.py", {}, env=self.env, raw="not json")[0], 0)
+        code, _, err = run_hook("heredoc_guard.py", {}, env=self.env, raw="not json")  # R16: refused
+        self.assertEqual(code, 2, err)
+        self.assertIn("the hook input could not be read as a shell command, so the call was refused",
+                      " ".join(err.split()))  # one sentence; the refusal box wraps it
 
 
 class VerifierHardTextTests(InstallDefaultBase):

@@ -1,5 +1,41 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.29] — 2026-12-18
+
+Security: the two R16 guards always end in a decision, and the names list closes three gaps (review S8-06, part of S8-07).
+
+- `heredoc_guard.py` refuses (exit 2, one-line reason) when it cannot decide: a missing or broken `hooklib` at import, a crash before or outside its check, and a crash with no stdin hit (before, the last allowed and the others ended in exit 1, which lets the call run).
+- `outbound_text_guard.py` ends in exit 0 or 2 on every path. A missing or broken `hooklib` no longer ends in exit 1: the guard reads the event itself, refuses an outward writer and allows every other tool (the R16 split). Where even the tool cannot be told (a crash before the event was read, or in the writer test), the call is refused.
+- `outbound_text_guard.py`: a list that `WARDEN_NAMES_FILE` names but that is empty or holds only comments refuses outward writers, the same as a missing one. A byte order mark at the start of the list is stripped, so the first entry matches. With the variable unset the guard stays off, as before.
+- `outbound_text_guard.py` checks the whole list as one compiled pattern (a prefix tree of the entries; the same whole-word, any-case rule). A 5,000-entry list over a 1 MB command now takes about 0.2 s (53 to 66 s before).
+- Tests: new `CannotDecideTests` in `scripts/test_hooks_fail_closed.py` (no hooklib, a broken hooklib, crashes mid-check, a crash before the event is read) and `NamesListStateTests` in `scripts/test_outbound_text_guard.py` (empty, comment-only and blank lists, a BOM, many entries keeping the whole-word rule, a 5,000-entry list under 5 s). No existing assert changed.
+
+## [1.1.28] — 2026-12-18
+
+Security: two guards fail closed instead of open (red-team R16).
+
+- `heredoc_guard.py` refuses input it cannot read: an event that is not a JSON object, or a shell call with no command string. One-line reason, rule `heredoc_guard.input`, hard. Before, such input was allowed. The raw-text stdin refusal keeps its own reason and runs first.
+- `outbound_text_guard.py` keeps its off switch: with `WARDEN_NAMES_FILE` unset and no `~/.warden/wordlist.txt` it allows with the "not checked" warning, as before. A list that `WARDEN_NAMES_FILE` names but that is missing or unreadable now refuses outward writers (`gh` text commands and GitHub MCP writers) and allows every other tool. An unreadable event that reads like a writer, and a crash, take the same split, so a crash never blocks every tool. The crash path decides "outward writer" without hooklib.
+- Changed asserts (named by the fix brief): `test_hooks.py` `test_unreadable_event_is_matched_as_raw_text` now expects a refusal for unreadable input; `test_outbound_text_guard.py` `test_missing_list_allows_with_a_warning` now expects a writer refused for a missing configured list and a non-writer allowed.
+- Tests: new `scripts/test_hooks_fail_closed.py` (unreadable inputs, missing and unreadable configured lists, the unset off switch, crashes through a harness, and a timing check: each guard refuses input at the 256 KB cap well inside its registered 30 s timeout).
+
+## [1.1.27] — 2026-12-18
+
+Security: the push gate's stamps are signed (red-team R6).
+
+- `ci_stamp.py` (CI pass) and `push_gate.py intend` (push intent) were plain JSON, so any process that could write a file could name the push's head and clear the gate with no CI run. Both now sign through hooklib's one keyed door: HMAC-SHA-256 under the install's `hooks.key`, over every field in canonical form (sorted keys, compact, ASCII) plus the file's kind. The stored file names its format and algorithm (`stamp_format`, `mac_alg`).
+- The gate (`check_push`, and `preflight` reading its stamp back) checks the signature in constant time before it trusts any field. No signature, a changed field, another key, or no key file counts as no stamp: the existing no-intent or no-CI refusal fires and says to run the command again. Force, range, head-mismatch and no-intent refusals are unchanged.
+- No key: install makes no key; the first hook or writer run makes it. A gate with no key file to check against refuses (fails closed).
+- Upgrade note: stamps and intents written before this version are unsigned and are refused after it. Run the stamp and intend commands again.
+- Known limit: a process that runs as the user can call the stamp writer or read the key. The signature stops a plain file write, not code.
+- Tests: new `scripts/test_hooks_stamp_sign.py` (unsigned stamp and intent, a field changed after signing, a dropped signature, another key, no key, the writer's own stamp for its exact head only, preflight, and the neighbouring refusals). The test writers now use the gate's scratch state folder, so tests never use the install's own key.
+
+## [1.1.26] — 2026-12-18
+
+Public-repo hygiene: no account name in a shipped file.
+
+- `references/friction.md` and `scripts/test_perm_friction.py` named an account handle as an example folder word; both now use the neutral `ExampleOrg` (the test still checks that a mixed-case letters-only folder word in a real path prints unredacted). New `scripts/test_no_account_name.py` counts that handle over the member tree (2 before, 0 after) and holds it only in joined parts.
+
 ## [1.1.25] — 2026-12-17
 
 Permission review 2026-12-17, lane A: narrower false refusals; every attack fixture and bypass test still refuses.

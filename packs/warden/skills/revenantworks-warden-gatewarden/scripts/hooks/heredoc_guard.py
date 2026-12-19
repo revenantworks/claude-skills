@@ -37,9 +37,12 @@ It also refuses a follow with no end (rule `heredoc_guard.follow`, hard): `tail 
 its wait or its session ends; 24 of them piled up over five days (observation 0403). The
 session-start sweep in follow_sweep.py stops any that slip through another path.
 
-Fail mode: the heredoc rule fails open (an unreadable event allows it). The stdin rule fails closed:
-an event that cannot be read, a command over 256 KB, a crash or a check past its time budget is
-matched as raw text, and a hit is refused (V-K8w F8, F9).
+Fail mode: closed on input it cannot read. An event that is not a JSON object, or a shell call with
+no command string, is refused (rule `heredoc_guard.input`, hard; red-team R16, 2026-12-18). The stdin
+rule also fails closed: a command over 256 KB, a crash or a check past its time budget is matched as
+raw text, and a hit is refused (V-K8w F8, F9). A crash with no hit, a crash outside the check, and a
+missing or broken hooklib at import are refused too, with a one-line reason: the guard cannot decide,
+so it ends in exit 2, never in exit 1, which would let the call run (S8-06, 2026-12-18).
 """
 from __future__ import annotations
 
@@ -48,8 +51,27 @@ import re
 import shlex
 import sys
 
+CANNOT_DECIDE = ("heredoc guard: the check could not finish (a crash, or its helper module hooklib is "
+                 "missing or broken), so the call was refused to be safe; send the command again.")
+
+
+def _cannot_decide() -> None:
+    """S8-06: an error the guard cannot decide past (a crash, or no usable hooklib at import) ends in
+    exit 2 with a one-line reason, never in exit 1 (a non-blocking hook error that lets the call run)."""
+    try:
+        sys.stderr.write(CANNOT_DECIDE + "\n")
+        sys.stderr.flush()
+    finally:
+        sys.exit(2)
+
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import hooklib as hl  # noqa: E402
+try:
+    import hooklib as hl  # noqa: E402
+except Exception:  # S8-06: missing, or broken (a syntax error, a crash at its import)
+    if __name__ == "__main__":
+        _cannot_decide()
+    raise
 
 HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)([A-Za-z_][\w]*)\1")
 PY_TARGET = re.compile(r"(?i)(?:^|[\s;&|(])(?:[\w./\\-]*[/\\])?(?:python3?|py)(?:\.exe)?(?:\s|$)|>\s*\S+\.py\b")
@@ -810,6 +832,8 @@ STDIN_REASON = ("heredoc guard: `{slip}` makes Python read its program from stan
 OTHER_REASON = ("heredoc guard: `{slip}` starts a shell or REPL that reads standard input, and nothing feeds "
                 "it; the call waits until it times out. Run a script file, pass the code inline (`-c`, `-e`, "
                 "`-Command \"...\"`), or pipe the input in.")
+UNREADABLE = ("heredoc guard: the hook input could not be read as a shell command, so the call was "
+              "refused to be safe; send the command again.")
 
 
 def main() -> None:
@@ -824,10 +848,13 @@ def main() -> None:
             if raw_reads_stdin(raw):
                 hl.block(STDIN_REASON.format(slip="python -") + " (hook input could not be read)",
                          rule="heredoc_guard.stdin", hard=True)
-            hl.allow()
+            hl.block(UNREADABLE, rule="heredoc_guard.input", hard=True)  # R16: refused, never allowed
         # The stdin rule covers both shell tools: `python -` hangs from PowerShell too (K7-4-11).
         if ev.get("tool_name") not in hl.SHELL_TOOLS:
             hl.allow()
+        ti = ev.get("tool_input")
+        if not isinstance(ti, dict) or not isinstance(ti.get("command"), str):  # R16: no command to read
+            hl.block(UNREADABLE, rule="heredoc_guard.input", hard=True)
         if len(cmd) > hl.BIG:  # V-K8w F8: a regex scan, never a word-by-word parse
             if raw_reads_stdin(cmd):
                 hl.block(STDIN_REASON.format(slip="python -") + " (a command over 256 KB, read as raw text)",
@@ -850,8 +877,18 @@ def main() -> None:
         if raw_reads_stdin(cmd or raw):
             hl.block(STDIN_REASON.format(slip="python -") + " (the hook could not finish; blocked to be safe)",
                      rule="heredoc_guard.stdin", hard=True)
-        hl.allow()
+        hl.block(CANNOT_DECIDE, rule="heredoc_guard.input", hard=True)  # S8-06: refused, never allowed
+
+
+def run() -> None:
+    """S8-06: main(), and any crash outside its own try (before it, or in block() itself), ends in exit 2."""
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception:
+        _cannot_decide()
 
 
 if __name__ == "__main__":
-    main()
+    run()

@@ -88,7 +88,30 @@ SCHEMA_KEYS = frozenset((
     "schema", "written_at", "expires_at", "mode", "basis", "spend_allowed_now", "parallel_ceiling",
     "unit_ceiling_tokens", "top_tier_open", "top_tier_owner_word", "top_tier_opened_at",
     "hosted_ci_allowed", "stop_bands", "meter_budgets", "target_pct", "target_at", "owner_reading",
-    "lane_pt_per_hour", "turbo_checks", "turbo_night_order", "writer", STAMP_KEY))
+    "lane_pt_per_hour", "turbo_checks", "turbo_night_order", "writer", STAMP_KEY,
+    "stamp_format", "mac_alg", "mac"))
+# S8-02 (2026-12-18): a file that opens the top tier is signed with the hooks key through
+# gatewarden's signing door (hooklib.sign_stamp, F2), not only hashed: a plain SHA-256 is a stamp
+# any script can compute. The door is the installed gatewarden/hooklib.py beside these hooks;
+# nothing here copies or reimplements it. Without the door, --top-open is refused (fail closed).
+SIGN_KIND = "dispatch-budget"            # must match dispatch_ledger_guard.BUDGET_SIGN_KIND
+SIGN_KEYS = ("stamp_format", "mac_alg", "mac")
+
+
+def signing_door():
+    """gatewarden's hooklib from the gatewarden folder beside this file, or None when absent."""
+    path = Path(__file__).resolve().parent / "gatewarden" / "hooklib.py"
+    if not path.is_file():
+        return None
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_dispatch_signing_door", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception:
+        return None
+    ok = all(callable(getattr(mod, n, None)) for n in ("sign_stamp", "load_signed"))
+    return mod if ok else None
 
 
 def budget_path(arg: str | None) -> Path:
@@ -145,8 +168,9 @@ def overnight_state(now: float) -> tuple[bool, float, float]:
 
 
 def content_hash(d: dict) -> str:
-    """SHA-256 of the canonical JSON of `d` without its stamp key (the ledger guard repeats this)."""
-    body = {k: v for k, v in d.items() if k != STAMP_KEY}
+    """SHA-256 of the canonical JSON of `d` without its stamp key and its signature (the ledger
+    guard repeats this). The signature covers the hash, so the hash cannot cover the signature."""
+    body = {k: v for k, v in d.items() if k not in (STAMP_KEY, "mac")}
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
@@ -322,6 +346,18 @@ def build(existing: dict, args: argparse.Namespace, now: float, notes: list | No
     d["expires_at"] = _iso(expires)
     d["writer"] = WRITER_ID
     d.pop(STAMP_KEY, None)
+    for key in SIGN_KEYS:
+        d.pop(key, None)
+    if d.get("top_tier_open") is True:
+        door = signing_door()
+        if door is None:
+            raise ValueError("--top-open needs gatewarden's signing door (gatewarden/hooklib.py beside this "
+                             "file, installed with the warden pack): the top tier opens only on a signed "
+                             "file, so it stays closed")
+        d["stamp_format"] = door.STAMP_FORMAT
+        d["mac_alg"] = door.KEYED_ALGORITHM
+        d[STAMP_KEY] = content_hash(d)
+        return door.sign_stamp(SIGN_KIND, d)
     d[STAMP_KEY] = content_hash(d)
     return d
 
@@ -542,10 +578,15 @@ def selftest() -> int:
         code, out, _ = turbo(["--mode", "pace", "--top-open", "--dry-run"])
         if code != 2:
             problems.append(f"R5: --top-open with no --owner-word was accepted (exit {code})")
+        # S8-02: the open file is signed through gatewarden's door; without the door it is refused.
         code, out, _ = turbo(["--mode", "pace", "--top-open", "--owner-word", "run the Fable review", "--dry-run"])
         dd = json.loads(out) if code == 0 else {}
-        if dd.get("top_tier_open") is not True or dd.get("top_tier_owner_word") != "run the Fable review":
-            problems.append(f"R5 control: --top-open --owner-word did not open the top tier (exit {code})")
+        if signing_door() is None:
+            if code != 2 or "signing door" not in out:
+                problems.append(f"R5: --top-open without gatewarden's signing door was accepted (exit {code})")
+        elif (dd.get("top_tier_open") is not True or dd.get("top_tier_owner_word") != "run the Fable review"
+              or not dd.get("mac") or dd.get(STAMP_KEY) != content_hash(dd)):
+            problems.append(f"R5 control: --top-open --owner-word did not write a signed open file (exit {code})")
         # R6: keys outside the schema are stripped and printed.
         t.write_text(json.dumps({"schema": 1, "mode": "pace", "parallel_split": {"evolution": 12}}), encoding="utf-8")
         code, out, err = turbo(["--mode", "pace", "--dry-run"])

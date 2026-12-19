@@ -31,7 +31,7 @@ They are the caller's choice; this skill names no tier.
    URL-safe alphabets (`A-Z a-z 0-9 + / = _ -` and `%XX` escapes) that mixes two of upper case,
    lower case and digits is replaced whole, unless every `/` part is a plain path part (letters,
    digits, `_` and `-` only, each `_`/`-` word a folder word such as `scripts`, `p11`, `YA4`,
-   `MickMacPW` or `AppConfig2`, and none a 20-character mix of digits and letters). After a
+   `ExampleOrg` or `AppConfig2`, and none a 20-character mix of digits and letters). After a
    one-case `name=` (`--key=`, `ZQ_K=`) only the value goes. So a key holding `/`, `+` or `=`
    goes whole in every form, and a real path still prints with home and user parts redacted. The
    `warden_fs` secret shapes still run on each narrow token (fix rounds YA3, YA4). A path made only
