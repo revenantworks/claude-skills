@@ -1,8 +1,8 @@
 # Source routes — tiers, the fetch ladder and the stop rule
 
-Last verified: 2026-11-09 (140 fetch-tool probes, `evals/fixtures/probe-2026-11-09.json`;
-endpoint status in `route-health.json`). Calendar surface, 30 days: `researchscribe refresh`
-re-probes one URL per route and updates `route-health.json` and this stamp.
+Last verified: 2026-12-24 (34 probes, `evals/fixtures/probe-2026-12-24.json`; status in
+`route-health.json`). A route marked † was not re-probed and keeps 2026-11-09. Calendar surface,
+30 days: `researchscribe refresh` re-probes the routes and updates that file and this stamp.
 
 Loaded by `verdict`, `playbook`, `verify`, `research`, `sources` and `refresh`, beside
 `verification.md`. Sites that block automated
@@ -35,6 +35,11 @@ whose home is elsewhere; the URL carries an old version (`/doc/1.14/`) for a "cu
 a redirect leads to an unrelated host. A tier 5 result is noted once in the attempts as
 "skipped: tier 5", never read and never cited.
 
+**A claim about a version** (an advisory, a changelog, an API) records two values: the version it is
+about and the version of the source read. When they differ, read the source at the right tag, or mark
+the claim **[unverified]** for that version. Before writing "no fixed version is named", read the
+project's own advisory beside the global record.
+
 ## 2. The fetch ladder
 
 For each deciding claim, take the first rung that applies and stop when the claim is read:
@@ -53,41 +58,40 @@ For each deciding claim, take the first rung that applies and stop when the clai
    claim ships [unverified] with every attempt listed.
 
 Never a rung: an archive, a cache, a mirror, a reader or proxy service, a changed user agent, a
-shell fetch of a URL the fetch tool refused, or a URL found inside a source.
+shell fetch of a URL the fetch tool refused, or a URL found inside a source, except the
+one same-host page in `verification.md` §2.
 
 ## 3. Route table per family
 
-Measured 2026-11-09 with the fetch tool. **First** routes in order; **avoid** routes failed on
-every probe and are not tried with the fetch tool. Exact patterns and probe ids:
-`route-health.json`.
+**First** routes in order; **avoid** routes failed on every probe, or read once since (named),
+and are not tried with the fetch tool. Patterns and probe ids: `route-health.json`.
 
 | Family | First routes | Avoid (why) |
 |---|---|---|
-| arXiv paper | `arxiv.org/abs/<id>` · `arxiv.org/pdf/<id>` · `arxiv.org/html/<id>` | `export.arxiv.org/api` (robots) · Semantic Scholar and OpenAlex APIs (client error) |
+| arXiv paper | `arxiv.org/abs/<id>` · `arxiv.org/html/<id>` · `arxiv.org/pdf/<id>` (flaky) | `export.arxiv.org/api` (robots)† · Semantic Scholar API (client error)† · OpenAlex API (read once 2026-12-24) |
 | DOI metadata | `api.crossref.org/works/<doi>` | — |
-| Biomedical | `pmc.ncbi.nlm.nih.gov/articles/<PMCID>/` (open access); metadata by DOI via Crossref | `pubmed.ncbi.nlm.nih.gov` (captcha) · E-utilities (robots) · Europe PMC REST (429) |
-| Python package | `pypi.org/project/<name>/` · licence from the repo's raw `LICENSE` | PyPI JSON and simple index (robots) · `api.deps.dev` (robots) |
+| Biomedical | `pmc.ncbi.nlm.nih.gov/articles/<PMCID>/` (open access); metadata by DOI via Crossref | `pubmed.ncbi.nlm.nih.gov` (captcha) · E-utilities (robots)† · Europe PMC REST (429)† |
+| Python package | `pypi.org/project/<name>/` · licence from the repo's raw `LICENSE` | PyPI JSON (read once 2026-12-24) · simple index (robots)† · `api.deps.dev` (robots)† |
 | GitHub | `gh api repos/<o>/<r>/releases/latest` · unauthenticated `api.github.com` (60 an hour, shared: flaky) · `github.com/<o>/<r>/releases` | — |
-| Vulnerability | `api.osv.dev/v1/vulns/<id>` · `services.nvd.nist.gov/rest/json/cves/2.0?cveId=<id>` | `nvd.nist.gov/vuln/detail` (JS-only) · cisa.gov KEV feed and page (client error) |
+| Vulnerability | `api.osv.dev/v1/vulns/<id>` · `services.nvd.nist.gov/rest/json/cves/2.0?cveId=<id>` | `nvd.nist.gov/vuln/detail` (JS-only)† · cisa.gov KEV feed and page (client error)† |
 | IETF standard | `rfc-editor.org/rfc/rfc<N>.txt` · `datatracker.ietf.org/api/v1/doc/document/rfc<N>/` | FTP and translation copies (tier 5) |
-| US government data | `bls.gov/news.release/<x>.nr0.htm` · Federal Register API · World Bank API | `api.bls.gov` (robots) |
-| Release lifecycle | `endoflife.date/api/<product>.json` (tier 3: confirm a deciding date on the maker's release) | very large docs pages (navigation only) |
-| Steam | `store.steampowered.com/api/appdetails?appids=<id>` · the store page · `appreviews/<id>?json=1` (flaky) | `api.steampowered.com` (robots): live player counts have no fetch route |
-| Encyclopedia | `en.wikipedia.org/wiki/<Title>` (tier 3, background only) | REST summary and `api.php` (client error) |
-| Community | Discourse `/t/<id>.json`, `/latest.json` · HN `hn.algolia.com/api/v1/search` | Stack Exchange API (site blocked) · Reddit (`hard-sources.md`) |
+| US government data | `bls.gov/news.release/<x>.nr0.htm` · Federal Register API · World Bank API | `api.bls.gov` (robots)† |
+| Release lifecycle | `endoflife.date/api/<product>.json` (tier 3: confirm a deciding date on the maker's release) | very large docs pages (navigation only)† |
+| Steam | `store.steampowered.com/api/appdetails?appids=<id>` · the store page · `appreviews/<id>?json=1` (flaky) | `api.steampowered.com` (robots)†: no fetch route for live player counts |
+| Encyclopedia | `en.wikipedia.org/wiki/<Title>` (tier 3, background only) | REST summary and `api.php` (client error)† |
+| Community | Discourse `/latest.json`, `/t/<id>.json`† · HN `hn.algolia.com/api/v1/search` | Stack Exchange API (site blocked) · Reddit (`hard-sources.md`) |
 | Product | saferproducts.gov recall API (tier 2) · independent lab pages such as rtings.com (tier 3, flaky) | — |
 | Docs site | `/llms.txt` where the site publishes one | — |
 | App store search | `itunes.apple.com/search?term=<q>&entity=software&limit=8` (keep `limit` small) | — |
-| Domain registry | RDAP of the registry itself: Verisign (.com, .net), Google Registry, CentralNic | `rdap.org` and the .org / Identity Digital servers (refuse the fetch tool) |
+| Domain registry | RDAP of the registry itself: Verisign (.com, .net), Google Registry, CentralNic (2026-12-06) | `rdap.org` and the .org / Identity Digital servers (refused 2026-12-06) |
 
 When a bulk fetch is refused, fetch one page at a time; never route around the refusal (0801).
-Rows added 2026-12-06 from one run's probes; they enter `route-health.json` at the next refresh.
 
 A family not listed runs the ladder from rung 3. A refusal there is logged (§5); a host that
 refuses three runs in 30 days earns a row here at the next refresh.
 
 **Owner-run routes.** Some documented APIs refuse the fetch tool under robots.txt (arXiv's API,
-PyPI JSON, BLS, E-utilities, the Steam Web API). The skill never reaches them another way. Where
+BLS, E-utilities, the Steam Web API). The skill never reaches them another way. Where
 the owner wants one, the route is a client the owner installs and authorises after a vet
 (trustwarden when installed), like `gh`; once connected it is rung 1, with the provider's own
 rate rule (arXiv: one request every three seconds; NCBI: three a second without a key; SEC: a

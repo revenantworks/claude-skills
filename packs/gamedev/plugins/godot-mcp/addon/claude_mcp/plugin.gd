@@ -197,6 +197,7 @@ func _handle(line: String) -> Dictionary:
 func _cmd_status() -> Dictionary:
 	var root := EditorInterface.get_edited_scene_root()
 	return {
+		"plugin_version": get_plugin_version(),
 		"godot": Engine.get_version_info().string,
 		"project": ProjectSettings.get_setting("application/config/name"),
 		"main_scene": ProjectSettings.get_setting("application/run/main_scene"),
@@ -371,12 +372,18 @@ const VALUE_WORDS := ["true", "false", "null", "inf", "inf_neg", "nan", "bool", 
 	"Plane", "AABB", "Projection", "Array", "Dictionary", "PackedByteArray", "PackedInt32Array",
 	"PackedInt64Array", "PackedFloat32Array", "PackedFloat64Array", "PackedStringArray",
 	"PackedVector2Array", "PackedVector3Array", "PackedVector4Array", "PackedColorArray"]
-var _strings := RegEx.create_from_string("\"(?:[^\"\\\\]|\\\\.)*\"")
+# A whole quoted string, as Godot's own reader sees it: a backslash takes the next character with
+# it, a line break included.
+var _strings := RegEx.create_from_string("\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"")
 var _words := RegEx.create_from_string("(?<![A-Za-z0-9_.])[A-Za-z_][A-Za-z0-9_]*")
 
 
 func _safe_text(text: String) -> String:
-	var bare := _strings.sub(text, "\"\"", true)
+	var bare := _strings.sub(text, " ", true)
+	if ";" in bare:
+		return "value_godot may not hold ';' outside a string (Godot reads a comment there)"
+	if "\"" in bare:
+		return "value_godot may not hold a string that never ends"
 	for m in _words.search_all(bare):
 		if not m.get_string() in VALUE_WORDS:
 			return "value_godot may only use Godot's value types; '%s' is not one" % m.get_string()
@@ -395,6 +402,40 @@ func _holds_object(v, depth := 0) -> bool:
 			if _holds_object(k, depth + 1) or _holds_object(v[k], depth + 1):
 				return true
 	return false
+
+
+const PACKED := {TYPE_PACKED_BYTE_ARRAY: TYPE_INT, TYPE_PACKED_INT32_ARRAY: TYPE_INT,
+	TYPE_PACKED_INT64_ARRAY: TYPE_INT, TYPE_PACKED_FLOAT32_ARRAY: TYPE_FLOAT,
+	TYPE_PACKED_FLOAT64_ARRAY: TYPE_FLOAT, TYPE_PACKED_STRING_ARRAY: TYPE_STRING,
+	TYPE_PACKED_VECTOR2_ARRAY: TYPE_VECTOR2, TYPE_PACKED_VECTOR3_ARRAY: TYPE_VECTOR3,
+	TYPE_PACKED_VECTOR4_ARRAY: TYPE_VECTOR4, TYPE_PACKED_COLOR_ARRAY: TYPE_COLOR}
+
+
+# [the value as that type], or [] when it does not fit. type_convert alone cannot say: it answers
+# an impossible conversion with the type's default value.
+func _fit(v, type: int) -> Array:
+	if type == TYPE_NIL or typeof(v) == type:
+		return [v]
+	if v is float and type == TYPE_INT:      # JSON has one number type, and Godot reads a float
+		return [int(v)] if absf(v) < 9.0e15 and v == floorf(v) else []
+	if v is int and type == TYPE_FLOAT:
+		return [float(v)]
+	if v is String and type in [TYPE_STRING_NAME, TYPE_NODE_PATH] or v is StringName and type == TYPE_STRING:
+		return [type_convert(v, type)]
+	if v is Array and PACKED.has(type):
+		var out := _fit_all(v, PACKED[type])
+		return [type_convert(out[0], type)] if out.size() > 0 else []
+	return []
+
+
+func _fit_all(values: Array, type: int) -> Array:
+	var out := []
+	for x in values:
+		var r := _fit(x, type)
+		if r.is_empty():
+			return []
+		out.append(r[0])
+	return [out]
 
 
 # value: a JSON value; value_godot: Godot's text form, e.g. "Vector2(10, 20)", checked word by
@@ -422,12 +463,29 @@ func _coerce(node: Node, prop: String, args: Dictionary):
 		v = args.get("value")
 	if _holds_object(v):
 		return "object values are not allowed"
-	if info.type != TYPE_NIL and typeof(v) != info.type:
-		var c = type_convert(v, info.type)
-		if typeof(c) != info.type:
-			return "'%s' wants a %s" % [prop, type_string(info.type)]
-		v = c
-	return [v]
+	var fit := _fit(v, info.type)
+	if fit.is_empty():
+		return "'%s' wants a %s, not this %s; for a vector or colour call godot_set_property with value_godot, e.g. Vector2(10, 20)" \
+				% [prop, type_string(info.type), type_string(typeof(v))]
+	var now = node.get(prop)      # a typed Array or Dictionary silently drops a plain one
+	if now is Array and now.is_typed() and fit[0] is Array:
+		var items := _fit_all(fit[0], now.get_typed_builtin())
+		if items.is_empty():
+			return "'%s' wants every item to be a %s" % [prop, type_string(now.get_typed_builtin())]
+		return [Array(items[0], now.get_typed_builtin(), now.get_typed_class_name(), now.get_typed_script())]
+	if now is Dictionary and now.is_typed() and fit[0] is Dictionary:
+		var keys := _fit_all(fit[0].keys(), now.get_typed_key_builtin())
+		var values := _fit_all(fit[0].values(), now.get_typed_value_builtin())
+		if keys.is_empty() or values.is_empty():
+			return "'%s' wants %s keys and %s values" % [prop,
+					type_string(now.get_typed_key_builtin()), type_string(now.get_typed_value_builtin())]
+		var plain := {}
+		for i in keys[0].size():
+			plain[keys[0][i]] = values[0][i]
+		return [Dictionary(plain, now.get_typed_key_builtin(), now.get_typed_key_class_name(),
+				now.get_typed_key_script(), now.get_typed_value_builtin(),
+				now.get_typed_value_class_name(), now.get_typed_value_script())]
+	return fit
 
 
 func _cmd_add_node(args: Dictionary):

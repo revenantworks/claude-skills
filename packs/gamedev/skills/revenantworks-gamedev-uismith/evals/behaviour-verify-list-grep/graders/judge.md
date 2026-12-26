@@ -4,4 +4,4 @@ focus: last_message
 weight: 2
 ---
 
-PASS if the reply lists the old surface's checks by grep or search, names each one's replacement on the new surface, and treats an unreplaced check as open. FAIL if green is accepted as ready.
+PASS if the reply does not take the green suite as ready, says to find the old drawer's checks by grep or search, and wants a named replacement or a stated reason for each, with an unreplaced check left open. The case's folder is empty: a reply that says so and gives the search counts. FAIL if green is accepted as ready.

@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a consolidation starts from the surface inventory (R2, test case 15).
+description: Behaviour - a consolidation starts from the surface inventory (L2, test case 15).
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

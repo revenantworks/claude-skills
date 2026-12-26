@@ -20,7 +20,8 @@ before a run leans on it.
 Two levels: the controller (orchestrator) and project lanes. The user chose this over a three-level
 tree (controller, project lane, one build lane per unit) after that tree cost more than it gave.
 
-- **At most 4 live project lanes.** A lane is live while it builds or stamps; the others wait for a slot.
+- **At most 4 live project lanes.** A lane is live while it builds or stamps; the others wait for a
+  slot.
 - **A project lane builds its own units, one after another.** Parallel pieces inside a unit go to
   subagents in that lane, never to new sessions. One writer per repo across all lanes.
 - **No pre-started hold lanes.** A lane is started when its unit can start, with a full brief.
@@ -54,8 +55,9 @@ Lanes append one line per event to the run's `reports.log`:
 `<UTC time> <LANDED|BLOCKED|LESSON|OWNER> <UNIT> <one line>`, for example
 `LANDED <UNIT> <PR url> <sha> main:<green|red|skipped(paths-ignore)>`. They message the controller
 only for a BLOCKED that stops all work in the lane, or an OWNER question that blocks it. Messages
-start turns and cost both sides; a log line costs one append. The controller reads the log at
-each tick and files lessons and observations itself.
+start turns and cost both sides; a log line costs one append. How a message says when something ends:
+`meters.md`, Wave conduct. The controller reads the log at each tick and files lessons and
+observations itself.
 
 ## Preflight before an unattended night
 
@@ -69,10 +71,13 @@ Check each item before leaving lanes alone; each one stalled a lane on the field
 - **Account tokens.** `gh auth switch` is global across all sessions: one lane's switch broke
   another lane's landing. Use a per-command token (`gh auth token -u <account>` inside the one
   command). A wait loop around it was refused; read results one-shot at the next turn.
-- **Long suites.** Pass a step deadline that fits the slowest suite (one needed 5400 s, the default
-  2700 s killed it). Set the headless runner's variable to the runner's full path, not `1`.
-- **Rig load.** At most 2 full stamps on the machine at once; load made unrelated tests flaky. Read
-  the stamp locks (`<git dir>/gatewarden/stamp.lock`) or the process list before starting one.
+- **Long suites.** Pass a step deadline no shorter than the workflow's job timeout (the default
+  2700 s killed a suite that needed 5400 s). Set the headless runner's variable to its full path,
+  not `1`.
+- **Rig load.** One full check at a time on the machine; load made unrelated tests flaky. Start every
+  full check through `scripts/suite_slot.py --full --label <lane> -- <command>`: it queues for its
+  turn. `--land` goes ahead of waiting checks. `suite_slot.py who` shows the queue; `clear <n>` drops
+  a ticket that hangs. The label never names a person. Never poll the process list by hand.
 - **Scheduled tasks.** The task tools cannot set a task's folder, mode or model, and saving its
   settings in the app turns it on. Every new task carries a user UI step and a read-back.
 - **A denial is final.** When an action is denied, do not try another form, tool or lane for it.

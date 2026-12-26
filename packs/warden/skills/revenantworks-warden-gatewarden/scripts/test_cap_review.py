@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -167,6 +168,31 @@ class EventLogTests(Base):
         self.assertNotIn(SECRET, raw)
         self.assertNotIn("You are unit", raw)
         self.assertNotIn("some/where", raw)
+
+    def test_a_hook_named_by_number_is_counted_as_a_block(self):
+        t = self.tmp / "proj" / "sess" / "subagents" / "agent-n1.jsonl"
+        write_transcript(t, "You are unit N1.", [
+            ("Bash", {"command": "a"}, True, "PreToolUse:Bash hook error: [command hook 3]: work guard: no"),
+            ("Bash", {"command": "b"}, True, 'PreToolUse:Bash hook error: [python "h/work_guard.py"]: no'),
+            ("Bash", {"command": "c"}, True, "grep: PreToolUse:Bash hook error: is only quoted here")])
+        self.call("n1", "Read", {"file_path": "r"})
+        self.stop("n1", t)
+        e = [x for x in self.events() if x["event"] == "end"][0]
+        self.assertEqual(e["hook_blocks"], {"command hook 3": 1, "work_guard": 1})
+
+    def test_a_stop_sweeps_count_files_a_week_old_and_no_others(self):
+        self.call("old", "Read", {"file_path": "r"})
+        self.call("new", "Read", {"file_path": "r"})
+        past = time.time() - 8 * 86400
+        for p in self.state.glob("*-s1-old.*"):
+            os.utime(p, (past, past))
+        keep = self.state / "count-notes.txt"
+        keep.write_text("not a count file")
+        os.utime(keep, (past, past))
+        self.stop("new")
+        self.assertEqual(list(self.state.glob("*-s1-old.*")), [])
+        self.assertTrue(list(self.state.glob("count-s1-new.json")))
+        self.assertTrue(keep.exists())
 
     def test_unit_id_from_a_unit_line_or_a_you_are_line(self):
         import call_cap as cc

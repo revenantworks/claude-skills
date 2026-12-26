@@ -1,9 +1,9 @@
 # LM Studio API surface *(calendar surface — 90 days)*
 
-> **Last verified: 2026-09-28** against a live LM Studio server (`/api/v1/models`,
-> `/api/v0/models`, a v1 load and unload of one small model, `lms ps`,
-> `lms load --estimate-only`) and LM Studio's developer documentation as
-> fetched 2026-09-26. Re-verify with `lmstudiorunner refresh`. Field names and
+> **Last verified: 2026-12-24** against LM Studio's developer documentation. The
+> live-server readings (v1 and v0 model lists, a v1 load and unload, `lms ps`,
+> `lms load --estimate-only`) are of 2026-09-28.
+> Re-verify with `lmstudiorunner refresh`. Field names and
 > endpoint paths are the volatile part; the reasons for reading them are not.
 
 ## Contents
@@ -15,7 +15,6 @@
 - Sizing the budget: a one-request probe
 - Model lifecycle: load, unload, TTL, and what stays resident
 - Memory guardrails and the estimate
-- Speculative decoding
 - File input: a script builds the request
 - When the device is lost
 - Degrading without a shell (curl and PowerShell)
@@ -50,8 +49,8 @@ what is installed.
 
 ## Listing models — v1 first, v0 as fallback
 
-LM Studio 0.4.0 made the native **v1** REST API (`/api/v1/*`) the recommended
-surface and deprecated v0. The OpenAI-compatible `GET /v1/models` returns
+LM Studio 0.4.0 released the native **v1** REST API (`/api/v1/*`),
+recommended over v0 for new projects. The OpenAI-compatible `GET /v1/models` returns
 little more than ids — never use it to decide which model runs.
 
 `GET /api/v1/models` returns `{"models": [...]}`. One live entry, trimmed:
@@ -76,14 +75,14 @@ little more than ids — never use it to decide which model runs.
 
 | Field (v1) | Why it decides something |
 |---|---|
-| `type` | `llm` or `embedding`. An embedding model cannot chat. Vision is **not** a type in v1 — read `capabilities.vision` |
+| `type` | `llm`, `embedding` or `decision`. Only an `llm` can chat. Vision is **not** a type in v1 — read `capabilities.vision` |
 | `key` | The id to pass to load and chat calls |
 | `architecture` | Model family. Useful for grouping, never for ranking |
 | `quantization.name`, `bits_per_weight` | Accuracy/memory trade. A tiebreak between similar models, not a ranking |
 | `size_bytes` | The file size — the floor of what a load costs in memory, before context |
 | `loaded_instances[]` | **Empty means not loaded.** Each instance has its own `id` and `config.context_length`. Two instances of one model is stale state (see lifecycle) |
-| `max_context_length` | The ceiling the model supports |
-| `capabilities` | `vision`, `trained_for_tool_use`, and `reasoning` (with its allowed options) where the model has one. **Absent or `null` on an `embedding` entry** — read a missing key as no advertised capability, never as an error |
+| `max_context_length` | The ceiling the model supports; may be `null` for `decision` |
+| `capabilities` | `vision`, `trained_for_tool_use`, and `reasoning` (with its allowed options) where the model has one. **Absent or `null` on an `embedding` or `decision` entry** — read a missing key as no advertised capability, never as an error |
 
 **Compare each instance's `config.context_length` against `max_context_length`
 and report a divergence.** A model loaded far below its ceiling silently
@@ -102,8 +101,10 @@ when loaded), and `capabilities` as an array such as `["tool_use"]`. v0 has no
 ## Chat completions
 
 `POST /v1/chat/completions`, OpenAI-shaped: `model`, `messages`, `max_tokens`,
-`temperature`. The native chat endpoints accept the same plus LM Studio
-extensions such as `ttl`.
+`temperature`. The native `POST /api/v1/chat` has its own shape: `input`,
+`system_prompt`, `max_output_tokens`, `context_length`, and `reasoning` (`off`,
+`low`, `medium`, `high`, `on`; an error when the model does not support it). Its
+usage is in `stats` (`reasoning_output_tokens`).
 
 - **A reasoning model returns its thinking separately** — commonly a
   `reasoning_content` field beside `content`, with reasoning counted in
@@ -115,8 +116,10 @@ extensions such as `ttl`.
 - **`chat_template_kwargs.enable_thinking: false` is not guaranteed to zero
   out reasoning** — it is a chat-template convention LM Studio passes through
   per model. A live probe on 2026-09-10 against one installed reasoning model showed
-  reasoning continuing (~168-200 tokens) with the flag set to `false`. Verify
-  per model with one probe request before relying on it.
+  reasoning continuing (~168-200 tokens) with the flag set to `false`. Where
+  `capabilities.reasoning.allowed_options` holds `off`, send the call to
+  `/api/v1/chat` with `reasoning: "off"` instead. That page lists no JSON-schema
+  field, so a schema job stays on `/v1/chat/completions`.
 
 ## Structured output
 
@@ -190,7 +193,7 @@ passes the GPU pre-flight first (`references/gpu-seam.md`).
   restarted run can leave several models resident, all competing for the same
   memory. The server's "insufficient system resources" error then names the
   model being requested, not the ones occupying memory, and reads like a
-  hardware verdict on that model (observation #0067). **Check `lms ps` before
+  hardware verdict on that model. **Check `lms ps` before
   loading a second model, and reproduce a resource failure with nothing else
   loaded before treating it as a fact about the model.**
 
@@ -207,12 +210,6 @@ The REST API has no estimate.
 not by the settings label:** run `--estimate-only` on a model known to be too
 large for the card and confirm the estimate says it may not load. The label has
 been reported reversed (bug #128).
-
-## Speculative decoding
-
-A small draft model proposes tokens a larger model validates, raising
-throughput at equal quality. Where the response reports a draft model, note it
-when explaining timings — otherwise generation speed looks inexplicably good.
 
 ## File input: a script builds the request
 
@@ -278,9 +275,10 @@ On Windows without curl, or where `curl` is PowerShell's alias, hand back the
 
 ## Sources
 
-- LM Studio developer docs, fetched 2026-09-26: REST v1 overview, list, load;
-  CLI `lms load`; TTL and Auto-Evict (`lmstudio.ai/docs`)
-- LM Studio bug tracker #1631 (estimate about 2× actual), #2051 (Auto-Evict
+- LM Studio developer docs (`lmstudio.ai/docs/developer`), 2026-12-24: REST v1
+  overview, list, load, unload and chat; v0 endpoints; chat completions; structured
+  output; TTL and Auto-Evict; changelog; `lms load`
+- LM Studio bug tracker (all open 2026-12-24): #1631 (estimate about 2× actual), #2051 (Auto-Evict
   bypass, title only), #128 (guardrail label reported reversed)
 - Live `GET /api/v1/models` and `GET /api/v0/models` responses, a v1 load and
   unload, and `lms load --estimate-only`, 2026-09-28

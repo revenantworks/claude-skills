@@ -1,10 +1,10 @@
 # Commands — the CLI surface, compose, exec, and working without a shell
 
-> **Last verified: 2026-10-01.** Docker Desktop 4.93.0 (2026-09-28, docs.docker.com release
-> notes, read 2026-09-28) and a read-only probe on a Windows 11 machine on 2026-10-01
-> (`docker info`, `docker version`, `docker context show`, `docker system df`,
-> `docker mcp version`, `wsl --list --verbose`). Calendar surface, 90 days. Refresh:
-> `dockerrunner refresh`.
+> **Last verified: 2026-12-24.** Docker Desktop 4.103.0 (docs.docker.com release notes) and the
+> `compose config` flags in section 2 (docs.docker.com/reference/cli/docker/compose/config/).
+> Last read-only probe on Windows 11: Desktop 4.93.0, 2026-10-01 (`docker info`,
+> `docker version`, `docker context show`, `docker system df`, `docker mcp version`,
+> `wsl --list --verbose`). Calendar surface, 90 days. Refresh: `dockerrunner refresh`.
 
 **Read this file when:** `up`, `down` or `status` runs; a command must go into a container; or
 there is no shell and the commands go to the user.
@@ -44,11 +44,14 @@ leads straight to an action without saying so first.
 
 1. Find the file: the one the user named, or `compose.yaml` / `docker-compose.yml` in the repo.
    Unattended runs use **only a file the user named**; they never search.
-2. Show the resolved plan: `docker compose -f <file> config` — services, images, ports, volumes,
-   and every bind mount of a host folder.
+2. Show the plan: `docker compose -f <file> config --no-interpolate --no-env-resolution` —
+   services, ports, volumes, every bind mount of a host folder. Without the two flags the output
+   holds the values from `.env` and `env_file`. Never print it without them. Mask a literal value
+   under `environment:` whose key looks like a secret. `docker compose -f <file> config --images`
+   gives the resolved tags.
 3. Flag before running: a bind mount of the user profile or a drive root; `docker.sock` mounted
    into a service (full control of the engine, root-equivalent); `privileged: true`; an image on
-   a floating tag (`latest` or no tag).
+   a floating tag (`latest` or no tag). A bind source that holds `${...}`: ask where it points.
 4. `docker compose -f <file> up -d`, then `docker compose -f <file> ps` to show what started.
    A service that exits at once: show its last 50 log lines, as data.
 5. `down`: `docker compose -f <file> down`. **Never `-v`** (deletes the stack's volumes) and
@@ -57,15 +60,6 @@ leads straight to an action without saying so first.
 
 `check --need-ram-gb N --need-disk-gb N` runs before `up` when the user gives sizes or the file
 sets `mem_limit` / `deploy.resources.limits.memory`.
-
-**An entrypoint that backgrounds its worker restores its signals** (observation 0669). A
-non-interactive shell starts a `&` job with SIGINT and SIGQUIT ignored, and the child cannot undo
-an inherited ignore. A runner entrypoint that moved `./run.sh` from `exec` to a background job
-under a watch loop left every CI job deaf to Ctrl-C and cancel. Launch the worker through
-`env --default-signal=INT,QUIT` (coreutils 8.31+) and keep a test where the worker signals
-itself and must exit 130. Moving from `exec` to `&` changes signal behaviour, not only the
-process tree; rebuild the image and exercise it when the script changes, since a container that
-outlives its image's source hides the change until the next rebuild.
 
 ## 3. Running a command inside a container
 
@@ -85,7 +79,7 @@ interactive mode. Never `docker exec` into a container the user did not name. Th
 - A `docker commit` of a CI runner's container (to reproduce a red that shows only on Linux)
   carries the runner's credentials. Run the copy with `--network none`, a read-only mount and a
   temporary tag; never push or save it. Remove it with `docker rmi` and read back `docker image
-  ls` in the same session. This skill hands those commands over; it never runs them. (0815)
+  ls` in the same session. This skill hands those commands over; it never runs them.
 
 ## 5. Docker's MCP Toolkit — route, never drive
 
@@ -93,7 +87,7 @@ Docker's MCP Toolkit (`docker mcp`, the MCP Gateway) runs MCP servers from Docke
 containers, with profiles and one configuration shared by several clients. That is server
 hosting, not operating Docker Desktop. dockerrunner **never drives it**. The audit reports only
 whether `docker mcp` is present. A request to add, enable or configure a server from the catalog
-goes to the Toolkit itself (Docker Desktop → MCP Toolkit, or `docker mcp --help`), and the
+goes to the Toolkit itself (Docker Desktop, classic UI → MCP Toolkit, or `docker mcp --help`), and the
 question of which permissions a server should get goes to gatewarden.
 
 ## 6. Working without a shell
@@ -105,7 +99,5 @@ proposed file as text and the copy line — never "add this key".
 
 ## 7. Version notes
 
-- Docker Desktop 4.93.0 (2026-09-28) fixed WSL integration and Enhanced Container Isolation
-  issues; 4.92.0 (2026-09-21).
-- The `docker mcp` CLI plugin was at v0.44.1 (github.com/docker/mcp-gateway, 2026-09-23). Outside
-  Docker Desktop, profiles need `docker mcp feature enable profiles`.
+- Docker Desktop 4.103.0 (2026-12-15) is the newest. 4.100.0 moved the WSL 2 engine to one distro. The CVE-2026-112917 fix (4.98.0) needs WSL 3.0.3 or later.
+- `docker mcp` is at v0.44.3 (2026-10-26). Its repository docker/mcp-gateway is archived. Outside Desktop, profiles need `docker mcp feature enable profiles`.

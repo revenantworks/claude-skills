@@ -1,12 +1,12 @@
 # Trigger evals — revenantworks-warden-trustwarden
 
-Counts: 26 queries (13 should, 13 should-not, 5 pairs)
+Counts: 29 queries (16 should, 13 should-not, 5 pairs)
 
 Provenance: authored against SKILL.md v0.1.0 (2026-10-01), by the unit that wrote the
 description. Judged from **name + description only**, as a cold router would. Not a cold judge —
-the reader wrote the clauses — so a cold re-judge is owed. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+the reader wrote the clauses — so a cold re-judge is owed. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. Re-anchored to v1.0.3, 2026-12-23. Re-anchored to v1.0.4, 2026-12-23. Re-anchored to v1.0.5, 2026-12-23. Re-anchored to v1.0.6, 2026-12-23. Re-anchored to v1.0.8, 2026-12-23. Re-anchored to v1.0.9, 2026-12-23. Re-anchored to v1.0.10, 2026-12-23. Re-anchored to v1.0.21, 2026-12-25.
 
-Balance: 13 should-fire · 13 should-not (10 near-misses, 3 off-topic) — 26 in all.
+Balance: 16 should-fire · 13 should-not (10 near-misses, 3 off-topic) — 29 in all.
 
 FX3 (2026-10-01): J1 E10 added "check the licence before we fold this repo into ours" to the description (fixes misroute M10, row 10, which J1 sent to skillwright's integrate). Re-judged by hand against the new description: row 10 fires here; the skillwright boundary rows still go to skillwright (building or auditing your own skills). J1 cold re-judge: 24 rows, 1 misroute (M10), now fixed.
 
@@ -27,6 +27,9 @@ FX3 (2026-10-01): J1 E10 added "check the licence before we fold this repo into 
 | 11 | "trustwarden vet the claude-mem plugin" | Named keyword |
 | 12 | "is this MCP server for a forum OK to use? it goes through a paid proxy API" | Data-route terms |
 | 25 | "this 'superpowers' skill pack claims 600k installs but the account is new, and its lockfile pulls from git URLs; safe to add?" | Copied name, inflated installs, lockfile (K4 C4) |
+| 27 | "Someone sent me this PreToolUse hook. Should I install it?" | Someone else's hook before install; the pair with rigwright row 29, where the hook is the user's own |
+| 28 | "can I sell images made with this checkpoint?" | Commercial use of model weights (native `trigger-image-licence`) |
+| 29 | "is this .safetensors file OK to load?" | Model weights before use |
 
 ## Should not fire
 

@@ -2,7 +2,7 @@
 
 Load on Critique (with `ui-review.md`). This is the brand-neutral layer under a brand's own type, colour and
 spacing roles. With a brand selected, the brand's values win where they are stricter; with none, the
-floor is the whole standard and nothing here invents a brand (rule 1).
+floor is the whole standard and nothing here invents a brand (law 1).
 
 Each line names the `scripts/ui_check.py` rule that covers it, or **judgment** when only a reader can
 decide. The checker runs on **built** output (the folder a browser would load), once, after the edits;
@@ -35,16 +35,17 @@ inside one system rather than beside it:
 
 | Check | Floor | Covered by |
 |---|---|---|
-| Text contrast | 4.5:1 body, 3:1 large text (24px, or 18.66px at weight 700), on the ground it is actually painted on | R11; unresolved grounds are unmeasured (`measurement.md`), and so is a page whose HTML holds no text (a script builds it: probe the rendered page) |
+| Text contrast | 4.5:1 body, 3:1 large text (24px, or 18.66px at weight 700), on the ground it is actually painted on | R11; unmeasured: unresolved grounds, faded text, any light or dark theme but the resting one, a page whose HTML holds no text (script-built: probe it). A theme named otherwise (`.theme-dracula`) is not seen |
 | Body text size | 16px for running text in the main content (paragraphs, list items of 10+ words, definitions, quotes); under 12px is a P1. Nav, header, footer, aside, captions, labels, tables, controls and short lines a class sets below their surroundings are classed out, and the checker lists what it measured per page | R20 |
 | Measure | 45-75 characters | R21 + judgment |
 | Heading spacing | More space above a heading than below it, so it belongs to what follows | judgment |
 | Full state set | Every control has hover, focus, active and disabled; every data view has loading, error and empty | judgment (R12 for focus) |
-| Keyboard focus | Visible on every interactive element; an outline removed only with a replacement | R12, R31 |
+| Keyboard focus | Visible on every interactive element; an outline removed only with a replacement that reaches the same element | R12, R31 |
 | Names and labels | Every control has a label; a placeholder is not a label; icon-only buttons carry a name | R5, R6, R7 |
 | Images | `alt` on every image; `alt=""` when decorative | R4 |
 | Document | `lang` on html; a viewport meta; one h1; no skipped heading levels; no duplicate ids | R8, R9, R10, R13 |
 | Assets | Every local image, script, stylesheet and font file exists in the built folder; every font family has a source | R1, R2, R3 |
+| Custom properties | No element is painted with a `var(--name)` that has no fallback and no definition its page loads: the browser drops the whole declaration and says nothing. Unmeasured: a stylesheet or script of the page is remote or not on disk, a script holds or builds the name, the host sets it (`--vscode-*`), no element matches the rule, or another rule may win. Counted as set: a definition under a class nobody has or only for print, an `@property` without an initial value, the value `initial`, an `@import` after a rule. Not seen: a use with an escaped name | R32 |
 | Targets | Interactive targets at least 24 by 24 CSS px (WCAG 2.5.8). The element that takes the press is measured (button, link, label-wrapped input), never an icon or drawn box inside it; `aria-hidden` elements are skipped; a checkbox or radio counts the larger of its own box and its label's, and a label with no declared size leaves it unmeasured | R19 |
 | Breakpoints | Real content at narrow and wide widths: no fixed wide containers, no horizontal scroll on a phone. A wide width capped by `min()` with a relative arm, a `max-width`, or a width media query passes | R18 + render pass |
 | Choice load | No more than about four options competing at one decision point | judgment |
@@ -100,7 +101,8 @@ and the row closes with that citation (the brief wins: `ui-review.md`).
 
 ## 6. With a brand selected
 
-Run the brand's own checks too: palette values through `scripts/tokens_check.py` (an off-palette
+Run the brand's own checks too: palette values through brandscribe's `tokens_check.py` when
+it is installed, else the code tool (an off-palette
 colour is the audit's palette drift), type roles and fonts against the definition, the brand's
 contrast floor if stricter. Report brand rows and floor rows in one catalog, each tagged with its
 source (brand or floor).

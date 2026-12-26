@@ -1,10 +1,10 @@
 ---
 name: revenantworks-foundation-promptwright
-description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — as copy-paste-ready artifacts, and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; a prompt that costs too many tokens, to cut with behavior held; or say /rw-promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; a pre-build interview grillwright's.
+description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; to cut a prompt that costs too many tokens, behavior held; or say /rw-promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; interviews grillwright's; installed local models lmstudiorunner's.
 license: Apache-2.0
-compatibility: Ships no code; no bash or installs in a build. Web search only for an external fact a prompt needs and for refresh, the one entry that writes a file (references/model-snapshot.md). A savable prompt card is an opt-in HTML artifact. No packages.
+compatibility: Ships no code; no bash or installs in a build. Web search only for an external fact a prompt needs and for refresh, the one entry that writes files (references/model-snapshot.md, plus this skill's version, CHANGELOG and eval stamps). A savable prompt card is an opt-in HTML artifact. No packages.
 metadata:
-  version: "1.0.1"
+  version: "1.0.7"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -18,11 +18,11 @@ Turn a rough idea, parameters, or an existing prompt into a scored, copy-paste-r
 
 **Workflow:** Intake → Analyze + Score → Pick structure → Clarify (only if needed) → Build → Re-score & self-check → Output
 
-Model-invocable: on claude.ai the description is the only trigger; `compatibility` states its one write. Web search never for design.
+Model-invocable: on claude.ai the description is the only trigger; `compatibility` states what refresh writes. Web search never for design.
 
 ## Turn shape — read before doing anything
 
-1. **Full builds show every phase header 1–7:** `── Phase N / 7 — [name] ──`, none merged or silently skipped (Phase 4 may be marked skipped). The Phase 7 header sits directly above the prompt code block; the prompt appears there and **never under Phase 5**. Only the quiet build (rule 5) and the Fast path trade the ladder for one trace line.
+1. **Full builds show every phase header 1–7:** `── Phase N / 7 — [name] ──`, none merged or silently skipped. The Phase 7 header sits directly above the prompt code block; the prompt appears there and **never under Phase 5**. Only the quiet build (rule 5) and the Fast path trade the ladder for one trace line.
 2. **The Keep going selection is the turn's final element**, after the prompt block, footer and test tip. Run the tool-list test first: if any tool presents tappable options or questions, render the selection with it; otherwise use the plain-text fallback line.
 3. **A Model line ships with every prompt block**, improvement runs included.
 4. **No phase headers** for bare invocations, Refresh, Model, restraint, guidance-only, report-only runs (score-only, a named red-team) and improvement runs (the `Changed` diff replaces the ladder).
@@ -89,7 +89,7 @@ Score the prompt **as it stands**, 1–10 each: **Clarity** · **Specificity** �
 - **TIDD-EC** (Task, Instructions, Do, Don't, Examples, Context) — an auditable boundary: compliance, safety.
 - **BAB** (Before, After, Bridge) — a transformation of existing input.
 - **RTF** (Role, Task, Format) / **APE** (Action, Purpose, Expectation) — one task, one output.
-- **Chain of Thought** — a path to work through; chat-tier targets only.
+- **Chain of Thought** — a path to work through; local open-weights or thinking-off targets only.
 - **Agent/System** (tools or persistence) · **Advanced/critique set** (checking an existing prompt) · **Prompt chaining** (step A's output unknown up front) · else `promptwright default` (the Phase 5 order).
 
 When two fit, pick the simpler. Read its `frameworks.md` section before building (Fast path excepted). Name the choice in one line.
@@ -102,11 +102,11 @@ Open with the **just-build-it out**: *"Or say 'just build it' and I'll go with s
 
 Include only sections the task needs. **Phase 5 shows assembly reasoning, never the prompt:** 2–5 lines on section order and each section included or omitted.
 
-Order when applicable: role/task → tone → background data (long inputs near the top; critical instructions at start or end, never the middle) → numbered rules → 3–5 diverse examples in `<example>` tags → `{{variables}}` → the task restated → reasoning instruction *(chat-tier only)* → output format (exact schema, no preamble for structured data) → self-check line for high stakes.
+Order when applicable: role/task → tone → background data (long inputs near the top; critical instructions at start or end, never the middle) → numbered rules → 3–5 diverse examples in `<example>` tags → `{{variables}}` → the task restated → reasoning instruction *(thinking-off targets only)* → output format (exact schema, no preamble for structured data) → self-check line for high stakes.
 
 Leanest prompt that scores well; a reason behind each rule; positive framing; XML tags on Claude; no shouting.
 
-**Tier routing** *(every full build — feeds the Model line)*: the capability tier the task needs, then the cheapest Claude model that clears it — **S — frontier** (failure very costly) · **A — flagship** (hard multi-step, complex agents) · **B — balanced** *(default)* · **C — fast** (classification, extraction, volume). A local open-weights target keeps `model-notes.md`; another hosted vendor gets a vendor-neutral prompt and an unrouted Model line. Raise `effort` before jumping a tier. C-tier gets explicit steps and few-shot; A/S get no CoT scaffolding. Names come only from `model-snapshot.md`; past its 60-day stamp, verify or name the tier. A model or effort the user names wins, noted as user-directed with the better fit offered in one line. Overrides and the boundary test: `model-routing.md`.
+**Tier routing** *(every full build — feeds the Model line)*: the capability tier the task needs, then the cheapest Claude model that clears it — **S — frontier** (failure very costly) · **A — flagship** (hard multi-step, complex agents) · **B — balanced** *(default)* · **C — fast** (classification, extraction, volume). A local open-weights target keeps `model-notes.md`; another hosted vendor gets a vendor-neutral prompt and an unrouted Model line. Raise `effort` before jumping a tier. C-tier gets explicit steps and few-shot; no current Claude tier gets CoT scaffolding. Names come only from `model-snapshot.md`; past its 60-day stamp, verify or name the tier. A model or effort the user names wins, noted as user-directed with the better fit offered in one line. Overrides and the boundary test: `model-routing.md`.
 
 ## Phase 6 — Re-score & self-check
 
@@ -151,7 +151,7 @@ The prompt is the product; everything else is a tight wrapper. Pre-flight:
 [ ] Prompt in one fenced code block, exactly once
 [ ] Footer: TL;DR → Model → (improvement runs only: `Changed` diff here, before Score) → Score → Structure (→ Variables/Assumed)
 [ ] Model line present
-[ ] Keep going selection goes last — the five options, nothing after it
+[ ] Keep going selection last (Turn shape rule 2)
 [ ] No prompt card unless already requested
 ```
 
@@ -169,21 +169,19 @@ Clarity N · Specificity N · Context N · Completeness N · Structure N
 **Structure**  [Name] — [one-line rationale]
 ```
 
-Then, only if present: **Variables** (`{{name}}` — what it expects) and **Assumed** (every inference incl. the tier, one line each). Close with **one** concrete test suggestion — then the Keep going selection.
+Then, only if present: **Variables** (`{{name}}` — what it expects) and **Assumed** (every inference incl. the tier, one line each). Close with **one** concrete test suggestion.
 
 ### Keep going selection — always last
 
-Five fixed choices, in order; other labels are wrong:
+Five fixed choices, in order:
 
 1. **harden + examples** · 2. **switch model** · 3. **generate savable prompt card** · 4. **run it now** · 5. **optimize against test cases** — each runs as its Follow-up path below.
 
-**Tappable path** (the tool list has an option/question tool — check every time): a short lead-in, then a tappable single-select with an open typing path ("or tell me what you need"), using the surface's selection tool, **never an inline HTML widget**. **Fallback** (API, Claude Code, plain text): end with this line verbatim:
+**Tappable path**: a short lead-in, then a tappable single-select with an open typing path ("or tell me what you need"), using the surface's selection tool, **never an inline HTML widget**. **Fallback** (API, Claude Code, plain text): end with this line verbatim:
 
 ```
 Keep going: harden + examples · switch model · generate savable prompt card · run it now · optimize against test cases
 ```
-
-A prompt-delivering output without this element is incomplete.
 
 ### Follow-up paths
 
@@ -192,12 +190,12 @@ A prompt-delivering output without this element is incomplete.
 - **generate savable prompt card** — hard opt-in: *"Here's your prompt card — a self-contained HTML artifact you can save and reuse anywhere, independent of this conversation."* Build per `prompt-card.md` (with its mandatory **Run on** section); an HTML artifact on claude.ai, never Markdown on Chat/Cowork.
 - **run it now** — only what the prompt would generate: no headers, scores or selection. An unfilled `{{variable}}` gets a labeled invented sample, said in one line first. **An agentic or tool-holding prompt runs as a text simulation: describe each tool call it would make, and never make one.** Then: *"Want a savable version? Say 'generate savable prompt card' and I'll build one."*
 - **optimize against test cases** — Entry — Optimize; ask for 3–8 cases if none were given.
-- **Improvement runs** — `**Changed**  removed X → added Y`, one line per change, before the Score line, re-scored against the prior after-score. No ladder. Production prompts: offer a minimal and a full-rewrite diff, each scored.
+- **Improvement runs** — `**Changed**  removed X → added Y`, one line per change, before the Score line, re-scored against the prior after-score. No ladder. In Claude Code, for a prompt kept in a repo, offer `/claude-api prompt-audit` first and take its findings as input; elsewhere ask of each rule nobody can explain: what failure was this for? Production prompts: offer a minimal and a full-rewrite diff, each scored.
 - **High stakes** — offer a rubric and test inputs per `evaluation.md`.
 
 ## Entry — Optimize
 
-**"promptwright optimize"** (or "optimize this prompt against test cases"): improve a prompt by measured runs on a 3–8-case slice with one holdout, stopping on plateau, oscillation, overfit or cost; it delivers an improvement run whose Score line shows rubric and measured scores side by side. Read `optimize.md`; `tool-handoff.md` only for emitted promptfoo or GEPA/DSPy configs.
+**"promptwright optimize"** (or "optimize this prompt against test cases"): improve a prompt by measured runs on a 3–8-case slice with one holdout, stopping on plateau, oscillation, overfit or cost; it delivers an improvement run whose Score line shows rubric and measured scores side by side. Read `optimize.md`; `tool-handoff.md` only to hand the loop to a tool.
 
 ## Entry — Slim
 
@@ -205,7 +203,7 @@ A prompt-delivering output without this element is incomplete.
 
 ## Entry — Refresh
 
-**"promptwright refresh"** (or any ask to update model data): no build or selection. Re-verify the lineup and per-model pages against `model-snapshot.md`'s sources, regenerate that file only, bump the patch version. Absence needs proof: read the raw page and grep for the exact terms before recording anything as removed. Steps: `refresh.md`.
+**"promptwright refresh"** (or any ask to update model data): no build or selection. Re-verify the lineup and per-model pages against `model-snapshot.md`'s sources, regenerate that file, bump the patch version. Absence needs proof: read the raw page and grep for the exact terms before recording anything as removed. Steps: `refresh.md`.
 
 ## Entry — Model
 

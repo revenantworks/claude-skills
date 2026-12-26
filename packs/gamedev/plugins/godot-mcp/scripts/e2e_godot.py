@@ -80,6 +80,13 @@ text = "scratch"
 """
 MAIN_GD = """extends Node2D
 
+@export var counts: Array[int] = []
+@export var scores: Dictionary[String, int] = {}
+@export var anything: Dictionary = {}
+@export var points := PackedVector2Array()
+@export var numbers := PackedInt32Array()
+@export var words := PackedStringArray()
+
 func _ready() -> void:
 \tprint("e2e: main ready")
 \t# Engine options never reach get_cmdline_args, so the run's command line is read where the
@@ -130,6 +137,44 @@ OBJECT_STRINGS = [
     '{"k": Resource("res://evil_tool.gd")}',
     '[Object(GDScript,"source_code":"extends Node")]',
     'Vector2(1, 2) if true else Object(Node)',
+    # ';' starts a comment to the end of the line: a quote mark inside one must hide nothing
+    ';"\nObject(RefCounted,\n;"\n"script":\n;"\nResource(\n;"\n"res://evil_tool.gd"))',
+    # a backslash may stand before a line break: such a string must not shift the quote pairs
+    '["\\\n",Object(RefCounted,"":"int")]',
+]
+# (property of Main, argument, value): each is another kind than the property holds. Godot's
+# type_convert turns every one into a default value and never says so.
+WRONG_KINDS = [
+    ("position", "value", [10, 20]),
+    ("position", "value", "12, 34"),
+    ("position", "value", None),
+    ("position", "value_godot", "Color(1, 0, 0)"),
+    ("modulate", "value", [1, 0, 0]),
+    ("visible", "value", "false"),
+    ("z_index", "value", "top"),
+    ("z_index", "value", 1.5),
+    ("rotation", "value", "ninety"),
+    ("editor_description", "value", 5),
+    ("counts", "value", [1, "two"]),
+    ("counts", "value", 3),
+    ("scores", "value", {"ann": "ten"}),
+    ("anything", "value", [1]),
+    ("points", "value", [[0, 0], [10, 0]]),
+    ("numbers", "value", [1, "two"]),
+    ("words", "value", "one"),
+]
+# (property of Main, argument, value, the new value in Godot's text form)
+RIGHT_KINDS = [
+    ("z_index", "value", 3, "3"),
+    ("rotation", "value", 1, "1.0"),
+    ("counts", "value", [1, 2], "Array[int]([1, 2])"),
+    ("scores", "value", {"ann": 10}, 'Dictionary[String, int]({\n"ann": 10\n})'),
+    ("anything", "value", {"a": 1}, '{\n"a": 1.0\n}'),
+    ("points", "value_godot", "[Vector2(0, 0), Vector2(10, 0)]", "PackedVector2Array(0, 0, 10, 0)"),
+    ("numbers", "value", [1, 2], "PackedInt32Array(1, 2)"),
+    ("words", "value", ["a", "b"], 'PackedStringArray("a", "b")'),
+    ("words", "value_godot", 'PackedStringArray("a; b", "say \\"hi\\"")',
+     'PackedStringArray("a; b", "say \\"hi\\"")'),
 ]
 
 
@@ -252,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
 
         ok, st = c.tool("godot_status")
         check("status", ok and st["project"] == NAME and st["read_only"] is False, st)
+        check("status names the addon copy's version",
+              ok and st.get("plugin_version") == init["result"]["serverInfo"]["version"], st)
         check("status names the game's own user folder (override.cfg)",
               ok and f"/{CUSTOM}/" in st["game_log"].replace("\\", "/"), st)
         ok, tree = c.tool("godot_scene_tree")
@@ -274,7 +321,20 @@ def main(argv: list[str] | None = None) -> int:
         check("set_property refuses a missing value", not ok, bad)
         for i, text in enumerate(OBJECT_STRINGS):
             ok, bad = c.tool("godot_set_property", path="Label", property="text", value_godot=text)
-            check(f"value_godot object string {i + 1} refused before parsing", not ok, bad)
+            # "object values are not allowed" would come after the parse, when the object exists
+            check(f"value_godot object string {i + 1} refused before parsing",
+                  not ok and "value_godot may" in bad["error"]["message"], bad)
+        for prop, arg, value in WRONG_KINDS:
+            ok, bad = c.tool("godot_set_property", path=".", property=prop, **{arg: value})
+            check(f"{prop} = {value!r} is refused, not set to a default",
+                  not ok and "wants" in bad["error"]["message"], bad)
+        for prop, arg, value, new in RIGHT_KINDS:
+            ok, sp = c.tool("godot_set_property", path=".", property=prop, **{arg: value})
+            check(f"{prop} = {value!r} is set", ok and sp["new"] == new, sp)
+        ok, bad = c.tool("godot_add_node", type="Sprite2D", name="Wrong",
+                         properties={"position": [10, 20]})
+        check("add_node refuses position = [10, 20]",
+              not ok and "wants" in bad["error"]["message"], bad)
         ok, bad = c.tool("godot_set_property", path="Label", property="theme", value_godot="null")
         check("a resource-typed property is refused", not ok, bad)
         for p in ("/root", "..", "Label/..", "/root/@EditorNode", "Label:text"):

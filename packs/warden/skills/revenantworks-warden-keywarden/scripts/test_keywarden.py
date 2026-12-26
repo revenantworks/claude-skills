@@ -61,6 +61,126 @@ class CanaryMixin:
 
 
 # --------------------------------------------------------------------- common
+class MaskShapeTests(CanaryMixin, unittest.TestCase):
+    """Forms a crash, a debug log or an HTTP client prints a credential in."""
+
+    def assertMasked(self, text, known=()):
+        out, count = kw_common.mask_text(text, list(known), "s")
+        self.assertNoCanary(out)
+        self.assertGreater(count, 0)
+        return out
+
+    def test_header_dict_and_json(self):
+        g = GENERIC
+        for text in (repr({"Authorization": "Bearer " + g}), json.dumps({"Authorization": "Bearer " + g}),
+                     repr({"x-api-key": g}), json.dumps({"api_key": g}),
+                     json.dumps(json.dumps({"authorization": "Bearer " + g})),
+                     json.dumps({"access_token": g, "expires_in": 3600})):
+            with self.subTest(form=text.replace(g, "<value>")):
+                self.assertMasked(text)
+        out = self.assertMasked(json.dumps({"api_key": g, "status": 401}))
+        self.assertIn('"status": 401', out)
+
+    def test_token_password_and_secret_fields(self):
+        g = GENERIC
+        for name in ("token", "password", "secret"):
+            for text in (json.dumps({name: g}), json.dumps({name: g}, indent=2), repr({name: g}),
+                         repr({name.encode(): g.encode()}), json.dumps(json.dumps({name: g})),
+                         json.dumps({name: 'a"b ' + g}), repr({name: "it's " + g}), '{"%s": "%s' % (name, g)):
+                with self.subTest(form=text.replace(g, "<value>")):
+                    self.assertMasked(text)
+        out = self.assertMasked(json.dumps({"token": "Bearer " + g, "id": 7}))
+        self.assertIn(kw_common.fingerprint(g, "s"), out)
+        self.assertIn('"id": 7', out)
+        self.assertEqual(kw_common.mask_text(out, [], "s"), (out, 0))
+
+    def test_header_pairs_and_bytes(self):
+        g = GENERIC
+        for pair in (("Authorization", "Bearer " + g), ("proxy-authorization", "Basic " + g), ("X-Api-Key", g),
+                     ("Cookie", "sid=" + g), ("private-token", g), ("password", g)):
+            data = tuple(p.encode() for p in pair)
+            for text in (repr(pair), repr([("Host", "a"), pair]), repr(data), repr([data]), json.dumps([pair]),
+                         repr({data[0]: data[1]})):
+                with self.subTest(form=text.replace(g, "<value>")):
+                    self.assertMasked(text)
+        out = self.assertMasked(repr([(b"authorization", b"Bearer " + g.encode()), (b"host", b"a")]))
+        self.assertIn(kw_common.fingerprint(g, "s"), out)
+        self.assertIn("(b'host', b'a')", out)
+
+    def test_fields_and_lists_without_a_secret_stay(self):
+        for text in ('{"token": 123, "secret": null, "password": ""}', '{"max_tokens": "4096", "token_type": "bearer"}',
+                     "['token', 'password', 'secret']", "('token', 'password')", "('Host', 'example.com')",
+                     '{"tokens": "12", "secretary": "x"}', "the token: none was sent"):
+            with self.subTest(text=text):
+                self.assertEqual(kw_common.mask_text(text, [], "s"), (text, 0))
+
+    def test_authorization_schemes(self):
+        g = GENERIC
+        for value in ("Bearer " + g, "ApiKey " + g, "Splunk " + g, g, g + " failed",
+                      'Digest username="u", response="' + g + '"',
+                      "AWS4-HMAC-SHA256 Credential=x/y, SignedHeaders=host, Signature=" + g):
+            with self.subTest(form=value.replace(g, "<value>")):
+                self.assertMasked("> Authorization: " + value + "\n< 401")
+
+    def test_words_after_a_bearer_value_stay(self):
+        out = self.assertMasked("Authorization: Bearer " + GENERIC + " refused with 401")
+        self.assertIn(" refused with 401", out)
+
+    def test_url_password_without_a_user(self):
+        self.assertMasked("redis://:" + GENERIC + "@cache.example.com:6379/0")
+
+    def test_version_matches_the_skill(self):
+        from pathlib import Path
+        skill = Path(__file__).resolve().parent.parent / "SKILL.md"
+        self.assertIn('version: "%s"' % kw_common.VERSION, skill.read_text(encoding="utf-8"))
+
+    def test_large_output_is_masked_in_time(self):
+        import time
+        start = time.monotonic()
+        for text in ("eyJ" * 40000, "authorization: " + "a, " * 40000, "cookie" * 20000, "?token" * 20000,
+                     "\\" * 60000, '"token": "' * 12000, "('token', '" * 12000, '"token": "' + "\\" * 60000,
+                     '("token", "' + "\\\"" * 30000, "['token'," + " " * 60000):
+            kw_common.mask_text(text, [], "s")
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_a_named_value_with_a_third_item(self):
+        for text in (f"('token', '{GENERIC}', 3)", f"['api_key', '{GENERIC}', None, 'x']", f"(b'password', b'{GENERIC}', {{}})",
+                     f"('token',\n '{GENERIC}',\n 3)", f"('token', '{GENERIC}', 'x')"):
+            with self.subTest(text=text.replace(GENERIC, "<value>")):
+                self.assertMasked(text)
+        for text in ("('token', 'secret', 'password')", "['token', 'user', 'mail']", "get('token', 'no name', kind)", "('name', 'plain', 3)", "('token', 3, 'plain')", "f('token', kind, 3)"):
+            with self.subTest(text=text):
+                self.assertEqual(kw_common.mask_text(text, [], "s")[0], text)
+
+    def test_same_fingerprint_in_a_header_and_alone(self):
+        out = self.assertMasked("{'Authorization': 'Bearer " + GENERIC + "'}")
+        self.assertIn(kw_common.fingerprint(GENERIC, "s"), out)
+
+    def test_every_pair_of_a_cookie(self):
+        out = self.assertMasked("Cookie: theme=dark; sid=" + GENERIC + "; x=1\nHost: a")
+        self.assertIn("\nHost: a", out)
+        self.assertMasked("Cookie: " + GH + "; sid=" + GENERIC)
+
+    def test_token_in_a_query(self):
+        for name in ("token", "access_token", "api_key", "sig", "client_secret", "X-Amz-Signature"):
+            with self.subTest(name=name):
+                out = self.assertMasked(f"GET https://h/p?a=1&{name}={GENERIC}&page=2")
+                self.assertIn("&page=2", out)
+
+    def test_jwt(self):
+        self.assertMasked("got eyJhbGci." + GENERIC + "." + GENERIC)
+
+    def test_known_value_escaped_for_a_url_or_json(self):
+        import urllib.parse
+        value = 'pa/ss"w\\ord+' + "CANARY"
+        for form in (urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value), json.dumps(value)):
+            self.assertMasked("sent " + form, [value])
+
+    def test_plain_output_is_left_alone(self):
+        text = "200 OK\nContent-Type: text/html\n3 tokens used; see /api?page=2&sort=key\n"
+        self.assertEqual(kw_common.mask_text(text, [], "s"), (text, 0))
+
+
 class CommonTests(unittest.TestCase):
     def test_fingerprint_matches_shieldwarden_method(self):
         import hashlib
@@ -161,6 +281,78 @@ class InventoryTests(CanaryMixin, unittest.TestCase):
         self.assertNoCanary(out, err)
         doc = json.loads(out)
         self.assertTrue(any(n["file"].endswith(".mcp.json") for n in doc["not_read"]))
+
+    def only(self, name, data):
+        """One file in an otherwise empty repo; returns (exit code, report, all text)."""
+        bare = self.root / "bare"
+        bare.mkdir(exist_ok=True)
+        (bare / name).write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
+        code, out, err = run([HERE / "cred_inventory.py", "--root", bare, "--home", self.home,
+                              "--stores", "files"], env=self.env)
+        self.assertNoCanary(out, err)
+        return code, json.loads(out)
+
+    def server(self, **spec):
+        code, doc = self.only(".mcp.json", json.dumps({"mcpServers": {"tracker": spec}}))
+        return code, [(r["target"], r["kind"]) for r in doc["rows"]], doc
+
+    def test_an_unread_file_is_never_a_clean_exit(self):
+        code, doc = self.only(".mcp.json", '{"mcpServers": {"x": {"env": {"K": "' + GH + '"')
+        self.assertEqual((doc["rows"], len(doc["not_read"]), code), ([], 1, 3))
+        code, doc = self.only(".mcp.json", '{"mcpServers": {}}')
+        self.assertEqual((doc["not_read"], code), ([], 0))
+
+    def test_token_in_server_args(self):
+        for args in (["--api-key", GENERIC], ["--api-key=" + GENERIC], ["-e", "GH_TOKEN=" + GENERIC],
+                     ["--header", "Authorization: Bearer " + GENERIC], ["--header", "X-Api-Key: " + GENERIC],
+                     ["serve", GH], ["https://mcp.example.test/sse?api_key=" + GENERIC]):
+            with self.subTest(form=args[0].split("=")[0]):
+                code, rows, doc = self.server(command="npx", args=args)
+                self.assertEqual((len(rows), code), (1, 1), rows)
+                self.assertEqual(rows[0][1], "plaintext")
+                self.assertEqual(doc["rows"][0]["fingerprint"],
+                                 kw_common.fingerprint(GH if GH in args else GENERIC, "fixture-salt"))
+
+    def test_token_in_a_server_url_or_key_header(self):
+        for spec in ({"url": "https://mcp.example.test/sse?token=" + GENERIC},
+                     {"url": "https://someone:" + GENERIC + "@mcp.example.test/"},
+                     {"url": "https://mcp.example.test", "headers": {"X-Api-Key": GENERIC}}):
+            with self.subTest(form=sorted(spec)):
+                code, rows, _ = self.server(**spec)
+                self.assertEqual((len(rows), code), (1, 1), rows)
+
+    def test_ordinary_server_words_give_no_row(self):
+        code, rows, _ = self.server(
+            command="npx", url="https://mcp.example.test/sse?page=2",
+            args=["-y", "@scope/risk-management-service-name", "--auth-type", "oauth", "--no-auth",
+                  "server.js", "--token-file", "a/b.txt", "--author", "x", "--port=8080",
+                  "http://localhost:8080/path"])
+        self.assertEqual((rows, code), ([], 0))
+        code, rows, _ = self.server(command="npx", args=["--api-key", "${TRACKER_KEY}"])
+        self.assertEqual((rows, code), ([("api-key", "reference")], 0))
+
+    def test_env_value_with_a_secret_inside(self):
+        stripe = "sk" + "_live_" + "CANARYq7q7q7q7q7q7q7"
+        for line, value in (("DATABASE_URL=postgres://app:" + GENERIC + "@db.example.test/x", GENERIC),
+                            ("STRIPE_SK=" + stripe, stripe), ("PAY=" + stripe, stripe),
+                            ("HOOK=https://h.example.test/?sig=" + GENERIC, GENERIC)):
+            with self.subTest(line=line.split("=")[0]):
+                code, doc = self.only(".env", line + "\n")
+                self.assertEqual((len(doc["rows"]), code), (1, 1), doc)
+                self.assertEqual(doc["rows"][0]["fingerprint"], kw_common.fingerprint(value, "fixture-salt"))
+        code, doc = self.only(".env", "BASE_URL=https://example.test/a?page=2\nTASK=risk-management-service-one\n")
+        self.assertEqual((doc["rows"], code), ([], 0))
+
+    def test_env_file_encodings(self):
+        text = "GH_TOKEN=" + GH + "\n"
+        for name, data in (("utf-16-le", b"\xff\xfe" + text.encode("utf-16-le")),
+                           ("utf-16-be", b"\xfe\xff" + text.encode("utf-16-be")),
+                           ("utf-8 with a mark", b"\xef\xbb\xbf" + text.encode())):
+            with self.subTest(encoding=name):
+                code, doc = self.only(".env", data)
+                self.assertEqual(([r["target"] for r in doc["rows"]], code), (["GH_TOKEN"], 1))
+        code, doc = self.only(".env", text.encode("utf-16-le"))
+        self.assertEqual((len(doc["not_read"]), code), (1, 3))
 
     def test_process_env_store(self):
         code, out, err = self.inventory("--stores", "env", env={"KW_FIXTURE_API_KEY": GENERIC})
@@ -371,6 +563,11 @@ class PreflightCheckTests(CanaryMixin, unittest.TestCase):
     def rules(self, command):
         return {f["rule"] for f in self.check(command)[1]["findings"]}
 
+    def hits(self, command):
+        doc = preflight.check(command, "s")
+        self.assertNoCanary(json.dumps(doc))
+        return {f["rule"] for f in doc["findings"]}
+
     def test_curl_verbose_with_auth_header(self):
         code, doc = self.check('curl -v -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/user')
         self.assertEqual(code, 1)
@@ -405,7 +602,233 @@ class PreflightCheckTests(CanaryMixin, unittest.TestCase):
     def test_safe_command(self):
         code, doc = self.check("git status")
         self.assertEqual(code, 0)
-        self.assertEqual(doc["verdict"], "SAFE")
+        self.assertEqual(doc["verdict"], "NO-KNOWN-SHAPE")
+
+    def test_printenv_of_a_secret_name(self):
+        self.assertIn("echo-secret-var", self.hits("printenv GH_TOKEN"))
+        self.assertIn("echo-secret-var", self.hits("$env:GH_TOKEN"))
+        self.assertEqual(self.hits("printenv PATH"), set())
+
+    def test_search_verbs_on_a_secret_file(self):
+        for command in (
+                "grep TOKEN .env", "sed -n 1,20p .env", "awk 1 .env", "rg KEY .env",
+                "git grep -h KEY -- .env.local", "cut -d= -f2 .env", "cut -d= -f2 < .env",
+                "findstr /i token .env", 'findstr /c:"api key" .env', "jq . .mcp.json",
+                "Select-String TOKEN .env", "Select-String -Path .env -Pattern TOKEN",
+                "sls -Pattern KEY -Path .env", "grep -e TOKEN .env", "grep -A 3 TOKEN .env",
+                "rg KEY -g .env", "grep TOKEN .env*", "cat x.txt; grep KEY app/.env|sort",
+                'bash -c "grep TOKEN .env"', 'echo "$(grep TOKEN .env)"',
+                "grep key ~/.aws/credentials", "cat .env;ls"):
+            with self.subTest(command=command):
+                self.assertIn("read-secret-file", self.hits(command))
+
+    def test_search_verbs_leave_ordinary_searches_alone(self):
+        for command in (
+                "grep credentials README.md", "rg credentials src", "jq '.data.key' x.json",
+                "grep -rn .env src", "grep '\\.env' .gitignore", "rg -e .env docs",
+                "grep -q TOKEN .env", "grep -c TOKEN .env", "rg -l KEY .env",
+                "jq '.mcpServers | keys' .mcp.json", "sed -i 's/a/b/' .env",
+                "grep TOKEN .env.example", "awk '{print $1}' notes.txt", "grep x src > .env",
+                "grep credentials credentials"):
+            with self.subTest(command=command):
+                self.assertNotIn("read-secret-file", self.hits(command))
+        self.assertIn("read-secret-file", self.hits("cat credentials"))
+
+    def test_claude_and_docker_config_files(self):
+        for name in (".mcp.json", ".claude/settings.json", ".claude\\settings.local.json",
+                     "~/.claude" + ".json", "~/.docker/" + "config.json"):
+            with self.subTest(name=name):
+                self.assertIn("read-secret-file", self.hits("cat " + name))
+        self.assertEqual(self.hits("cat tsconfig.json"), set())
+        self.assertEqual(self.hits("cat app/config.json"), set())
+
+    def test_environment_reads_in_a_script(self):
+        for command in (
+                "python -c \"import os; print(os.environ['X_TOKEN'])\"",
+                "python -c \"import os; print(os.environ.get('X_TOKEN'))\"",
+                "python -c \"import os; print(os.getenv('X_TOKEN'))\"",
+                "python -c \"import os; print(dict(os.environ))\"",
+                'node -e "console.log(process.env.X_TOKEN)"',
+                'node -e "console.log(process.env)"',
+                "pwsh -c \"[Environment]::GetEnvironmentVariable('X_TOKEN')\"",
+                "[Environment]::GetEnvironmentVariables()"):
+            with self.subTest(command=command):
+                self.assertIn("env-read-in-script", self.hits(command))
+
+    def test_environment_reads_that_print_no_value(self):
+        for command in (
+                "python -c \"import os;print(bool(os.environ.get('GH_TOKEN')))\"",
+                'python -c "import os;print(sorted(os.environ))"',
+                "python -c \"import os;print('GH_TOKEN' in os.environ)\"",
+                "python -c \"import os;print(os.environ['PATH'])\"",
+                'node -e "console.log(!!process.env.X_TOKEN)"',
+                'node -e "console.log(process.env.NODE_ENV)"'):
+            with self.subTest(command=command):
+                self.assertEqual(self.hits(command), set())
+
+    def test_environment_values_behind_a_names_only_word(self):
+        for command in (
+                'python -c "import os;print(list(os.environ.values()))"',
+                'python -c "import os;print(sorted(os.environ.items()))"',
+                "python -c \"import os;print(list(os.environ['X_TOKEN']))\"",
+                "python -c \"import os;print(sorted(os.environ.get('X_TOKEN')))\"",
+                'python -c "import os;[print(k,v) for k,v in os.environ.items()]"',
+                'python -c "import os;print([v for v in os.environ.values()])"',
+                "python -c \"import os;env = os.environ['X_TOKEN'];print(env)\"",
+                'node -e "console.log({env: process.env})"',
+                'node -e "console.log(JSON.stringify({env: process.env}))"',
+                "python -c \"from os import environ; print(environ['X_TOKEN'])\"",
+                'python -c "from os import environ; print(dict(environ))"',
+                "python -c \"from os import path, environ as e; print(e['X_TOKEN'])\"",
+                "python -c \"from os import getenv; print(getenv('X_TOKEN'))\"",
+                "python -c \"import os as o; print(o.environ['X_TOKEN'])\""):
+            with self.subTest(command=command):
+                self.assertIn("env-read-in-script", self.hits(command))
+        for command in (
+                'python -c "import os;print(sorted(os.environ.keys()))"',
+                'python -c "import os;print(list(os.environ), len(os.environ))"',
+                'python -c "import os;print([k for k in os.environ])"',
+                'python -c "from os import environ; print(sorted(environ))"',
+                "python -c \"from os import environ; print(bool(environ.get('X_TOKEN')))\"",
+                'python -c "environ = 3; print(environ)"',
+                'node -e "console.log(Object.keys(process.env))"',
+                "node -e \"require('child_process').spawn('make', [], {env: process.env})\"",
+                "python -c \"import os, subprocess;subprocess.run(['make'], env=os.environ)\"",
+                "python -c \"import os, subprocess;env = os.environ.copy();subprocess.run(['make'], env=env)\""):
+            with self.subTest(command=command):
+                self.assertEqual(self.hits(command), set())
+
+    def test_a_code_search_for_an_environment_read(self):
+        for command in (
+                'grep -rn "os.environ" src', "grep -rn 'process.env' src", 'rg "os\\.environ" src/app.py | head',
+                "git grep -n os.getenv", "cd app && rg process.env.X_TOKEN", 'rg --type py "os.environ"'):
+            with self.subTest(command=command):
+                self.assertEqual(self.hits(command), set())
+        read = "python -c 'import os; print(os.environ)'"
+        for command in (
+                'grep -rn "os.environ" src; ' + read, "rg -e x f | " + read, 'grep x "$(' + read + ')"',
+                "grep x (" + read + ")", 'git grep -O"' + read + '" x', 'rg --pre "' + read + '" x',
+                "grep -h os.environ x.txt | python", "grep x f # don't\n" + read + " # don't",
+                'python -c "import os; rg = os.environ; print(rg)"',
+                "python - <<END\nimport os\nrg = os.environ\nprint(rg)\nEND"):
+            with self.subTest(command=command):
+                self.assertIn("env-read-in-script", self.hits(command))
+
+    def test_cloud_commands_that_print(self):
+        for command in (
+                "gcloud auth print-access-token", "gcloud auth application-default print-access-token",
+                "az account get-access-token", "aws configure export-credentials",
+                "kubectl get secret x -o yaml", "kubectl -n a get secrets x -ojson"):
+            with self.subTest(command=command):
+                self.assertIn("cloud-token-print", self.hits(command))
+        for command in ("kubectl get secret", "kubectl get secret x -o name", "gcloud auth list",
+                        "aws configure list"):
+            with self.subTest(command=command):
+                self.assertEqual(self.hits(command), set())
+
+    def assertRule(self, rule, flagged, quiet):
+        for command in flagged:
+            with self.subTest(command=command):
+                self.assertIn(rule, self.hits(command))
+        for command in quiet:
+            with self.subTest(command=command):
+                self.assertEqual(self.hits(command), set())
+
+    def test_kubectl_output_with_an_equals_sign(self):
+        self.assertRule("cloud-token-print", ("kubectl get secret x -o=yaml", "kubectl get secrets -o='json'"),
+                        ("kubectl get secret", "kubectl get secret x -o=name"))
+
+    def test_printenv_of_any_secret_name(self):
+        self.assertRule("echo-secret-var", ("printenv GITHUB_PAT", "printenv PATH DB_CONN_STR", "printenv -0 X_SK"),
+                        ("printenv PATH", "printenv -0 PATH HOME", "man printenv"))
+
+    def test_git_shows_the_lines_of_a_secret_file(self):
+        self.assertRule("read-secret-file",
+                        ("git diff -- .env", "git diff .env", "git -C app diff HEAD~1 -- .env.local", "git log -p -- .env",
+                         "git log --patch .env", "git show HEAD:.env", "git show main:.env", "git show main -- app/.env",
+                         "git log -5 -u -- .env", "git --no-pager diff main -- .env.local", "git diff --stat -p .env",
+                         "git log -L 1,5:.env", "bash -c 'git diff .env'"),
+                        ("git diff -- src/env.py", "git log -- .env", "git log --oneline .env", "git diff --stat -- .env",
+                         "git diff --name-only .env", "git show main:app.py > .env", "git log -p -- .env.example", "git show HEAD", "git diff"))
+
+    def test_more_verbs_that_print_a_secret_file(self):
+        self.assertRule("read-secret-file",
+                        ("sort .env", "tac .env", "base64 .env", "base64 -w 0 .env", "od -c .env", "uniq .env",
+                         "sort -k 2 .env", "uniq --count .env", "od -A x -t x1 app/.env"),
+                        ("sort names.txt", "sort -o .env names.txt", "sort --output .env names.txt", "base64 logo.png", "uniq words.txt", "sort .env.example",
+                         "od -c data.bin"))
+
+    def test_find_that_prints_a_secret_file(self):
+        self.assertRule("read-secret-file",
+                        ("find . -name .env -exec cat {} +", "find . -name '.env*' -exec cat {} \\;",
+                         "find . -type f -iname '*.pem' -execdir head -5 {} \\;", "find . -name .env -exec grep KEY {} +",
+                         "find . -name '*.env' -exec cat {} +", "find . -path '*/.env' -exec sh -c 'cat {}' \\;"),
+                        ("find . -name .env", "find . -name .env -exec ls -l {} +", "find . -name '*.md' -exec cat {} +",
+                         "find . -name .env -exec grep -l KEY {} +"))
+
+    def test_cloud_secret_stores_that_print(self):
+        self.assertRule("cloud-token-print",
+                        ("aws secretsmanager get-secret-value --secret-id x",
+                         "aws --region r secretsmanager batch-get-secret-value --secret-id-list x",
+                         "aws ecr get-login-password", "aws ecr get-login-password --region r | cat",
+                         "aws ecr get-login-password | tee p.txt | docker login -u AWS --password-stdin h",
+                         "aws ecr get-login-password | docker login -u AWS --password-stdin h; aws ecr get-login-password",
+                         "az keyvault secret show --name x --vault-name v", "heroku config", "heroku config -a app",
+                         "heroku config:get X -a app",
+                         "aws --debug ecr get-login-password | docker login -u AWS --password-stdin h"),
+                        ("aws ecr get-login-password --region r | docker login --username AWS --password-stdin h",
+                         "aws secretsmanager list-secrets", "aws secretsmanager describe-secret --secret-id x",
+                         "az keyvault secret list --vault-name v", "heroku config:unset X", "heroku apps"))
+        self.assertRule("vault-read-prints", ("vault kv get secret/app", "vault kv get -field=x secret/app"),
+                        ("vault kv list secret", "vault kv metadata get secret/app", "vault status"))
+
+    def test_opaque_literal_in_a_header_or_assignment(self):
+        for command in (
+                f"curl -s -H 'Authorization: Bearer {GENERIC}' https://api.example.com",
+                f"curl -s -H 'X-Api-Key: {GENERIC}' https://api.example.com",
+                f"$env:GH_TOKEN = '{GENERIC}'", f"export DEPLOY_TOKEN={GENERIC}"):
+            with self.subTest(command=command.replace(GENERIC, "<value>")):
+                self.assertIn("literal-secret", self.hits(command))
+        for command in (
+                'curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.example.com',
+                'curl -s -H "Authorization: Bearer YOUR_ACCESS_TOKEN_HERE" https://api.example.com',
+                "curl -s -H 'Authorization: Bearer <token-from-step-2>' https://api.example.com",
+                "export TOKEN_FILE=/run/secrets/deploy_token_2"):
+            with self.subTest(command=command):
+                self.assertNotIn("literal-secret", self.hits(command))
+
+    def test_a_long_command_is_read_in_time(self):
+        import time
+        for shape in ("aws ecr describe-images\n", "aws secretsmanager describe-secret --secret-id x\n",
+                      "aws ecr describe-images \\\n", "aws ecr ", "aws secretsmanager ", "aws --debug ", "aws ", "gcloud ",
+                      "kubectl get secret ", "echo ", "echo $A_KEY_", "cat x", "print(", "curl -v -u ", "op inject ",
+                      "gh auth status ", "GIT_X HTTPIE ", "$env:A_KEY", "find -name .env -exec ", "find -name .env ",
+                      "-exec cat {} + ", "{env=os.environ", "[k for k in os.environ] ", "os as x ", "print(os.environ[a", "git -C a ",
+                      "from os import environ as e\n", "bool(os.environ) "):
+            for command in (shape * (30000 // len(shape)), "find -name .env " + shape * (30000 // len(shape))):
+                start = time.monotonic()
+                preflight.check(command, "s")
+                self.assertLess(time.monotonic() - start, 3, shape)
+
+    def test_words_far_apart_are_still_one_command(self):
+        far = " --filter x" * 9000
+        self.assertRule("cloud-token-print",
+                        (f"aws ecr{far} get-login-password", f"aws secretsmanager{far} get-secret-value --secret-id x",
+                         f"aws --debug{far} ecr get-login-password | docker login --password-stdin h",
+                         f"kubectl get secret x{far} -o yaml", "aws ecr \\\n  get-login-password"),
+                        (f"aws ecr{far} describe-images\ngit log", "aws ecr describe-images; echo get-login-password"))
+        self.assertRule("curl-verbose-auth", (f"curl -v{far} -u a:b h",), ("curl -v h\ncurl -u a:b h",))
+        self.assertRule("vault-read-prints", ("op inject -i a\nop inject -i a -o b", f"op item get x{far} --reveal"),
+                        (f"op inject -i a{far} -o b",))
+
+    def test_every_import_of_the_environment(self):
+        self.assertRule("env-read-in-script",
+                        ("python -c \"from os import path; from os import environ; print(environ['X_TOKEN'])\"",
+                         "python -c \"from os import path\nfrom os import getenv as g; print(g('X_TOKEN'))\"",
+                         "python -c \"from os import environ; from os import getenv; print(environ['X_TOKEN'])\""),
+                        ("python -c \"from os import path; from os import environ; print(bool(environ.get('X_TOKEN')))\"",
+                         "python -c \"from os import path; from os import sep; print(sep)\"",
+                         "python -c \"from os import path; from os import environ; print(sorted(environ))\""))
 
 
 class PreflightRunTests(CanaryMixin, unittest.TestCase):
@@ -433,6 +856,13 @@ class PreflightRunTests(CanaryMixin, unittest.TestCase):
         code, out, err = self.masked(f"print('leaked {GH}')", {})
         self.assertNoCanary(out, err)
         self.assertEqual(code, 0)
+
+    def test_output_the_console_cannot_encode(self):
+        code, out, err = self.masked("import sys; sys.stdout.buffer.write(b'ok \\xe2\\x9c\\x93 end')",
+                                     {"PYTHONIOENCODING": "cp1252"})
+        self.assertNotIn("CRASH", err)
+        self.assertEqual(code, 0)
+        self.assertIn("ok \\u2713 end", out)
 
     def test_missing_program_is_not_run(self):
         code, out, err = run([HERE / "preflight.py", "run", "--", "kw-no-such-program-xyz"])

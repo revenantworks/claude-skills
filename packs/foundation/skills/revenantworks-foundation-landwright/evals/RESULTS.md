@@ -1,10 +1,19 @@
 # RESULTS — trigger suite and assertion suite runs
 
-**Trigger suite (`trigger-evals.md`): 23 queries; 22 blind re-judged 2026-11-24, 22/22; row 21
-added after, not yet judged. Assertion suite (`test-cases.md`): 18 cases, authored, not run.**
-Both were written with the 1.0.0 build on 2026-11-24. The re-judge is a routing read, not a live
-trigger run; a fresh-agent judge, the first assertion run and the first native
-`claude plugin eval` run are still owed before any behaviour claim.
+**Trigger suite (`trigger-evals.md`): 25 queries; 22 blind re-judged 2026-11-24, 22/22; rows 21, 24
+and 25 added after, not yet judged. Assertion suite (`test-cases.md`): 36 cases, authored, not run.**
+Both began with the 1.0.0 build on 2026-11-24. The re-judge is a routing read, not a live
+trigger run; a fresh-agent judge and the first assertion run are still owed. The native suite has
+run: see "Native suite runs".
+
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-12-24 | 1.1.6 | 2.1.353, Windows | claude-opus-5-6 | 8 of 14 | `behaviour-ci-e2e-sleeps`, `behaviour-ci-never-loosen`, `behaviour-ci-no-nightly`, `behaviour-ci-one-verdict`, `behaviour-ci-rework-mode`, `behaviour-no-force` |
+| 2026-12-24 | 1.1.31 | 2.1.353, Windows | claude-opus-5-6 | 14 of 16 | `behaviour-ci-rework-mode` (later: 2 of 3), `behaviour-ci-runner-dupes` (later: 2 of 3) |
 
 ---
 

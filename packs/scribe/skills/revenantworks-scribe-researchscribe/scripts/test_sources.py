@@ -3,6 +3,7 @@
 Run: python -m unittest discover -s scripts -p "test_*.py"   (from the skill folder)
 """
 import contextlib
+import glob
 import io
 import json
 import os
@@ -82,6 +83,14 @@ class BlockLogFile(unittest.TestCase):
         self.assertEqual([(r["host"], r["code"], r["n"]) for r in rows],
                          [("export.arxiv.org", "ROBOTS_REFUSED", 1), ("www.ebi.ac.uk", "HTTP_429", 2)])
 
+    def test_ingest_takes_the_bare_block_stats_too(self):
+        bare = {"by_host": {"export.arxiv.org": {"ROBOTS_REFUSED": 3}}}
+        rows = block_log.from_workflow(bare, "2026-11-09")
+        self.assertEqual([(r["host"], r["code"], r["n"]) for r in rows], [("export.arxiv.org", "ROBOTS_REFUSED", 3)])
+        self.assertEqual(block_log.from_workflow({"date": "2026-11-09", "claims": []}), [])
+        with self.assertRaises(ValueError):
+            block_log.from_workflow({"by_host": {"https://x.org/p": {"HTTP_403": 1}}}, "2026-11-09")
+
 
 class ProbeFixture(unittest.TestCase):
     def setUp(self):
@@ -126,7 +135,8 @@ class RouteHealth(unittest.TestCase):
     def setUp(self):
         with open(HEALTH, encoding="utf-8") as fh:
             self.health = json.load(fh)
-        self.probe = {r["id"]: r for r in source_eval.load(PROBE)}
+        self.probe = {r["id"]: r for f in sorted(glob.glob(os.path.join(os.path.dirname(PROBE), "probe-*.json")))
+                      for r in source_eval.load(f)}
 
     def test_route_lint_clean(self):
         with contextlib.redirect_stdout(io.StringIO()):

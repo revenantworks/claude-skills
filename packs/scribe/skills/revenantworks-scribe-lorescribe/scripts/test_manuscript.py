@@ -130,6 +130,34 @@ class ChunkTests(Base):
         self.assertEqual([u["start_line"] for u in plan["units"]], [1, 5, 9])
         self.assertEqual({c["file"] for c in plan["chunks"]}, {"book.md"})
 
+    def test_a_paragraph_that_starts_like_a_chapter_line_is_not_a_heading(self):
+        book = self.base / "book.md"
+        for line in ("Part of him wanted Orlaith back.", "Book in hand, Orlaith left.",
+                     "Book the first room, Orlaith said.", "Book a room, Orlaith said.",
+                     "Part a of Orlaith agreed."):
+            with self.subTest(line=line):
+                book.write_text(f"Chapter 1\n\nMaren woke.\n\n{line}\n\nChapter 2\n\nToller slept.\n",
+                                encoding="utf-8")
+                run(["chunk", str(book), "--out", str(self.ledger_dir)])
+                plan = json.loads((self.ledger_dir / "chunks.json").read_text(encoding="utf-8"))
+                self.assertEqual([u["start_line"] for u in plan["units"]], [1, 7])
+                self.assertIn("Orlaith", [n["name"] for n in plan["names"]])
+
+    def test_number_words_numerals_and_ordinals_still_open_a_chapter(self):
+        for line in ("Chapter One", "chapter twenty-one: The Weir", "Part IV", "Book 3", "Part the First",
+                     "Part the Last: Salt", "Interlude", "Chapter the Eleventh", "Part the Twenty-First",
+                     "Chapter the Thirtieth", "Part A", "Book B: Salt", "Chapter Zero"):
+            with self.subTest(line=line):
+                self.assertTrue(manuscript.is_heading(["", line, ""], 1))
+
+    def test_a_chapter_that_is_not_utf8_is_a_usage_error_naming_the_file(self):
+        (self.chapters / "ch04.md").write_bytes(b"Maren\x92s barge.\n")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code, _ = run(["chunk", str(self.chapters), "--out", str(self.ledger_dir)])
+        self.assertEqual(code, 2)
+        self.assertIn("ch04.md: not UTF-8", err.getvalue())
+
     def test_natural_file_order(self):
         (self.chapters / "ch10.md").write_text("Maren slept.\n", encoding="utf-8")
         (self.chapters / "ch2.md").write_text("Toller woke.\n", encoding="utf-8")
@@ -195,7 +223,56 @@ class GroundTests(Base):
         self.assertIn("outside", out)
 
 
+    def test_a_name_outside_the_output_code_page_prints(self):
+        led = self.write_ledger([{"entity": "W\u0142adek", "field": "eyes", "value": "grey",
+                                  "at": "ch01.md:3", "quote": "absent"}])
+        raw = io.BytesIO()
+        out = io.TextIOWrapper(raw, encoding="ascii")
+        with contextlib.redirect_stdout(out):
+            code = manuscript.main(["ground", str(led), "--root", str(self.chapters)])
+        out.flush()
+        self.assertEqual(code, 1)
+        self.assertIn("W\u0142adek", raw.getvalue().decode("utf-8"))
+
+
 class CollateTests(Base):
+    def collate(self, *rows):
+        """rows: (entity, field, value); returns (exit code, output lines, summary)."""
+        led = self.write_ledger([{"entity": e, "field": f, "value": v, "at": f"ch01.md:{n}", "quote": "x"}
+                                 for n, (e, f, v) in enumerate(rows, 1)], "grounded.jsonl")
+        code, out = run(["collate", str(led)])
+        return code, out.splitlines(), json.loads(out.splitlines()[-1])
+
+    def test_a_name_in_another_script_is_checked_like_any_other(self):
+        name = "\u041c\u0430\u0440\u0435\u043d"  # Cyrillic
+        code, _, summary = self.collate((name, "eyes", "grey"), (name, "eyes", "brown"))
+        self.assertEqual((code, summary["entities"], summary["findings"]), (1, 1, {"SELF-CONTRA": 1}))
+
+    def test_accented_near_names_stay_two_entities(self):
+        _, _, summary = self.collate(("\u00c1sta", "eyes", "grey"), ("\u00cdsta", "eyes", "brown"))
+        self.assertEqual((summary["entities"], summary["findings"]), (2, {"NAME-VARIANT": 1}))
+
+    def test_names_that_differ_only_in_a_vowel_sign_stay_two_entities(self):
+        _, _, summary = self.collate(("\u0930\u093e\u092e", "eyes", "grey"), ("\u0930\u094b\u092e", "eyes", "brown"))
+        self.assertEqual((summary["entities"], summary["findings"]), (2, {}))
+
+    def test_a_row_with_no_usable_name_is_reported_not_dropped(self):
+        code, lines, summary = self.collate(("?!", "eyes", "grey"))
+        self.assertEqual((code, summary["skipped"]), (1, 1))
+        self.assertIn("SKIPPED", lines[0])
+        self.assertIn("ch01.md:1", lines[0])
+
+    def test_list_fields_add_up_and_never_contradict(self):
+        code, _, summary = self.collate(
+            ("Maren", "links", "weir"), ("Maren", "links", "guild"), ("Maren", "visual", "red coat"),
+            ("Maren", "visual", "round shield"), ("Maren", "aliases", "Wren"), ("Maren", "aliases", "Marren"),
+            ("Marren", "seen", "inn"), ("Guild", "stance", "crown: rival"), ("Guild", "stance", "monks: ally"))
+        self.assertEqual((code, summary["findings"]), (0, {}))
+
+    def test_two_stances_to_one_faction_still_contradict(self):
+        _, _, summary = self.collate(("Guild", "stance", "crown: rival"), ("Guild", "stance", "crown: ally"))
+        self.assertEqual(summary["findings"], {"SELF-CONTRA": 1})
+
     def rows(self):
         return [
             {"entity": "Maren", "kind": "character", "field": "eyes", "value": "grey",
@@ -288,6 +365,19 @@ class RehashTests(Base):
         self.assertEqual(rows["paidToller"]["status"], "stale")
         self.assertEqual(rows["eyesgrey"]["status"], "kept")
 
+
+    def test_second_round_sees_an_edit_to_a_chapter_the_first_round_left_alone(self):
+        plan = str(self.ledger_dir / "chunks.json")
+        chunk = ["chunk", str(self.chapters), "--out", str(self.ledger_dir)]
+        run(chunk)
+        led = self.write_ledger([{"entity": "Maren", "field": "eyes", "value": "grey", "at": "ch01.md:3",
+                                  "quote": "Maren had grey eyes"}], "grounded.jsonl")
+        (self.chapters / "ch02.md").write_text(CH02 + "\nRain fell.\n", encoding="utf-8", newline="\n")
+        self.assertEqual(json.loads(run(["rehash", plan, str(led)])[1])["reread"], ["ch02.md"])
+        run(chunk)  # the whole folder again, as manuscript-mode.md says
+        (self.chapters / "ch01.md").write_text(CH01.replace("grey", "brown"), encoding="utf-8", newline="\n")
+        code, out = run(["rehash", plan, str(led)])
+        self.assertEqual((code, json.loads(out)["changed"], json.loads(out)["stale"]), (1, ["ch01.md"], 1))
 
     def test_new_chapter_file_is_listed_for_reading(self):
         run(["chunk", str(self.chapters), "--out", str(self.ledger_dir)])

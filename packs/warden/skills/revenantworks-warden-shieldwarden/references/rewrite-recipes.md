@@ -30,11 +30,13 @@ as well only when the user runs it inside the Claude prompt.
 
 ## Before anything: secrets
 
-A rewrite removes a secret from the history you control. It does not remove it from any
-clone, fork, cache or log that already has it. The user rotates or revokes the secret
-first. The plan states this even when no secret was found, so the reader knows it was
-checked. How to rotate (where the credential lives, the user's issue and revoke steps, the
-swap) is keywarden's runbook; shieldwarden names it and keeps the rotation-first rule.
+A rewrite removes a secret from the history you control, not from any clone, fork, cache or log
+that already has it. The user rotates or revokes the secret first. Once it is revoked, a rewrite
+is generally not needed for it: rewrite for what cannot be revoked, such as a name, a path, an
+email or client data. When a revoked secret is the only hit, the plan says so and the rewrite is
+the user's choice. The plan states this even when no secret was found, so the reader knows it was
+checked. How to rotate (where the credential lives, the user's issue and revoke steps, the swap)
+is keywarden's runbook; shieldwarden names it and keeps the rotation-first rule.
 
 ## Plan: measure and pick the mode
 
@@ -92,9 +94,13 @@ with identical files, and every descendant follows: one rewrite changed 874 ids 
 touched 408. Before the force push, compare the commit map's changed count with
 `git rev-list --count <first-leak-commit>^..<branch>`; more changed ids than that is a stop.
 
-Add `--sensitive-data-removal` when the installed filter-repo supports it (see
-`tool-surface.md`); it reports the first changed commits and what the host must purge. To
-drop a whole file instead of editing lines: `--invert-paths --path <file>`.
+Add `--sensitive-data-removal` when the installed filter-repo supports it (see `tool-surface.md`);
+it reports the first changed commits and what the host must purge. Both recipes use `--refs`,
+which turns off the fetch of all refs that the option does alone: pull-request refs are not
+rewritten, so name them in the purge request. Use the push block under Land, not the push line the
+option prints. To drop a whole file instead of editing lines: `--invert-paths --path <file>`. The
+emitted files change text only. For a hit marked `path` or `history-path`, add `--path-rename
+<old>:<new>`; for `ref`, rename the branch (`git branch -m`) or add `--tag-rename <old>:<new>`.
 
 **Keep the commit map.** filter-repo writes `<outside>/clone/.git/filter-repo/commit-map`
 (one `old new` pair per line). Copy it beside the bundle in the same command as the rewrite, so no
@@ -113,14 +119,15 @@ repo) stop resolving after the rewrite. The map is how they are found and fixed 
     python scripts/shield_scan.py verify <outside>/clone \
       --bundle <outside>/pre-rewrite.bundle
 
-Exit 0 or stop. Then run the repo's own build and tests in the clone, and compare commit
-counts per branch against the plan. A count that moved without a reason is a stop.
+Exit 0 and an empty `not_scanned`, or stop until you clear each file by hand. Then run the repo's own
+build and tests in the clone, and compare commit counts per branch with the plan. An unexplained
+change is a stop.
 
 ## Gate 4: the user's go
 
 Show: mode, branches and tags touched, counts by rule before and after, the build and test
-result, and what the host keeps after the push (pull-request refs, cached commit views,
-forks). Then the command block below. Wait for an explicit go.
+result, and what the host keeps after the push (pull-request refs, pull request and
+issue edit history, cached commit views, forks). Then the command block below. Wait for an explicit go.
 
 ## Land
 
@@ -149,11 +156,12 @@ per-file limit (100 MB on GitHub) stops the push here and not at the host:
 It lists the five largest new blobs and the total, and exits 1 when one is over the limit.
 
 **Published mode.** Hand the user one block, branches and tags by name, never `--mirror`.
+The clone still has `<repo>` as its origin, so the block re-points it first.
 Each lease names the origin sha the clone was built from (`<base-sha>`, recorded at Gate 1), so
 the push refuses when anyone landed on that branch since the prep:
 
     cd <outside>/clone
-    git remote add origin <remote-url>
+    git remote set-url origin <remote-url>
     git push --force-with-lease=<branch-1>:<base-sha-1> origin <branch-1>
     git push --force-with-lease origin <tag-1> <tag-2>
 
@@ -181,9 +189,10 @@ first push without it.
    tracked file is shown and committed or saved before the reset, never counted and then
    overwritten (#0687).
 2. Owner steps at the host: ask support to purge cached views and pull-request refs that
-   still reference old commits; review forks; turn on the email-privacy setting that keeps
+   still reference old commits; delete the old revisions in the edit history of a pull request or
+   issue text that held the leak; review forks; turn on the email-privacy setting that keeps
    a private address out of web commits; confirm push protection is on.
-3. Confirm the rotated secret is dead.
+3. Confirm each leaked secret is revoked, not only replaced.
 4. **Re-point cited ids (a gated step).** List the records that cite a rewritten id, in every
    repo and run folder the user names (run records and briefs live outside the rewritten repo too):
 

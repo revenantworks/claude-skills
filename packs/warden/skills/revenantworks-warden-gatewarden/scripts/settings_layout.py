@@ -10,15 +10,19 @@ settings file, no hook folder, no modes file, no state folder is created or chan
 What it reads (references/layout.md):
   settings   managed, local, project and user files (or the --settings list): permission rules,
              additionalDirectories, defaultMode, enabledPlugins and every hook entry
-  plugins    every hooks/hooks.json under <home>/.claude/plugins/; one with a "modules" list is
-             a Revenantworks mod (mods/ in the skills repo), shown by name with the switch file
+  plugins    hooks/hooks.json of each plugin that is on, from its install record, and what the
+             `hooks` key of its plugin.json holds or names, one row per source; with no record,
+             every one under the plugins folder, marked "cached, may be inactive". One with a
+             "modules" list is a Revenantworks mod (mods/ in the skills repo), shown by name
+             with the switch file
   events     gatewarden's event log (GATEWARDEN_EVENTS, else <state>/events.jsonl and its .1
              rotation; <state> is GATEWARDEN_STATE, else <home>/.claude/gatewarden) and the
              modes file beside it, for which rules interrupt most
 
 What it prints: the levels; every rule and hook with where it lives; overlaps (a rule in two
-files, a rule allowed and denied, an allow a deny shadows, a hook wired twice); the rules the
-event log shows interrupting most; and one proposed home per rule and hook, with the reason.
+files, a rule allowed and denied, an allow a deny shadows, two entries of one hook that both
+run); the rules the event log shows interrupting most; and one proposed home per rule and hook.
+The user folder is CLAUDE_CONFIG_DIR, else ~/.claude; --home reads <home>/.claude instead.
 Hooks are named by their script file only, never by the full command line, and no `env` value
 is read. Exit codes: 0 map written, 2 input error, 3 NOT-RUN (no settings file and no event
 log), 4 crashed (exception type only).
@@ -32,10 +36,12 @@ import re
 import sys
 import time
 from collections import Counter, defaultdict
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "hooks"))
+import loads  # noqa: E402
 import perm_common as pc  # noqa: E402
 from warden_fs import redact, write_json  # noqa: E402
 
@@ -49,6 +55,7 @@ HARD = {"push_gate.irreversible", "push_gate.unreadable", "golive_block", "hyper
 CRED = re.compile(r"(?i)(\.ssh|\.aws|\.gnupg|\.npmrc|\.netrc|\.env\b|credentials|\.docker/config|secrets?)")
 SCRIPT = re.compile(r"""([^\s"'\\/]+\.(?:py|sh|ps1|js|mjs|ts|cmd|bat))\b""", re.I)
 SCOPE_ORDER = ("managed", "local", "project", "user", "given")
+INACTIVE = "cached, may be inactive"
 _HOME: list[str] = []  # the --home folder, shown as ~ like the real one
 
 
@@ -62,8 +69,8 @@ def show(path: str) -> str:
     return redact(p)
 
 
-def discover(project: str, home: str) -> list[tuple[str, str]]:
-    """(scope, path) for every settings file that exists, managed first; home is overridable."""
+def discover(project: str, conf: str) -> list[tuple[str, str]]:
+    """(scope, path) for every settings file that exists, managed first; conf is the user folder."""
     pf = os.environ.get("ProgramFiles")
     cands = [
         ("managed", os.path.join(pf, "ClaudeCode", "managed-settings.json") if pf else ""),
@@ -71,7 +78,7 @@ def discover(project: str, home: str) -> list[tuple[str, str]]:
         ("managed", "/etc/claude-code/managed-settings.json"),
         ("local", os.path.join(project, ".claude", "settings.local.json")),
         ("project", os.path.join(project, ".claude", "settings.json")),
-        ("user", os.path.join(home, ".claude", "settings.json")),
+        ("user", os.path.join(conf, "settings.json")),
     ]
     return [(s, p) for s, p in cands if p and os.path.isfile(p)]
 
@@ -92,6 +99,20 @@ def family(label: str) -> str:
     if stem in DISPATCH_HOOKS:
         return "dispatchwright"
     return "other"
+
+
+def hook_entries(block) -> list[dict]:
+    """One row per handler of a `hooks` block. `_text` is for comparing only and is never shown."""
+    out = []
+    for event, groups in block.items() if isinstance(block, dict) else []:
+        for g in groups if isinstance(groups, list) else []:
+            handlers = g.get("hooks") if isinstance(g, dict) else None
+            for h in handlers if isinstance(handlers, list) else []:
+                if isinstance(h, dict):
+                    text = pc.hook_text(h)
+                    out.append({"event": event, "matcher": str(g.get("matcher") or ""), "hook": hook_label(text),
+                                "_text": text})
+    return out
 
 
 def read_settings(pairs: list[tuple[str, str]]) -> tuple[list[dict], list[dict], list[dict]]:
@@ -115,44 +136,111 @@ def read_settings(pairs: list[tuple[str, str]]) -> tuple[list[dict], list[dict],
             if isinstance(d, str):
                 rules.append({"kind": "directory", "rule": show(d), "scope": scope, "file": where,
                               "tracked": tracked})
-        for event, groups in (data.get("hooks") or {}).items():
-            for g in groups if isinstance(groups, list) else []:
-                for h in (g or {}).get("hooks") or []:
-                    label = hook_label(str(h.get("command") or h.get("url") or ""))
-                    hooks.append({"event": event, "matcher": str((g or {}).get("matcher", "")), "hook": label,
-                                  "family": family(label), "scope": scope, "file": where, "tracked": tracked})
+        hooks += [{**h, "family": family(h["hook"]), "scope": scope, "file": where, "tracked": tracked}
+                  for h in hook_entries(data.get("hooks"))]
     return files, rules, hooks
 
 
-def read_plugins(home: str) -> list[dict]:
-    """Every installed plugin hooks file; a "modules" list marks a Revenantworks-style mod."""
-    root = os.path.join(home, ".claude", "plugins")
-    out = []
-    if not os.path.isdir(root):
+def enabled_plugins(pairs: list[tuple[str, str]]) -> list[str]:
+    """Plugin ids that are on once every level is merged; the nearer file wins."""
+    merged = {}
+    for _, path in reversed(pairs):
+        block = (pc.load(path)["data"] or {}).get("enabledPlugins")
+        merged.update(block if isinstance(block, dict) else {})
+    return sorted(k for k, v in merged.items() if v)
+
+
+def manifest_path(plugin_dir: str, named: str) -> tuple[str, str, str | None]:
+    """(real path, name to show, why it is not read) for a hooks file that a manifest names. The name is
+    cut at the first space: a command put there by mistake is not shown."""
+    words = named.split()
+    label = pc.redact_text(words[0] + (" ..." if len(words) > 1 else "")) if words else "plugin.json"
+    try:
+        real, root = os.path.realpath(os.path.join(plugin_dir, named)), os.path.realpath(plugin_dir)
+    except (OSError, ValueError):
+        return "", label, "unreadable path"
+    if not os.path.normcase(real).startswith(os.path.normcase(root).rstrip(os.sep) + os.sep):
+        return real, label, "leaves the plugin's folder: not read"
+    return real, label, None if named.startswith("./") else "does not start with ./: not read"
+
+
+def plugin_rows(plugin_dir: str, source: str) -> list[dict]:
+    """One row per place this plugin's hooks come from: hooks/hooks.json, then what the `hooks` key of its
+    manifest holds or names. A "modules" list marks a Revenantworks-style mod."""
+    manifest = Path(plugin_dir) / ".claude-plugin" / "plugin.json"
+    meta = loads.read_json(manifest)
+    name = meta.get("name") if isinstance(meta, dict) else None
+    if not isinstance(name, str) or not name.strip():
+        name = os.path.basename(plugin_dir)
+    out, seen = [], set()
+
+    def add(origin: str, block=None, mod: bool = False, error: str | None = None) -> None:
+        row = {"plugin": name, "mod": mod, "events": sorted(block or {}), "source": source, "from": origin}
+        out.append({**row, "error": error} if error else
+                   {**row, "path": show(plugin_dir), "_hooks": hook_entries(block)})
+
+    default = os.path.join(plugin_dir, "hooks", "hooks.json")
+    if os.path.isfile(default):
+        seen.add(os.path.normcase(os.path.realpath(default)))
+        hj = loads.read_json(Path(default))
+        if isinstance(hj, dict):
+            add("hooks/hooks.json", hj.get("hooks") if isinstance(hj.get("hooks"), dict) else {}, bool(hj.get("modules")))
+        else:
+            add("hooks/hooks.json", error="unreadable hooks.json")
+    if not isinstance(meta, dict):
+        if manifest.is_file():
+            add("plugin.json", error="unreadable plugin.json")
         return out
-    base_depth = root.rstrip(os.sep).count(os.sep)
+    declared = meta.get("hooks")
+    for item in declared if isinstance(declared, list) else [] if declared is None else [declared]:
+        if isinstance(item, dict):
+            add("plugin.json, inline", item)
+        elif not isinstance(item, str):
+            add("plugin.json", error="a hooks entry that is no path and no object")
+        else:
+            real, label, error = manifest_path(plugin_dir, item)
+            if not error and os.path.normcase(real) in seen:
+                continue
+            hj = None if error else loads.read_json(Path(real))
+            if not error:
+                seen.add(os.path.normcase(real))
+            if isinstance(hj, dict) and isinstance(hj.get("hooks"), dict):
+                add(label, hj["hooks"], bool(hj.get("modules")))
+            else:
+                add(label, error=error or ("no hooks key" if isinstance(hj, dict) else "missing or unreadable"))
+    return out
+
+
+def read_plugins(root: str, enabled: list[str], project: str) -> list[dict]:
+    """The hooks of each plugin that is on. With no install record: every plugin found, marked."""
+    data = loads.read_json(Path(root) / "installed_plugins.json")
+    records = data.get("plugins") if isinstance(data, dict) and isinstance(data.get("plugins"), dict) else None
+    out, resolved = [], records is not None
+    for pid in enabled:
+        pname, _, market = pid.partition("@")
+        here = loads.in_place_path(Path(root), market, pname)
+        dirs = {str(here): "in place"} if here else {}
+        for inst in (records or {}).get(pid) or [] if not here else []:
+            if not isinstance(inst, dict) or (inst.get("scope") in ("project", "local") and os.path.normcase(
+                    os.path.abspath(str(inst.get("projectPath") or ""))) != os.path.normcase(project)):
+                continue
+            path = str(inst.get("installPath") or "")
+            if not os.path.isdir(path):
+                path = os.path.join(root, "cache", market, pname, str(inst.get("version", "")))
+            dirs[path] = "installed"
+        resolved = resolved or bool(dirs)
+        out += [row for d, source in dirs.items() for row in plugin_rows(d, source)]
+    if resolved or not os.path.isdir(root):
+        return sorted(out, key=lambda p: p["plugin"])
+    base_depth, found = root.rstrip(os.sep).count(os.sep), set()
     for dp, dns, fns in os.walk(root):
         if dp.count(os.sep) - base_depth > 7:
             dns[:] = []
             continue
         dns[:] = [d for d in dns if d not in ("node_modules", ".git")]
-        if os.path.basename(dp) == "hooks" and "hooks.json" in fns:
-            plugin_dir = os.path.dirname(dp)
-            name = os.path.basename(plugin_dir)
-            try:
-                with open(os.path.join(plugin_dir, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-                    name = json.load(fh).get("name") or name
-            except (OSError, ValueError):
-                pass
-            try:
-                with open(os.path.join(dp, "hooks.json"), encoding="utf-8") as fh:
-                    hj = json.load(fh)
-            except (OSError, ValueError):
-                out.append({"plugin": name, "mod": False, "events": [], "error": "unreadable hooks.json"})
-                continue
-            events = sorted((hj.get("hooks") or {}).keys()) if isinstance(hj, dict) else []
-            out.append({"plugin": name, "mod": bool(isinstance(hj, dict) and hj.get("modules")),
-                        "events": events, "path": show(plugin_dir)})
+        if {"hooks": "hooks.json", ".claude-plugin": "plugin.json"}.get(os.path.basename(dp)) in fns:
+            found.add(os.path.dirname(dp))
+    out += [row for d in sorted(found) for row in plugin_rows(d, INACTIVE)]
     return sorted(out, key=lambda p: p["plugin"])
 
 
@@ -204,6 +292,59 @@ def interruptions(rows: list[dict], cfg: dict) -> list[dict]:
     return sorted(out, key=lambda x: (-(x["blocked"] * 2 + x["nudged"]), -x["events"], x["rule"]))
 
 
+NAMES_ONLY = re.compile(r"[A-Za-z0-9_\-\s,|]*")
+TOOL_NAMES = sorted({*pc.PRIMARY_FIELD, *pc.DEAD_TOOLS, "Agent", "Task", "WebSearch", "Skill", "TodoWrite"})
+
+
+def matchers_meet(a: str, b: str) -> bool:
+    """Can one tool call match both? Empty and `*` match every tool; names split by `|` or `,` match whole
+    names; any other text is a regular expression that is searched for, so `Edit.*` also hits NotebookEdit."""
+    if {a.strip(), b.strip()} & {"", "*", ".*"} or a == b:
+        return True
+
+    def hit(matcher: str, name: str) -> bool:
+        if NAMES_ONLY.fullmatch(matcher):
+            return name in names(matcher)
+        try:
+            return re.search(matcher, name) is not None
+        except re.error:
+            return False
+
+    def names(matcher: str) -> list[str]:
+        return [n.strip() for n in re.split(r"[|,]", matcher) if n.strip()]
+    tried = {n for m in (a, b) for n in (names(m) if NAMES_ONLY.fullmatch(m) else [re.sub(r"\.[*+]|[\^$()]", "", m)])}
+    return any(hit(a, n) and hit(b, n) for n in tried | set(TOOL_NAMES))
+
+
+def both_run(hooks: list[dict], plugins: list[dict]) -> list[dict]:
+    """Entries of one script that one call sets off together. The same entry in two settings files
+    runs once; a plugin's copy always runs beside the settings one."""
+    out = []
+    wired = defaultdict(list)
+    for h in hooks:
+        if SCRIPT.search(h["hook"]):
+            wired[(h["event"], h["hook"])].append((h, f"{h['scope']}:{h['file']}", None))
+    for p in plugins:
+        for h in p.get("_hooks") or []:
+            if (h["event"], h["hook"]) in wired:
+                wired[(h["event"], h["hook"])].append((h, f"plugin:{p['plugin']}", p["source"]))
+    for (event, hook), hs in sorted(wired.items()):
+        where, unsure = set(), False
+        for i, (x, wx, _) in enumerate(hs):
+            for y, wy, src in hs[i + 1:]:
+                # settings rows come first, so x is a plugin row only when y is one too
+                if wx.startswith("plugin:") or not matchers_meet(x["matcher"], y["matcher"]):
+                    continue
+                if src or x["_text"] != y["_text"]:
+                    where |= {wx, wy}
+                    unsure = unsure or src == INACTIVE
+        if where:
+            out.append({"kind": "hook-twice", "rule": hook, "rule_kind": event, "where": sorted(where),
+                        "note": "two entries for this script match the same tool, so both run"
+                                + (" (if that plugin is on)" if unsure else "")})
+    return out
+
+
 def overlaps(rules: list[dict], hooks: list[dict], plugins: list[dict]) -> list[dict]:
     out = []
     seen = defaultdict(list)
@@ -214,9 +355,10 @@ def overlaps(rules: list[dict], hooks: list[dict], plugins: list[dict]) -> list[
             out.append({"kind": "duplicate", "rule": rule, "rule_kind": kind,
                         "where": sorted({f"{x['scope']}:{x['file']}" for x in rs}),
                         "note": "the same rule in more than one file; one copy is enough"})
-    denies = [r for r in rules if r["kind"] == "deny"]
+    dead = {r["rule"] for r in rules if pc.dead_path_rule(*pc.parse_rule(r["rule"]))}  # audit names these
+    denies = [r for r in rules if r["kind"] == "deny" and r["rule"] not in dead]
     for r in rules:
-        if r["kind"] not in ("allow", "ask"):
+        if r["kind"] not in ("allow", "ask") or r["rule"] in dead:
             continue
         tool, spec = pc.parse_rule(r["rule"])
         sample = pc.sample_of(spec) if spec else ""
@@ -230,21 +372,14 @@ def overlaps(rules: list[dict], hooks: list[dict], plugins: list[dict]) -> list[
                             "where": [f"{r['scope']}:{r['file']}", f"{d['scope']}:{d['file']}"],
                             "note": f"deny {d['rule']} is checked first, so this {r['kind']} rule never decides"})
                 break
-    wired = defaultdict(list)
-    for h in hooks:
-        wired[(h["event"], h["hook"])].append(h)
-    for (event, hook), hs in sorted(wired.items()):
-        if len(hs) > 1:
-            out.append({"kind": "hook-twice", "rule": hook, "rule_kind": event,
-                        "where": sorted({f"{x['scope']}:{x['file']}" for x in hs}),
-                        "note": "wired more than once, so it fires more than once on the same call"})
-    mods = sorted(p["plugin"] for p in plugins if p.get("mod"))
+    out += both_run(hooks, plugins)
+    mods = sorted({p["plugin"] for p in plugins if p.get("mod")})
     for h in hooks:
         if h["family"] == "gatewarden" and mods:
             out.append({"kind": "mod-beside-hook", "rule": h["hook"], "rule_kind": h["event"],
                         "where": [f"{h['scope']}:{h['file']}"] + mods,
-                        "note": "a mod may stand in for this hook (RW_MOD_<ID>=1, references/hooks.md); "
-                                "check one of them is switched off for this call"})
+                        "note": "a mod sits beside this hook and may answer the same call; no mod stands in "
+                                "for it (references/hooks.md)"})
             break
     return out
 
@@ -286,7 +421,7 @@ def propose(rules: list[dict], hooks: list[dict]) -> list[dict]:
             home, why = "managed", "an administrator's hook; it stays managed"
         elif fam in ("gatewarden", "dispatchwright"):
             home, why = "user", (f"a {fam} hook is installed once in ~/.claude/hooks/ and wired in user settings; "
-                                 "a second wiring in a project double-fires")
+                                 "a second, different entry in a project runs too")
         else:
             home, why = now[0], "a repo's own hook stays with the repo; a personal one belongs in user settings"
         if len(now) > 1:
@@ -296,6 +431,7 @@ def propose(rules: list[dict], hooks: list[dict]) -> list[dict]:
 
 
 def print_text(m: dict) -> None:
+    print(f"user folder: {m['claude_home']}")
     print(f"settings levels ({len(m['files'])}):")
     for f in m["files"]:
         extra = f"  ERROR {f['error']}" if f["error"] else ""
@@ -310,7 +446,8 @@ def print_text(m: dict) -> None:
     if m["plugins"]:
         print(f"plugin hooks ({len(m['plugins'])}):")
         for p in m["plugins"]:
-            print(f"  {p['plugin']}  {'mod' if p.get('mod') else 'plugin'}  events={','.join(p.get('events') or []) or '-'}")
+            print(f"  {p['plugin']}  {'mod' if p.get('mod') else 'plugin'}  events={','.join(p.get('events') or []) or '-'}"
+                  f"  {p['source']}  {p['from']}" + (f"  ERROR {p['error']}" if p.get("error") else ""))
     print(f"overlaps ({len(m['overlaps'])}):")
     for o in m["overlaps"]:
         print(f"  {o['kind']:15} {o['rule_kind']} {o['rule']}  in {' + '.join(o['where'])}  - {o['note']}")
@@ -339,6 +476,9 @@ def main(argv: list[str]) -> int:
     except SystemExit:
         return 2
     home = os.path.abspath(a.home or os.path.expanduser("~"))
+    conf = os.path.join(home, ".claude") if a.home else pc.claude_home()
+    plugins_root = os.environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR") if not a.home else None
+    plugins_root = os.path.abspath(os.path.expanduser(plugins_root or os.path.join(conf, "plugins")))
     project = os.path.abspath(a.project or os.getcwd())
     _HOME[:] = [home]
     if a.settings is not None:
@@ -348,9 +488,13 @@ def main(argv: list[str]) -> int:
             return 2
         pairs = [("given", p) for p in a.settings]
     else:
-        pairs = discover(project, home)
+        pairs = discover(project, conf)
     files, rules, hooks = read_settings(pairs)
-    plugins = read_plugins(home)
+    plugins = read_plugins(plugins_root, enabled_plugins(pairs), project)
+    found_overlaps = overlaps(rules, hooks, plugins)
+    for row in hooks + plugins:  # the command text was for comparing; it is never shown
+        row.pop("_text", None)
+        row.pop("_hooks", None)
     sdir = state_dir(home)
     log = a.events or os.environ.get("GATEWARDEN_EVENTS") or os.path.join(sdir, "events.jsonl")
     rows, found = read_events(log, a.since)
@@ -365,9 +509,9 @@ def main(argv: list[str]) -> int:
         return 3
     switch = os.path.join(home, ".claude", "revenantworks", "switches.json")
     m = {"tool": "gatewarden.settings_layout", "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-         "files": files, "rules": rules, "hooks": hooks, "plugins": plugins,
+         "claude_home": show(conf), "files": files, "rules": rules, "hooks": hooks, "plugins": plugins,
          "mods_switch_file": show(switch) if os.path.isfile(switch) else None,
-         "overlaps": overlaps(rules, hooks, plugins),
+         "overlaps": found_overlaps,
          "events": {"log": show(log) if found else None, "since_days": a.since,
                     "rules": interruptions(rows, cfg)},
          "homes": propose(rules, hooks)}

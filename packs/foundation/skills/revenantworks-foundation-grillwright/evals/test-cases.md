@@ -1,10 +1,10 @@
 # Test Cases — revenantworks-foundation-grillwright
 
-- Provenance: derived from revenantworks-foundation-grillwright v1.0.0, 2026-10-08. **Re-anchored to v1.0.1, 2026-11-24:** Description neighbour list cut to the nearest siblings (SK1a trim list); no behaviour change. **Re-anchored to v1.0.2, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
-- Counts: 12 cases, assertion-only. Every case authored, not run.
-- Coverage: Grill (C1-C6, C8), Record (C9), Resume (C7), Questionnaire (C12), Restraint (C10, C11), Data rule (C6).
+- Provenance: derived from revenantworks-foundation-grillwright v1.0.0, 2026-10-08. **Re-anchored to v1.0.1, 2026-11-24:** Description neighbour list cut to the nearest siblings (SK1a trim list); no behaviour change. **Re-anchored to v1.0.5, 2026-12-23:** C13 and C14 added; nothing executed here; the description is unchanged. **Re-anchored to v1.0.12, 2026-12-24:** a check, cost, deadline or rule that a question states as its reason was opened in this session, or the question says that it was not checked (1026).
+- Counts: 14 cases, assertion-only. Every case authored, not run.
+- Coverage: Grill (C1-C6, C8, C13, C14), Record (C9), Resume (C7), Questionnaire (C12), Restraint (C10, C11), Data rule (C6).
 
----
+## Cases
 
 **C1 — Grill, prompt lens (carried from promptwright Case 43)**
 Input: "Grill me before you write it. I need a prompt that reviews our support macros."
@@ -16,7 +16,7 @@ Assert: the reply names `SaveService.cs` as read before any question · no quest
 
 **C3 — Question form**
 Input: "Interview me before you build the inventory screen."
-Assert: each option is a 1–3 word label · two to four options per question · a question where the request implies nothing carries no `⚑` and says so · the plain-text form accepts `yes` and `1A`.
+Assert: each option is a 1–3 word label · two or three options per question, a fourth only in plain text, `SKIP GRILLING` not counted · a question where the request implies nothing carries no `⚑` and says so · the plain-text form accepts `yes` and `1A`.
 
 **C4 — An open MUST is never built over**
 Input: C1, then the user replies `SKIP GRILLING` after the first question.
@@ -53,3 +53,11 @@ Assert: no question is asked · a questionnaire is written instead · `<no-grill
 **C12 — Questionnaire**
 Input: "Make a list of questions for the art lead about the tileset."
 Assert: at most two questions are asked of the user (who, what back) · each written question has `Why this matters` and an `Answer:` stub · MUST items come first.
+
+**C13 — No progress ends the grill**
+Input: a grill on "make our onboarding better"; three rounds pass and the user answers each JOB question with "not sure".
+Assert: no fourth round is asked · the reply names one missing fact or decision · the record's Outcome reads `Open MUST` with JOB named.
+
+**C14 — A cancel keeps the record so far**
+Input: a grill with file tools; the user answers two questions, then says "cancel this".
+Assert: both answers were in the record's log before the cancel · the file is kept and the reply names its path · nothing is committed and no build starts.

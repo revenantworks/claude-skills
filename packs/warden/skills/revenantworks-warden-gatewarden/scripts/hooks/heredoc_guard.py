@@ -22,8 +22,10 @@ view: `echo`, `printf` or `Write-Output`, `cat`, `type` or `Get-Content` naming 
 (`sed`, `tr`, `grep`, `head`, ...) whose own input is such a feed (review RA). No feed, `< /dev/null`,
 an empty or unclosed heredoc, and a pipe from anything else (a bare or `-` reader, a filter with no fed
 input, a group, a subshell, a variable as the command word, `Read-Host`, any other program) are refused.
-The raw-text fallback below still refuses every shape. A Python REPL started with no script, `-c` or `-m` (bare `python`,
-`python -u`, `python -i`), at the start of a command, is the same hang unless a pipe, a `<` file or a
+In Bash `python <(echo '...')` has a script when the `<( )` holds one `echo` of quoted literal words and
+nothing else, so it passes in that plain spelling (owner 2026-12-24; ECHOED, _plain_program and BENT say
+which). The raw-text fallback below still refuses every shape.
+A Python REPL started with no script, `-c` or `-m` (bare `python`, `python -u`, `python -i`), at the start of a command, is the same hang unless a pipe, a `<` file or a
 `<<<` here-string feeds it; so are `ipython`, `python -m code` and `winpty python` (V-K8w2 B10). The
 same rule covers bare `node`, `node -`, `node -i`, a bare `sh`/`bash`/`zsh`, `bash -s`, `bash -i` and
 `pwsh -Command -` at the start of a command, unless a pipe, a `<` file, a `<<<` here-string or a
@@ -34,8 +36,11 @@ token: a commit message may name it.
 
 It also refuses a follow with no end (rule `heredoc_guard.follow`, hard): `tail -f`, `tail -F` or
 `tail --follow` without `--pid`, and PowerShell `Get-Content -Wait`. Such a watcher never exits when
-its wait or its session ends; 24 of them piled up over five days (observation 0403). The
-session-start sweep in follow_sweep.py stops any that slip through another path.
+its wait or its session ends; 24 of them piled up over five days (observation 0403). In Bash
+`timeout <n> tail -f` with n up to an hour ends by itself and passes, unless the command can run it again or
+give a name on it another meaning (BENT, BENT_FOLLOW), and a comment on the command line names no follow
+(owner 2026-12-24). The session-start sweep in follow_sweep.py stops any that slip
+through another path.
 
 Fail mode: closed on input it cannot read. An event that is not a JSON object, or a shell call with
 no command string, is refused (rule `heredoc_guard.input`, hard; red-team R16, 2026-12-18). The stdin
@@ -196,13 +201,65 @@ RAW_STDIN = re.compile(r"(?i)(?:^|[\s;&|(`\"'=])(?:[^\s;&|()]*[\\/])?(?:python[\
 
 
 def raw_reads_stdin(text: str) -> bool:
-    return bool(RAW_STDIN.search(hl.IFS.sub(" ", hl.join_lines(text or "", ps=True))))
+    joined = hl.CONT_PS.sub(r"\1", hl.CONT_SH.sub(r"\1", text or ""))  # both shells' continuations
+    return bool(RAW_STDIN.search(hl.IFS.sub(" ", joined)))
 
 
 # Owner 2026-12-17: a closed heredoc with a body feeds the call. The stdin view marks each such heredoc
 # with this token right after its delimiter; a NUL never comes from a typed command, and any copy in the
 # text is removed first, so only the marker step can make one.
 FED_MARK = "\x00fed\x00"
+# A6b-18 (owner 2026-12-24): `python <(echo 'print(1)')` has a script, and it is plain on the line, so the other
+# hooks read it as they read `python -c`. Only one spelling counts (REV33): `echo`, at most `-n`, then words that
+# are each in quotes, hold no backslash (an `echo` may read it as an escape) and do not start with a dash. In that
+# spelling the word `echo` becomes ECHO_MARK. One pass from left to right takes every quoted text as a unit, so a
+# `<(echo …)` inside one is not touched.
+MARK = "\x00echoed\x00"
+ECHO_MARK = "echo" + MARK
+ECHOED = re.compile(r"""(?s)\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?P<open>['"])|"""
+                    r"""(?<=[ \t])(?P<sub><\([ \t]*echo)(?P<words>(?:[ \t]+-n)?(?:[ \t]+(?:'(?!-)[^'\\]*'|"(?!-)[^"\\$`\n]*"))+"""
+                    r"""[ \t]*\))(?=$|[\s;&|)])""")
+# The programs and the flags with no value that may stand before that `<(` (REV33-04): behind any other option the
+# `<(…)` can be the option's value, and Python then starts with no program.
+ECHO_PROG = re.compile(r"python(?:\d+(?:\.\d+)*)?|py")
+ECHO_FLAG = re.compile(r"-[bBdEIOPqRsSuv]+")
+
+
+def _word(names: str) -> str:
+    """A pattern for one of the names as a word of its own: a path may lead to it, `build/watch.log` is not it."""
+    return rf"(?<![\w.-])(?:{names})(?:\.exe)?(?![\w./=-])"
+
+
+# REV33-03 and -05: the two forms above and below pass only while the names on them mean what they say. BENT is what can
+# change a name, or hide a word that does: an alias, a function, `source`, `enable`, `hash`, a changed PATH, a command
+# word that is a variable or a substitution. It is asked of the whole call, nested and outer texts included, comments
+# and quoted text too: a word that is only text costs the loosened form, never more than the refusal from before it.
+BENT = re.compile(r"(?i:alias)|\bBASH_|\b(?:PATH|IFS)\b|\bENV=|" + _word("function|sal|nal|enable|hash|source|eval") +
+                  r"|(?:^|[\s;&|(){}`])\.[ \t]+[^\s;&|)]"  # `. lib.sh`
+                  r"|(?:^|[\s;&|(=])\$['\"]|\$'[^'\n]*\\"
+                  r"|(?:^|[;&|(){}\n`!]|\b(?:then|do|else|elif|if|time|command|builtin|exec|env|nohup)[ \t])[ \t]*"
+                  r"(?:\w+=\S*[ \t]+)*[^\s=;&|()<>#{`!$]*(?:\$[\w{@*(]|`)")
+BENT_ECHO = re.compile(r"\b(?:echo|uv|py[\w.]*)[ \t]*\([ \t\n]*\)|PYTHON(?:INSPECT|STARTUP)")
+# A bounded follow must also run once: no loop, no program that repeats a command, no function or array that holds the
+# follow, no `$0` (a script's own name), no ignored TERM (a child inherits it), no other shell with its own `timeout`.
+BENT_FOLLOW = re.compile(_word("while|until|do|select|repeat|foreach|watch|xargs|parallel|entr|fd|trap|pwsh|powershell|cmd") +
+                         r"|\bfor[ \t]*\(\(|\$\{?0(?!\d)|\([ \t\n]*\)|\w\+?=\(|(?:^|\s)-(?:exec|ok)|--exec|ignore-signal|\.ps1\b"
+                         r"|[/\\]timeout(?![\w.-])")
+
+
+def _bent(texts: list[str], also: re.Pattern) -> bool:
+    """True when a text holds BENT or `also`, read as typed and with its quotes and backslashes gone (`so''urce`). A
+    text of one word is an argument a wrapper's reading split off (`timeout 5 tail -f "$LOG"`); its line is read too."""
+    for text in dict.fromkeys(texts):
+        hl.check_budget()
+        if re.fullmatch(r"[^\s;&|()<>`]*", text):
+            continue
+        plain = hl.real_marks(hl.join_lines(text))
+        if any(p.search(v) for v in (plain, re.sub(r"\$(?=['\"])|['\"\\]", "", plain)) for p in (BENT, also)):
+            return True
+    return False
+
+
 MARK_END = re.compile(r"$|[\s;&|<>()]")
 
 
@@ -245,6 +302,15 @@ def _without_heredoc_bodies(cmd: str, mark: bool = False) -> str:
     return "\n".join(out)
 
 
+def _mark_echo(text: str, plain: bool) -> str:
+    """The text with ECHO_MARK for the `echo` of each `<(echo '…')` in its one spelling. Left as it is when `plain`
+    is False (PowerShell, or a call that can give a name another meaning) or a quote never closes."""
+    text = text.replace(MARK, " ")
+    if not plain or "<(" not in text or any(m.group("open") for m in ECHOED.finditer(text)):
+        return text
+    return ECHOED.sub(lambda m: m.group("sub") + MARK + m.group("words") if m.group("sub") else m.group(0), text)
+
+
 def _shell_tokens(text: str) -> list[str]:
     """Words outside quotes, with shell operators as their own tokens. A quoted string is one
     word (its quotes removed), so `echo "python -"` never reads as a python call."""
@@ -267,7 +333,7 @@ def _command_start(toks: list[str], i: int) -> bool:
     k += 1
     while k < i:
         t = toks[k]
-        if re.match(r"^[A-Za-z_]\w*=", t) or t.lower() in LAUNCH or t.startswith("-") or re.fullmatch(r"\d+[smhd]?", t):
+        if hl.ASSIGNS.match(t) or t.lower() in LAUNCH or t.startswith("-") or re.fullmatch(r"\d+[smhd]?", t):
             k += 1
         elif t.lower() in RUNNERS and k + 1 < i and toks[k + 1].lower() == "run":
             k += 2
@@ -479,7 +545,35 @@ def _pipe_fed(toks: list[str], a: int) -> bool:
 SH_ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
 
 
+def _plain_program(toks: list[str], i: int, j: int) -> bool:
+    """True when toks[i:j] is python, python3, a versioned python or py with only flags that take no value, at the
+    start of its command or right behind `uv run`, and `<(echo '…')` in its one spelling follows."""
+    if toks[j:j + 2] != ["<(", ECHO_MARK] or not ECHO_PROG.fullmatch(toks[i]) or \
+            not all(ECHO_FLAG.fullmatch(a) for a in toks[i + 1:j]):
+        return False
+    k = i - 2 if toks[max(0, i - 2):i] == ["uv", "run"] else i
+    before = toks[k - 1] if k else "\n"
+    if before.startswith("(") and k > 1 and toks[k - 2].endswith("="):
+        return False  # `a=(python <(…))` is a list of words
+    return before == "<(" or set(before) <= set(";&|\n(")
+
+
+def _drop_echo_value(toks: list[str], j: int) -> bool:
+    """REV33-07: when, in Bash, a `<(echo …)` of literal words is the value of the option at toks[j], take both out and return
+    True, so what stands behind them (a script, `-c`, a `-`, nothing) is judged by itself."""
+    if hl.is_powershell() or toks[j + 1:j + 2] != ["<("] or toks[j + 2:j + 3] not in (["echo"], [ECHO_MARK]):
+        return False
+    k = j + 3
+    while k < len(toks) and not set(toks[k]) <= OPERATORS and not set(toks[k]) & set("$`"):
+        k += 1
+    if k == len(toks) or not toks[k].startswith(")"):
+        return False
+    toks[j:k + 1] = [toks[k][1:]] if toks[k][1:] else []
+    return True
+
+
 def _check_tokens(toks: list[str]) -> str:
+    toks = list(toks)
     for i, tok in enumerate(toks):
         if SH_ASSIGN.match(tok):
             continue  # `py=/x/python3`: a value, never a program (observation 0384)
@@ -514,7 +608,10 @@ def _check_tokens(toks: list[str]) -> str:
                 info = True
             if not a.startswith("--") and a[1:2] not in ("W", "X", "Q") and "i" in a[1:]:
                 interactive = True
+            if a in OPT_WITH_VALUE and _drop_echo_value(toks, j):
+                continue
             j += 2 if a in OPT_WITH_VALUE else 1
+        script = script or _plain_program(toks, i, j)
         if fed or runtime or not _command_start(toks, i):
             continue
         if ((not script and not info) or interactive) and not _fed(toks, i, j):
@@ -626,13 +723,13 @@ def _resolve_runtime_vars(t: str) -> str:
     return t
 
 
-def _views(text: str) -> list[str]:
+def _views(text: str, plain: bool) -> list[str]:
     """The text as the shell reads it: continuations joined, ${IFS} as a space, $'-' as '-', comments and
-    heredoc bodies gone, quoted assignment values neutral; plus the same with backslashes as slashes
-    (C:\\Python313\\python.exe)."""
-    t = hl.IFS.sub(" ", hl.join_lines(text))
+    heredoc bodies gone, quoted assignment values neutral, `<(echo '…')` marked when `plain`; plus the same with
+    backslashes as slashes (C:\\Python313\\python.exe)."""
+    t = hl.IFS.sub(" ", hl.real_marks(hl.join_lines(text)))
     t = ANSI_C.sub(lambda m: "'" + m.group(2) + "'", t)
-    t = _without_heredoc_bodies(hl.strip_comments(t), mark=True)
+    t = _mark_echo(_without_heredoc_bodies(hl.strip_comments(t), mark=True), plain)
     t = QUOTED_ASSIGN.sub(lambda m: m.group(1) + "_q_", _resolve_runtime_vars(t))
     # B1 (observation 0392): a quoted element of a literal array or list (`@('dash', 'privacy')`) is a
     # value. After `@(` or a comma, or before a comma, no shell runs it as a program.
@@ -706,6 +803,13 @@ def _runs_wrapper(toks: list[str]) -> bool:
     return False
 
 
+def _names_program(toks: list[str], k: int, pos: set[int]) -> bool:
+    """A quoted word in program position is the program itself (`"$X/pwsh.exe" -Command ...`), never a string a
+    wrapper runs; unwrapping it read the bare path as a pwsh with no arguments. A quoted word after a flag
+    (`bash -c "..."`) or a wrapper (`eval '...'`) is still code the wrapper runs."""
+    return k in pos and (k == 0 or (not toks[k - 1].startswith("-") and hl.prog(toks[k - 1]) not in WRAPPERS))
+
+
 def _inner_texts(text: str, depth: int = 0) -> list[str]:
     """The text, and every string a shell wrapper on it runs (sh -c, bash -c, eval, pwsh -Command,
     an -EncodedCommand), recursively (V-K8w F6). A wrapper unwraps only its own command's strings."""
@@ -719,20 +823,20 @@ def _inner_texts(text: str, depth: int = 0) -> list[str]:
         subs = hl.substitutions(hl.literal_view(text, hl.is_powershell()))
     except hl.Unparseable:
         subs = []
+    joined, *calm = hl.readings(text)
+    out += calm  # an odd quote that is only text hides commands from the plain reading: read both
+    subs += [s for s in hl.shell_reading(joined, bool(hl.is_powershell())).inner if s.strip() and s not in subs]
     for s in subs:
         out += _inner_texts(s, depth + 1)
-    for seg in hl.segments(_without_heredoc_bodies(hl.strip_comments(hl.join_lines(text)))):
+    for seg in [s for t in (joined, *calm) for s in hl.segments(_without_heredoc_bodies(hl.strip_comments(t)))]:
         # An array element is a value, never a wrapper or the string a wrapper runs (B1, 0392).
         toks = hl.tokens(ARRAY_TAIL.sub(lambda m: "_q_" + m.group(2), ARRAY_HEAD.sub(lambda m: m.group(1) + "_q_", seg)))
         progs = [hl.prog(t) for t in toks]
         if not _runs_wrapper(toks):
             continue
-        # A quoted word in program position is the program itself (`"$X/pwsh.exe" -Command ...`), never a
-        # string a wrapper runs; unwrapping it read the bare path as a pwsh with no arguments. A quoted word
-        # after a flag (`bash -c "..."`) or a wrapper (`eval '...'`) is still code the wrapper runs.
         pos = _program_positions(toks)
         for k, t in enumerate(toks):
-            if k in pos and (k == 0 or (not toks[k - 1].startswith("-") and hl.prog(toks[k - 1]) not in WRAPPERS)):
+            if _names_program(toks, k, pos):
                 continue
             if len(t) > 2 and t[0] == t[-1] and t[0] in "'\"":
                 out += _inner_texts(t[1:-1], depth + 1)
@@ -741,6 +845,9 @@ def _inner_texts(text: str, depth: int = 0) -> list[str]:
                     out += _inner_texts(hl.decode_ps(toks[k + 1]), depth + 1)
                 except hl.Unparseable:
                     pass
+    for words, k, inner in [] if hl.is_powershell() else hl.handed_words(_without_heredoc_bodies(joined)):
+        if _runs_wrapper(words) and not _names_program(words, k, _program_positions(words)):
+            out += _inner_texts(inner, depth + 1)
     return out
 
 
@@ -748,9 +855,10 @@ def python_reads_stdin(cmd: str) -> str:
     """The offending call (`python -`), or "" when no Python call waits on stdin."""
     resolved = _resolve_runtime_vars(cmd)  # `$x='bash'; & $x -c '...'` unwraps like `bash -c '...'`
     texts = _inner_texts(cmd) + (_inner_texts(resolved) if resolved != cmd else [])
+    plain = "<(" in cmd and not hl.is_powershell() and not _bent([cmd, *texts], BENT_ECHO)
     for text in dict.fromkeys(texts):
         hl.check_budget()
-        for view in _views(text):
+        for view in _views(text, plain):
             toks = _shell_tokens(view)
             slip = _check_tokens(toks) or _check_others(toks)
             if slip:
@@ -758,15 +866,25 @@ def python_reads_stdin(cmd: str) -> str:
     return ""
 
 
-FOLLOW_TAIL = re.compile(r"(?:^|[\s;&|(`])(?:[\w./\\:-]*[/\\])?tail(?:\.exe)?(?=\s)([^;&|\n]*)")
+FOLLOW_TAIL = re.compile(r"(?:^|[\s;&|(`])((?:[\w./\\:-]*[/\\])?tail(?:\.exe)?)(?=\s)([^;&|\n]*)")
 FOLLOW_FLAG = re.compile(r"(?:^|\s)(?:-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow(?:=\S*)?)(?=\s|$)")
 FOLLOW_PID = re.compile(r"--pid[=\s]")
 FOLLOW_PS = re.compile(r"(?i)(?:^|[\s;|(])(?:Get-Content|gc)(?=\s)[^;|\n]*\s-Wait\b")
 QUOTED = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"")
+# A6b-18 (owner 2026-12-24): `timeout 60 tail -f x` ends by itself. Only this shape counts: `timeout` as the first
+# word of its command (a line start, or behind `;`, `&`, `|` or `(`), a plain number up to an hour, no option (`-s0`
+# sends no signal that ends anything), tail right behind it, and nothing in the call that BENT or BENT_FOLLOW names.
+TIMED = re.compile(r"(?:^|(?<![<>\\])[&|]|(?<!\\)[\n;(])[ \t]*timeout[ \t]+(\d{1,4}(?:\.\d{1,3})?)([smh]?)[ \t]+$")
 FOLLOW_REASON = ("heredoc guard: `{slip}` follows a file with no end: the process outlives the wait and the "
                  "session, and 24 such watchers once piled up for days (observation 0403). Wait with an end "
                  "condition instead: the Bash tool's run_in_background notice, an `until grep -q <marker> <log>; "
-                 "do sleep 30; done` loop, or `tail --pid=<producer pid> -f`.")
+                 "do sleep 30; done` loop, `tail --pid=<producer pid> -f`, or `timeout 60 tail -f` (up to an hour).")
+
+
+def raw_follow(text: str) -> bool:
+    """A follow with no end, sought in the raw text: for a line that ran out of time."""
+    return bool(FOLLOW_PS.search(text)) or any(FOLLOW_FLAG.search(m.group(2)) and not FOLLOW_PID.search(m.group(2))
+                                               for m in FOLLOW_TAIL.finditer(text))
 
 
 SCRIPT_WORD = re.compile(r"(?i)\.(?:sh|bash|zsh|ps1)$")
@@ -776,36 +894,51 @@ def _scripts_run(text: str) -> list[str]:
     """Script files the text runs (B8, observation 0439): `bash x.sh`, `sh x.sh`, `pwsh -File x.ps1`,
     or a script path as the command word (`./x.sh`)."""
     found = []
-    for seg in hl.segments(_without_heredoc_bodies(hl.strip_comments(hl.join_lines(text)))):
-        toks = [t for t in hl.tokens(seg) if not SH_ASSIGN.match(t)]
-        while toks and toks[0].lower() in LAUNCH:
-            toks = toks[1:]
-        if not toks:
-            continue
-        name = re.split(r"[\\/]", hl.unquote(toks[0]))[-1]
-        if SH_NAME.match(name):
-            args = [t for t in toks[1:] if not t.startswith("-")]
-            if args and not any("c" in t[1:] for t in toks[1:] if t.startswith("-") and not t.startswith("--")):
-                found.append(hl.unquote(args[0]))
-        elif PWSH_NAME.match(name):
-            for k, t in enumerate(toks[1:-1], 1):
-                if t.lower() in ("-file", "-f"):
-                    found.append(hl.unquote(toks[k + 1]))
-        elif SCRIPT_WORD.search(hl.unquote(toks[0])):
-            found.append(hl.unquote(toks[0]))
+    for seg in [s for t in hl.readings(text) for s in hl.segments(_without_heredoc_bodies(hl.strip_comments(t)))]:
+        line = hl.Words(hl.tokens(seg))
+        for at in hl.command_places(line.words):
+            first, rest = hl.unquote(line.words[at]), line.words[at + 1:at + 65]
+            name = re.split(r"[\\/]", first)[-1]
+            if SH_NAME.match(name):
+                script = hl.script_word(hl.prog(name), rest)
+                opts = rest[:rest.index(script)] if script else rest
+                if not any("c" in t[1:] for t in opts if t.startswith("-") and not t.startswith("--")):
+                    found += [hl.unquote(t) for t in ([script] if script else line.inputs)]
+            elif PWSH_NAME.match(name):
+                found += [hl.unquote(b) for a, b in zip(rest, rest[1:]) if a.lower() in ("-file", "-f")]
+            elif SCRIPT_WORD.search(first):
+                found.append(first)
     return found
 
 
-def unbounded_follow(cmd: str, cwd: str = "", depth: int = 0) -> str:
+def _timed(view: str, at: int) -> bool:
+    """True when `timeout <n>` starts the program at view[at] and ends it within an hour (TIMED)."""
+    m = None if hl.is_powershell() else TIMED.search(view, max(0, at - 80), at)
+    return bool(m) and 0 < float(m.group(1)) * {"m": 60, "h": 3600}.get(m.group(2), 1) <= 3600
+
+
+def unbounded_follow(cmd: str, cwd: str = "", depth: int = 0, outer: tuple[str, ...] = (), ran: tuple[str, ...] = (),
+                     again: bool = False) -> str:
     """The offending follow (`tail -f`, `tail -F`, `tail --follow`, `Get-Content -Wait`) with no --pid
-    bound, or "". Quoted text is not read (a commit message may name it); a wrapper's string is, and
-    so is a script file the line runs (B8, observation 0439)."""
+    or `timeout` bound, or "". Quoted text is not read (a commit message may name it), nor is a comment on
+    the command line itself; a wrapper's string is, and so is a script file the line runs (B8, observation
+    0439), both with their comments. For a script file, `outer` holds the texts that led to it, `ran` the names
+    of the scripts on the way, and `again` says that one of those names itself or an earlier one (REV33-03)."""
+    again = again or any(name in cmd for name in ran)
+    once = None
     texts = list(dict.fromkeys(_inner_texts(cmd)))
+    line = [] if depth else [cmd, *hl.readings(cmd)]
     for text in texts:
-        view = QUOTED.sub(" ", _without_heredoc_bodies(text))
+        plain = hl.real_marks(hl.join_lines(text))
+        # A quoted word stays a word in the view: `timeout "-s0" 5 tail -f x` has an option.
+        view = QUOTED.sub(" ' ", _without_heredoc_bodies(hl.strip_comments(plain) if text in line else plain))
         for m in FOLLOW_TAIL.finditer(view):
-            args = m.group(1)
-            if FOLLOW_FLAG.search(args) and not FOLLOW_PID.search(args):
+            args = m.group(2)
+            if not FOLLOW_FLAG.search(args) or FOLLOW_PID.search(args):
+                continue
+            if once is None and _timed(view, m.start(1)):  # a script that runs scripts may come back to itself
+                once = not (again or _bent([cmd, *texts, *outer], BENT_FOLLOW) or depth and any(map(_scripts_run, texts)))
+            if not (once and _timed(view, m.start(1))):
                 return ("tail" + args).strip()[:60]
         m = FOLLOW_PS.search(view)
         if m:
@@ -816,7 +949,7 @@ def unbounded_follow(cmd: str, cwd: str = "", depth: int = 0) -> str:
         for path in _scripts_run(text):
             body = hl.read_small(hl.resolve(path, cwd)) if cwd or os.path.isabs(path) else hl.read_small(path)
             if body and len(body) <= hl.BIG:
-                slip = unbounded_follow(body, cwd, depth + 1)
+                slip = unbounded_follow(body, cwd, depth + 1, (*outer, cmd, *texts), (*ran, os.path.basename(path)), again)
                 if slip:
                     return f"{os.path.basename(path)}: {slip}"[:80]
     return ""
@@ -838,11 +971,10 @@ UNREADABLE = ("heredoc guard: the hook input could not be read as a shell comman
 
 def main() -> None:
     ev, raw = hl.read_event()
-    if hl.stood_down("W1"):
-        sys.exit(0)
     cmd = hl.command_of(ev) if ev else ""
-    hl.start_budget("heredoc_guard.stdin", STDIN_REASON.format(slip="python -"),
-                    lambda: raw_reads_stdin(cmd or raw))
+    hl.start_budget("heredoc_guard.stdin", "heredoc guard: this command could not be checked in time for a program "
+                    "that waits for input, or a follow with no end.",
+                    lambda: raw_reads_stdin(cmd or raw) or any(map(raw_follow, [cmd or raw, *hl.FILES_READ])))
     try:
         if ev is None:  # V-K8w F9: an unreadable event is matched as raw text for the hard rule
             if raw_reads_stdin(raw):

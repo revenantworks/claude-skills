@@ -2,7 +2,9 @@
 
 Run: python -m unittest discover -s scripts -p "test_*.py"   (from the skill folder)
 """
+import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -124,6 +126,52 @@ class ShippedWorkflow(unittest.TestCase):
                                   os.path.join(HERE, "no-such-file.js")],
                                  capture_output=True, text=True)
         self.assertEqual(missing.returncode, 2)
+
+
+# Runs the shipped script with stand-in agents: the searcher returns one page it read by following a
+# same-host link and one page that refused.
+HARNESS = """
+const src = require('fs').readFileSync(0, 'utf8').replace('export const meta', 'const meta')
+const prompts = []
+const agent = async (prompt, o) => {
+  prompts.push({ phase: o.phase, prompt })
+  if (o.phase === 'Plan') return { angles: [{ angle: 'a', queries: ['q'] }] }
+  if (o.phase === 'Search') return { injected: [], attempts: [
+    { url: 'https://shop.example.com/item/7', code: 'FOLLOWED', outcome: 'from https://shop.example.com/list' },
+    { url: 'https://maker.example.org/spec', code: 'HTTP_403', outcome: 'refused' },
+  ], sources: [{ url: 'https://shop.example.com/item/7', claims: [{ claim: 'c', quote: 'q', kind: 'vendor-set' }] }] }
+  if (o.phase === 'Verify') return { read: true, marks: [{ status: 'supported' }], injected: [] }
+  return { grades: [{ id: 0, tag: 'documented', why: 'w' }] }
+}
+const parallel = fs => Promise.all(fs.map(f => f()))
+const pipeline = (xs, a, b) => Promise.all(xs.map(async (x, i) => { const r = await a(x, x, i); return b ? b(r, x, i) : r }))
+const run = Object.getPrototypeOf(async function () {}).constructor
+new run('args', 'agent', 'parallel', 'pipeline', 'phase', 'log', src)(
+  { question: 'q', legend: 'l' }, agent, parallel, pipeline, () => {}, () => {},
+).then(result => console.log(JSON.stringify({ result, prompts })))
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not on PATH")
+class ShippedWorkflowRun(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(SHIPPED, encoding="utf-8") as fh:
+            p = subprocess.run(["node", "-e", HARNESS], input=fh.read(), capture_output=True, text=True,
+                               encoding="utf-8")
+        assert p.returncode == 0, p.stderr
+        cls.out = json.loads(p.stdout)
+
+    def test_a_followed_page_is_an_attempt_and_no_failure(self):
+        r = self.out["result"]
+        self.assertEqual([a["code"] for a in r["attempts"]], ["FOLLOWED", "HTTP_403"])
+        self.assertEqual(r["block_stats"]["fetch_attempts_failed"], 1)
+        self.assertEqual(r["block_stats"]["by_host"], {"maker.example.org": {"HTTP_403": 1}})
+
+    def test_the_search_prompt_carries_the_one_exception(self):
+        text = next(p["prompt"] for p in self.out["prompts"] if p["phase"] == "Search")
+        for part in ("same host", "one click deep", "never another host", "FOLLOWED"):
+            self.assertIn(part, text)
 
 
 if __name__ == "__main__":

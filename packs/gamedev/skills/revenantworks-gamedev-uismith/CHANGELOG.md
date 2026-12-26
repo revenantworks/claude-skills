@@ -1,5 +1,105 @@
 # Changelog — revenantworks-gamedev-uismith
 
+## [1.3.28] — 2026-12-24
+
+- the custom property check judges the elements of the page, so a page that paints correctly gets no finding
+- `scripts/ui_check.py`, rule R32: a finding needs an element of the page that the rule matches and that the declaration paints. A rule no element matches, a declaration another rule may beat, a script that cannot be read, and a name a script holds, builds or loads with a stylesheet are listed as not judged. A stylesheet that a preload turns on counts. A name lost through a second property is one row, at the declaration that paints. `var()` in an SVG paint attribute is checked too.
+- `scripts/ui_check.py`, reading CSS: an escaped quote, brace or comma in a selector is a letter; a comment mark inside a string or an address opens no comment; the declarations of a nested block no longer count for the rule around it, and the one after the block is read.
+- `references/ui-floor.md`: the custom property row says what is judged, what is only listed and what counts as set. `SOURCES.md`: the count of rules is right.
+
+## [1.3.27] — 2026-12-24
+
+- the floor check names a custom property that nothing the page loads defines
+- `scripts/ui_check.py`: rule R32 `custom-property-undefined`, P1. One row for each name and stylesheet, with the first line and the number of uses. A `var()` with a fallback passes. A name that a script of the page holds, a `--vscode-*` name, or a page with a stylesheet that cannot be read is unmeasured, never failed. The check now has 32 rules.
+- `references/ui-floor.md`: a row for custom properties.
+
+## [1.3.26] — 2026-12-24
+
+- the game audit follows the callers of a command before it calls the command missing, and a control whose words do not say what it does is a finding
+
+## [1.3.25] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.3.24] — 2026-12-24
+
+- motion: the first visible move and the rest are named for each state, a mark goes back to its start unseen, and a change request about direction starts at the delivered version
+
+## [1.3.23] — 2026-12-24
+
+- evals: the feature-trap case takes a counted stub in its other right wordings
+
+## [1.3.22] — 2026-12-24
+
+- the game audit also lists the commands the engine takes, so one without a control is found
+
+## [1.3.21] — 2026-12-24
+
+- the inventory case's count check takes a count written as from four to one
+
+## [1.3.20] — 2026-12-24
+
+- three word checks take the other right wordings of an empty state, a failed load and a counted stub call
+
+## [1.3.19] — 2026-12-24
+
+- evals: the overflow written as a sum (320 + 92) counts as the measured figure
+
+## [1.3.18] — 2026-12-24
+
+- body: shared assets are weighed first, a consolidation opens with the inventory, a planned audit names its intake batch, no estimated contrast; evals: three word checks and two judge texts fit the skill's own rule.
+
+## [1.3.17] — 2026-12-24
+
+- evals: five checks no longer fail a right answer (aria-modal in backticks, idle defined in a counting rule, the browser's compatibility click), and two judge texts match the skill's own rule
+
+## [1.3.16] — 2026-12-24
+
+- register: taste-skill's browser check measures overflow and clipped text at five widths
+
+## [1.3.15] — 2026-12-24
+
+- SOURCES.md and probe.md: every cited page read again; three rivals read for the first time, so most unverified marks are gone
+
+## [1.3.14] — 2026-12-23
+
+- description cut from 989 to 715 characters; a suite row for a store page
+
+## [1.3.13] — 2026-12-23
+
+- a rule that hides by room says what the element does before the first real layout
+
+## [1.3.12] — 2026-12-23
+
+- probe.py: cells past the edge inside a sideways scroller no longer use up the 200-element list, so a clipped text after them is listed; a state with no finding and an unlisted element that could be one is UNMEASURED (exit 1), never PASS
+
+## [1.3.11] — 2026-12-23
+
+- ui_check.py: a theme sheet chosen by the `media` attribute of its link or style element (or by its `@import`) and a nested theme rule (`&.dark`) now give the unmeasured theme row; a dark sheet no longer mixes into the resting theme's contrast
+- ui-floor.md: a theme class with another name is not seen
+
+## [1.3.10] — 2026-12-23
+
+- ui_check R12: a focus ring drawn on the sibling after the control counts as its ring, only when that sibling is really there; a removal that no element in the HTML matches is unmeasured when some ring exists, no longer a finding.
+
+## [1.3.9] — 2026-12-23
+
+- Three native graders: the aria-modal pattern is valid YAML, and the flaky-fit and word-slot patterns no longer pass on a reply that answers nothing or repeats the prompt.
+
+## [1.3.8] — 2026-12-23
+
+- The lesson ids are now L1 to L22, so they no longer share numbers with the checker's R1 to R31; lessons.md says 1.3.0 where it said Unreleased.
+- direction.md: what gives way when a row is full, access themes measured against their need, and a weak showcase picture changes the screen first.
+- interaction-checks.md: covered controls, a UI size that multiplies the fit, and pages reached by soft navigation. probe.md names covered or cut-off controls and `--vscode-` panes as limits.
+- ui-floor.md and ui-review.md no longer point to files that stayed in brandscribe.
+- SOURCES.md: the parity register was read again; five rivals added, and margin 1 is now fit in every theme with folds open.
+
+## [1.3.7] — 2026-12-23
+
+- probe.py finds a dark theme set by a plain `.dark` rule, probes a theme named with `--theme-class` or `--theme-attr` even when the source shows none, and counts the elements it does not list.
+- ui_check.py reports another theme's contrast and faded text as unmeasured, accepts a focus ring only where it reaches the element that lost its outline, and ranks `:root` as a class.
+- ui-review.md: the render pass covers every theme, and `ship` needs every theme's contrast measured.
+
 ## [1.3.6] — 2026-12-14
 
 - probe skips decorative art in clipping boxes, measures against the root box with a reserved scrollbar gutter, names unloaded fonts, adds --view and notes file:// fetch errors; ui_check R19 measures the real control and checkbox labels, and script-built pages report contrast unmeasured (observation 0785)

@@ -1,10 +1,10 @@
 # Test cases — revenantworks-localops-whisperrunner
 
 > Provenance: written for 0.1.0 (2026-10-01). **Authored, not run** as model cases. The
-> mechanical halves of T2-T7 are also covered by `scripts/test_whisper_run.py` (20 tests,
-> passing 2026-10-01). Assertion-only: each case is an Input plus mechanical checks on the
+> mechanical halves of T2-T7 are also covered by `scripts/test_whisper_run.py` (passing
+> 2026-12-23). Assertion-only: each case is an Input plus mechanical checks on the
 > run's output. `Without:` is the expected no-skill behaviour; `Discriminates:` is the assert
-> that behaviour fails. **Re-anchored to v1.0.3, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+> that behaviour fails. **Re-anchored to v1.0.3, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.0.4, 2026-12-23:** script fixes; no case changed. **Re-anchored to v1.0.5, 2026-12-24:** sources read again, the flash attention default corrected. **Re-anchored to v1.0.7, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
 
 15 cases: one per entry point (audit, check, plan, run, status, refresh, bare), one per parity
 margin (M1 backend proof, M2 lease, M3 transcript check), the restraint and degradation paths,

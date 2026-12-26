@@ -1,6 +1,6 @@
 # Sources — revenantworks-foundation-dispatchwright
 
-Last verified: 2026-09-28 (the parity register below; upkeep reads this stamp, 90-day cadence).
+Last verified: 2026-12-23 (the parity register below; upkeep reads this stamp, 90-day cadence).
 
 ## Contents
 
@@ -12,21 +12,22 @@ Last verified: 2026-09-28 (the parity register below; upkeep reads this stamp, 9
 - Unsourced by design
 - Unit review and decision map — idea credits (2026-10-08)
 
-## Parity register (dated 2026-09-28; 90-day cadence)
+## Parity register (dated 2026-12-23; 90-day cadence)
 
-The incumbents that do part of this skill's job. The pages were fetched on 2026-09-26 for the
-parity audit; the two prior-art repos were fetched again on 2026-09-28. Re-check them before
-claiming a capability no incumbent has.
+The incumbents that do part of this skill's job. Every page was fetched again on 2026-12-23.
+Re-check them before claiming a capability no incumbent has.
 
 | Key | Incumbent | Checked | Licence / state | What it does |
 |---|---|---|---|---|
-| **O** | [Casey-Stewart/orchestrate-skill](https://github.com/Casey-Stewart/orchestrate-skill) | 2026-10-01 | MIT | A committed file ledger with git as the truth; a per-batch scope fence checked by `git diff --name-status`; a fresh read-only reviewer that maps every diff hunk to a batch item; file-disjoint batches in worktrees; a metrics token per row; resume by reconciling against git; a fail-first check on fix batches; since 2026-09-27 a compaction window, reviewer at effort max and a four-line implementer reply (BL-064). Green means the local integration tip, not remote CI; no non-git reversal field. |
-| **S** | [obra/superpowers — subagent-driven-development](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md) | 2026-09-26 | No licence shown on the fetched page | A fresh subagent per task, a two-stage review (spec, then quality), a progress ledger as the recovery map, role-based model choice, a tier-up after repeated fix rounds; never runs implementers in parallel |
-| **T** | [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams) | 2026-09-26 | First-party, experimental | A shared task list with dependencies and locked claiming, task hooks, a model per teammate; teammates inherit the lead's effort; no resume of in-process teammates, no nested teams |
-| **B** | [pmcbride/claude-cost-control](https://github.com/pmcbride/claude-cost-control) | 2026-09-26 | Public repo, self-tested hooks | A budget adjunct: hooks on agent launch escalate across the 5-hour window and block new spawns at 80%. Pacing is now pacewright's; B stays here only for the window rows |
-| — | [deliver (josteinhanssen/skills)](https://github.com/josteinhanssen/skills) | 2026-09-28 | MIT | A ticket-batch delivery skill: a carry list, a token target per ticket, explicit tools per agent, report word caps, two reviewers, risk tags answered in the commit |
-| — | [shanehaynes/apex-training PR 319](https://github.com/shanehaynes/apex-training/pull/319) | 2026-09-26 | Public PR | Supporting evidence: shared resources classed as partition, serialize or orchestrator-owned; a lane-declaration hook; a lessons ledger |
-| — | [Agent Skills best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | 2026-09-26 | First-party docs | The authoring bar: a short body, references one level deep, a contents list on long references, no time-sensitive text, at least three evaluations |
+| **O** | [Casey-Stewart/orchestrate-skill](https://github.com/Casey-Stewart/orchestrate-skill) | 2026-12-23 | Gone: the page answers 404. MIT when last read, 2026-10-01 | A committed file ledger with git as the truth; a per-batch scope fence checked by `git diff --name-status`; a fresh read-only reviewer that maps every diff hunk to a batch item; file-disjoint batches in worktrees; a metrics token per row; resume by reconciling against git; a fail-first check on fix batches; since 2026-09-27 a compaction window, reviewer at effort max and a four-line implementer reply (BL-064). Green means the local integration tip, not remote CI; no non-git reversal field. |
+| **S** | [obra/superpowers — subagent-driven-development](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md) | 2026-12-23 (repo page) | MIT | A fresh subagent per task with a review after each (spec compliance and code quality); read on 2026-09-26 and not again: a progress ledger as the recovery map, role-based model choice, a tier-up after repeated fix rounds; never runs implementers in parallel |
+| **T** | [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams) | 2026-12-23 | First-party, experimental | A shared task list with dependencies and locked claiming, task hooks, a model per teammate; a teammate on the lead's model inherits the lead's effort; no resume of in-process teammates, no nested teams |
+| **B** | [pmcbride/claude-cost-control](https://github.com/pmcbride/claude-cost-control) | 2026-12-23 | Public repo, no licence shown | A budget adjunct: hooks on agent launch escalate across the 5-hour window and block new spawns at 80%; a gate on the Workflow tool denies every workflow launch at 80% and, from 70%, a script with an agent stage that names no model. Pacing is now pacewright's; B stays here only for the window rows |
+| **W** | [Claude Code dynamic workflows](https://code.claude.com/docs/en/workflows) | 2026-12-23 | First-party | The strongest rival: a script runs up to 16 agents at once (a setting raises it) and 1,000 a run, with a model per stage; finished agents keep their results on a same-session resume, and a run can wait out a usage limit. No plan table with a stop, ledger, `files_allowed` fence or check against origin |
+| **P** | [Claude Code Projects](https://code.claude.com/docs/en/claude-projects) | 2026-12-23 | First-party, public beta | A coordinator conversation splits work into parallel cloud threads, each on its own branch and pull request, with an overview of what waits on you. No ledger or tier table on the page |
+| — | [deliver (josteinhanssen/skills)](https://github.com/josteinhanssen/skills) | 2026-12-23 | MIT | A ticket-batch delivery skill: a carry list, a token target per ticket, explicit tools per agent, report word caps, one strong review per batch, risk tags answered in the commit |
+| — | [shanehaynes/apex-training PR 319](https://github.com/shanehaynes/apex-training/pull/319) | 2026-12-23 | Public PR, merged | Supporting evidence: shared resources classed as partition, serialize or orchestrator-owned; a lane-declaration hook; a lessons ledger |
+| — | [Agent Skills best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | 2026-12-23 | First-party docs | The authoring bar: a short body, references one level deep, a contents list on long references, no time-sensitive text, at least three evaluations |
 
 **Parity rows** (the 2026-09-26 audit's table; the dispatchwright column re-read from this
 package's files at 1.4.0, not re-audited):
@@ -36,7 +37,7 @@ package's files at 1.4.0, not re-audited):
 | 1 | Shape check — is this a fan-out at all | beaten | beaten |
 | 2 | Decompose — boundaries, stop conditions, sizing | beaten | beaten |
 | 3 | Per-unit model tiering | met | met |
-| 4 | Effort binds to the executor | missing | met — through an agent definition (tier-routing.md) |
+| 4 | Effort binds to the executor | missing | met — through an agent definition or the call's `effort` parameter (tier-routing.md) |
 | 5 | Committed ledger, git as truth | met | met |
 | 6 | Resume from real state | met | met — row repair to `unverified` stated |
 | 7 | Scope fence by `git diff --name-status` | missing | met — `files_allowed` per row |
@@ -52,8 +53,8 @@ package's files at 1.4.0, not re-audited):
 | 17 | Inter-agent messaging, self-claiming tasks | out of scope | out of scope — hub and spoke, because reconcile needs one controller |
 | 18 | Waiting on long jobs without polling | missing | met — unit-brief-template.md |
 
-**Margin held on 2026-10-01** (re-scanned live by unit PR; no incumbent above has it). Margin 1, the plan-time window fit,
-moved to pacewright with the split. The rest stay here:
+**Margin held on 2026-12-23** (no page read that day claims one of these). Margin 1, the plan-time
+window fit, moved to pacewright with the split. The rest stay here:
 
 2. Reconcile credits a row only on green remote CI, re-derives gate figures from raw counts, and
    checks the test total against a baseline expectation.
@@ -66,8 +67,9 @@ moved to pacewright with the split. The rest stay here:
 **Owed:** the margin cases (evals/test-cases.md, Cases 18–22) have one simulated run each; see
 evals/RESULTS.md for what that run can and cannot prove. A live run is still owed.
 
-Injection check, 2026-09-28: no fetched page addressed an agent reader. No incumbent's text is
-copied here; practices are restated in this skill's own words.
+Injection check, 2026-12-23: the Claude Code docs pages open with a note that points agents to a
+search endpoint; it was not followed, and no other page addressed an agent reader. No incumbent's
+text is copied here; practices are restated in this skill's own words.
 
 ## Prior-art read — ideas only
 
@@ -103,7 +105,9 @@ where the host serves it:
 
 | Source | Checked | Used for |
 |---|---|---|
-| [Models overview](https://platform.claude.com/docs/en/about-claude/models/overview) (raw `.md`) | 2026-09-28 | `references/tier-routing.md` — the model-name row and the API default-effort line (Sonnet 5.5, `claude-sonnet-5-5`, default effort `high`) |
+| [Models overview](https://platform.claude.com/docs/en/models/overview) (raw `.md`) | 2026-12-23 | `references/tier-routing.md` — the model-name row and Fable 5.2's API default effort |
+| [Model configuration](https://code.claude.com/docs/en/model-config) and [Subagents](https://code.claude.com/docs/en/sub-agents) | 2026-12-23 | `references/tier-routing.md` — the Claude Code default efforts, what the aliases resolve to, the order in which effort binds |
+| GitHub REST [billing usage](https://docs.github.com/en/rest/billing/usage) and [rate limit](https://docs.github.com/en/rest/rate-limit/rate-limit) | 2026-12-23 | `references/meters.md` — the endpoint paths |
 
 ## Internal sources
 

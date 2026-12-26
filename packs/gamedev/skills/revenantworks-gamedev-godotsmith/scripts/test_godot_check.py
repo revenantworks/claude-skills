@@ -216,6 +216,196 @@ class Main(unittest.TestCase):
         self.assertEqual(rec["verdict"], "PASS")
         self.assertEqual(rec["runs"][0]["scripts"], 43)
 
+    MISSING = ("ERROR: Cannot open file 'res://data/a.json'.",
+               "ERROR: Resource file not found: res://icon.png (expected type: Texture2D)",
+               "ERROR: Failed loading resource: res://hud.tscn.",
+               "Ignoring script res://tests/test_x.gd because it does not extend GutTest")
+
+    def test_a_missing_file_or_an_ignored_script_fails_a_green_suite(self):
+        for line in self.MISSING:
+            with self.subTest(line=line):
+                rc, out = self.run_main(self.BASE, FakeRun({"suite": (0, line + "\n" + GREEN)}))
+                self.assertEqual(rc, 1, out)
+                self.assertIn(line, out)
+
+    def test_the_import_step_keeps_the_three_markers(self):
+        run = FakeRun({"import": (0, "\n".join(self.MISSING)), "suite": (0, GREEN)})
+        rc, out = self.run_main(self.BASE, run)
+        self.assertEqual(rc, 0, out)
+
+    def benign(self, *lines):
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        self.addCleanup(os.unlink, f.name)
+        return ["--benign", f.name]
+
+    def test_a_benign_line_is_dropped_and_counted(self):
+        run = FakeRun({"suite": (0, self.MISSING[0] + "\n" + GREEN)})
+        rc, out = self.run_main(self.BASE + self.benign(self.MISSING[0], ""), run)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 benign line(s) dropped", out)
+
+    def test_a_benign_line_is_exact_never_a_pattern(self):
+        run = FakeRun({"suite": (0, self.MISSING[0] + "\n" + GREEN)})
+        rc, out = self.run_main(self.BASE + self.benign("ERROR: Cannot open file"), run)
+        self.assertEqual(rc, 1, out)
+
+    def test_a_missing_benign_file_is_a_usage_error(self):
+        with self.assertRaises(SystemExit) as e, redirect_stderr(io.StringIO()) as err:
+            self.run_main(self.BASE + ["--benign", "no/such/file.txt"], FakeRun({"suite": (0, GREEN)}))
+        self.assertEqual(e.exception.code, 2)
+        self.assertIn("no/such/file.txt", err.getvalue())
+
+    SCRIPT = ["--project", "game", "--script", "res://tools/check_x.gd"]
+
+    def test_a_script_passes_on_exit_zero_and_a_clean_log_with_no_totals(self):
+        rc, out = self.run_main(self.SCRIPT, FakeRun({"suite": (0, "[check] OK\n")}))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("script run 1/1: exit 0", out)
+        self.assertNotIn("suite run", out)
+
+    def test_a_script_fails_on_its_exit_a_marker_or_a_missing_line(self):
+        for answer, extra in (((1, "[check] OK\n"), []), ((0, "SCRIPT ERROR: x\n[check] OK\n"), []),
+                              ((0, self.MISSING[1] + "\n"), []), ((0, ""), ["--expect-line", "[check] OK"])):
+            with self.subTest(answer=answer, extra=extra):
+                rc, out = self.run_main(self.SCRIPT + extra, FakeRun({"suite": answer}))
+                self.assertEqual(rc, 1, out)
+
+    def test_a_script_prints_the_line_it_was_expected_to(self):
+        rc, out = self.run_main(self.SCRIPT + ["--expect-line", "[check] OK"],
+                                FakeRun({"suite": (0, "boot\n[check] OK, 9 nodes\n")}))
+        self.assertEqual(rc, 0, out)
+
+    def test_a_script_given_totals_is_still_held_to_them(self):
+        totals = ["--expect-scripts", "43", "--expect-tests", "411"]
+        self.assertEqual(self.run_main(self.SCRIPT + totals, FakeRun({"suite": (0, GREEN)}))[0], 0)
+        self.assertEqual(self.run_main(self.SCRIPT + totals, FakeRun({"suite": (0, "OK\n")}))[0], 1)
+
+    def test_script_flags_that_do_not_fit_are_refused(self):
+        for argv in (["--script", "x", "--expect-tests", "1"], ["--script", "x", "--expect-line", " "],
+                     ["--expect-line", "x", "--expect-scripts", "1", "--expect-tests", "1"],
+                     ["--parse-all", "--benign", "x"], ["--parse-all", "--expect-line", "x"],
+                     ["--import-only", "--benign", "x"]):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                gc.parse_args(["--project", "game", *argv])
+
+
+ONE_LOG = "Totals\n------\nScripts {:>11}\nTests {:>13}\nPassing Tests {:>5}\n"
+ONE_CONFIG = {"dirs": ["res://tests/"], "configured_dirs": ["res://tests/"], "tests": ["res://tests/test_b.gd"],
+              "selected": "test_b.gd", "junit_xml_file": "res://all.xml", "include_subdirs": True, "log_level": 3,
+              "pre_run_script": "res://tests/pre.gd", "post_run_script": "res://tests/post.gd"}
+
+
+class OneRun(FakeRun):
+    """A FakeRun that also reads the config file GUT was pointed at, which is gone after the run."""
+    config = config_path = None
+
+    def __call__(self, cmd, cwd=None, timeout=None):
+        for arg in cmd:
+            if arg.startswith("-gconfig="):
+                self.config_path = Path(arg.partition("=")[2])
+                self.config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        return super().__call__(cmd, cwd, timeout)
+
+
+class One(unittest.TestCase):
+    PLAIN = "extends GutTest\nfunc test_a():\n\tpass\n"
+    INNER = PLAIN + "class TestX extends GutTest:\n\tfunc test_x():\n\t\tpass\n" \
+                    "class TestY:\n\textends GutTest\nclass Helper:\n\tvar n = 1\n"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name) / "my game"
+        (self.root / "tests").mkdir(parents=True)
+        (self.root / "tests/test_a.gd").write_text(self.PLAIN, encoding="utf-8")
+        (self.root / ".gutconfig.json").write_text(json.dumps(ONE_CONFIG), encoding="utf-8")
+
+    def one(self, log, *extra, path="res://tests/test_a.gd", code=0):
+        run, out = OneRun({"suite": (code, log)}), io.StringIO()
+        with redirect_stdout(out):
+            rc = gc.main(["--project", str(self.root), "--one", path, *extra], run=run,
+                         have_lint=lambda: False, which=lambda name: name)
+        return rc, out.getvalue(), run
+
+    def test_the_config_keeps_the_hooks_and_holds_one_test(self):
+        rc, out, run = self.one(ONE_LOG.format(1, 1, 1))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(run.config, {"tests": ["res://tests/test_a.gd"], "include_subdirs": True, "log_level": 3,
+                                      "pre_run_script": "res://tests/pre.gd",
+                                      "post_run_script": "res://tests/post.gd"})
+        self.assertFalse(run.config_path.exists())
+        self.assertNotIn(self.root, run.config_path.parents)
+        self.assertEqual(json.loads((self.root / ".gutconfig.json").read_text(encoding="utf-8")), ONE_CONFIG)
+
+    def test_a_project_with_no_config_still_gets_one_test(self):
+        (self.root / ".gutconfig.json").unlink()
+        rc, out, run = self.one(ONE_LOG.format(1, 1, 1))
+        self.assertEqual((rc, run.config), (0, {"tests": ["res://tests/test_a.gd"]}), out)
+
+    def test_a_path_in_the_project_becomes_a_res_path(self):
+        for path in ("tests/test_a.gd", str(self.root / "tests" / "test_a.gd")):
+            with self.subTest(path=path):
+                rc, out, run = self.one(ONE_LOG.format(1, 1, 1), path=path)
+                self.assertEqual((rc, run.config["tests"]), (0, ["res://tests/test_a.gd"]), out)
+
+    def test_a_larger_count_fails_and_says_the_whole_suite_ran(self):
+        for log in (ONE_LOG.format(312, 4000, 4000), "ERROR: Cannot open file 'x'\n" + ONE_LOG.format(2, 9, 9)):
+            with self.subTest(log=log):
+                rc, out, _ = self.one(log)
+                self.assertEqual(rc, 1, out)
+                self.assertIn("the whole suite ran", out)
+
+    def test_inner_test_classes_count_as_scripts(self):
+        (self.root / "tests/test_a.gd").write_text(self.INNER, encoding="utf-8")
+        for scripts, want in ((3, 0), (1, 0), (2, 1), (4, 1)):
+            with self.subTest(scripts=scripts):
+                self.assertEqual(self.one(ONE_LOG.format(scripts, 3, 3))[0], want)
+
+    def test_an_inner_class_gut_ignored_is_not_counted(self):
+        (self.root / "tests/test_a.gd").write_text(self.INNER, encoding="utf-8")
+        log = "Ignoring Inner Class TestY because it does not extend GutTest\n"
+        self.assertEqual(self.one(log + ONE_LOG.format(2, 2, 2))[0], 0)
+        self.assertEqual(self.one(log + ONE_LOG.format(3, 2, 2))[0], 1)
+
+    def test_a_missing_file_never_starts_the_engine(self):
+        (self.root.parent / "test_out.gd").write_text(self.PLAIN, encoding="utf-8")
+        for path in ("res://tests/test_zz.gd", "tests/test_zz.gd", "res://tests", "res://../test_out.gd",
+                     str(self.root.parent / "test_out.gd")):
+            with self.subTest(path=path):
+                rc, out, run = self.one(ONE_LOG.format(1, 1, 1), path=path)
+                self.assertEqual((rc, run.calls), (1, []), out)
+                self.assertIn("no such file in the project", out)
+
+    def test_a_config_that_cannot_be_read_never_starts_the_engine(self):
+        for text in ("{not json", "[1]"):
+            with self.subTest(text=text):
+                (self.root / ".gutconfig.json").write_text(text, encoding="utf-8")
+                rc, out, run = self.one(ONE_LOG.format(1, 1, 1))
+                self.assertEqual((rc, run.calls), (1, []), out)
+                self.assertIn(".gutconfig.json", out)
+
+    def test_a_file_gut_could_not_find_or_parse_fails_and_says_so(self):
+        for line in ("[ERROR]:  Could not find script:  res://tests/test_a.gd",
+                     "  !!! res://tests/test_a.gd could not be loaded",
+                     "SCRIPT ERROR: Parse Error: Expected parameter name."):
+            for tail in ("", ONE_LOG.format(1, 1, 1)):
+                with self.subTest(line=line, tail=tail):
+                    rc, out, _ = self.one(line + "\n" + tail)
+                    self.assertEqual(rc, 1, out)
+                    self.assertIn(line.strip(), out)
+
+    def test_a_failure_no_summary_a_bad_exit_or_a_wrong_total_fails(self):
+        for log, extra, code in ((ONE_LOG.format(1, 3, 2), (), 0), ("", (), 0), (ONE_LOG.format(1, 1, 1), (), 1),
+                                 (ONE_LOG.format(1, 1, 1), ("--expect-scripts", "1", "--expect-tests", "2"), 0)):
+            with self.subTest(log=log, extra=extra, code=code):
+                self.assertEqual(self.one(log, *extra, code=code)[0], 1)
+
+    def test_one_goes_with_no_other_choice_of_what_to_run(self):
+        for argv in (["--gut", "x"], ["--script", "x"], ["--parse-all"], ["--expect-tests", "1"]):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                gc.parse_args(["--project", "game", "--one", "a.gd", *argv])
+
 
 PARSE_ERROR = "SCRIPT ERROR: Parse Error: Expected parameter name.\n   at: GDScript::reload (x.gd:2)\n"
 

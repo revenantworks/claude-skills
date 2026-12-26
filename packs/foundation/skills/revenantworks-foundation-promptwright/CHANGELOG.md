@@ -1,5 +1,44 @@
 # Changelog — revenantworks-foundation-promptwright
 
+## [1.0.7] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.6] — 2026-12-24
+
+- The model entry names what puts a pick on a tier boundary: a Flip line that turns on accuracy. The one-line test offer is due then.
+
+## [1.0.5] — 2026-12-23
+
+- description: installed local models are lmstudiorunner's
+
+## [1.0.4] — 2026-12-23
+
+- `SKILL.md` body back under its size budget: three repeated remarks cut.
+
+## [1.0.3] — 2026-12-23
+
+- Optimize measures its own noise: the baseline runs twice, a differing result means three runs a case,
+  and a lead no larger than the noise is reported as "no measurable difference".
+- In a Claude Code project, Optimize names `/claude-api build-eval` and `hillclimb` first, and an
+  improvement run offers `/claude-api prompt-audit` first. Case 59 added (authored, not run).
+- Parity register re-read for Sentry and the bundled `claude-api` skill; the bottleneck check is
+  parity, no longer a margin.
+- Worked examples follow the footer order in SKILL.md, and example 3's score adds up.
+
+## [1.0.2] — 2026-12-23
+
+- `model-snapshot.md` re-read on 2026-12-23: Fable 5.2, Opus 5.6 and Sonnet 5.6 join Haiku 5.5 in the
+  tier map, with prices, thinking rules, effort defaults (API and Claude Code) and one prompting row
+  each. Its refresh history moves here: other-vendor columns were cut on 2026-10-01, Sonnet 5.5 was
+  added on 2026-09-28 and Haiku 5.5 on 2026-10-08.
+- No structure asks a current Claude model to write out its reasoning: such a request can be refused.
+  The Chain of Thought skeleton asks for thinking first and the answer alone.
+- `compatibility` names everything refresh writes.
+- Shorter: checkpoint forms, verifier rule, callers of Entry — Model, one statement of the Keep going rule.
+- Contents lists of `frameworks.md`, `model-notes.md` and `prompt-card.md` match their headings
+  (changed earlier, not recorded then).
+
 ## [1.0.1] — 2026-11-24
 
 - Description seam sentence cut to the nearest owners (dispatchwright, skillwright, researchscribe, grillwright), 656 to 584 chars

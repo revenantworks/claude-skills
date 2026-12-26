@@ -1,5 +1,94 @@
 # Changelog — revenantworks-foundation-skillwright
 
+## [1.0.25] — 2026-12-24
+
+- The pack registry names uismith's checker without its number of rules: the count had gone stale the day a rule was added.
+
+## [1.0.24] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.23] — 2026-12-24
+
+- how to read a red eval case before the skill is touched; the slim report names the probe's result and the rule sweep's counts
+
+## [1.0.22] — 2026-12-24
+
+- a slim lists each rule sentence of the old text that the new one no longer holds word for word and reads it beside the new text; the report gives both counts
+
+## [1.0.21] — 2026-12-24
+
+- an audit between two quarterly scans judges on the register; permission findings go to gatewarden, cadence to agentwright
+
+## [1.0.20] — 2026-12-24
+
+- Case 52 and its judge: no row flags the dated models file for naming a model; a row on its lapsed stamp is right, as references/rubrics.md says.
+
+## [1.0.19] — 2026-12-24
+
+- How a dated page is refreshed: API facts, raw-text search, the date last
+
+## [1.0.18] — 2026-12-24
+
+- Pack registry: the keywarden and agentwright row says network secrets, the name the docs use
+  now.
+
+## [1.0.17] — 2026-12-24
+
+- parity registers read again: install counts, licences, a rival that now checks the description cap; the gatewarden registry row says nine hooks
+
+## [1.0.16] — 2026-12-23
+
+- suite standards: five fixture shapes for a script's suite, a risk check lists what is known safe, and a skill made from a project has its steps run in an empty folder
+
+## [1.0.15] — 2026-12-23
+
+- pack registry: eight seam rows added and eight brought in step with the descriptions
+
+## [1.0.14] — 2026-12-23
+
+- the mods page names both things the mods refuse: a placeholder over a real secret, and a write of their own switch file
+
+## [1.0.13] — 2026-12-23
+
+- the upkeep map sends a file to its owner's refresh only when that entry covers it; a claude.ai pack updates itself while Sync automatically is on
+
+## [1.0.12] — 2026-12-23
+
+- every pack.md holds the whole roster and only the seam rows that name its member: the pack manifest rules, the integrate table and three cases say so
+
+## [1.0.11] — 2026-12-23
+
+- pack-registry: keywarden's inventory covers the usual stores, its failure paths have their own page, and agentwright's audit-only questions moved to audit-questions.md
+
+## [1.0.10] — 2026-12-23
+
+- pack-registry: a sandbox run returns its output folder, not a list of writes, so trustwarden holds the verdict on what cannot be read
+
+## [1.0.9] — 2026-12-23
+
+- MCP facts follow the 2026-07-28 specification with a 90-day stamp and the four annotation hints; the parity register gains four rivals, marks two margins as shared in part and records the 2026-09-28 cold run; Case 38 seeds S-5. Authored, not run.
+
+## [1.0.8] — 2026-12-23
+
+- Rubric A baseline re-read on 2026-12-23: listing budget, compaction limit, three-case minimum with a no-skill run, Claude Code forms of MCP tool names, and two instruction-style checks; the stamp names the pages not re-read.
+
+## [1.0.7] — 2026-12-23
+
+- Upkeep has a refresh route for a dated file whose owner has no refresh entry, a size limit and a fetch-first rule for auditing the whole set, and a byte check of installed copies in place of a stamp check. Case 12 follows; authored, not run.
+
+## [1.0.6] — 2026-12-23
+
+- The release guide matches the repo's bump rule and the build script's real checks; the CI template pins its actions and declares read-only permissions; a claim with no case is P1 everywhere; retired step and case pointers fixed; the length one-liners read UTF-8. Cases 14, 54 and 82 follow; checked by reading, not run.
+
+## [1.0.5] — 2026-12-23
+
+- An audit runs the skill's own scripts on made-up input; live docs and rivals are checked once a quarter or when the stamp is past its window; findings carry file, line, quote, proof and confidence; a pre-install vet goes to trustwarden. Cases 5, 47 and 52 follow; authored, not run.
+
+## [1.0.4] — 2026-12-23
+
+- Cheaper to load: a build reads only the target pack's registry blocks and upkeep reads the volatile.json files; a build with no pack named is unbranded; the write declaration names every write; Entries Pack and Port shortened; measured figures left the registry's budget rows. Cases 11 and 18 follow; authored, not run.
+
 ## [1.0.3] — 2026-12-17
 
 - references/mods.md: the retired-features note no longer says mods never block; shroud 1.1.0 refuses one thing, a placeholder written over a real secret. Reference only; body and description unchanged.

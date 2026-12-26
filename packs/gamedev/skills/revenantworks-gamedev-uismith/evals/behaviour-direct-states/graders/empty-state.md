@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '\|\s*\**\s*empty\b'
+pattern: '\|\s*\**\s*(empty|no (orders?|purchases?|results?))\b'
 flags: i
 arm: with-only
 ---

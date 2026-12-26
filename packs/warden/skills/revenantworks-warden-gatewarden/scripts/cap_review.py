@@ -19,7 +19,7 @@ Proposals: a premature block proposes ceil(observed calls x 1.25) for its agent 
 agent type with --min-units or more finished, non-runaway units proposes ceil(highest
 run x 1.25). Both come out as one complete call-caps.json for the owner to copy in. This
 script never writes the live caps file, and refuses any output path inside a git work tree.
-Exit: 0 report printed, 3 no event log, 4 crash.
+Exit: 0 report printed, 2 refused --out path, 3 no event log, 4 crash.
 """
 from __future__ import annotations
 

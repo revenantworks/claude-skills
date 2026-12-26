@@ -1,6 +1,6 @@
 # Brand and website music
 
-Loaded for a theme for a brand, a site or a channel, its short cuts, and the question of who owns it. A game's own music stays in `palette-and-lists.md`.
+Loaded for a theme for a brand, a site or a channel, its short cuts, who owns it, and music for a trailer or short film. A game's own music stays in `palette-and-lists.md`.
 
 Last verified: 2026-12-16. Tags: **[V]** read on the source page, **[S]** seen in a search summary only, **[M]** measured or learned in one real run (a small studio's site theme, thirteen rounds in a day). Re-check the venue rows and the rights section on a 90-day cadence.
 
@@ -15,6 +15,7 @@ Last verified: 2026-12-16. Tags: **[V]** read on the source page, **[S]** seen i
 7. The kit, and levels by venue
 8. Who owns it, and what to disclose
 9. Checks before it ships
+10. Music for a trailer or short film
 
 ## 1. Should the site have music at all
 
@@ -62,6 +63,8 @@ The route that worked: explore with the model, pick a style, then write an origi
 **A model render made to loop.** Find the tempo in three bands (bass, middle, hats). When 60, 90, 120 and 180 all peak, they are fractions of one tempo, not choices. Cut a whole number of bars, try the start points, take the join whose band levels agree best, and crossfade one bar at equal power.
 
 ## 5. Measure, against the pick
+
+Level, true peak and seam: `python scripts/audio_post.py measure <file> --category music --loop --target-lufs -19 --tolerance 1`, never `mix` (its targets are a game's). Items 1, 2, 4, 6 and the bar-line comparison have no script here: compute them with the code tool and show the method, or mark them NOT-RUN.
 
 Compare with the render the user picked, never with an ideal:
 
@@ -111,3 +114,10 @@ Not legal advice. Say the limits before the user picks, not after.
 - [ ] Opus and AAC both play; the loop ran three times
 - [ ] The user listened; what no one has heard is named
 - [ ] Ownership record and disclosure lines written
+
+## 10. Music for a trailer or short film
+
+- Write the cue sheet first: time, picture, what the sound does.
+- One continuous piece, never joined loops. No silence longer than a beat unless the cue sheet asks for it.
+- Measure the music and effects stems apart with `measure`. Report two figures: momentary max minus integrated for each stem, and effects minus music. Sounds that fire together count as one event.
+- These checks suit a trailer, not a whole game session.

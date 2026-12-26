@@ -12,7 +12,8 @@ creation record, and a new disk goes in the skill's own disk folder.
                [--write PLAN.json]
   create       --plan PLAN.json           run exactly the plan, then verify
   verify       --name N [--linux] [--from-json F]   prove the Gen2 security profile; exit 1 on FAIL
-  start        --name N [--audit AUDIT.json] [--mode M]   RAM pre-flight first
+  start        --name N [--audit AUDIT.json] [--mode M] [--owner-ok]   RAM pre-flight first;
+               --owner-ok carries the user's yes to an `ask`; exit 1 when nothing started
   stop         --name N                   graceful guest shutdown (no -TurnOff, no -Force)
   checkpoint   --name N --checkpoint-name C   take one (production checkpoint)
   checkpoints  --name N                   list
@@ -27,8 +28,8 @@ import uuid
 from pathlib import Path
 
 import hyperv_common as hc
-from hyperv_common import (CLEANROOM_TAG, OWN_TAG, PSError, check_name, ps_quote, ram_verdict,
-                           read_json_file, read_lease, own_dir, record_own_vm, run_ps)
+from hyperv_common import (CLEANROOM_TAG, OWN_TAG, PSError, check_name, may_start, preflight,
+                           ps_quote, record_own_vm, run_ps)
 
 GIB = 1024 ** 3
 TEMPLATE_WINDOWS = "MicrosoftWindows"
@@ -58,7 +59,8 @@ def _abs_existing(path: str, suffix: str) -> str:
 
 def build_create_steps(name, memory_gb, disk_gb, cpus=2, iso=None, vhdx=None, linux=False,
                        switch=None, cleanroom=False, disk_root=None):
-    """The PowerShell statements that create a Gen2 VM with its security profile."""
+    """The PowerShell statements that create a Gen2 VM with its security profile. The marker comes
+    right after New-VM, and every later step acts on that object, never on a name."""
     check_name(name, "VM name")
     disk_root = str(disk_root or hc.disk_root())
     if not (1 <= int(memory_gb) <= 256) or not (16 <= int(disk_gb) <= 4096) or not (1 <= int(cpus) <= 64):
@@ -66,28 +68,45 @@ def build_create_steps(name, memory_gb, disk_gb, cpus=2, iso=None, vhdx=None, li
     n = ps_quote(name)
     steps = []
     if vhdx:
-        steps.append(f"New-VM -Name {n} -Generation 2 -MemoryStartupBytes {int(memory_gb) * GIB} "
+        steps.append(f"$v=New-VM -Name {n} -Generation 2 -MemoryStartupBytes {int(memory_gb) * GIB} "
                      f"-VHDPath {ps_quote(_abs_existing(vhdx, '.vhdx'))}"
-                     + (f" -SwitchName {ps_quote(check_name(switch, 'switch name'))}" if switch else "")
-                     + " | Out-Null")
+                     + (f" -SwitchName {ps_quote(check_name(switch, 'switch name'))}" if switch else ""))
     else:
         steps.append(f"$vhd=Join-Path {ps_quote(disk_root)} ({n} + '.vhdx')")
-        steps.append(f"New-VM -Name {n} -Generation 2 -MemoryStartupBytes {int(memory_gb) * GIB} "
+        steps.append(f"$v=New-VM -Name {n} -Generation 2 -MemoryStartupBytes {int(memory_gb) * GIB} "
                      f"-NewVHDPath $vhd -NewVHDSizeBytes {int(disk_gb) * GIB}"
-                     + (f" -SwitchName {ps_quote(check_name(switch, 'switch name'))}" if switch else "")
-                     + " | Out-Null")
-    steps.append(f"Set-VMProcessor -VMName {n} -Count {int(cpus)}")
-    steps.append(f"Set-VM -Name {n} -CheckpointType Production -AutomaticCheckpointsEnabled $false")
-    if iso:
-        steps.append(f"Add-VMDvdDrive -VMName {n} -Path {ps_quote(_abs_existing(iso, '.iso'))}")
-        steps.append(f"Set-VMFirmware -VMName {n} -FirstBootDevice (Get-VMDvdDrive -VMName {n})")
-    template = TEMPLATE_LINUX if linux else TEMPLATE_WINDOWS
-    steps.append(f"Set-VMFirmware -VMName {n} -EnableSecureBoot On -SecureBootTemplate {template}")
-    steps.append(f"Set-VMKeyProtector -VMName {n} -NewLocalKeyProtector")
-    steps.append(f"Enable-VMTPM -VMName {n}")
+                     + (f" -SwitchName {ps_quote(check_name(switch, 'switch name'))}" if switch else ""))
     notes = OWN_TAG + (f" {CLEANROOM_TAG} golden=golden" if cleanroom else "")
-    steps.append(f"Set-VM -Name {n} -Notes {ps_quote(notes)}")
+    steps.append(f"Set-VM -VM $v -Notes {ps_quote(notes)}")
+    steps.append(f"Set-VMProcessor -VM $v -Count {int(cpus)}")
+    steps.append("Set-VM -VM $v -CheckpointType Production -AutomaticCheckpointsEnabled $false")
+    if iso:
+        steps.append(f"Add-VMDvdDrive -VM $v -Path {ps_quote(_abs_existing(iso, '.iso'))}")
+        steps.append("Set-VMFirmware -VM $v -FirstBootDevice (Get-VMDvdDrive -VM $v)")
+    template = TEMPLATE_LINUX if linux else TEMPLATE_WINDOWS
+    steps.append(f"Set-VMFirmware -VM $v -EnableSecureBoot On -SecureBootTemplate {template}")
+    steps.append("Set-VMKeyProtector -VM $v -NewLocalKeyProtector")
+    steps.append("Enable-VMTPM -VM $v")
     return steps
+
+
+def name_taken(name: str) -> bool:
+    """Hyper-V allows two VMs with one name, so ask before making a second one."""
+    n = ps_quote(check_name(name, "VM name"))
+    return bool(run_ps(f"@(Get-VM -ErrorAction Stop | Where-Object {{ $_.Name -eq {n} }}).Count | ConvertTo-Json"))
+
+
+def create_vm(name: str, steps: list, record) -> str:
+    """Make and mark the VM, record its GUID, then run the other steps on that GUID. A later
+    failure leaves a VM that teardown.py accepts as this skill's own."""
+    cut = next(i for i, s in enumerate(steps) if " -Notes " in s) + 1
+    stop = "$ErrorActionPreference='Stop'; "
+    vm_id = run_ps(stop + "; ".join(steps[:cut]) + "; [string]$v.Id | ConvertTo-Json", timeout=600)
+    if not hc.GUID_RE.match(str(vm_id or "")):
+        raise PSError("New-VM returned no GUID")
+    record(vm_id)
+    run_ps(stop + f"$v=Get-VM -Id {ps_quote(vm_id)}; " + "; ".join(steps[cut:]) + "; 'null'", timeout=600)
+    return vm_id
 
 
 def verify_profile(d: dict, linux: bool = False) -> dict:
@@ -104,10 +123,10 @@ def verify_profile(d: dict, linux: bool = False) -> dict:
             "checks": rows}
 
 
-def verify_ps(name: str) -> str:
-    n = ps_quote(check_name(name, "VM name"))
+def verify_ps(name: str, vm_id: str | None = None) -> str:
+    pick = f"-Id {ps_quote(vm_id)}" if vm_id else f"-Name {ps_quote(check_name(name, 'VM name'))}"
     return ("; ".join([
-        f"$v=Get-VM -Name {n} -ErrorAction Stop", "$fw=Get-VMFirmware -VM $v",
+        f"$v=Get-VM {pick} -ErrorAction Stop", "$fw=Get-VMFirmware -VM $v",
         "$s=Get-VMSecurity -VM $v",
         "[ordered]@{name=$v.Name; generation=$v.Generation; secure_boot=[string]$fw.SecureBoot; "
         "template=$fw.SecureBootTemplate; tpm=$s.TpmEnabled} | ConvertTo-Json -Compress"]))
@@ -123,29 +142,6 @@ def owner_command(op: str, name: str, checkpoint: str | None = None) -> dict:
     return {"op": op, "run_by": "owner", "command": DESTRUCTIVE[op].format(n=n, c=c),
             "effect": DESTRUCTIVE_NOTE[op],
             "note": "hypervrunner never runs this; paste it into your own PowerShell window."}
-
-
-def _memory_readings(audit_path):
-    if audit_path:
-        m = (read_json_file(Path(audit_path)) or {}).get("memory") or {}
-    else:
-        m = run_ps("$os=Get-CimInstance Win32_OperatingSystem; [ordered]@{"
-                   "total_bytes=[int64]$os.TotalVisibleMemorySize*1024; "
-                   "free_phys_bytes=[int64]$os.FreePhysicalMemory*1024; "
-                   "commit_free_bytes=[int64]$os.FreeVirtualMemory*1024} | ConvertTo-Json -Compress") or {}
-    return m
-
-
-def _config_headroom():
-    cfg = read_json_file(own_dir() / "config.json") or {}
-    v = cfg.get("ram_headroom_bytes")
-    return v if isinstance(v, int) and v > 0 else None
-
-
-def preflight(request_bytes, audit_path, mode):
-    m = _memory_readings(audit_path)
-    return ram_verdict(request_bytes, m.get("free_phys_bytes"), m.get("commit_free_bytes"),
-                       m.get("total_bytes"), _config_headroom(), read_lease(), mode)
 
 
 def main(argv=None) -> int:
@@ -166,6 +162,7 @@ def main(argv=None) -> int:
     p.add_argument("--from-json")
     p = sub.add_parser("start"); p.add_argument("--name", required=True); p.add_argument("--audit")
     p.add_argument("--mode", default="interactive", choices=["interactive", "unattended"])
+    p.add_argument("--owner-ok", action="store_true", help="the user said yes to this `ask`")
     p = sub.add_parser("stop"); p.add_argument("--name", required=True)
     p = sub.add_parser("checkpoint"); p.add_argument("--name", required=True)
     p.add_argument("--checkpoint-name", required=True)
@@ -180,6 +177,12 @@ def main(argv=None) -> int:
                 raise ValueError("pass --iso or --vhdx, not both")
             if a.ephemeral and a.cleanroom:
                 raise ValueError("a clean-room VM holds a golden base: it cannot be --ephemeral")
+            try:
+                if name_taken(a.name):
+                    raise ValueError(f"a VM named {a.name!r} already exists: pick another name")
+                name_check = "free"
+            except PSError as e:
+                name_check = f"not checked, create checks again: {str(e)[:200]}"
             root = str(hc.disk_root())
             steps = build_create_steps(a.name, a.memory_gb, a.disk_gb, a.cpus, a.iso, a.vhdx,
                                        a.linux, a.switch, a.cleanroom, root)
@@ -187,7 +190,7 @@ def main(argv=None) -> int:
                       "iso": a.iso, "vhdx": a.vhdx, "linux": a.linux, "switch": a.switch,
                       "cleanroom": a.cleanroom, "disk_root": root, "ephemeral": a.ephemeral,
                       "run_id": uuid.uuid4().hex[:12] if a.ephemeral else None}
-            plan = {"params": params, "steps": steps, "mode": a.mode,
+            plan = {"params": params, "steps": steps, "mode": a.mode, "name_check": name_check,
                     "ram": preflight(a.memory_gb * GIB, a.audit, a.mode)}
             if a.vhdx and not hc.inside(hc.resolve_path(a.vhdx), hc.resolve_path(root)):
                 plan["teardown"] = "not eligible: the disk is outside the skill's disk folder"
@@ -205,14 +208,26 @@ def main(argv=None) -> int:
                 raise ValueError("plan steps differ from what its parameters build: re-run plan-create")
             if (plan.get("ram") or {}).get("verdict") not in ("go", "ask"):
                 raise ValueError(f"RAM pre-flight verdict is {plan.get('ram', {}).get('verdict')}: not creating")
+            if name_taken(p["name"]):
+                raise ValueError(f"a VM named {p['name']!r} already exists: nothing made")
             if not p.get("vhdx"):
                 Path(p.get("disk_root") or hc.disk_root()).mkdir(parents=True, exist_ok=True)
-            run_ps("$ErrorActionPreference='Stop'; " + "; ".join(steps) + "; 'null'", timeout=600)
-            vm_id = run_ps(f"[string](Get-VM -Name {ps_quote(p['name'])} -ErrorAction Stop).Id | ConvertTo-Json")
-            if vm_id:  # lock 1: the GUID record teardown and the clean-room revert both check
+            made = []
+
+            def record(vm_id):  # lock 1: the GUID record teardown and the clean-room revert both check
+                made.append(vm_id)
                 record_own_vm(vm_id, p["name"], p.get("cleanroom", False),
                               ephemeral=bool(p.get("ephemeral")), run_id=p.get("run_id"))
-            d = run_ps(verify_ps(p["name"]))
+            try:
+                vm_id = create_vm(p["name"], steps, record)
+                d = run_ps(verify_ps(p["name"], vm_id))
+            except (PSError, OSError) as e:
+                if not made:
+                    raise PSError(f"{e}; no GUID came back: if {p['name']!r} is listed in Hyper-V "
+                                  "Manager, the user removes it there") from e
+                print(json.dumps({"status": "error", "reason": str(e), "vm": p["name"], "vm_id": made[0],
+                                  "way_out": f"teardown.py plan --vm-id {made[0]}"}, indent=2))
+                return 2
             out = verify_profile(d or {}, p.get("linux", False))
             out["vm_id"] = vm_id
             print(json.dumps(out, indent=2))
@@ -227,9 +242,9 @@ def main(argv=None) -> int:
             n = ps_quote(check_name(a.name, "VM name"))
             mem = run_ps(f"(Get-VM -Name {n} -ErrorAction Stop).MemoryStartup | ConvertTo-Json")
             pf = preflight(int(mem or 0), a.audit, a.mode)
-            if pf["verdict"] != "go":
+            if not may_start(pf, a.mode, a.owner_ok):
                 print(json.dumps({"started": False, "ram": pf}, indent=2))
-                return 0
+                return 1
             run_ps(f"Start-VM -Name {n} -ErrorAction Stop; 'null'", timeout=300)
             print(json.dumps({"started": True, "ram": pf}, indent=2))
         elif a.cmd == "stop":

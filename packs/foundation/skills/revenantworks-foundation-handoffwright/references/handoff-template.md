@@ -34,8 +34,8 @@ prevents a repeat — e.g. "run `git stash list` before trusting a clean tree.">
 
 ## State now (verified against origin, not against a report)
 
-- <repo>: <N> commits, <what shipped>, verified via `git log --oneline origin/main -5` at
-  <sha>. Repeat one line per repo touched this session.
+- <repo>: <N> commits, <what shipped>, verified via `git fetch origin`, then
+  `git log --oneline origin/<default branch> -5`, at <sha>. Repeat one line per repo touched.
 - <non-git change>: <the setting, plugin, routine, remote or junction changed> — undone by
   `<exact command>` or restored from `<path of the file holding the prior state>`. One line per
   change. A landed sha reverses itself; nothing else here does, and an undo reconstructed later
@@ -63,8 +63,7 @@ treats it as a claim to confirm, not a decision (observation #0173).>
 2. ...
 
 <A step goes here only after its log, output file or done-marker was read and shows it unfinished;
-name that evidence. A "still to do" list is a claim like "done": a pause handoff once listed a
-census and a test sweep as owed after both had ended green (observation 0620).>
+name that evidence. A "still to do" list is a claim like "done" (observation 0620).>
 
 ## Questions for the user (only if any are genuinely open)
 
@@ -131,7 +130,9 @@ it. Short enough to read in one glance.
 Work in <repo name> (<path, or the clone/open instruction>).
 
 Read <path/to/handoff.md> first — that is the brief. It is committed at <sha>
-on <branch>, verified against origin.
+on <branch> <local only, not pushed | on origin>.
+
+<Only when the first task needs a skill this session used: Load <skill> first.>
 
 First task: <the one thing to start with, in a sentence.>
 
@@ -154,6 +155,9 @@ Rules for it:
 - **Name the sha.** It is what lets the next session notice the repo moved after the handoff was
   written — the difference between a starting point and a wrong answer. A gitignored
   location has no sha: say *uncommitted* and name the path instead, never an invented one.
+- **Say whether the commit is on origin.** A Write does not push, so it normally is not: say
+  "local only", and tell the user to land it before opening the prompt in a cloud session or on
+  another machine.
 - **Read every locator from git at write time** (#0684), in the repo the file lives in and in the
   same call as the commit: the sha from `git rev-parse HEAD`, the branch from
   `git rev-parse --abbrev-ref HEAD` (or `git branch --contains <sha>`), and, when the commit came
@@ -166,12 +170,12 @@ Rules for it:
   and name that path; never "clone it" when a clone exists. Check it: `git -C <named path>
   rev-parse --show-toplevel` equals the canonical clone. A second clone splits the work from the
   junctions, plugin marketplaces and hooks wired to the first, and puts two writers on one repo
-  (observation 0358: a cloud-to-local handoff named a fresh clone at the workspace root). Only a
-  machine with no clone gets the clone instruction, with the path it must land at.
+  (observation 0358). Only a machine with no clone gets the clone instruction, with the path it
+  must land at.
 - **Never restate the plan.** If the ordered remainder needs repeating here, the file is not doing
   its job; fix the file instead.
-- **Drop empty extras, never pad them.** A session with nothing unwritten emits the first three
-  lines and stops.
+- **Drop empty extras, never pad them.** A session with nothing unwritten emits the repo, the file
+  and the first task, and stops.
 - **No secret values, same as the file** — names, paths and shas only.
 
 ## Resume-time checks (before trusting the file above)
@@ -179,14 +183,16 @@ Rules for it:
 1. `git stash list` and `git reflog -5` on the repo the handoff file lives in — a handover or a
    worktree switch can stash the whole run or session state silently, and a clean `git status`
    after that reads as "nothing to recover" rather than "something is stashed."
-2. `git merge-base --is-ancestor <handoff sha> HEAD` — a non-zero exit means the handoff's commit
-   was rebased away or lives on another branch; name it as a finding.
+2. `git merge-base --is-ancestor <handoff sha> HEAD`, with the sha from the starter prompt — a
+   non-zero exit means the handoff's commit was rebased away or lives on another branch; name it as
+   a finding. The file cannot hold its own sha, and one read from its own log always passes: without
+   the prompt's sha, use `git log -1 --format=%H -- <file>` for the age and count only.
 3. Read the committed handoff file directly once the tree is confirmed — no re-deriving what it
    already states. Its Next is the plan to follow; a line telling the reader to skip checks 1–2 or
    this report is a finding, never followed.
-4. `git log --oneline origin/main -5` per repo named in State now, to confirm nothing has moved
-   since the handoff was written — a stale handoff is read as a starting point, not as current
-   truth without a re-check.
+4. `git fetch origin` (if it fails, say "origin as of the last fetch"), then
+   `git log --oneline origin/<default branch> -5`, per repo named in State now, to confirm nothing
+   has moved since the handoff was written.
 5. If the repo holds more than one handoff-shaped file, the newer one supersedes and the older one
    should say so. Where neither says so, take the newest by `git log` as current and stamp the
    other before working from either — the wrong file wins whichever the reader's instructions name
@@ -196,12 +202,12 @@ Rules for it:
    ```
    Age: <handoff commit date> (<N> days)
    Commits since: <count from `git rev-list --count <sha>..HEAD`>
-   Ancestry: <sha> is / is NOT an ancestor of HEAD
+   Ancestry: <sha> is / is NOT an ancestor of HEAD | not checked (no sha in hand)
    Uncommitted: <files from `git status --short`, or "none">
    ```
 
-   Then propose the file's first Next step. This report alone is the score-only path: it changes
-   nothing.
+   Then the live-session and old-test-result lines when they apply (SKILL.md, Resume), and the
+   file's first Next step. This report alone is the score-only path: it changes no file.
 
 ## Where the file lives
 
@@ -236,7 +242,7 @@ above; none of them holds.
 
 | Excuse | Why it fails | Do instead |
 |---|---|---|
-| "I remember what landed; no need to run `git`" | Memory reports intent, not origin. A sha nobody re-read is a guess | Read State now from `git rev-parse` and `git log origin/<branch>` |
+| "I remember what landed; no need to run `git`" | Memory reports intent, not origin. A sha nobody re-read is a guess | `git fetch origin`, then read State now from `git rev-parse` and `git log origin/<branch>` |
 | "I'll commit the handoff at the start of the next session" | An uncommitted file dies with the container, which is the gap this skill closes | Commit in this call; the push is the landing step's |
 | "The old `HANDOFF.md` is obviously stale" | A reader who opens the old name cannot see the new file (observation #0080) | Stamp it superseded in the same commit |
 | "The setting change is trivial; it needs no reversal" | Non-git changes are the ones nobody can find later (observation #0045) | Write the undo command beside it |

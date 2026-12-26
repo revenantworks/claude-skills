@@ -1,23 +1,26 @@
 # Sources — revenantworks-gamedev-godotsmith
 
-Last verified: 2026-09-26 (the parity register below; upkeep reads this stamp, 90-day cadence).
+Last verified: 2026-12-24 (the parity register below; upkeep reads this stamp, 90-day cadence).
 
-## Parity register (dated 2026-09-26; 90-day cadence)
+## Parity register (dated 2026-12-24; 90-day cadence)
 
 The incumbents that do part of this skill's job, and where it stands against each. Every
-state figure below is from the GitHub API on 2026-09-26 and ages; re-check it before
+state figure below is from the GitHub API on 2026-12-24 and ages; re-check it before
 claiming a capability no incumbent has.
 
-| Incumbent | Licence / state 2026-09-26 | Covers | Verdict |
+| Incumbent | Licence / state 2026-12-24 unless dated | Covers | Verdict |
 |---|---|---|---|
-| **H** [haxqer/godot-skill](https://github.com/haxqer/godot-skill) | MIT · 159 stars · pushed 2026-09-23 | Bundled runners for GUT, GdUnit4 and a mini runner, with structured JSON back; counts test scripts because a runner exits 0 when it finds nothing; attributes `SCRIPT ERROR:` lines to a test; a `risky` status for no-assertion tests; a result-sum identity; headless input injection and screenshots | **Adopted as a tool to drive** (Entry — Check step 3, `compatibility`). Its JSON is a summary line, so L1 still applies to it. Its per-runner exit codes informed the `gut-traps.md` marker table |
-| **Q** [Qb-Lab/godot-agent-skills](https://github.com/Qb-Lab/godot-agent-skills) (`godot-verify`) | MIT · 0 stars · pushed 2026-09-17 | A verify-before-done stop hook; five verification levels (import, load, parse, test runner, scene runner); the five-pattern error set; the note that Godot can print an error and still exit 0. Its own README says it is not yet eval-tested | Idea source. The five-pattern set and the exit-0 note are in `ci-guards.md` §1(a) with an allow-list. A grep alone does not catch a drop that printed no marker, so the exact script count stays (L1, L3) |
-| **G** [thedivergentai/GD-Agentic-Skills](https://github.com/thedivergentai/gd-agentic-skills) | LGPL-3.0 · 758 stars · pushed 2026-09-09 | The breadth leader on engine and convention material | Unchanged from 2026-09-12: no testing, CI-guard or gate doctrine. The first named set for engine reference after the Godot docs (README) |
-| [mjasnikovs/godot-gdUnit4](https://github.com/mjasnikovs/godot-gdUnit4) | MIT · 0 stars · pushed 2026-09-26 | Reference GdUnit4 suites with ten named traps; trap 7 is exit 101 (orphans, warnings only) read as a pass | Idea source for `gut-traps.md` D8 and the GdUnit4 row of the marker table |
-| [Coding-Solo/godot-mcp](https://github.com/Coding-Solo/godot-mcp) | MIT · 5,843 stars · pushed 2026-04-16 | Launch the editor, run the project, capture debug output, uid management. No test runner | **Adopted as a tool to drive** where present, never rebuilt. Its captured output is still read against the marker set |
+| **H** [haxqer/godot-skill](https://github.com/haxqer/godot-skill) | MIT · 245 stars · read 2026-12-23 | Bundled runners for GUT, GdUnit4 and a mini runner, with structured JSON back; fails a run that finds no test script; reports a script that failed to load as a failure under its path; a `risky` status for no-assertion tests; `check_project` validates scripts, scenes and shaders; `smoke_scenes.py` boots every scene; no expected total against the files on disk | **Adopted as a tool to drive** (Entry — Check step 3, `compatibility`). Its JSON is a summary line, so L1 still applies to it. Its per-runner exit codes informed the `gut-traps.md` marker table |
+| **Q** [Qb-Lab/godot-agent-skills](https://github.com/Qb-Lab/godot-agent-skills) (`godot-verify`) | MIT · 0 stars · pushed 2026-12-20 | A verify-before-done stop hook; five verification levels (import, load, parse, test runner, scene runner); the five-pattern error set; the note that Godot can print an error and still exit 0. Its own README says it is not yet eval-tested | Idea source. The five-pattern set and the exit-0 note are in `ci-guards.md` §1(a) with an allow-list. A grep alone does not catch a drop that printed no marker, so the exact script count stays (L1, L3) |
+| **G** [thedivergentai/Game-Dev-Agentic-Skills](https://github.com/thedivergentai/Game-Dev-Agentic-Skills) (was GD-Agentic-Skills) | LGPL-3.0 · 1,100 stars · pushed 2026-10-16 | The breadth leader: 184 skills for Godot and Bevy. `godot-testing-patterns` now teaches GdUnit4 layers, a headless CI run judged by exit code, snapshots | Overlap in testing: no script count, dropped-script rule or gate verdict. Still the first named set for engine reference after the Godot docs (README) |
+| [mjasnikovs/godot-gdUnit4](https://github.com/mjasnikovs/godot-gdUnit4) | MIT · 0 stars · pushed 2026-12-22 | Reference GdUnit4 suites with eleven named traps; trap 7 is exit 101 (orphans, warnings only) read as a pass | Idea source for `gut-traps.md` D8 and the GdUnit4 row of the marker table |
+| [Coding-Solo/godot-mcp](https://github.com/Coding-Solo/godot-mcp) | MIT · 7,294 stars · pushed 2026-04-16 | Launch the editor, run the project, capture debug output, uid management. No test runner | Not adopted: the pack's opt-in plugin `plugins/godot-mcp` covers run and read output. Neither runs a suite |
+| [jame581/GodotPrompter](https://github.com/jame581/GodotPrompter) | MIT · 1.1k stars · read 2026-12-23 | 59 skills and 9 agents, one a Godot code reviewer; `godot-testing` teaches TDD with GUT and gdUnit4 | Overlap in convention review. Its README has no rule on dropped scripts or on counts |
+| [gamedev-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (`godot-gdscript-headless-testing`) | Apache-2.0 · read 2026-12-23 | Its own `SceneTree` runner, no GUT; a grep that rejects a run with no assertion | Counts assertions, not scripts |
 
-**Margin held on 2026-09-26** (no incumbent has it): the three-number reconciliation and the
-exact script count as the marker-free witness; the exact-versus-floor asymmetry with printed
+**Margin, read 2026-12-24** (detecting a script that failed to load is now shared; none of the
+pages read has the rest): files on disk, scripts reported and the pinned total
+reconciled as the marker-free witness; the exact-versus-floor asymmetry with printed
 slack; the signature-asserting tolerated red; the four gate verdicts with UNMEASURED; gate
 figures re-derived from raw counts with their conditions; populations and attribution for
 a gate figure; the five build conventions.
@@ -36,8 +39,7 @@ count, a last-commit date — it is stamped with that date and should be re-chec
 than trusted.
 
 **No text is copied from any source.** Practices are restated in this skill's own words.
-A practice is a fact about how to work; the expression of it here is original. Attribution
-is given so a reader can go to the original and read the fuller treatment.
+A practice is a fact about how to work; the expression of it here is original.
 
 ### Licence note
 
@@ -58,7 +60,7 @@ that it was wrong.
 | Source | Licence | State at 2026-09-12 | What was taken |
 |---|---|---|---|
 | [vl4dt/godot-skills](https://github.com/vl4dt/godot-skills) | MIT | 22 skills live, not the 12 this run's brief named; single contributor, 19 commits, last 2026-08-25 | The runtime-versus-static verification layering, autoload state leaking between tests, the cross-platform line-ending rule, lambda signal connections not auto-disconnecting. Its `godot-headless-workflow` is the closest public work to this skill's core, and the boundary is named in `pack.md` |
-| [thedivergentai/GD-Agentic-Skills](https://github.com/thedivergentai/gd-agentic-skills) | LGPL-3.0 | 99 skills, 27 genre blueprints, last pushed 2026-09-09 | One-way parent-child state flow; one-minor-step version upgrades; strict progressive disclosure for a large rule library; the review-pass separation. **Confirmed the gap this skill exists for**: its own documentation states it carries no testing conventions, CI guardrails, lint exclusions or build-and-gate workflow |
+| [thedivergentai/GD-Agentic-Skills](https://github.com/thedivergentai/gd-agentic-skills) | LGPL-3.0 | 99 skills, 27 genre blueprints, last pushed 2026-09-09 | One-way parent-child state flow; one-minor-step version upgrades; strict progressive disclosure for a large rule library; the review-pass separation. It then had no testing or CI material; it has some now (register, **G**) |
 | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) | Apache-2.0 | 73 skills across ten engines, Godot subset of 15 plus a router | Composition over deep inheritance; single authoritative writer per piece of state; deferred destruction with guards; reference by stable identity rather than tree position; secrets never in shipped data assets; the read-only-versus-writable path split. Its cross-engine agreement on a practice was treated as evidence that the practice is about the problem rather than about Godot |
 | [fenixnix/Godot-Skills](https://github.com/fenixnix/Godot-Skills) | MIT | 7 stars, 12 skill files, single push 2026-03-15, no commits since | Little. Largely a restatement of the official Godot documentation, and at least one file ships with no YAML frontmatter, so it cannot trigger. Recorded for completeness |
 | [Randroids-Dojo/Godot-Claude-Skills](https://github.com/Randroids-Dojo/Godot-Claude-Skills) | see repo | read 2026-09-12 | Engine-driving test session discipline: follow a scene start with an explicit synchronisation point before asserting |

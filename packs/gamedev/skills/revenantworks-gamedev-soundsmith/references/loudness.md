@@ -40,5 +40,5 @@ Integrated loudness needs at least one 400 ms block. A file shorter than 400 ms 
 ## Measurement notes
 
 - Loudness follows ITU-R BS.1770: K-weighting, 400 ms blocks with 75 % overlap, an absolute gate at −70 LUFS and a relative gate at −10 LU. A 0 dBFS 1 kHz sine in one channel reads −3.01 LUFS; the script's tests pin that.
-- True peak is a 4x oversampled estimate; it can read up to about 0.15 dB high near the top of the spectrum, which errs toward a FAIL, never toward a false PASS.
-- Loudness range (LRA) is not measured by the script; a mix with very wide range is judged in the listen test.
+- True peak is a 4x oversampled estimate; it can be off by about 0.2 dB either way near the top of the spectrum, so a reading within 0.2 dB of the ceiling is unproven: leave more headroom.
+- Loudness range (LRA) is an INFO line of `mix` with no pass mark; a very wide or near-zero range is judged in the listen test.

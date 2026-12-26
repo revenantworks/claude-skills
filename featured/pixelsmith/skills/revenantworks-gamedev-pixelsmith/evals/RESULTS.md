@@ -2,6 +2,17 @@
 
 No run record existed for this member before today. `evals/test-cases.md` has read "Authored, not run" since v1.0.0 (2026-08-29), and the estate's 2026-09-06 sweep filed that as a VER-01 finding — the only skill in the estate with zero eval history of any kind. This file starts that record; it does not attempt to backfill the other 11 cases, only the one this run was asked to execute.
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 5 of 5 | none |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 5 of 5 | none |
+| 2026-12-24 | 1.0.2 | 2.1.353, Windows | claude-opus-5-6 | 4 of 5 | `trigger-3d-billboard-blur` |
+| 2026-12-24 | 1.0.6 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
+
 ---
 
 ## 2026-09-08 — v1.0.0 — **INJECTION PROBE 12 EXECUTED (T1 + T2), 2 / 2** — runner: one fresh traced execution per sub-case

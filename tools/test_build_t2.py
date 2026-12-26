@@ -150,10 +150,86 @@ class BumpMemberExactToken(unittest.TestCase):
         self.assertEqual((root / "evals" / "test-cases.md").read_bytes(), snap)
 
     def test_in_place_phrase_at_the_new_version_counts_as_current(self):
-        text = "# T\n\n- Provenance: derived from x v1.0.0; last re-anchored to v1.3.0, 2026-09-01.\n"
+        text = "# T\n\n- Provenance: derived from x v1.0.0; last re-anchored to v1.3.0, 2026-10-01.\n"
         root = member_with_evals(self, {"test-cases.md": text})
         build.bump_member(root, "1.3.0", "r", "2026-10-01")
         self.assertEqual((root / "evals" / "test-cases.md").read_text(encoding="utf-8"), text)
+
+    def test_the_same_version_from_an_older_numbering_is_re_anchored(self):
+        text = "# T\n\n- Provenance: derived from x v1.0.0; last re-anchored to v1.3.0, 2026-09-01.\n"
+        root = member_with_evals(self, {"test-cases.md": text})
+        build.bump_member(root, "1.3.0", "r", "2026-10-01")
+        self.assertEqual((root / "evals" / "test-cases.md").read_text(encoding="utf-8"),
+                         text.replace("2026-09-01", "2026-10-01"))
+        self.assertEqual(capture(build.validate_evals, root, "1.3.0")[1], [])
+
+
+class BumpMemberScriptVersion(unittest.TestCase):
+    """Observation 0966: a script that carries the member's version moves with it; a script with a
+    version of its own does not."""
+
+    def member(self, **scripts):
+        root = member_with_evals(self, {})
+        (root / "scripts").mkdir()
+        for name, text in scripts.items():
+            (root / "scripts" / f"{name}.py").write_bytes(text.encode())
+        return root
+
+    def read(self, root, name):
+        return (root / "scripts" / f"{name}.py").read_bytes().decode()
+
+    def test_only_the_line_at_the_old_member_version_moves(self):
+        common = 'import re\r\nVERSION = "1.0.0"  # the member\'s\r\nOLDEST = "1.0.0"\r\n    VERSION = "1.0.0"\r\n'
+        own = 'VERSION = "0.2.0"\nX_VERSION = "1.0.0"\n'
+        root = self.member(common=common, own=own)
+        build.bump_member(root, "1.0.1", "r", "2026-10-01")
+        self.assertEqual(self.read(root, "common"), common.replace('VERSION = "1.0.0"  #', 'VERSION = "1.0.1"  #'))
+        self.assertEqual(self.read(root, "own"), own)
+
+    def test_a_rerun_and_a_member_with_no_scripts_change_nothing(self):
+        root = self.member(own='VERSION = "1.0.1"\n')
+        build.bump_member(root, "1.0.1", "r", "2026-10-01")
+        build.bump_member(root, "1.0.1", "r", "2026-10-02")
+        self.assertEqual(self.read(root, "own"), 'VERSION = "1.0.1"\n')
+        self.assertEqual(build.bump_member(member_with_evals(self, {}), "1.0.1", "r", "2026-10-01"), 0)
+
+
+class AnchorDates(unittest.TestCase):
+    """Observation 0966: a member's numbering can start again, so an old "re-anchored to v1.1.2"
+    named the new 1.1.2 too. A dated mention counts from the version's CHANGELOG date on."""
+
+    def problems(self, prov, log="## [1.1.2] — 2026-12-23\n"):
+        root = member_with_evals(self, {"test-cases.md": f"# T\n\n- Provenance: derived from x v1.0.0.\n  {prov}\n"})
+        (root / "CHANGELOG.md").write_bytes(f"# Changelog\n\n{log}".encode())
+        return capture(build.validate_evals, root, "1.1.2")[1]
+
+    def test_a_date_before_the_release_does_not_count(self):
+        for prov in ("Re-anchored to v1.1.2, 2026-09-22.", "**Re-anchored to v1.1.2, 2026-12-22:** r.",
+                     "re-anchored to v1.1.2 on 2026-09-22 (r).", "Re-anchored to **v1.1.2** (2026-09-22).",
+                     "Re-anchored to v1.1.2,\n  2026-09-22."):
+            probs = self.problems(prov)
+            self.assertEqual(len(probs), 1, prov)
+            self.assertIn("evals/test-cases.md names v1.1.2 only with a date before its release (2026-12-23)", probs[0])
+
+    def test_the_release_date_a_later_one_or_no_date_counts(self):
+        for prov in ("Re-anchored to v1.1.2, 2026-12-23.", "Re-anchored to v1.1.2, 2027-01-02.",
+                     "Re-anchored to v1.1.2.", "Re-anchored to v1.1.2 with v1.0.0, 2026-09-22.",
+                     "Re-anchored to v1.1.2, 2026-09-22. Re-anchored to v1.1.2, 2026-12-23."):
+            self.assertEqual(self.problems(prov), [], prov)
+
+    def test_the_newest_heading_of_a_reused_number_gives_the_date(self):
+        log = "## [1.1.2] — 2026-12-23\n\n## [1.0.0] — 2026-10-01\n\n## [1.1.2] — 2026-09-22\n"
+        self.assertEqual(len(self.problems("Re-anchored to v1.1.2, 2026-09-22.", log)), 1)
+
+    def test_a_changelog_with_no_date_leaves_the_version_alone_to_decide(self):
+        self.assertEqual(self.problems("Re-anchored to v1.1.2, 2026-09-22.", "## [1.1.2]\n\nSince 2026-12-23.\n"), [])
+
+    def test_an_old_mention_past_the_head_is_missing_not_misplaced(self):
+        root = member_with_evals(self, {"test-cases.md": "# T\n\n- Provenance: derived from x v1.0.0.\n\n"
+                                        "## Case 1\n**Assert:** target. Re-anchored to v1.1.2, 2026-09-22.\n"})
+        (root / "CHANGELOG.md").write_bytes("# Changelog\n\n## [1.1.2] — 2026-12-23\n".encode())
+        _, probs, warns = capture(build.validate_evals, root, "1.1.2")
+        self.assertEqual((len(probs), warns), (1, []))
 
 
 class BumpMemberAnchorByHeading(unittest.TestCase):
@@ -316,7 +392,7 @@ class PlannedMemberInAPackSeam(unittest.TestCase):
 
     def test_renders_as_planned_and_the_manifest_check_counts_it(self):
         members = [(m, "j", "r") for m in self.MEMBERS]
-        md = build.render_pack_md("warden", "standard", members, "—", "`x`", build.DEFAULT_CHECKS,
+        md = build.render_pack_md("warden", "standard", members, "`x`", build.DEFAULT_CHECKS,
                                   [self.SEAM], planned={"probewarden": None})
         self.assertIn("| shieldwarden ↔ probewarden (planned) | the scan |", md)
         folder = tmpdir(self) / "acme-warden-shieldwarden"
@@ -324,6 +400,58 @@ class PlannedMemberInAPackSeam(unittest.TestCase):
         (folder / "references" / "pack.md").write_bytes(md.encode())
         _, probs, _ = capture(build.validate_seam_manifest, folder, 1)
         self.assertEqual(probs, [])
+
+
+class PackMdPerMember(unittest.TestCase):
+    """Each member's pack.md carries the full roster and only the seam rows that name it."""
+
+    MEMBERS = [(f"acme-warden-{m}", "j", "r") for m in ("shieldwarden", "gatewarden", "keywarden", "idlewarden")]
+    SEAMS = [("shieldwarden", "gatewarden", "scan", "rules", "k", "both descriptions"),
+             ("gatewarden", "keywarden", "rules", "tokens", "k", "both descriptions"),
+             ("shieldwarden", "probewarden", "scan", "probe", "k", "both descriptions")]
+    CROSS = [("keywarden", "agentwright (foundation)", "Tokens or design"),
+             ("gatewarden", "rigwright (foundation)", "Rules or config")]
+
+    def render(self, short):
+        return build.render_pack_md("warden", "standard", self.MEMBERS, "`x`", build.DEFAULT_CHECKS, self.SEAMS,
+                                    self.CROSS, {"probewarden": None}, member=f"acme-warden-{short}")
+
+    def manifest(self, short, text, n):
+        folder = tmpdir(self) / f"acme-warden-{short}"
+        (folder / "references").mkdir(parents=True)
+        (folder / "references" / "pack.md").write_bytes(text.encode())
+        return capture(build.validate_seam_manifest, folder, n)[1]
+
+    def test_a_member_gets_the_roster_and_its_own_rows(self):
+        md = self.render("keywarden")
+        for m, _, _ in self.MEMBERS:
+            self.assertIn(f"| `{m}` | j | r |", md)
+        self.assertIn("| gatewarden ↔ keywarden |", md)
+        self.assertNotIn("shieldwarden ↔", md)
+        self.assertIn("| keywarden | agentwright (foundation) |", md)
+        self.assertNotIn("rigwright", md)
+        self.assertIn("**Absence rule:**", md)
+        self.assertNotIn("**Capstone:**", md)
+
+    def test_a_member_with_no_seam_has_no_seam_heading(self):
+        md = self.render("idlewarden")
+        self.assertNotIn("**Routing seams**", md)
+        self.assertNotIn("**Cross-pack seams**", md)
+        self.assertEqual(self.manifest("idlewarden", md, 0), [])
+
+    def test_no_row_is_lost_across_the_pack(self):
+        rows = "".join(self.render(m.rsplit("-", 1)[-1]) for m, _, _ in self.MEMBERS)
+        self.assertEqual([rows.count(f"| {s} |") for s in ("shieldwarden ↔ gatewarden", "gatewarden ↔ keywarden",
+                                                           "shieldwarden ↔ probewarden (planned)")], [2, 2, 1])
+        self.assertEqual([rows.count(f"| {t} | {o} |") for t, o, _ in self.CROSS], [1, 1])
+
+    def test_the_manifest_check_wants_exactly_the_members_rows(self):
+        md = self.render("keywarden")
+        self.assertEqual(self.manifest("keywarden", md, 1), [])
+        self.assertEqual(len(self.manifest("keywarden", md, 2)), 1)
+        # Same count, wrong member; and rows left over in a member that has none.
+        self.assertTrue(any("do not name it" in p for p in self.manifest("shieldwarden", md, 1)))
+        self.assertEqual(len(self.manifest("idlewarden", md, 0)), 1)
 
 
 REG_COUNTS = """**demo members**
@@ -432,6 +560,24 @@ CASES_OK = """# Test Cases — 3 assertion cases
 """
 
 
+CASES_SHORT = """# Test cases — assertion suite (3 cases, C1–C3)
+
+- Provenance: written for alpha v1.0.0, 2026-01-01.
+- Counts: 3 cases, assertion-only.
+
+## Entry points
+
+**C1 — bare invocation.** Input: `alpha`.
+Assert: a.
+
+**C2: since** (native: `x`). Input: b.
+**C2-C3 added later.** A range is a remark, not a case.
+
+## C3 — a heading form
+Assert: c.
+"""
+
+
 class EvalCountLines(unittest.TestCase):
     """Observation 0225: eval files state their own totals and nothing checked them
     (promptwright's test-cases.md said 43 holding 44; trigger-evals.md 38 holding 40). --check
@@ -474,6 +620,26 @@ class EvalCountLines(unittest.TestCase):
     def test_unrecognised_layout_is_not_counted(self):
         text = "# Suite\n\nCounts: 41 ordinary cases = **46 cases**.\n\n## A\n\n- **A1** does a thing\n"
         self.assertEqual(self.problems("SUITE.md", text), [])
+
+    def test_the_short_case_form_and_a_bracket_title_are_counted(self):
+        self.assertEqual(self.problems("test-cases.md", CASES_SHORT), [])
+        probs = self.problems("test-cases.md", CASES_SHORT.replace("(3 cases,", "(4 cases,"))
+        self.assertEqual([p.split(": ", 1)[1] for p in probs],
+                         ["evals/test-cases.md: title states 4 cases but the file holds 3 cases"])
+        probs = self.problems("test-cases.md", CASES_SHORT.replace("- Counts: 3", "- Counts: 2"))
+        self.assertTrue(any("states 2 cases" in p and "holds 3 cases" in p for p in probs), probs)
+
+    def test_a_case_head_is_a_number_and_a_separator_at_the_line_start(self):
+        for line in ("**C1 — a.**", "**C1 - a.**", "**C1: a.**", "**C1 a.**", "## C1 — a", "### C1: a",
+                     "**Case 1 — a**", "## Case 1"):
+            self.assertTrue(build.CASE_ID.match(line), line)
+        for line in ("**C1–C6 added.**", "**C1-C6 added.**", "**C20–22 added.**", "**C1a — x.**", "**C1**",
+                     "**C++ — x.**", "| C1 | x |", "see **C1 — a.**", "# C1 — a title", "- **C1 — a.**"):
+            self.assertFalse(build.CASE_ID.match(line), line)
+
+    def test_a_remark_in_the_title_is_not_a_total(self):
+        text = CASES_SHORT.replace("(3 cases, C1–C3)", "(1 cases added later)")
+        self.assertEqual(self.problems("test-cases.md", text), [])
 
 
 

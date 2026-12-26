@@ -1,22 +1,23 @@
 // shroud: secrets are masked before Claude reads them, stream secrets too, and outside content
 // and received messages are marked as data. Owner 2026-10-08: kept apart from vigil so safety never
 // depends on the dashboard. Every `$` use lives in this one file; pure logic sits in shroud-logic.ts.
-// It rewrites what Claude reads, and notes it. It refuses one thing: a Write or a shell write that would
-// save a stand-in over a real secret.
+// It rewrites what Claude reads, and notes it. It refuses a save, a notebook edit or a shell write that
+// would put a stand-in over a real secret.
 import type { EngineInterface, Register } from 'claude-code'
 
 import {
-  allStrings, contentShape, findSecrets, hasPlaceholder, instructionShapedLines, isForeignOrigin, isObsCall, isPerson, isUntrustedTool, lostSecrets, maskBlocks, maskStream,
-  maskStrong, newNonce, PAUSE, parseOverride, parseRotateList, parseWords, receivedWrap, redact, restore, resultText, rotateFingerprint, rotateFingerprintOld, rotatePrompt, shellSpoils, standIns,
+  allStrings, cellSource, contentShape, findSecrets, hasPlaceholder, instructionShapedLines, isForeignOrigin, isObsCall, isPerson, isShellWrite, isUntrustedTool, lostSecrets, maskBlocks, maskStream,
+  maskStrong, newNonce, PAUSE, parseOverride, parseRotateList, parseSwitchOrder, parseWords, receivedWrap, redact, restore, resultText, rotateFingerprint, rotateFingerprintOld, rotatePrompt, shellSpoils, standIns, streamStore,
   untrustedContext, withhold,
   type FindOptions, type Vault,
 } from './shroud-logic'
-import { featuresOf } from './lib/catalog'
-import { isFeatureOn, parseSwitches, type Switches } from './lib/switches'
-import { fnv1a, isWindowsEnv, mapStrings, mergeHeartbeat, normPath } from './lib/util'
+import { byId, featuresOf } from './lib/catalog'
+import { isSwitchFile, writesSwitchFile } from './lib/switchguard'
+import { isFeatureOn, parseSwitches, serializeSwitches, type Switches } from './lib/switches'
+import { fnv1a, heartbeatAlive, isWindowsEnv, mapStrings, mergeHeartbeat, normPath } from './lib/util'
 
 const PLUGIN = 'shroud'
-const VERSION = '1.1.0'
+const VERSION = '1.1.4'
 
 // Module state. A hot reload starts it over; switches come back from disk.
 let pvSw: Switches = parseSwitches(null)
@@ -78,6 +79,31 @@ function pvSpendAllow(): boolean {
 }
 
 const ALLOW_HINT = ' To save it anyway and lose the real value, the user can type /rw-shroud allow, then ask again.'
+
+/** Names the commands that work here: vigil's only while vigil runs in this session. */
+async function pvSwitchHint($: EngineInterface): Promise<string> {
+  const vigil = await pvVigil($).catch(() => false)
+  return `/rw-shroud on|off <feature>${vigil ? ', or /rw-vigil on|off <feature>' : ''}`
+}
+
+async function pvVigil($: EngineInterface): Promise<boolean> {
+  return heartbeatAlive(await pvRead($, pvPath('health/vigil.json')), fnv1a(pvSession), await $.clock.now()).alive
+}
+
+/** Changes one of shroud's switches in the file, read fresh so another session's change is kept. */
+async function pvSwitch($: EngineInterface, order: { on: boolean; name: string }): Promise<string> {
+  const x = byId(order.name)
+  if (x?.plugin !== 'shroud') return `No shroud feature named ${order.name}. /rw-shroud lists them. Nothing changed.`
+  const sw = parseSwitches(await pvRead($, pvPath('switches.json')))
+  // Without vigil nothing else can lift the kill switch.
+  const lift = sw.off && order.on && !(await pvVigil($))
+  const next = { ...sw, off: sw.off && !lift, features: { ...sw.features, [x.id]: order.on }, updated: new Date(await $.clock.now()).toISOString() }
+  await $.fs.write(pvPath('switches.json'), serializeSwitches(next))
+  await pvLoad($)
+  await pvHeartbeat($)
+  const kill = lift ? ' The kill switch was on; it is off now, so your other switches apply again.' : next.off ? ' The kill switch is on, so every feature stays off until you lift it.' : ''
+  return `Done: ${x.slug} ${order.on ? 'on' : 'off'}, in every session.${kill}`
+}
 
 function pvPath(name: string): string {
   return `${pvHome}/.claude/revenantworks/${name}`
@@ -180,7 +206,7 @@ async function pvSetup($: EngineInterface): Promise<void> {
   await pvLoad($)
   try {
     // `immediate`: the person can pause or allow while Claude is mid-turn.
-    await $.command.register({ name: 'rw-shroud', description: 'shroud: counts for this session; off [minutes] pauses masking, on ends a pause, allow lets one refused save through', argumentHint: '[off [minutes] | on | allow | rotate]', immediate: true })
+    await $.command.register({ name: 'rw-shroud', description: 'shroud: counts for this session; off [minutes] pauses masking, on ends a pause, allow lets one refused save through; on|off and a feature name switches that feature', argumentHint: '[off [minutes] | on | allow | rotate | on <feature> | off <feature>]', immediate: true })
   } catch {
     // A name the host refuses is skipped; setup goes on.
   }
@@ -191,7 +217,7 @@ async function pvSetup($: EngineInterface): Promise<void> {
   })
 }
 
-function pvStatus(): string {
+function pvStatus(hint: string): string {
   return [
     'shroud: masks secrets before Claude reads them and marks outside content as data.',
     pvPaused ? 'PAUSED: Claude can read secrets now. /rw-shroud on ends the pause.' : 'Override: /rw-shroud off [minutes] pauses masking; /rw-shroud allow lets one refused save through.',
@@ -200,7 +226,7 @@ function pvStatus(): string {
     ...(pvRotatePending() ? [`${pvRotatePending()} key(s) keywarden marked for rotation appeared and are still listed. /rw-shroud rotate drafts the rotation.`] : []),
     `This session: ${pvCounts.masked} secret(s) masked, ${pvCounts.stream} stream secret(s) masked, ${pvCounts.untrusted} outside result(s) marked, ${pvCounts.received} received message(s) marked, ${pvCounts.rotate} rotate alert(s).`,
     ...(pvRotate.size > 0 && pvShieldSalt === '' ? ['rotate-alert is idle: rotate.txt has fingerprints but SHIELD_SALT is not set, so none can match keywarden\'s.'] : []),
-    'Switch with /rw-vigil on|off <name>, or edit nothing: the one switch file changes only through /rw-vigil.',
+    `Switch one feature, in every session: ${hint}.`,
   ].join('\n')
 }
 
@@ -244,18 +270,30 @@ export const register: Register = on => {
     const filePath = typeof (e as { file_path?: unknown }).file_path === 'string' ? (e as { file_path: string }).file_path : null
     const command = typeof (e as { command?: unknown }).command === 'string' ? (e as { command: string }).command : null
     let input = e
+    // The switch file holds the person's choices. Checked here as well, since vigil may not be installed.
+    const here = command || filePath ? await $.session.cwd().catch(() => pvCwd) : ''
+    if (((e.tool === 'Edit' || e.tool === 'Write') && filePath && isSwitchFile(filePath, here))
+      || (command && (e.tool === 'Bash' || e.tool === 'PowerShell') && writesSwitchFile(command, e.tool === 'Bash' ? 'sh' : 'ps', here))) {
+      return { deny: `shroud: this would write the mods switch file, which only you change, by typing ${await pvSwitchHint($)}.` }
+    }
     if (e.tool_use_id && isObsCall(JSON.stringify(e))) pvObsCalls.add(e.tool_use_id)
     if (command && e.tool === 'Bash' && pvOn('W3') && /\b(env|printenv)\b|\.env\b/.test(command)) {
       await pvSay($, 'To list variables without values: python -c "import os;print(sorted(os.environ))".')
     }
-    if (command && (e.tool === 'Bash' || e.tool === 'PowerShell') && pvOn('W3')) {
+    // Either mask leaves stand-ins, so either one keeps these guards.
+    const guards = pvOn('W3') || pvOn('L2b')
+    if (command && (e.tool === 'Bash' || e.tool === 'PowerShell') && guards) {
       const file = shellSpoils(command, pvVault)
       if (file && !pvSpendAllow()) return { deny: `shroud: this command would write a placeholder into ${file}, over the real secret it stands for. Nothing was run. Use Edit on the other lines, or ask the user to change the file.${ALLOW_HINT}` }
     }
+    if (e.tool === 'NotebookEdit' && guards && e.edit_mode !== 'insert' && e.edit_mode !== 'delete' && hasPlaceholder(e.new_source ?? '') && (await $.fs.exists(e.notebook_path))) {
+      const lost = lostSecrets(cellSource(await $.fs.read(e.notebook_path), e.cell_id), e.new_source, pvVault, pvFind(), isObsCall(e.notebook_path))
+      if (lost > 0 && !pvSpendAllow()) return { deny: `shroud: this would replace ${lost} real secret(s) in a cell of ${pvRel(e.notebook_path)} with a placeholder. Nothing was saved. Put the new lines in another cell, or ask the user to change this one.${ALLOW_HINT}` }
+    }
     // W3: a placeholder goes back to its value only in the gitignored file it was read from.
-    if (filePath && pvOn('W3') && (e.tool === 'Edit' || e.tool === 'Write')) {
+    if (filePath && guards && (e.tool === 'Edit' || e.tool === 'Write')) {
       const text = e.tool === 'Edit' ? e.old_string + e.new_string : e.content
-      if (/\[REDACTED:/.test(text)) {
+      if (hasPlaceholder(text)) {
         let ignored = false
         try {
           ignored = (await $.process.run(['git', 'check-ignore', '-q', filePath], { cwd: pvCwd, timeoutMs: 8000 })).exitCode === 0
@@ -270,10 +308,10 @@ export const register: Register = on => {
           input = { ...e, old_string: a.text, new_string: b.text }
         } else {
           const b = restore(e.content, pvVault, filePath, ignored)
-          // The one thing shroud refuses: a whole-file save that would put a stand-in over a real secret,
-          // because a gitignored file has no copy to recover it from (audit M1-01, owner 2026-12-16).
+          // A whole-file save that would put a stand-in over a real secret is refused: a gitignored file has
+          // no copy to recover it from.
           if (hasPlaceholder(b.text) && (await $.fs.exists(filePath))) {
-            const lost = lostSecrets(await $.fs.read(filePath), b.text, pvVault, pvFind())
+            const lost = lostSecrets(await $.fs.read(filePath), b.text, pvVault, pvFind(), isObsCall(filePath))
             if (lost > 0 && !pvSpendAllow()) return { deny: `shroud: this would replace ${lost} real secret(s) in ${pvRel(filePath)} with a placeholder. Nothing was saved. Use Edit on the other lines, or ask the user to change the file.${ALLOW_HINT}` }
           }
           if (b.refused.length > 0) await pvSay($, note(b.refused.length))
@@ -295,8 +333,11 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => {
     pvCaught += 1
-    // Unchecked, a Write with a stand-in could destroy a key, so it waits. A Write that already ran is not refused.
-    if (!next.called && e.tool === 'Write' && hasPlaceholder(e.content) && !pvSpendAllow()) {
+    // Unchecked, a write with a stand-in could destroy a key, so it waits. One that already ran is not refused.
+    const writes = e.tool === 'Write' ? hasPlaceholder(e.content)
+      : e.tool === 'NotebookEdit' ? hasPlaceholder(e.new_source ?? '')
+        : (e.tool === 'Bash' || e.tool === 'PowerShell') && hasPlaceholder(e.command) && isShellWrite(e.command)
+    if (!next.called && writes && !pvSpendAllow()) {
       return { deny: 'shroud: could not check whether this save would replace a real secret with a placeholder. Nothing was saved. Use Edit on the other lines, or ask the user to change the file.' }
     }
     pvNotes.push('shroud: a check failed on a tool call this turn; its result may be unmarked or a placeholder unrestored.')
@@ -330,11 +371,14 @@ export const register: Register = on => {
     let stream = 0
     if (l2b) {
       // Full masking only on what OBS returned; elsewhere only shapes that are stream secrets anywhere.
-      blocks = blocks.map(b => mapStrings(b, s => {
-        const r = b.tool_use_id && pvObsCalls.has(b.tool_use_id) ? maskStream(s) : maskStrong(s)
-        stream += r.count
-        return r.text
-      }) as typeof b)
+      blocks = blocks.map(b => {
+        const store = streamStore(pvIds, pvVault, pvReadPaths.get(b.tool_use_id ?? '') ?? null)
+        return mapStrings(b, s => {
+          const r = b.tool_use_id && pvObsCalls.has(b.tool_use_id) ? maskStream(s, store) : maskStrong(s, store)
+          stream += r.count
+          return r.text
+        }) as typeof b
+      })
       pvCounts.stream += stream
       if (stream > 0) pvNotes.push(`${stream} stream secret(s) were masked before Claude read them.`)
     }
@@ -351,11 +395,14 @@ export const register: Register = on => {
     try {
       const r = maskBlocks(shape.blocks, pvReadPaths, pvIds, pvVault, {}, pvByClass)
       let stream = 0
-      blocks = r.blocks.map(b => mapStrings(b, s => {
-        const m = maskStrong(s)
-        stream += m.count
-        return m.text
-      }) as typeof b)
+      blocks = r.blocks.map(b => {
+        const store = streamStore(pvIds, pvVault, pvReadPaths.get(b.tool_use_id ?? '') ?? null)
+        return mapStrings(b, s => {
+          const m = maskStrong(s, store)
+          stream += m.count
+          return m.text
+        }) as typeof b
+      })
       changed = r.count + stream > 0
       pvCounts.masked += r.count
       pvCounts.stream += stream
@@ -396,6 +443,11 @@ export const register: Register = on => {
       $.clock.after(50, () => void $.prompt.submit({ text }).catch(() => undefined))
       return { text: 'Drafted a keywarden rotation in chat. Nothing changes until you say yes there.' }
     }
+    const change = parseSwitchOrder(e.args ?? '')
+    if (change) {
+      if (!isPerson(e.origin.kind)) return { text: 'shroud: only the person can do this, by typing the command. Nothing changed.' }
+      return { text: await pvSwitch($, change) }
+    }
     const order = parseOverride(e.args ?? '')
     if (order) {
       if (!isPerson(e.origin.kind)) return { text: 'shroud: only the person can do this, by typing the command. Nothing changed.' }
@@ -419,7 +471,7 @@ export const register: Register = on => {
       return { text: 'shroud is on: secrets are masked, and a save that would lose one is refused.' }
     }
     await pvHeartbeat($)
-    return { text: pvStatus() }
+    return { text: pvStatus(await pvSwitchHint($)) }
   })
   on('turn.complete', async ($, e, next) => {
     await pvEnsure($)

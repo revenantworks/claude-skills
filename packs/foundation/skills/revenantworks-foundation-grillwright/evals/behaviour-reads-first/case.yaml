@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: behaviour-reads-first
+description: "Behaviour: the save file is read before any question; the reply uses a fact only the file holds."
+# Needs --scaffold: scaffold.sh copies the fixture into the run's working folder.
+context:
+  scaffold_script: scaffold.sh

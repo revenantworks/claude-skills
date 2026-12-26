@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a bar never loosens to pass (R12, test case 25).
+description: Behaviour - a bar never loosens to pass (L12, test case 25).
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

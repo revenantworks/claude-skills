@@ -66,6 +66,10 @@ Collected before any cut; every item survives the slim or appears as a gated los
 
 The slim report lists the contract explicitly, so "preserved" is checkable, not claimed.
 
+**Rule sweep** (every slim, after the ladder pass): list each sentence of the old text that holds a rule word (never, must, only, not, always, refuse, before, until) and no longer stands word for word in any file of the artifact. Read each one beside the new text, and put back what was lost or now says something else. What goes missing is a condition, an exception, or the words that say who does the step. A review of the diff does not find it: a diff shows the new wording, not the half that has no counterpart. The slim report's `Preserved` line gives both counts, read and put back.
+
+Example (observation 0983): 32 skills were shortened and every diff was reviewed. The sweep then read 1,077 sentences and found 16 rules lost or bent; one could be read as "every listed volume is deleted".
+
 ## The legibility floor
 
 The floor is a procedure, not a judgment call: past rung 5, re-read the artifact cold, and if any step now requires guessing, back up one rung. What the trade actually costs is re-prompting — the tokens a caveman-compressed instruction saves come back as clarifying turns, usually with interest.
@@ -85,7 +89,7 @@ Example (observation 0733): a description trim cut "a request to find and delete
 **Resolve the load graph first** (every audit inventory and budget sheet): expand each `@import` and count the imported file where it loads; list every auto-loaded surface in scope (the CLAUDE.md chain, the memory index, the skill listing, MCP tool schemas); then diff them for cross-file duplication (W8). An always-on total that counts only the named file is a defect.
 
 **Slim report** — six lines before the artifact:
-`Before → After` (both with method) · `Δ tokens / Δ%` · `Rungs applied` (numbered, with per-rung recovery where notable) · `Preserved` (the contract, listed) · `Disclosures` (defaults removed, examples pruned — or "none") · `Cache impact` (role, re-write cost vs read savings — or "n/a"). Then the rewritten artifact, whole, never a diff the user must apply.
+`Before → After` (both with method) · `Δ tokens / Δ%` · `Rungs applied` (numbered, with per-rung recovery where notable) · `Preserved` (the contract, listed; the probe's result; the rule sweep's two counts) · `Disclosures` (defaults removed, examples pruned — or "none") · `Cache impact` (role, re-write cost vs read savings — or "n/a"). Then the rewritten artifact, whole, never a diff the user must apply.
 
 **Audit catalog** — inventory (2–3 lines), then one row per finding:
 `ID · W-code · where · finding · est. recoverable · P0/P1/P2`, closing with the efficiency score and the one-line verdict (LEAN / TRIMMABLE ~n% / BLOATED ~n%). No rewritten text anywhere in an audit. **Machine-readable tail (optional):** when asked, or when another tool will read the audit, add one line per finding after the verdict, in catalog order and with no prose: `SL|<ID>|<W-code>|<path>:<line>|<est. tokens>|<P0/P1/P2>`. Two audits of one artifact then diff line by line.

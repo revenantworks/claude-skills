@@ -21,6 +21,7 @@ import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 from _scratch import force_rmtree
 
 HERE = Path(__file__).resolve().parent
@@ -273,6 +274,15 @@ class FrictionTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)["events"]["rows"][0]["blocked"], 2)
 
+    def test_a_moved_state_folder_moves_the_event_log(self):
+        """The hooks write where GATEWARDEN_EVENTS or GATEWARDEN_STATE says; the report reads there too."""
+        self.tx.mkdir()
+        for name, value in (("GATEWARDEN_STATE", str(self.tmp)), ("GATEWARDEN_EVENTS", str(self.events))):
+            with mock.patch.dict(os.environ, {"GATEWARDEN_STATE": "", "GATEWARDEN_EVENTS": "", name: value}):
+                code, out, _ = run("--transcripts", str(self.tx), "--json")
+            self.assertEqual(code, 0, out)
+            self.assertEqual(json.loads(out)["events"]["rows"][0]["blocked"], 2, name)
+
     def test_missing_transcripts_folder_is_not_run(self):
         # Event rows exist, but the transcripts folder does not: that is not a zero.
         for fmt in (["--json"], []):
@@ -325,6 +335,13 @@ class FrictionTests(unittest.TestCase):
         self.assertEqual(d["events"]["rows_read"], 3)
         code, _, out, err = self.friction(json_out=False)
         self.assertIn("2 row(s) not read", out)
+
+    def test_a_part_that_only_sets_a_variable_gives_no_shape(self):
+        sys.path.insert(0, str(HERE))
+        import perm_friction as pf
+        for line, want in (("x=1; echo $x", "echo"), ("cd src && x='a b' && git push", "git push"), ("x=1", "<prog>")):
+            with self.subTest(line=line):
+                self.assertEqual(pf.tool_shape("Bash", {"command": line}), f"Bash: {want}")
 
     def test_shape_keeps_only_a_known_subcommand(self):
         sys.path.insert(0, str(HERE))
@@ -718,6 +735,27 @@ class FrictionTests(unittest.TestCase):
         _, d, _, _ = self.friction("--top", "1")
         self.assertEqual(len(d["top"]), 1)
         self.assertEqual(d["top"][0]["shape"], "Bash: rm")
+
+
+class ConfigDir(unittest.TestCase):
+    def test_the_moved_user_folder_is_read_and_named(self):
+        tmp = Path(tempfile.mkdtemp(prefix="gw-conf-"))
+        try:
+            conf = tmp / "conf"
+            (conf / "projects" / "p").mkdir(parents=True)
+            rows = [use("s", "t1", "Read", {"file_path": str(conf / "settings.json")}),
+                    {"type": "user", "sessionId": "s", "timestamp": now_iso(), "permissionDecision":
+                     {"decision": "accept", "source": "user_temporary", "toolUseID": "t1"},
+                     "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}}]
+            (conf / "projects" / "p" / "s.jsonl").write_text(
+                "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(conf)}):
+                code, out, err = run("--json", "--project", str(tmp), "--events", str(tmp / "none.jsonl"))
+        finally:
+            force_rmtree(tmp)
+        d = json.loads(out)
+        self.assertEqual(d.get("transcripts", {}).get("files"), 1, out[:300] + err)
+        self.assertTrue(d["claude_home"].endswith("conf"), d["claude_home"])
 
 
 if __name__ == "__main__":

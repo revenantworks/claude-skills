@@ -1,5 +1,76 @@
 # Changelog — revenantworks-foundation-pacewright
 
+## [1.1.13] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.1.12] — 2026-12-24
+
+- an overnight refusal is final, as the unit brief says
+
+## [1.1.11] — 2026-12-24
+
+- The work-day eval case grades the stated steps, since it ships no run files, and takes the recommended default on a reversible choice, as references/modes.md says.
+
+## [1.1.10] — 2026-12-24
+
+- Sources: cc-budget learns a rate for the weekly limit too, so the margin is now the fit of
+  planned units before launch.
+- The statusline docs name no per-model window; cc-budget's README reports one for Fable at times.
+  Both are named.
+
+## [1.1.9] — 2026-12-24
+
+- Every rival's README and every Claude Code page in the parity register read again; versions and
+  licences stated.
+- cc-budget shows run-out time, a daily share and cost per prompt; the statusline receives the
+  5-hour and weekly windows only, not one per model.
+
+## [1.1.8] — 2026-12-23
+
+- the budget file is shared: a run lowers its own lanes in its ledger header; app_reading beside owner_reading
+
+## [1.1.7] — 2026-12-23
+
+- description: cutting CI time is landwright's; one suite row for it
+
+## [1.1.6] — 2026-12-23
+
+- the usage file's two exceptions stand as the hook applies them, owner-override goes alone on its line, and the ledger guard's stop is the stop band on both windows, not 97
+
+## [1.1.5] — 2026-12-23
+
+- window-fit: a launch in the next window needs the line 'resume: <id>' alone, as the ledger guard now reads it
+
+## [1.1.4] — 2026-12-23
+
+- A percent below the last one for the same reset is wrong until `/usage` confirms it: the meter
+  file's time is the last status refresh, not the reading. Same check after a stop.
+- `context.md`: `--autocompact` sets one session; `/autocompact` also saves the size for later ones
+  and beats a key in the same file. The status line's percent is a share of the auto-compact window.
+- `check` says where its CI line comes from; the CI turbo file is named among the files written.
+- The live gate knows that Claude Code can wait at a usage limit and go on by itself.
+- `spend` reads `/usage` first, then the `session-report` plugin, then transcripts. Parity rows
+  corrected. Cases 6, 8 and 21 follow.
+
+## [1.1.3] — 2026-12-23
+
+- Reset-eve's last 3 hours go past 95% only on the user's word for that reset, which each launch
+  carries as `owner-override`; nothing launches at 99% or more. The budget file could never lift the
+  95% stop, so the old text could not run.
+- Owner-away starts only on the user's word; after 12 quiet waking hours the check suggests it.
+- The CI mode `normal` covers a gap above −10 and up to +3; −10 to −3 had no mode.
+- Turbo's rules moved to `references/turbo.md`, so the other modes no longer load them. The `share`
+  section, which no entry named, is gone from `accounting.md`. Cases 1, 17 and 23 follow.
+
+## [1.1.2] — 2026-12-23
+
+- `plan-profiles.md` re-verified: the profiles are `ultra`, `max` and `pro` (the old names are still
+  read), the weekly ratio is 10 : 5 : 1, a verified Ultra account has no 5-hour window, and Fable's
+  weekly share is a row. The CI figures did not change.
+- The normal throttle's unit counts are upper limits: a lower plan ceiling wins (1 on Pro, 3 on Max).
+- `window-fit.md` fits the week alone where the plan has no 5-hour window. Cases 2 and 6 gain a turn.
+
 ## [1.1.1] — 2026-12-08
 
 - references/modes.md: the Overnight entry gate counts setup steps (a dependency install, a toolchain) as command forms, and a waiting-for-permission note while unattended means stop and re-dispatch at once. Observation 0803.

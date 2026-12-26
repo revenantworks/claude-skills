@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import godot_mcp_server as srv
 
@@ -45,7 +46,7 @@ class FakeEditor:
                 self.requests.append(req)
                 reply = (self.handler(req) if req["token"] == self.token
                          else {"ok": False, "error_code": "BAD_TOKEN", "error": "bad token"})
-                conn.sendall((json.dumps(reply) + "\n").encode())
+                conn.sendall(reply if isinstance(reply, bytes) else (json.dumps(reply) + "\n").encode())
 
     def close(self):
         self.sock.close()
@@ -234,9 +235,97 @@ class TestEditorLink(Base):
         self.assertEqual(r["structuredContent"]["project_dir"], srv.scrub_home(str(self.tmp)))
         self.assertEqual(len(fake.requests), 1)
 
+    def test_a_stale_session_file_is_skipped(self):
+        """An editor that crashed leaves its session file; the next project is the open one."""
+        fake = self.editor()
+        for case in ("nobody listening", "another editor took the port"):
+            with self.subTest(case):
+                stale = Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, stale, True)
+                (stale / srv.SESSION).parent.mkdir(parents=True)
+                if case == "nobody listening":
+                    s = socket.socket()
+                    s.bind(("127.0.0.1", 0))
+                    port = s.getsockname()[1]
+                    s.close()
+                else:
+                    port = fake.port
+                (stale / srv.SESSION).write_text(json.dumps(
+                    {"protocol": 1, "port": port, "token": "old"}), encoding="utf-8")
+                self.server = srv.Server([stale, self.tmp], False)
+                r = self.call("godot_scene_tree")
+                self.assertFalse(r["isError"], r["structuredContent"])
+                self.assertEqual(r["structuredContent"]["project_dir"],
+                                 srv.scrub_home(str(self.tmp)))
+
     def test_project_dir_under_home_is_scrubbed(self):
         home_tmp = Path(srv.scrub_home(str(Path.home() / "proj")))
         self.assertEqual(str(home_tmp).replace("\\", "/"), "~/proj")
+
+    def test_home_folder_inside_a_log_line_is_scrubbed(self):
+        home = "/".join(["X:", "Users", "jroe"])
+        lines = [f"ERROR: Cannot open file '{home}/game/a.png'.", f"saved in {home}.",
+                 "at " + home.upper().replace("/", "\\") + "\\game",
+                 "json " + home.replace("/", "\\\\") + "\\\\game", home + "2/other"]
+        self.editor(handler=lambda req: {"ok": True, "result": {"lines": lines}})
+        with mock.patch.object(srv.Path, "home", return_value=Path(home)):
+            r = self.call("godot_status")["structuredContent"]
+        self.assertEqual(r["lines"], ["ERROR: Cannot open file '~/game/a.png'.", "saved in ~.",
+                                      "at ~\\game", "json ~\\\\game", home + "2/other"])
+
+    def test_home_folder_in_an_error_is_scrubbed(self):
+        """No editor runs: the message names the project's folder, which lies under home here."""
+        game = self.tmp / "game"
+        game.mkdir()
+        self.server = srv.Server([game, self.tmp], False)
+        with mock.patch.object(srv.Path, "home", return_value=self.tmp):
+            r = self.call("godot_status")
+        self.assertEqual(r["structuredContent"]["error"]["code"], "NO_EDITOR")
+        for text in (r["structuredContent"]["error"]["message"], r["content"][0]["text"]):
+            self.assertIn("~", text)
+            self.assertNotIn(self.tmp.name, text)
+
+    def test_the_scene_tree_root_is_no_home_folder(self):
+        """An account whose home is one folder under the root: Godot's node paths start the same way."""
+        with mock.patch.object(srv.Path, "home", return_value=Path("/root")):
+            for line in ("no node at '/root/Main'", "/root/Main/Hero", "/rootless/x"):
+                self.assertEqual(srv.scrub_home(line), line)
+
+    def test_a_project_path_with_the_names_of_home_stays(self):
+        home = "/".join(["", "home", "jroe"])
+        with mock.patch.object(srv.Path, "home", return_value=Path(home)):
+            for line in (f"Failed loading resource: res:/{home}/x.gd", f"user:/{home}/save.json"):
+                self.assertEqual(srv.scrub_home(line), line)
+            for before in ("", "'", "-I", "at "):
+                self.assertEqual(srv.scrub_home(f"{before}{home}/x"), f"{before}~/x")
+            self.assertEqual(srv.scrub_home(f"file://{home}/x"), "file:~/x")   # the run of slashes goes too
+
+    def test_a_long_run_of_slashes_is_read_once(self):
+        """The time grew with the square of the run: 40,000 slashes took seconds. CPU time, not the
+        clock: a loaded machine must not turn this red."""
+        with mock.patch.object(srv.Path, "home", return_value=Path("/".join(["", "home", "jroe"]))):
+            t0 = time.process_time()
+            self.assertEqual(srv.scrub_home("/" * 40000), "/" * 40000)
+            self.assertLess(time.process_time() - t0, 1.0)
+
+    def test_home_folder_in_a_file_address_is_scrubbed(self):
+        home = "/".join(["X:", "Users", "J Roe"])
+        with mock.patch.object(srv.Path, "home", return_value=Path(home)):
+            for form in (home, home.replace(" ", "%20"), home.replace(" ", "%20").replace(":", "%3A")):
+                self.assertEqual(srv.scrub_home(f"at file:///{form}/a.gd:3"), "at file:///~/a.gd:3")
+
+    def test_a_long_text_is_cleaned_before_it_is_cut(self):
+        """A cut inside the home folder's path would leave most of the account's name standing."""
+        home = "/".join(["X:", "Users", "jroe"])
+        log = self.tmp / "godot.log"
+        log.write_text("x" * (srv.MAX_LINE_CHARS + 1 - len(home)) + home + "/game\n", encoding="utf-8")
+        with mock.patch.object(srv.Path, "home", return_value=Path(home)):
+            line = srv.read_game_log(str(log), False, 10)["lines"][0]
+            self.assertTrue(line.endswith("x~/game"), line[-40:])
+            self.editor(handler=lambda req: ("x" * (201 - len(home)) + home + "/game\n").encode())
+            error = self.call("godot_status")["structuredContent"]["error"]
+        self.assertEqual(error["code"], "BAD_REPLY")
+        self.assertIn("x~/game", error["message"])
 
     def test_raw_control_character_in_reply_is_tolerated(self):
         self.editor(handler=lambda req: {"ok": True, "result": {"text": "a\x1bb"}})
@@ -477,6 +566,15 @@ class TestRunAudio(Base):
                                                                 "game_log": "", "entries": []}})
         r = srv.call_tool(self.tmp, "godot_run_scene", {}, sleep=lambda s: None)
         self.assertIn("update the addon", r["audio"])
+
+
+class TestVersions(unittest.TestCase):
+    def test_the_plugin_the_addon_and_the_server_name_one_version(self):
+        root = Path(srv.__file__).resolve().parent.parent
+        plugin = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        cfg = (root / "addon" / "claude_mcp" / "plugin.cfg").read_text(encoding="utf-8")
+        self.assertIn(f'\nversion="{srv.VERSION}"\n', cfg)
+        self.assertEqual(plugin["version"], srv.VERSION)
 
 
 class TestFindProject(unittest.TestCase):

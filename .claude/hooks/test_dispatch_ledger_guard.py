@@ -9,19 +9,26 @@ import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent / "dispatch_ledger_guard.py"
 
 
-def load_hook():
-    spec = importlib.util.spec_from_file_location("dispatch_ledger_guard_under_test", HOOK)
+def load_hook(path=HOOK):
+    spec = importlib.util.spec_from_file_location(path.stem + "_under_test", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+WRITER = load_hook(HOOK.with_name("dispatch_budget_write.py"))
 
 
 class OwnerOverrideBand(unittest.TestCase):
@@ -67,28 +74,157 @@ class OwnerOverrideBand(unittest.TestCase):
         self.assertEqual(self.g.HARD_CEILING_PCT, 99.0)
 
     def test_is_owner_override_reads_the_phrase(self):
-        self.assertTrue(self.g.is_owner_override(self.call("go on, owner-override")))
+        self.assertTrue(self.g.is_owner_override(self.call("go on\n  owner-override\r\nand commit often")))
         self.assertTrue(self.g.is_owner_override(self.call("OWNER-OVERRIDE")))
+        # Words inside a sentence grant nothing, a ban least of all.
+        for prompt in ("go on, owner-override", "Never add owner-override to a launch.",
+                       "owner-override is not given", "- no owner-override"):
+            self.assertFalse(self.g.is_owner_override(self.call(prompt)), prompt)
         self.assertFalse(self.g.is_owner_override(self.call("an owner override of sorts")))
         self.assertFalse(self.g.is_owner_override({"tool_input": "owner-override"}))
         self.assertFalse(self.g.is_owner_override({}))
+
+    def test_only_a_resume_line_of_its_own_is_a_resume(self):
+        for prompt in ("resume: U3", "Ledger row U3.\nResume: `U3`\r\nRead the brief.", "  resume: U2.1-R2  "):
+            self.assertTrue(self.g.is_resume_call(self.call(prompt)), prompt)
+        for prompt in ("resume U3 from its ledger row", "Write the resume parser.", "If it dies, resume: read the ledger",
+                       "resume:", "Do not resume: U3"):
+            self.assertFalse(self.g.is_resume_call(self.call(prompt)), prompt)
+
+    def test_a_ban_on_the_override_does_not_pass_the_stop_band(self):
+        code, reason, _ = self.step(97.5, "Read the files. Never write owner-override yourself.")
+        self.assertEqual(code, 2)
+        self.assertIn("97.5% used", reason)
 
     def test_stop_band_blocks_without_the_phrase(self):
         code, reason, _ = self.step(97.5, "check the findings")
         self.assertEqual(code, 2)
         self.assertIn("97.5% used", reason)
 
+    def local_stop(self, text):
+        """Point both programs at a rig's own throttle file with this text; None leaves it missing."""
+        p = self.dir / "launch_throttle.local.json"
+        p.unlink(missing_ok=True)
+        if text is not None:
+            p.write_text(text, encoding="utf-8")
+        self.g.STOP_MAX_FILE = WRITER.STOP_MAX_FILE = p
+        self.addCleanup(setattr, self.g, "STOP_MAX_FILE", self.dir / "gone.json")
+        self.addCleanup(setattr, WRITER, "STOP_MAX_FILE", self.dir / "gone.json")
+
+    def budget_stop(self, stop):
+        Path(os.environ["DISPATCH_BUDGET_FILE"]).write_text(json.dumps(
+            {"expires_at": "2099-01-01T00:00:00Z", "stop_bands": {"stop": stop}}), encoding="utf-8")
+
+    def write_stop(self, stop):
+        return WRITER.run(["--dry-run", "--mode", "pace", "--stop-band", str(stop),
+                           "--file", str(self.dir / "no-such.json")])
+
+    def test_0965_only_the_rigs_own_file_lifts_the_top_of_the_band(self):
+        self.budget_stop(97)
+        for text in (None, "not json", "[]", '{"stop_max": "abc"}', '{"stop_max": NaN}', '{"stop_max": Infinity}',
+                     '{"stop_max": true}', '{"stop_max": 40}', '{"stop_max": null}', "{}"):
+            with self.subTest(local=text):
+                self.local_stop(text)
+                self.assertEqual((self.g.stop_max(), WRITER.stop_max()), (95.0, 95.0))
+                code, reason, _ = self.step(96, "check the findings")
+                self.assertEqual(code, 2)
+                self.assertIn(">= 95%", reason)
+                self.assertIn("launch_throttle.local.json", reason)
+                code, out = self.write_stop(97)
+                self.assertEqual(code, 2, out)
+                self.assertIn("launch_throttle.local.json", out)
+                self.assertEqual(self.write_stop(95)[0], 0)
+
+    def test_0965_a_raised_top_holds_for_guard_and_writer(self):
+        for text, top in (('{"stop_max": 100}', 100), ('{"stop_max": 150}', 100), ('{"stop_max": 98}', 98)):
+            with self.subTest(local=text):
+                self.local_stop(text)
+                self.budget_stop(98)
+                self.assertEqual(self.step(96, "check the findings")[0], 0)
+                code, reason, _ = self.step(98, "check the findings")
+                self.assertEqual(code, 2)
+                self.assertIn(">= 98%", reason)
+                self.assertIn("launch_throttle.local.json", reason)
+                self.assertEqual(self.write_stop(98)[0], 0)
+                self.assertEqual(self.write_stop(top + 1)[0], 2)
+                self.budget_stop(top + 1)
+                self.assertIn(">= 95%", self.step(96, "check the findings")[1])
+
+    def test_0965_the_local_file_alone_moves_no_stop(self):
+        self.local_stop('{"stop_max": 100}')
+        code, reason, _ = self.step(96, "check the findings")   # no budget file: the default stop is still 95
+        self.assertEqual(code, 2)
+        self.assertIn(">= 95%", reason)
+        self.budget_stop(90)
+        self.assertEqual(self.step(92, "check the findings")[0], 2)
+        code, out = WRITER.run(["--dry-run", "--mode", "pace", "--slow-band", "97",
+                                "--file", str(self.dir / "no-such.json")])
+        self.assertEqual(code, 2, out)   # with no stop written the stop is 95, so a slow band of 97 never slows
+
     def test_override_passes_the_stop_band_below_the_ceiling(self):
-        code, reason, ctx = self.step(97.5, "check the findings owner-override")
+        code, reason, ctx = self.step(97.5, "check the findings\nowner-override")
         self.assertEqual(code, 0)
         self.assertIsNone(reason)
         self.assertIn("OWNER OVERRIDE", ctx)
 
     def test_override_cannot_pass_the_hard_ceiling(self):
         for pct in (99, 99.5, 100):
-            code, reason, _ = self.step(pct, "check the findings owner-override")
+            code, reason, _ = self.step(pct, "check the findings\nowner-override")
             self.assertEqual(code, 2, f"override passed at {pct}%")
             self.assertIn("used", reason)
+
+    def both(self, five, seven, prompt="check the findings\nowner-override"):
+        p = self.windows(five)
+        rec = json.loads(p.read_text(encoding="utf-8"))
+        rec["seven_day"]["used_percentage"] = seven
+        p.write_text(json.dumps(rec), encoding="utf-8")
+        return self.g.window_step(self.ledger, self.call(prompt), fixture_windows=p)
+
+    def test_an_override_on_one_window_still_checks_the_other(self):
+        for five, seven in ((96, 99.5), (99.5, 96), (99.5, 50), (50, 99.5)):
+            with self.subTest(five=five, seven=seven):
+                code, reason, _ = self.both(five, seven)
+                self.assertEqual(code, 2)
+                self.assertIn("99.5% used", reason)
+
+    def test_an_override_names_each_window_it_passed(self):
+        code, _, ctx = self.both(96, 50)
+        self.assertEqual(code, 0)
+        self.assertEqual(ctx.count("OWNER OVERRIDE"), 1)
+        code, _, ctx = self.both(96, 97)
+        self.assertEqual(code, 0)
+        self.assertIn("96% used", ctx)
+        self.assertIn("97% used", ctx)
+
+    def test_an_override_still_records_the_reading_on_the_row(self):
+        self.ledger.write_text(
+            "| unit_id | model | effort | surface | pct_at_dispatch | status |\n|---|---|---|---|---|---|\n"
+            "| U1 | Claude Opus 5.5 | high | subagent |  | dispatched |\n", encoding="utf-8")
+        p = self.windows(96)
+        rec = json.loads(p.read_text(encoding="utf-8"))
+        for key in ("five_hour", "seven_day"):
+            rec[key]["resets_at"] = time.time() + 3600
+        p.write_text(json.dumps(rec), encoding="utf-8")
+        with unittest.mock.patch.object(self.g, "windows_path", return_value=p):
+            code, _, ctx = self.g.window_step(self.ledger, self.call("check\nowner-override"))
+        self.assertEqual(code, 0)
+        self.assertIn("OWNER OVERRIDE", ctx)
+        self.assertIn("5h=96", self.ledger.read_text(encoding="utf-8"))
+
+
+class SelftestIgnoresTheRig(unittest.TestCase):
+    """The guard's own selftest gives one verdict from any folder. An installed copy sits beside a
+    gatewarden folder that may hold a throttle file with a raised stop; no case may read it."""
+
+    def test_the_selftest_is_green_beside_a_raised_throttle_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            hooks = Path(td) / "hooks"
+            (hooks / "gatewarden").mkdir(parents=True)
+            shutil.copy2(HOOK, hooks / HOOK.name)
+            (hooks / "gatewarden" / "launch_throttle.local.json").write_text('{"stop_max": 100}', encoding="utf-8")
+            r = subprocess.run([sys.executable, str(hooks / HOOK.name), "--selftest"], capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", cwd=td)
+            self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-1500:])
 
 
 class LaunchMessages(unittest.TestCase):
@@ -122,6 +258,37 @@ class LaunchMessages(unittest.TestCase):
         p = self.ledger(["| W2-KES | read | judgment | Opus 5.5 | high | subagent (background) | — | 2026-11-20 10:00Z | dispatched |"])
         self.assertEqual(self.g.launch_unit_id(self.call("Unit W2-KES (read-only on the repo). Read x."), p), "W2-KES")
         self.assertIsNone(self.g.launch_unit_id(self.call("Unit tests pass on main."), p))
+
+    def test_a_sentence_that_starts_with_unit_binds_no_row(self):
+        p = self.ledger(["| T2 | read | judgment | Opus 5.5 | high | subagent (background) | — | 2026-11-20 10:00Z | dispatched |",
+                         "| FIX-T2 | read | judgment | Opus 5.5 | high | subagent (background) | — | 2026-11-20 10:00Z | dispatched |"])
+        for prompt in ("Unit T2 conversion is out of scope.", "Read x.\nUnit T2 owns that file.",
+                       "Unit FIX-T2 owns that file."):
+            self.assertIsNone(self.g.launch_unit_id(self.call(prompt), p), prompt)
+        for prompt in ("Unit T2: read x.", "Unit T2 (read-only)", "Unit T2 — read x.", "Unit T2 - read x.",
+                       "Unit T2", "Unit `T2`\nRead x.", "Unit T2. Read x.", "Unit T2 of run r1. Read x.",
+                       "Unit T2, read x.", "Unit T2 / wave 2", "Unit T2; read x."):
+            self.assertEqual(self.g.launch_unit_id(self.call(prompt), p), "T2", prompt)
+        # An id with no row is named too, so the launch is refused for want of a row, not passed as unnamed.
+        self.assertEqual(self.g.launch_unit_id(self.call("Unit U9, read x."), p), "U9")
+
+    def test_0961_a_heading_or_bold_unit_line_binds_its_row(self):
+        row = "| {} | read | judgment | Opus 5.5 | high | subagent (background) | — | 2026-11-20 10:00Z | dispatched |"
+        p = self.ledger([row.format("U9"), row.format("T2"), row.format("T3")])
+        for prompt in ("**Unit U9**", "# Unit U9", "Read x.\n###### Unit U9: read x.", "## **Unit U9** (read-only)",
+                       "__Unit U9__", "__Unit U9__: read x.", "**Unit U9:** read x.", "**Unit U9.** Read x.",
+                       "**Unit `U9`** - read x.", "**Unit U9 - read x**"):
+            self.assertEqual(self.g.launch_unit_id(self.call(prompt), p), "U9", prompt)
+        for prompt in ("Unit T2 conversion is out of scope", "**Unit T2 conversion** is out of scope",
+                       "__Unit T2 conversion__ is out of scope", "# Unit T2 conversion", "**Unit T2** owns that file.",
+                       "####### Unit T2", "#Unit T2", "Unit T2**", "See **Unit T2** for the reason.",
+                       # A heading in capitals is a heading, not an id with no row.
+                       "## UNIT TESTS", "**UNIT TESTS**"):
+            self.assertIsNone(self.g.launch_unit_id(self.call(prompt), p), prompt)
+        # `Ledger row <id>` is read first and wins over any heading above it.
+        self.assertEqual(self.g.launch_unit_id(self.call("# Unit U9\n**Unit T2**\nLedger row T3."), p), "T3")
+        # An id with a digit and no row is still named, so the launch is refused for want of a row.
+        self.assertEqual(self.g.launch_unit_id(self.call("# Unit U7"), p), "U7")
 
     def test_0675_untiered_cell_is_named(self):
         p = self.ledger(["| U1 | t | judgment | opus | high | subagent (background) | — | 2026-11-20 10:00Z | dispatched |"])
@@ -1434,6 +1601,966 @@ class PerSessionDispatchMode(unittest.TestCase):
         self.assertIn("This session is not in dispatch mode", err)
         self.assertEqual(sum("dispatch mode" in ln and ln.startswith("dispatch_ledger_guard: This session")
                              for ln in err.splitlines()), 1)
+
+
+class LaunchRules(unittest.TestCase):
+    """The keys the guard knows, both stop windows under an override, and a top tier that a
+    Workflow script or an unknown agent type would hide."""
+
+    HEAD = DesignationGrant.HEAD
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = load_hook()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.n = 0
+
+    def launch(self, tool_input, mode=True, tool="Agent", files=None):
+        """One launch as the real hook, in its own project folder, so no case sees another's record."""
+        self.n += 1
+        base = Path(self.tmp.name) / str(self.n)
+        root = base / "proj"
+        run = root / ".dispatch" / "runs" / "r"
+        run.mkdir(parents=True)
+        (base / "config").mkdir()
+        (run / "ledger.md").write_text(
+            self.HEAD + GuardEventLog.row("U1", model="Claude Opus 5.5") + "\n", encoding="utf-8")
+        for rel, text in (files or {}).items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+        ti = dict(tool_input)
+        if tool == "Agent":
+            ti = {"description": "u", "prompt": "You are unit U1 of the run.", **ti}
+        env = {"DISPATCH_BUDGET_FILE": str(base / "no-budget.json"),
+               "DISPATCH_RIG_GATE": str(base / "no-gate.py"),
+               "GATEWARDEN_EVENTS": str(base / "events.jsonl"),
+               "CLAUDE_CONFIG_DIR": str(base / "config"),
+               "CLAUDE_CODE_SUBAGENT_MODEL": ""}
+        flag = {"session_id": "s1", "ts": time.time()} if mode else None
+        payload = {"tool_name": tool, "session_id": "s1", "cwd": str(root), "tool_input": ti}
+        code, _, err = self.g._run_guard_full(payload, flag, base, env)
+        return code, err
+
+    def passes(self, *a, **k):
+        code, err = self.launch(*a, **k)
+        self.assertEqual(code, 0, err)
+
+    def refused(self, *a, **k):
+        code, err = self.launch(*a, **k)
+        self.assertEqual(code, 2, (a, k))
+        return err
+
+    def test_the_effort_key_is_known(self):
+        self.passes({"subagent_type": "opus-high", "effort": "high"}, mode=False)
+        self.passes({"subagent_type": "general-purpose", "model": "opus", "effort": "low"}, mode=False)
+
+    def test_an_effort_outside_the_tier_table_stays_refused(self):
+        for effort in ("max", "ultra", "", None, 5, ["high"]):
+            with self.subTest(effort=effort):
+                self.assertIn("effort", self.refused({"subagent_type": "opus-high", "effort": effort}, mode=False))
+
+    def test_another_unknown_key_and_a_fable_launch_with_effort_stay_refused(self):
+        self.assertIn("keys this guard does not know",
+                      self.refused({"subagent_type": "opus-high", "tier": "x"}, mode=False))
+        self.refused({"subagent_type": "fable-high", "effort": "high"}, mode=False)
+        self.refused({"subagent_type": "opus-high", "model": "fable", "effort": "high"})
+
+    def test_a_workflow_that_names_a_fable_model_is_the_top_tier(self):
+        for script in ("await agent('x', {model: 'fable'})",
+                       "await agent('x', {model: hard ? \"claude-fable-5-1\" : 'opus'})",
+                       "const M = `fable`; await agent('x', {model: M})",
+                       "await agent('x', {agentType: 'fable-high'})"):
+            with self.subTest(script=script):
+                self.assertIn("top tier", self.refused({"script": script}, tool="Workflow"))
+        self.refused({"scriptPath": "wf/run.js"}, tool="Workflow",
+                     files={"wf/run.js": "await agent('x', {model: 'fable'})"})
+        self.refused({"script": "await agent('x', {model: args.m})", "args": {"m": "fable"}}, tool="Workflow")
+
+    def test_0961_a_model_text_that_is_no_known_model_is_refused(self):
+        for script in ("await agent('x', {model: 'best'})", "await agent('x', {\"model\": \"best\"})",
+                       "await agent('x', {label: 'a', model : `best`, effort: 'high'})",
+                       "await agent('x', {model: hard ? 'best' : 'opus'})", "await agent('x', {model: m || 'best'})",
+                       "const q = s.replace(/`/g, ''); await agent(`a ${q ? `b` : ''}`, {model: 'best'})",
+                       "// it's a note\nawait agent('x', {model: 'opus'}); await agent('y', {model: 'best'})"):
+            with self.subTest(script=script):
+                self.assertIn("'best'", self.refused({"script": script}, tool="Workflow"))
+        err = self.refused({"scriptPath": "wf/run.js"}, tool="Workflow",
+                           files={"wf/run.js": "await agent('x', {model: 'best'})"})
+        self.assertIn("'best'", err)
+        for model in ("best", "Opus 5.5", "haiku[1m]", "opusplan"):
+            with self.subTest(model=model):
+                self.assertIn(repr(model), self.refused({"subagent_type": "opus-high", "model": model}))
+                self.assertIn(repr(model), self.refused({"subagent_type": "opus-high", "model": model}, mode=False))
+
+    def test_0961_known_models_and_scripts_that_name_none_still_pass(self):
+        for script in ("await agent('x', {model: 'opus'})", "await agent('x', {model: 'sonnet', effort: 'low'})",
+                       "await agent('x', {model: \"haiku\"})", "await agent('x', {model: 'claude-opus-5-5'})",
+                       "await agent('x', {model: 'opus[1m]'})", "await agent('x', {model: \"sonnet[1m]\"})",
+                       "await agent('x', {model: hard ? 'opus' : 'sonnet'})", "await agent('x', {model: 'inherit'})",
+                       "await agent('x')", "await agent('x', {model: args.m})", "await agent('x', {model: j.model})",
+                       "await agent('x', {model: `claude-${family}-5`})", "await agent('x', {model: 'claude-' + id})",
+                       "await agent('x', {model: size === 'best' ? 'opus' : 'sonnet'})",
+                       "const S = {type: 'object', properties: {model: {type: 'string', enum: ['best']}}}",
+                       "const S = {required: ['model'], best: 'model'}", "const m = has ? model : 'best'",
+                       "await agent('Pick the best row; reply {\"model\": \"best\"} or {model: \\'best\\'}', {model: 'opus'})",
+                       "await agent(`Use the best. {model: 'best'}`, {model: 'opus'})",
+                       "/* {model: 'best'} */ // , model: 'best'\nawait agent('x', {model: 'opus'})"):
+            with self.subTest(script=script):
+                self.passes({"script": script}, tool="Workflow")
+        for model in ("opus", "sonnet", "haiku", "opus[1m]", "sonnet[1m]", "claude-opus-5-5", "claude-opus-5-5[1m]"):
+            with self.subTest(model=model):
+                self.passes({"subagent_type": "opus-high", "model": model})
+                self.passes({"subagent_type": "opus-high", "model": model}, mode=False)
+        for ti in ({"subagent_type": "opus-high"}, {"subagent_type": "opus-high", "model": ""},
+                   {"subagent_type": "opus-high", "model": "inherit"}):
+            with self.subTest(ti=ti):
+                self.passes(ti)
+
+    MODEL_FORMS = ("{model: (%s)}", "{model: ((%s))}", "{model: (hard ? 'opus' : %s)}", "{model: (args.m || %s)}",
+                   "{model /**/: %s}", "{'model' // why\n: %s}", "{['model']: %s}", "{a: 1, [\"model\"]: %s}",
+                   "{[`model`]: %s}", "{model: %s.trim()}", "{model: (%s).trim()}", "{model: %s as Model}",
+                   "{model: %s satisfies Model}", "{model: m = %s}", "{model: %s ?? args.m}", "{model: args.m ?? %s}",
+                   "{model: %s", "{model: pick({model: %s}) + ''}")
+    MODEL_SETS = ("o.model = %s", "o.model = %s;", "o.model = (%s)", "o['model'] = %s", "o.model ||= %s",
+                  "o.model ??= %s", "if (a) o.model = %s\nelse o.x = 1", "o.model = a ? 'opus' : %s\nrun()",
+                  "p.model = o.model = %s", "{ o.model = %s }")
+
+    def test_0961_a_literal_is_read_in_every_plain_form(self):
+        forms = [f"await agent('x', {f})" for f in self.MODEL_FORMS]
+        forms += [f"const o = {{}}\n{s}\nawait agent('x', o)" for s in self.MODEL_SETS]
+        for form in forms:
+            with self.subTest(form=form):
+                err = self.refused({"script": form % "'best'"}, tool="Workflow")
+                self.assertIn("'best'", err)
+            with self.subTest(known=form):
+                self.passes({"script": form % "'opus'"}, tool="Workflow")
+
+    def test_0961_a_value_the_reader_cannot_resolve_still_passes(self):
+        for script in ("{model: (args.m)}", "{model: ('claude-') + id}", "{model: ('claude-' + id)}",
+                       "{model: (size === 'best') ? 'opus' : 'sonnet'}", "{model: 'best' === size ? 'opus' : 'sonnet'}",
+                       "{model: pick('best')}", "{model: table['best']}", "{model: 'claude-'.concat(id)}",
+                       "{model: ({best: 'best'}).x}", "{model: (log('best'), 'opus')}", "{model: 'best' in t ? 'opus' : m}",
+                       "{[key]: 'best'}", "{model, note: ('best')}", "{model: args.m, note: args.n || 'best'}"):
+            with self.subTest(script=script):
+                self.passes({"script": f"await agent('x', {script})"}, tool="Workflow")
+        for script in ("if (o.model == 'best') run()", "if (o.model === 'best') run()", "if (o.model != 'best') run()",
+                       "o.model = args.m\nconst how = hard ? 'best' : 'good'", "o.model = 'opus'\nlet s = a || 'best'",
+                       "o.model = pick()\nx = ('best')", "const model = pick(o); note(('best'))",
+                       "list.map(o => o.model).filter(m => m !== 'best')", "const x = a ? o['model'] : 'best'"):
+            with self.subTest(script=script):
+                self.passes({"script": script + "\nawait agent('x', {model: 'opus'})"}, tool="Workflow")
+
+    def test_0961_a_script_past_the_step_budget_is_refused_at_once(self):
+        big = 4 * 1024 * 1024
+        for piece in ("{model: (", "/[", "(/[", "/*", "\"\\", "`\\", "`${", "`${{", "{model:", "[", "o.model=", "'a' "):
+            text = "x = {model: 'opus'}; " + piece * 4000
+            start = time.monotonic()
+            with self.subTest(piece=piece, size="small"):
+                try:
+                    self.assertNotIn("best", self.g.script_model_literals(text))
+                except self.g.ScriptBudget:
+                    pass
+                self.assertLess(time.monotonic() - start, 1.0)
+            start = time.monotonic()
+            with self.subTest(piece=piece, size="large"):
+                with self.assertRaises(self.g.ScriptBudget):
+                    self.g.script_model_literals((text + piece * (big // len(piece)))[:big])
+                self.assertLess(time.monotonic() - start, 5.0)
+        path = Path(self.tmp.name) / "big.js"
+        path.write_text("x = {model: 'opus'}; " + "[" * big, encoding="utf-8")
+        for mode in (True, False):
+            with self.subTest(mode=mode):
+                err = self.refused({"scriptPath": str(path)}, tool="Workflow", mode=mode)
+                self.assertIn("step budget", err)
+        long = "await agent('x', {model: 'opus', prompt: `do ${n} things`}) // " + "word " * 20 + "\n"
+        self.assertEqual(len(self.g.script_model_literals(long * 3000)), 3000)
+
+    def test_an_ordinary_workflow_still_passes(self):
+        self.passes({"script": "await agent('x', {model: 'opus'})"}, tool="Workflow")
+        self.passes({"script": "await agent('Do not use fable here; a fable is a story', {model: 'opus'})"},
+                    tool="Workflow")
+        self.passes({"scriptPath": "wf/gone.js"}, tool="Workflow")
+
+    def test_an_unknown_agent_type_needs_a_model(self):
+        err = self.refused({"subagent_type": "nobody-knows"})
+        self.assertIn("nobody-knows", err)
+        self.assertIn("set model to opus", err)
+        self.refused({"subagent_type": "Fast-Fable"})
+        self.refused({"subagent_type": "pack:reviewer", "model": ""})
+
+    def test_ordinary_agent_launches_still_pass(self):
+        self.passes({"subagent_type": "opus-high"})
+        self.passes({"subagent_type": "pack:reviewer", "model": "opus"})
+        self.passes({"subagent_type": "general-purpose"})
+        self.passes({})
+        self.passes({"subagent_type": "house-reviewer"},
+                    files={".claude/agents/house-reviewer.md": "---\nname: house-reviewer\nmodel: opus\n---\n"})
+
+    def test_an_unknown_key_does_not_hide_a_fable_agent(self):
+        fable = {".claude/agents/house-reviewer.md": "---\nname: house-reviewer\nmodel: fable\n---\n"}
+        self.refused({"subagent_type": "house-reviewer"}, files=fable)
+        self.refused({"subagent_type": "house-reviewer", "tier": "x"}, files=fable)
+
+    def test_0961_an_agent_file_with_a_byte_order_mark_is_read(self):
+        """Some editors save a byte order mark; the front matter behind it still names the model."""
+        text = "---\nname: house-reviewer\nmodel: %s\n---\n"
+        for mark in ("\ufeff", ""):
+            with self.subTest(mark=bool(mark)):
+                self.refused({"subagent_type": "house-reviewer"},
+                             files={".claude/agents/house-reviewer.md": mark + text % "fable"})
+                self.passes({"subagent_type": "house-reviewer"},
+                            files={".claude/agents/house-reviewer.md": mark + text % "opus"})
+        self.refused({"subagent_type": "house-reviewer"},  # the name counts too, not only the file's stem
+                     files={".claude/agents/other.md": "\ufeff" + text % "fable"})
+
+
+class PlannedRows(GuardEventLog):
+    """A v2 ledger may hold rows for later waves: `planned` is a listed status, and it launches nothing."""
+
+    def v2(self, *rows):
+        (self.run / "ledger.md").write_text(
+            "# Ledger\n\nledger: v2\n\n" + self.V2_HEAD + "\n".join(rows) + "\n", encoding="utf-8")
+
+    @staticmethod
+    def v2_row(uid, status):
+        ts = "2026-10-01 14:02Z" if status == "dispatched" else ""
+        return (f"| {uid} | thing | judgment | Claude Opus 5.5 | medium | subagent (background) | 4000 | — | — "
+                f"| — | — | — | {ts} | | | | {status} |")
+
+    def test_a_planned_row_does_not_stop_another_units_launch(self):
+        self.v2(self.v2_row("U1", "dispatched"), self.v2_row("U2", "planned"))
+        code, _, err = self.launch("U1", agent="opus-medium")
+        self.assertEqual(code, 0, err)
+
+    def test_0955_an_escaped_pipe_stays_inside_its_cell(self):
+        self.v2(self.v2_row("U1", "dispatched").replace("| 4000 |", r"| 4000 (a \| b) |"))
+        code, _, err = self.launch("U1", agent="opus-medium")
+        self.assertEqual(code, 0, err)
+
+    def test_0955_a_bare_extra_pipe_still_makes_the_row_too_wide(self):
+        for note in ("a | b", r"a \| b | c"):
+            with self.subTest(note=note):
+                self.v2(self.v2_row("U1", "dispatched").replace("| 4000 |", f"| 4000 ({note}) |"))
+                code, _, err = self.launch("U1", agent="opus-medium")
+                self.assertEqual(code, 2)
+                self.assertIn("U1: 18 cells, the header has 17", err)
+
+    def test_a_planned_unit_itself_does_not_launch(self):
+        self.v2(self.v2_row("U1", "dispatched"), self.v2_row("U2", "planned"))
+        code, _, err = self.launch("U2", agent="opus-medium")
+        self.assertEqual(code, 2)
+        self.assertIn("U2", err)
+
+    def nameless(self):
+        payload = {"tool_name": "Agent", "session_id": "s1", "cwd": str(self.root),
+                   "tool_input": {"description": "u", "prompt": "Read the notes and report back.",
+                                  "subagent_type": "opus-medium"}}
+        env = {"DISPATCH_BUDGET_FILE": str(self.dir / "no-budget.json"),
+               "DISPATCH_RIG_GATE": str(self.ktmp / "no-gate.py"), "GATEWARDEN_EVENTS": str(self.events)}
+        return self.g._run_guard_full(payload, {"session_id": "s1", "ts": time.time()}, self.ktmp, env)
+
+    def test_a_planned_row_covers_no_brief_that_names_no_unit(self):
+        self.v2(self.v2_row("U2", "planned"))
+        code, _, err = self.nameless()
+        self.assertEqual(code, 2)
+        self.assertIn("only planned", err)
+        self.v2(self.v2_row("U1", "dispatched"), self.v2_row("U2", "planned"))
+        code, _, err = self.nameless()
+        self.assertEqual(code, 0, err)
+
+    def test_an_unlisted_status_still_stops_the_launch(self):
+        self.v2(self.v2_row("U1", "dispatched"), self.v2_row("U2", "later"))
+        code, _, err = self.launch("U1", agent="opus-medium")
+        self.assertEqual(code, 2)
+        self.assertIn("'later'", err)
+
+
+    def wt_ledger(self, *rows):
+        """rows: (unit, worktree cell, status[, files_allowed[, repo]])."""
+        self._n = getattr(self, "_n", 0) + 1   # a new task text per ledger, so no launch reads as a relaunch
+        out = []
+        for uid, tree, status, *rest in rows:
+            closed = status in ("done", "failed", "landed locally")
+            tokens, done_ts = ("4000", "2026-10-01 14:11Z") if closed else ("—", "")
+            files = rest[0] if rest else "src/"
+            repo = rest[1] if len(rest) > 1 else "example-repo"
+            out.append(f"| {uid} | thing {self._n} | judgment | Claude Opus 5.5 | medium | subagent (background) | "
+                       f"{repo} | {tree} | {files} | 40 | a commit | 4000 | — | {tokens} | — | 2026-10-01 14:02Z | "
+                       f"{done_ts} | | | {status} |")
+        head = self.g.V2_HEADER_LINE
+        rule = "|" + "---|" * (head.count("|") - 1)
+        (self.run / "ledger.md").write_text(
+            "# Ledger\n\nledger: v2\n\n" + "\n".join([head, rule, *out]) + "\n", encoding="utf-8")
+
+    def test_0847_two_open_writers_in_one_worktree_are_refused(self):
+        w = (self.dir / "wt-a").as_posix()
+        for first, second in ((w, w), (f"`{w}`", w), (w, w.upper().replace("/", "\\") + "\\"),
+                              ("wt/a", "wt/a"), (w + " (branch p1/x)",) * 2):
+            with self.subTest(first=first, second=second):
+                self.wt_ledger(("U1", first, "dispatched"), ("U2", second, "dispatched"))
+                code, _, err = self.launch("U2", agent="opus-medium")
+                self.assertEqual(code, 2)
+                self.assertIn("U1", err)
+                self.assertIn("own worktree", err)
+                self.assertEqual(self.lines()[-1]["rule"], "dispatch_ledger_guard.shared-worktree")
+                self.assertIn("shared-worktree", self.g.REFUSAL_REASONS)
+
+    def test_0847_the_path_part_of_the_cell_is_compared(self):
+        w = (self.dir / "wt-a").as_posix()
+        for first, second in ((w + " / dispatch-u1", w + " / dispatch-u2"), (w + " / b", w),
+                              ("rw/vt/wt/T3 (vault/T3a)", "rw/vt/wt/T3 (vault/T3b)"),
+                              ("wt-u3 / dispatch-u3",) * 2, ("wt-u3 / dispatch-u3", "wt-u3 / dispatch-u4"),
+                              ("/v/x/wt",) * 2, ("/v/x/wt / b1", "V:" + "/x/wt / b2"), ("V:\\x\\wt", "/V/x/wt/"),
+                              (w + " feat/a", w + " feat/b"), (w + " \u00b7 feat/a", w + " \u2014 feat/b"),
+                              (f"`{w}` / b1", w + " / b2"), ("worktree " + w, w), (w + "; b1", w + ", b2"),
+                              ("./wt/a", "wt/a / b"), ("../wt/a / b1", "`../wt/a` (b2)")):
+            with self.subTest(first=first, second=second):
+                self.wt_ledger(("U1", first, "dispatched"), ("U2", second, "dispatched"))
+                code, _, err = self.launch("U2", agent="opus-medium")
+                self.assertEqual(code, 2)
+                self.assertIn("U1", err)
+                self.assertEqual(self.lines()[-1]["rule"], "dispatch_ledger_guard.shared-worktree")
+        for first, second in ((w + " / b", w + "2 / b"), ("wt-u3 / b", "wt-u4 / b"), ("/v/x/wt", "/w/x/wt"),
+                              ("../wt/a", "/wt/a"),
+                              ("rw/a (b)", "rw/b (b)"), ("main / b1", "main / b2"), ("worktree / b", "worktree / b"),
+                              ("isolation worktree / b1", "isolation worktree / b1"), ("own clone", "own clone"),
+                              ("scratch wt-u2 / b", "scratch wt-u5 / b"), ("none / b", "none / b")):
+            with self.subTest(apart=(first, second)):
+                self.wt_ledger(("U1", first, "dispatched"), ("U2", second, "dispatched"))
+                code, _, err = self.launch("U2", agent="opus-medium")
+                self.assertEqual(code, 0, err)
+        self.wt_ledger(("U1", "wt-u3 / b", "dispatched"), ("U2", "wt-u3 / b", "dispatched", "src/", "other-repo"))
+        self.assertEqual(self.launch("U2", agent="opus-medium")[0], 0)
+        for cell in ("-", "none", "main", ""):   # no path in either row, so no shared worktree
+            with self.subTest(cell=cell):
+                self.wt_ledger(("U1", cell, "dispatched"), ("U2", cell, "dispatched"))
+                self.assertEqual(self.g.worktree_collision(self.run / "ledger.md", "U2"), [])
+
+    def test_0847_a_worktree_no_other_open_writer_holds_passes(self):
+        w = (self.dir / "wt-a").as_posix()
+        cases = {"U1 " + s: (("U1", w, s), ("U2", w, "dispatched"))
+                 for s in ("committed", "checking", "landed locally", "done", "planned", "failed")}
+        cases.update({
+            "read-only launch beside a writer": (("U1", w, "dispatched"), ("U2", w, "dispatched", "none")),
+            "read-only row beside the launch": (("U1", w, "dispatched", "none"), ("U2", w, "dispatched")),
+            "two worktrees": (("U1", w, "dispatched"), ("U2", w + "2", "dispatched")),
+            "the same relative path in two repos": (("U1", "wt/a", "dispatched"),
+                                                    ("U2", "wt/a", "dispatched", "src/", "other-repo")),
+            "the unit's own row": (("U2", w, "dispatched"),),
+            "two others share, this one does not": (("U1", w, "dispatched"), ("U3", w, "dispatched"),
+                                                    ("U2", w + "2", "dispatched")),
+        })
+        for cell in ("none (reads origin/main)", "isolation worktree / design-sync",
+                     "units in worktrees; integration v2", "<path>", w + "/<unit>", "main"):
+            cases["cell " + cell] = (("U1", cell, "dispatched"), ("U2", cell, "dispatched"))
+        for name, rows in cases.items():
+            with self.subTest(case=name):
+                self.wt_ledger(*rows)
+                code, _, err = self.launch("U2", agent="opus-medium")
+                self.assertEqual(code, 0, err)
+        for cell in ("none", "-", "—"):   # no worktree: the bare-writers rule speaks, this one does not
+            with self.subTest(cell=cell):
+                self.wt_ledger(("U1", cell, "dispatched"), ("U2", cell, "dispatched"))
+                self.assertEqual(self.launch("U2", agent="opus-medium")[0], 2)
+                self.assertEqual(self.lines()[-1]["rule"], "dispatch_ledger_guard.bare-writers")
+
+    def lanes(self, header, open_units, unit="U1"):
+        """Launch U1 from a ledger with this header line and U1..Un dispatched, all read-only."""
+        self._n = getattr(self, "_n", 0) + 1
+        rows = [self.v2_row(f"U{i}", "dispatched").replace("thing", f"thing {self._n}")
+                for i in range(1, open_units + 1)]
+        (self.run / "ledger.md").write_text(
+            f"# Ledger\n\nledger: v2\n{header}\n\n" + self.V2_HEAD + "\n".join(rows) + "\n", encoding="utf-8")
+        return self.launch(unit, agent="opus-medium")
+
+    def test_0890_a_ledgers_own_parallel_line_lowers_its_cap(self):
+        for header, units, named in (("parallel: 2", 3, True), ("`parallel: 2`", 3, True), ("parallel: 1", 2, True),
+                                     ("# parallel: 2", 3, True), ("## parallel: 2", 3, True), ("#parallel:2", 3, True),
+                                     ("# parallel: 6", 7, False),
+                                     ("parallel: 5\nparallel: 2", 3, True), ("parallel: 6", 7, False),
+                                     ("parallel: 20", 7, False), ("", 7, False)):
+            with self.subTest(header=header, units=units):
+                code, _, err = self.lanes(header, units)
+                self.assertEqual(code, 2)
+                self.assertIn("wave cap", err)
+                self.assertEqual("header line `parallel: " in err, named, err)
+                self.assertEqual(self.lines()[-1]["rule"], "dispatch_ledger_guard.wave-cap")
+
+    def test_0890_the_parallel_line_binds_no_more_than_it_says(self):
+        for header, units in (("parallel: 2", 2), ("parallel: 3", 3), ("", 3), ("", 6), ("parallel: 20", 6),
+                              ("parallel: 0", 3), ("parallel: -1", 3), ("parallel: two", 3), ("parallel: 2.5", 3),
+                              ("parallel: 2 to 4", 3), ("runs in parallel: 2", 3), ("| parallel: 2 |", 3),
+                              ("# parallel: 2", 2), ("# parallel: 2 lanes", 3), ("# Work in parallel: 2", 3)):
+            with self.subTest(header=header, units=units):
+                code, _, err = self.lanes(header, units)
+                self.assertEqual(code, 0, err)
+
+    def test_0890_a_parallel_line_that_binds_nothing_gives_a_warning(self):
+        def warnings(header):
+            self.lanes(header, 1)
+            return [n for n in self.g.ledger_warnings(self.run / "ledger.md") if "parallel" in n]
+        for header in ("parallel: 3 (owner)", "parallel: 3 lanes", "parallel: two", "parallel: 0", "parallel:",
+                       "# parallel: two", "- parallel: 2 to 4", "Parallel : 2.5"):
+            with self.subTest(header=header):
+                notes = warnings(header)
+                self.assertEqual(len(notes), 1, notes)
+                self.assertIn(f"`{header}`", notes[0])
+                self.assertIn("sets no limit", notes[0])
+        for header in ("parallel: 3", "`parallel: 3`", "# parallel: 3", "- parallel: 3", "runs in parallel: 2 lanes",
+                       "parallel lanes: 3", "| parallel: 2 lanes |", ""):
+            with self.subTest(header=header):
+                self.assertEqual(warnings(header), [])
+        self.assertEqual(len(warnings("parallel: 3 lanes\nparallel: 2\nparallel: two")), 1)
+
+    def brief(self, prompt, *units, tool="Agent", description="u"):
+        """Launch this brief against a ledger whose rows are `units`, all dispatched."""
+        self._n = getattr(self, "_n", 0) + 1
+        rows = [self.v2_row(u, "dispatched").replace("thing", f"thing {self._n}") for u in units]
+        self.v2(*rows)
+        ti = ({"script": prompt} if tool == "Workflow" else
+              {"description": description, "prompt": prompt, "subagent_type": "opus-medium"})
+        payload = {"tool_name": tool, "session_id": "s1", "cwd": str(self.root), "tool_input": ti}
+        env = {"DISPATCH_BUDGET_FILE": str(self.dir / "no-budget.json"),
+               "DISPATCH_RIG_GATE": str(self.ktmp / "no-gate.py"),
+               "GATEWARDEN_EVENTS": str(self.events)}
+        return self.g._run_guard_full(payload, {"session_id": "s1", "ts": time.time()}, self.ktmp, env)
+
+    WEAKER = ("Unit U9: read x.", "# Unit U9", "###### Unit U9: read x.", "**Unit U9**", "## **Unit U9** (read-only)",
+              "__Unit U9__", "Unit `U9`", "After dispatched unit U9.", "It follows unit U9 of the run.")
+
+    def test_a_strong_anchor_with_no_row_is_not_replaced_by_a_weaker_one(self):
+        for strong in ("Ledger row U77", "(ledger row `U77`)", "You are unit U77.", "You are the dispatched unit U77."):
+            for weak in self.WEAKER:
+                for prompt in (f"{strong}\n\n{weak}\nwork", f"{weak}\n\n{strong}\nwork"):
+                    with self.subTest(prompt=prompt):
+                        code, _, err = self.brief(prompt, "U9")
+                        self.assertEqual(code, 2, prompt)
+                        self.assertIn("names unit U77", err)
+
+    def test_a_middle_anchor_with_no_row_is_not_replaced_by_a_line_start(self):
+        for middle in ("This is dispatched unit U77.", "This is unit U77 of the run."):
+            code, _, err = self.brief(f"# Unit U9\n{middle}", "U9")
+            self.assertEqual(code, 2, middle)
+            self.assertIn("names unit U77", err)
+
+    def test_a_strong_anchor_with_a_row_still_binds_beside_a_weaker_one(self):
+        for strong in ("Ledger row U1", "You are unit U1."):
+            for weak in self.WEAKER:
+                with self.subTest(strong=strong, weak=weak):
+                    code, _, err = self.brief(f"{strong}\n\n{weak}\nwork", "U1")
+                    self.assertEqual(code, 0, err)
+        # Only the weaker form names the unit: it binds, and it is refused when it has no row.
+        for weak in self.WEAKER:
+            with self.subTest(weak=weak):
+                code, _, err = self.brief(f"{weak}\nwork", "U9")
+                self.assertEqual(code, 0, err)
+                code, _, err = self.brief(f"{weak}\nwork", "U1")
+                self.assertEqual(code, 2)
+                self.assertIn("names unit U9", err)
+
+    def test_two_strong_anchors_with_two_ids_are_refused(self):
+        for prompt, desc in (("Ledger row U1\nYou are unit U2.", "u"), ("You are unit U1.\nLedger row U2", "u"),
+                             ("Ledger row U1. Ledger row U2.", "u"), ("You are unit U1.", "Ledger row U2"),
+                             ("# Unit U1\nwork", "Ledger row U2")):
+            with self.subTest(prompt=prompt):
+                code, _, err = self.brief(prompt, "U1", "U2", description=desc)
+                self.assertEqual(code, 2)
+                self.assertIn("two units", err)
+                self.assertIn("U1", err)
+                self.assertIn("U2", err)
+                self.assertEqual(self.lines()[-1]["rule"], "dispatch_ledger_guard.two-units")
+
+    def test_the_same_unit_named_twice_is_one_unit(self):
+        for prompt, desc in (("Ledger row U1. You are unit u1.", "Unit U1: read x"),
+                             ("Ledger row FIX1-U2.1 (wave 2). You are unit U2.1.", "u"),
+                             ("You are unit U2.1 (ledger row FIX1-U2.1)", "u"),
+                             ("Ledger row U1. You are unit testing the reader.", "u")):
+            with self.subTest(prompt=prompt):
+                code, _, err = self.brief(prompt, "U1", "FIX1-U2.1", description=desc)
+                self.assertEqual(code, 0, err)
+
+    def test_a_script_may_brief_several_units_and_each_strong_id_needs_a_row(self):
+        two = "await agent('Ledger row U1');\nawait agent('Ledger row {}');"
+        code, _, err = self.brief(two.format("U2"), "U1", "U2", tool="Workflow")
+        self.assertEqual(code, 0, err)
+        code, _, err = self.brief(two.format("U77"), "U1", "U2", tool="Workflow")
+        self.assertEqual(code, 2)
+        self.assertIn("names unit U77", err)
+
+    def test_the_header_to_copy_holds_every_column_a_closed_row_needs(self):
+        cells = [c.strip() for c in self.g.V2_HEADER_LINE.strip("| ").split("|")]
+        for col in ("harness_tokens", "done_ts", "dispatch_ts", "status"):
+            self.assertIn(col, cells)
+        schema = (HOOK.parents[2] / "packs" / "foundation" / "skills" / "revenantworks-foundation-dispatchwright"
+                  / "references" / "ledger-schema.md").read_text(encoding="utf-8")
+        example = next(ln for ln in schema.splitlines() if ln.startswith("| unit_id"))
+        self.assertEqual([c.strip() for c in example.strip("| ").split("|")], cells)
+
+
+class WorktreeLookup(unittest.TestCase):
+    """Observation 0980: a linked worktree holds checked-out copies of old run ledgers, and a fresh
+    checkout gives them a new date. A launch from inside one must meet the ledger of the live run,
+    which the main checkout's pointer names, and a refusal must say where the search began."""
+
+    HEAD = GuardEventLog.HEAD
+    MOVED = "if your shell moved here, go back to the folder the run started in"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = load_hook()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name).resolve()
+        self.main, self.tree = self.dir / "main", self.dir / "tree"
+        self.main.mkdir()
+        self.count = 0
+
+    def git(self, *args, cwd=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t", *args], cwd=str(cwd or self.main),
+                              env=env, capture_output=True, text=True,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    @staticmethod
+    def row(uid, status="dispatched"):
+        return GuardEventLog.row(uid, model="Claude Opus 5.5").replace("| dispatched |", f"| {status} |")
+
+    def ledger(self, root, run, *rows, extra=""):
+        path = root / ".dispatch" / "runs" / run / "ledger.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(extra + self.HEAD + "\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+        return path
+
+    def pointer(self, root, target):
+        path = root / ".dispatch" / "ledger-path"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{target}\n", encoding="utf-8")
+
+    def worktree(self, *rows, config=()):
+        """A main checkout that tracks the ledger of an old run, and a linked worktree of it."""
+        self.git("init", "-q", "-b", "main")
+        self.ledger(self.main, "old", *(rows or (self.row("OLD1"),)))
+        (self.main / "sub").mkdir()
+        (self.main / "sub" / "f.txt").write_text("x\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "old run")
+        self.git(*config, "worktree", "add", "-q", "-b", "unit", str(self.tree))
+        self.assertTrue((self.tree / ".git").is_file())
+
+    def launch(self, unit, cwd=None, prompt=None, tool="Agent", **more):
+        self.count += 1
+        ktmp = self.dir / f"guard{self.count}"
+        ktmp.mkdir()
+        asked = {"description": "u", "prompt": prompt or f"You are unit {unit} of the run.",
+                 "subagent_type": "opus-high"}
+        if tool == "Workflow":
+            asked = {"script": f"agent({asked['prompt']!r}, {{model: 'opus'}})"}
+        payload = {"tool_name": tool, "session_id": "s1", "cwd": str(cwd or self.tree), "tool_input": asked}
+        env = {"CLAUDE_DISPATCH_HOME_POINTER": str(self.dir / "no-pointer"), "CLAUDE_DISPATCH_ROOTS": "", **more}
+        code, _, err = self.g._run_guard_full(payload, {"session_id": "s1", "ts": time.time()}, ktmp, env)
+        return code, err
+
+    # --- obs-0980.1: which ledger a launch from a worktree meets ---
+
+    def test_a_worktree_launch_meets_the_ledger_the_main_checkout_points_to(self):
+        self.worktree()
+        self.ledger(self.main, "live", self.row("U1"))
+        self.pointer(self.main, ".dispatch/runs/live/ledger.md")
+        for cwd in (self.tree, self.tree / "sub"):
+            with self.subTest(cwd=cwd.name):
+                code, err = self.launch("U1", cwd)
+                self.assertEqual(code, 0, err)
+
+    def test_a_unit_the_live_ledger_does_not_hold_is_refused_and_the_live_ledger_is_named(self):
+        self.worktree()
+        live = self.ledger(self.main, "live", self.row("U2"))
+        self.pointer(self.main, live)
+        code, err = self.launch("U1")
+        self.assertEqual(code, 2)
+        self.assertIn(str(live), err)
+
+    def test_an_old_checked_out_copy_with_the_same_unit_id_opens_nothing(self):
+        self.worktree(self.row("U1"))
+        live = self.ledger(self.main, "live", self.row("U2"))
+        self.pointer(self.main, live)
+        code, err = self.launch("U1")
+        self.assertEqual(code, 2)
+        self.assertIn(str(live), err)
+        # ... nor when the main checkout's own copy has moved on since the checkout.
+        self.ledger(self.main, "old", self.row("U1", "landed"))
+        self.assertEqual(self.launch("U1")[0], 2)
+
+    def test_a_closed_or_planned_row_in_the_live_ledger_beats_an_open_row_in_the_worktree(self):
+        self.worktree()
+        self.ledger(self.tree, "own", self.row("U1"))
+        for status in ("landed", "planned"):
+            with self.subTest(status=status):
+                live = self.ledger(self.main, "live", self.row("U1", status), self.row("U2"))
+                self.pointer(self.main, live)
+                code, err = self.launch("U1")
+                self.assertEqual(code, 2)
+                self.assertIn(str(live), err)
+
+    def test_a_pointer_inside_the_worktree_wins(self):
+        self.worktree()
+        self.pointer(self.main, self.ledger(self.main, "live", self.row("U2")))
+        own = self.ledger(self.tree, "own", self.row("U1"))
+        self.pointer(self.tree, ".dispatch/runs/own/ledger.md")
+        self.assertEqual(self.launch("U1")[0], 0)
+        code, err = self.launch("U2")
+        self.assertEqual(code, 2)
+        self.assertIn(str(own), err)
+
+    def test_a_worktree_with_its_own_live_run_still_launches_its_units(self):
+        self.worktree()
+        live = self.ledger(self.main, "live", self.row("U2"))
+        self.pointer(self.main, live)
+        self.ledger(self.tree, "own", self.row("U1"))
+        code, err = self.launch("U1")
+        self.assertEqual(code, 0, err)
+        # A unit that neither of the two holds, or that the worktree's run only plans, stays shut.
+        self.assertEqual(self.launch("U3")[0], 2)
+        self.ledger(self.tree, "own", self.row("U1", "planned"), self.row("U4"))
+        self.assertEqual(self.launch("U1")[0], 2)
+
+    def test_the_ledger_that_names_this_session_stays_in_front(self):
+        self.worktree()
+        self.pointer(self.main, self.ledger(self.main, "live", self.row("U2")))
+        own = self.ledger(self.tree, "own", self.row("U1"), extra="session: s1\n\n")
+        self.assertEqual(self.launch("U1")[0], 0)
+        code, err = self.launch("U2")
+        self.assertEqual(code, 2)
+        self.assertIn(str(own), err)
+
+    def test_without_a_pointer_the_main_checkouts_runs_follow_and_a_same_copy_is_passed_over(self):
+        for name, config in (("same", ()), ("crlf", ("-c", "core.autocrlf=true"))):
+            with self.subTest(name=name):
+                self.main, self.tree = self.dir / name, self.dir / f"{name}-tree"
+                self.main.mkdir()
+                self.worktree(config=config)
+                live = self.ledger(self.main, "live", self.row("U1"))
+                aged = time.time() - 3600
+                os.utime(self.main / ".dispatch" / "runs" / "old" / "ledger.md", (aged, aged))
+                code, err = self.launch("U1")
+                self.assertEqual(code, 0, err)
+                code, err = self.launch("OLD1")
+                self.assertEqual(code, 2)
+                self.assertIn(str(live), err)
+
+    def test_without_a_pointer_the_worktrees_own_run_comes_first(self):
+        self.worktree()
+        self.ledger(self.main, "live", self.row("U2"))
+        self.ledger(self.tree, "own", self.row("U1"))
+        code, err = self.launch("U1")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.launch("U2")[0], 2)
+
+    def test_a_submodules_git_file_changes_nothing(self):
+        self.worktree()
+        self.pointer(self.main, self.ledger(self.main, "live", self.row("U2")))
+        sub = self.main / "sub"
+        (self.main / ".git" / "modules" / "sub").mkdir(parents=True)
+        (sub / ".git").write_text("gitdir: ../.git/modules/sub\n", encoding="utf-8")
+        own = self.ledger(sub, "own", self.row("U1"))
+        self.assertIsNone(self.g.main_checkout(sub))
+        self.assertEqual(self.launch("U1", sub)[0], 0)
+        code, err = self.launch("U2", sub)
+        self.assertEqual(code, 2)
+        self.assertIn(str(own), err)
+        self.assertNotIn(self.MOVED, err)
+
+    def test_a_broken_link_keeps_the_old_lookup(self):
+        self.worktree()
+        self.pointer(self.main, self.ledger(self.main, "live", self.row("U2")))
+        self.ledger(self.tree, "old", self.row("U1"))
+        link = self.tree / ".git"
+        whole = link.read_text(encoding="utf-8")
+
+        def write(new):  # in place: git hides this file on Windows, and a hidden file is not made anew
+            with link.open("r+", encoding="utf-8") as f:
+                f.truncate()
+                f.write(new)
+
+        for name, text in (("empty", ""), ("no prefix", "elsewhere\n"), ("nowhere", "gitdir: /no/such/worktrees/x\n"),
+                           ("bytes", "gitdir: \x00\n")):
+            with self.subTest(name=name):
+                write(text)
+                self.assertIsNone(self.g.main_checkout(self.tree))
+                code, err = self.launch("U1")
+                self.assertEqual(code, 0, err)
+        write(whole)
+        self.assertEqual(self.g.main_checkout(self.tree), self.main)
+        common = self.main / ".git" / "worktrees" / "tree" / "commondir"
+        for name, text in (("elsewhere", "../../..\n"), ("empty", "")):
+            with self.subTest(commondir=name):
+                common.write_text(text, encoding="utf-8")
+                self.assertIsNone(self.g.main_checkout(self.tree))
+                self.assertEqual(self.launch("U1")[0], 0)
+        common.unlink()
+        self.assertIsNone(self.g.main_checkout(self.tree))
+        self.assertEqual(self.launch("U1")[0], 0)
+
+    def test_a_pointer_to_a_missing_file_counts_as_no_pointer(self):
+        self.worktree()
+        self.pointer(self.main, "no/such/ledger.md")
+        self.ledger(self.tree, "own", self.row("U1"))
+        code, err = self.launch("U1")
+        self.assertEqual(code, 0, err)
+
+    def test_the_main_checkout_itself_searches_as_before(self):
+        self.worktree()
+        live = self.ledger(self.main, "live", self.row("U1"))
+        self.pointer(self.main, live)
+        self.assertIsNone(self.g.main_checkout(self.main))
+        self.assertEqual(self.launch("U1", self.main)[0], 0)
+
+    # --- REV21-01: the same unit id in the worktree's own live run and in the pointer's ---
+
+    @staticmethod
+    def aged(path, seconds):
+        then = time.time() - seconds
+        os.utime(path, (then, then))
+
+    def two_runs(self, *own, live=None):
+        """The worktree's own live run beside the live run that the main checkout's pointer names."""
+        live = self.ledger(self.main, "live", *(live or (self.row("U1"),)))
+        self.pointer(self.main, live)
+        return self.ledger(self.tree, "own", *own), live
+
+    def test_a_unit_that_is_open_in_both_live_runs_is_refused_and_both_ledgers_are_named(self):
+        self.worktree()
+        for status in ("planned", "dispatched", "committed", "stalled", "running", ""):
+            for cwd in (self.tree, self.tree / "sub"):
+                with self.subTest(status=status, cwd=cwd.name):
+                    own, live = self.two_runs(self.row("U1", status))
+                    code, err = self.launch("U1", cwd)
+                    self.assertEqual(code, 2, "the other run's row opened the launch")
+                    for part in (str(own), str(live), "stands in two live runs", self.MOVED,
+                                 str(self.tree / ".dispatch" / "ledger-path"), "by path in the brief"):
+                        self.assertIn(part, err)
+        self.assertIn("two-runs", self.g.REFUSAL_REASONS)
+
+    def test_every_live_ledger_of_the_worktree_is_asked_not_only_the_newest(self):
+        self.worktree()
+        own, _ = self.two_runs(self.row("U1", "planned"))
+        self.aged(own, 600)
+        self.ledger(self.tree, "newer", self.row("Z1"))
+        code, err = self.launch("U1")
+        self.assertEqual(code, 2, "the other run's row opened the launch")
+        self.assertIn(str(own), err)
+
+    def test_a_workflow_that_briefs_a_unit_of_both_runs_is_refused(self):
+        self.worktree()
+        self.two_runs(self.row("U1", "planned"), live=(self.row("U1"), self.row("U2")))
+        both = "You are unit U2 of the run. You are unit U1 of the run."
+        code, err = self.launch("U1", prompt=both, tool="Workflow")
+        self.assertEqual(code, 2, "the other run's row opened the launch")
+        self.assertIn("stands in two live runs", err)
+
+    def test_a_refused_unit_of_both_runs_books_no_launch_on_the_other_runs_row(self):
+        self.worktree()
+        self.two_runs(self.row("U1"))
+        shared = {"CLAUDE_DISPATCH_LAUNCHES": str(self.dir / "launches.json")}
+        self.assertEqual(self.launch("U1", **shared)[0], 2, "the other run's row opened the launch")
+        code, err = self.launch("U1", self.main, **shared)
+        self.assertEqual(code, 0, err)
+
+    def test_a_worktree_ledger_without_an_open_row_for_the_unit_changes_nothing(self):
+        self.worktree()
+        for name, rows in (("no row", (self.row("Z1"),)), ("landed", (self.row("U1", "landed locally"),)),
+                           ("done", (self.row("U1", "done"), self.row("Z1"))),
+                           ("old words", (self.row("U1", "verified (PR 12)"),))):
+            with self.subTest(name=name):
+                self.two_runs(*rows)
+                code, err = self.launch("U1")
+                self.assertEqual(code, 0, err)
+        own, _ = self.two_runs(self.row("U1", "planned"))
+        self.aged(own, 14 * 3600)
+        self.assertEqual(self.launch("U1")[0], 0)
+
+    def test_the_ways_out_that_the_refusal_names_lead_to_the_run_that_is_meant(self):
+        self.worktree()
+        own, live = self.two_runs(self.row("U1"), live=(self.row("U1"), self.row("U2")))
+        named = "You are unit U1. The run folder is {}/."
+        for run in (own, live):
+            self.assertEqual(self.launch("U1", prompt=named.format(run.parent.as_posix()))[0], 0)
+        self.assertEqual(self.launch("U1", self.main)[0], 0)
+        self.pointer(self.tree, own)
+        self.assertEqual(self.launch("U1")[0], 0)
+        code, err = self.launch("U2")
+        self.assertEqual(code, 2)
+        self.assertIn(str(own), err)
+
+    # --- REV21-02: a copy of an ended run that names this session ---
+
+    def test_a_copy_that_names_this_session_does_not_go_before_the_pointer(self):
+        self.git("init", "-q", "-b", "main")
+        ended = self.ledger(self.main, "ended", self.row("U1"), extra="session: s1\n\n")
+        self.worktree()
+        live = self.ledger(self.main, "live", self.row("U2"))
+        self.pointer(self.main, live)
+        for name, now in (("same text", None), ("moved on", self.row("U1", "landed"))):
+            with self.subTest(name=name):
+                if now:
+                    self.ledger(self.main, "ended", now, extra="session: s1\n\n")
+                self.assertTrue(ended.is_file())
+                code, err = self.launch("U1")
+                self.assertEqual(code, 2, "the ended run's copy opened the launch")
+                self.assertIn(str(live), err)
+                code, err = self.launch("U2")
+                self.assertEqual(code, 0, err)
+
+    # --- REV21-04: a path that both checkouts have ---
+
+    def test_a_path_that_both_have_is_read_from_the_newer_file(self):
+        self.worktree()
+        ended = self.ledger(self.main, "ended", self.row("Z1"))
+        self.aged(ended, 14 * 3600)
+        copy = self.ledger(self.tree, "live", self.row("U1"))
+        live = self.ledger(self.main, "live", self.row("U1", "landed"), self.row("U2"))
+        for name, target in (("no pointer", None), ("stale pointer", ended)):
+            if target:
+                self.pointer(self.main, target)
+            for older in (300, 0):  # the copy is older than the main checkout's file, then as old
+                with self.subTest(name=name, older=older):
+                    self.aged(live, 600)
+                    then = live.stat().st_mtime - older
+                    os.utime(copy, (then, then))
+                    code, err = self.launch("U1")
+                    self.assertEqual(code, 2, "a unit that landed in the main checkout opened from the copy")
+                    self.assertIn(str(live), err)
+                    self.assertEqual(self.launch("U2")[0], 0)
+            with self.subTest(name=name, newer="copy"):
+                self.aged(copy, 60)
+                self.assertEqual(self.launch("U1")[0], 0)
+                self.assertEqual(self.launch("U2")[0], 2)
+
+    def test_the_main_checkouts_newer_file_does_not_pass_the_worktrees_own_run(self):
+        self.worktree()
+        self.aged(self.ledger(self.tree, "live", self.row("Z1")), 600)
+        self.aged(self.ledger(self.tree, "own", self.row("U1", "planned")), 300)
+        self.ledger(self.main, "live", self.row("U1"))
+        self.assertEqual(self.launch("U1")[0], 2)
+
+    # --- REV21-05: `.dispatch` in a subfolder of the repo ---
+
+    def subfolder(self):
+        self.git("init", "-q", "-b", "main")
+        self.ledger(self.main / "app", "ended", self.row("U1"))
+        self.worktree()
+        live = self.ledger(self.main / "app", "live", self.row("U2"))
+        self.pointer(self.main / "app", live)
+        (self.tree / "app" / "deep").mkdir()
+        return live
+
+    def test_a_dispatch_folder_in_a_subfolder_gets_the_same_order(self):
+        live = self.subfolder()
+        for cwd in (self.tree / "app", self.tree / "app" / "deep"):
+            with self.subTest(cwd=cwd.name):
+                code, err = self.launch("U1", cwd)
+                self.assertEqual(code, 2, "the ended run's copy opened the launch")
+                self.assertIn(str(live), err)
+                code, err = self.launch("U2", cwd)
+                self.assertEqual(code, 0, err)
+
+    def test_a_pointer_above_the_subfolder_in_the_worktree_still_wins(self):
+        self.subfolder()
+        self.aged(self.tree / "app" / ".dispatch" / "runs" / "ended" / "ledger.md", 14 * 3600)
+        own = self.ledger(self.tree, "own", self.row("U1"))
+        self.pointer(self.tree, own)
+        code, err = self.launch("U1", self.tree / "app")
+        self.assertEqual(code, 0, err)
+        code, err = self.launch("U2", self.tree / "app")
+        self.assertEqual(code, 2)
+        self.assertIn(str(own), err)
+
+    def test_a_pinned_root_is_searched_as_it_is(self):
+        self.worktree(self.row("U1"))
+        self.pointer(self.main, self.ledger(self.main, "live", self.row("U2")))
+        elsewhere = self.dir / "elsewhere"
+        elsewhere.mkdir()
+        self.assertEqual(self.launch("U1", elsewhere, CLAUDE_DISPATCH_ROOTS=str(self.tree))[0], 0)
+        self.assertEqual(self.launch("U2", elsewhere, CLAUDE_DISPATCH_ROOTS=str(self.tree))[0], 2)
+
+    # --- obs-0980.2: a refusal says where the search began ---
+
+    def refusal(self, cwd, moved, prompt=None, reason=""):
+        code, err = self.launch("U1", cwd, prompt)
+        self.assertEqual(code, 2)
+        self.assertIn(reason, err)
+        start = f"The search began in {cwd}."
+        self.assertIn(start, err)
+        self.assertLess(err.index(reason), err.index(start))
+        (self.assertIn if moved else self.assertNotIn)(self.MOVED, err)
+
+    def test_each_refusal_says_where_the_search_began(self):
+        self.worktree()
+        live = self.main / ".dispatch" / "runs" / "live" / "ledger.md"
+        self.pointer(self.main, live)
+        tbd = self.row("U1").replace("Claude Opus 5.5", "TBD")
+        for reason, row, prompt in (
+                ("carries no row that names a model", tbd, None),
+                ("names unit U1", self.row("U2"), None),
+                ("holds only planned rows", self.row("U1", "planned"), "Read the notes and report back.")):
+            self.ledger(self.main, "live", row)
+            for cwd, moved in ((self.main, False), (self.tree, True), (self.tree / "sub", True)):
+                with self.subTest(reason=reason, cwd=cwd.name):
+                    self.refusal(cwd, moved, prompt, reason)
+
+    def test_no_ledger_says_where_the_search_began_and_that_it_looked_in_the_main_checkout(self):
+        self.worktree()
+        aged = time.time() - 14 * 3600
+        for root in (self.main, self.tree):
+            os.utime(root / ".dispatch" / "runs" / "old" / "ledger.md", (aged, aged))
+        reason = "no current run ledger was found"
+        self.refusal(self.main, False, reason=reason)
+        self.refusal(self.tree, True, reason=reason)
+        searched = self.launch("U1")[1].split("launch-root pointer")[0]
+        self.assertIn(str(self.tree), searched)
+        self.assertIn(str(self.main), searched)
+
+    def test_a_refusal_on_the_pointers_ledger_names_the_worktrees_own_live_run_and_the_way_out(self):
+        self.worktree()
+        ways = (str(self.tree / ".dispatch" / "ledger-path"), "by path in the brief")
+        for name, live, prompt in (("no row", self.row("U2"), None), ("no unit", self.row("U2", "planned"), "Report back."),
+                                   ("no tier", self.row("U1").replace("Claude Opus 5.5", "TBD"), None)):
+            with self.subTest(name=name):
+                own, live = self.two_runs(self.row("Z1"), live=(live,))
+                code, err = self.launch("U1", prompt=prompt)
+                self.assertEqual(code, 2)
+                for part in (str(live), str(own), *ways):
+                    self.assertIn(part, err)
+        self.aged(own, 14 * 3600)  # an ended run is not named, and the main checkout has no such run
+        for cwd in (self.tree, self.main):
+            err = self.launch("U1", cwd)[1]
+            self.assertNotIn(str(own), err)
+            self.assertNotIn(ways[1], err)
+
+    def test_the_main_checkout_is_listed_only_when_it_was_searched(self):
+        self.worktree()
+        self.pointer(self.main, self.ledger(self.main, "live", self.row("U1")))
+        gone = self.ledger(self.tree, "gone", self.row("U1"))
+        self.pointer(self.tree, gone)
+        self.aged(gone, 14 * 3600)
+        code, err = self.launch("U1")
+        self.assertEqual(code, 2)
+        searched = err.split("ledger.{md,csv} in: ")[1].split("; then the launch-root pointer")[0]
+        self.assertEqual(searched, str(self.tree))
+
+    def test_a_brief_that_names_its_run_gets_no_word_on_the_search(self):
+        self.worktree()
+        live = self.ledger(self.main, "live", self.row("U2"))
+        code, err = self.launch("U1", prompt=f"You are unit U1. Write to {live.parent.as_posix()}/reports/U1.md.")
+        self.assertEqual(code, 2)
+        self.assertIn("names unit U1", err)
+        self.assertNotIn("The search began", err)
 
 
 if __name__ == "__main__":

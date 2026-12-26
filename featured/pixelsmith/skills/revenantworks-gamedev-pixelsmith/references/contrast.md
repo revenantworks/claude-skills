@@ -41,7 +41,7 @@ ladder's first rung that clears every terrain, so an outline never appears befor
 
 Same order as the look test's findings — cheapest first.
 
-1. **Move the asset's value** to the reserved end of the ladder (70+ for buildings and most units, 15− for a dark-unit class). Terrain stays where it is; terrain is the ground and moving it moves everything.
+1. **Move the asset's value** to the reserved end of the ladder (70+ and at least 25 above the lightest terrain it sits on, for buildings and most units; 15− and 25 below the darkest for a dark-unit class). Terrain stays where it is; terrain is the ground and moving it moves everything.
 2. **Outline** one pixel in the opposite value, when the gap is 15–24 on one terrain only.
 3. **Halo** — a one-pixel ring of a terrain-neutral value (around 62) — when the asset must sit on both a dark and a light terrain and no single value clears both.
 4. **Split the class** — two variants with different dominant values, chosen by the terrain underneath — only when the halo fails, and stated in the rule set as a deliberate exception to law 1.

@@ -36,11 +36,11 @@ The probe in probe.md covers fit. For a theme pass, also measure, per palette an
 - the theme switch: a forced mode holds after a host write; Auto returns to the host value; the stored value survives a reload; the chosen mode shows its highlight in every palette;
 - every select: open its list in each mode and read every row (the computed `color` and `background-color` of each option differ); the closed control never shows a blank row;
 - every scale, slider or segmented track with end or step labels (observation 0681): each end label's outer edge sits within 1 px of the first and last mark's outer edge, and no label box intersects a marker box, at every width and mode. Labels share the track's geometry (the same grid, or the same width tokens), never a fixed width of their own: three hard-coded label widths against one 276 px track put the high end under dot 3 or 4, and every fit, target and contrast probe passed.
-- a page with live data (R17, observation 0760): the write stub plays every write back to the page's listeners as a snapshot, the way the real store does. Two checks with it. Type, wait for the save, keep typing: the value keeps every character and the cursor stays where it was. Then push a newer record to the open page: the next control writes to the record on screen, and the page shows that it moved. A card page saved a note, redrew on the echo and put the cursor at position 0, and an open page wrote picks to a past day; every render test passed, because its stub accepted writes and never echoed them.
+- a page with live data (L17, observation 0760): the write stub plays every write back to the page's listeners as a snapshot, the way the real store does. Two checks with it. Type, wait for the save, keep typing: the value keeps every character and the cursor stays where it was. Then push a newer record to the open page: the next control writes to the record on screen, and the page shows that it moved. A card page saved a note, redrew on the echo and put the cursor at position 0, and an open page wrote picks to a past day; every render test passed, because its stub accepted writes and never echoed them.
 
 ## Probe traps
 
-This is the one list of feature traps (R21, observation 0793). When a page uses a feature below,
+This is the one list of feature traps (L21, observation 0793). When a page uses a feature below,
 run its check; a new trap is added here, never found again from scratch.
 
 - Stand-ins. A stub, fake or mock can let the page render without ever being called. Prove the
@@ -55,7 +55,7 @@ run its check; a new trap is added here, never found again from scratch.
 - Shell traps. PowerShell variable names are case-insensitive ($S overwrites $s); stray __pycache__ folders from compileall can break manifest tests.
 - Load-sensitive tests. A timing test that fails while another suite loads the machine is re-run on an idle machine; a second failure there is red.
 
-## Shared assets (R22)
+## Shared assets (L22)
 
 A fix for one page that goes into a script or stylesheet every page loads can push the shared file
 over its weight budget (observation 0817). Before adding code to a shared asset, read its built

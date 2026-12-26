@@ -1,5 +1,29 @@
 # Changelog — revenantworks-gamedev-soundsmith
 
+## [1.1.5] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.1.4] — 2026-12-24
+
+- SOURCES.md: the parity register read again; one rival skill is gone
+
+## [1.1.3] — 2026-12-23
+
+- description: brand audio in the lead and only the audio import settings; a suite row for uneven loudness
+
+## [1.1.2] — 2026-12-23
+
+- SKILL.md: a tempo, length or level in a brief is a request until it is measured.
+- brand-music.md: names the command for its measurements and which have none; a short section on music for a trailer.
+- godot-import.md: reads the loop mode back after import, with both number sets; model-briefs.md, godot-import.md and the parity register read again.
+- Suite counts corrected.
+
+## [1.1.1] — 2026-12-23
+
+- audio_post.py reads a file in 0.1 s blocks, so a 30-minute capture needs under 100 MB instead of about 14 GB, in about half the time; the numbers are unchanged.
+- loudness.md: the true-peak estimate can read low as well as high; the loudness range is reported by `mix`.
+
 ## [1.1.0] — 2026-12-16
 
 - references/brand-music.md (new): themes for a brand or a website. The brief in numbers, rounds, a model render against a score in code, measuring against the pick, the player on the page, the kit of short cuts, levels by venue, ownership and disclosure. From one real run of thirteen rounds, and a research pass with its sources marked as read or only reported.

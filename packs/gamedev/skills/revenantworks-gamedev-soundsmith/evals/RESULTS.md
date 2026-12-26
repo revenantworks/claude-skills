@@ -1,8 +1,19 @@
 # Results — revenantworks-gamedev-soundsmith
 
-Run records for every suite in `evals/`: the trigger table (`trigger-evals.md`, 20 rows), the assertion
-cases (`test-cases.md`, 13 cases) and the five native `claude plugin eval` cases under `evals/<case>/`.
-Newest block last. No pass rate below is a tier result until a block says which models ran.
+Run records for every suite in `evals/`: the trigger table (`trigger-evals.md`), the assertion
+cases (`test-cases.md`) and the five native `claude plugin eval` cases under `evals/<case>/`.
+Newest block last; its counts (20 rows, 13 cases) are those of the 2026-10-01 run. No pass rate below is a tier result until a block says which models ran.
+
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 5 of 5 | none |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 5 of 5 | none |
+| 2026-12-24 | 1.1.0 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
+| 2026-12-24 | 1.1.4 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
 
 ---
 

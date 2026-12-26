@@ -1,6 +1,6 @@
 # Entity schema
 
-Read in `bible`, `timeline` (state section) and `audit` modes. One Markdown file per entity, YAML frontmatter on top, prose notes below. The layout reads a story-skills bible as-is (`story-skills-interop.md`); the fields marked *(lorescribe)* are additions that tool ignores.
+Read in `bible`, `timeline` (state and index sections) and `audit` modes. One Markdown file per entity, YAML frontmatter on top, prose notes below. The layout reads a story-skills bible as-is (`story-skills-interop.md`); the fields marked *(lorescribe)* are additions that tool ignores.
 
 ## Contents
 
@@ -16,7 +16,7 @@ Read in `bible`, `timeline` (state section) and `audit` modes. One Markdown file
 
 ```
 <bible>/
-├── bible.md                # name, canon version, universe pin, branches (canon-levels.md)
+├── bible.md                # name, canon version, universe pin, branches (canon-levels.md), exemptions (check-codes.md)
 ├── characters/_index.md    # one registry per kind
 ├── places/_index.md
 ├── factions/_index.md
@@ -74,6 +74,8 @@ motif: "low reed pipes, slow three-beat pulse"
 ## Index files
 
 Each `_index.md` holds one table: `| id | name | level | one-line summary |`. `audit` compares it with the files in the folder: a row with no file and a file with no row are both `INDEX-DRIFT`.
+
+`timeline.md` holds one table, oldest first: `| at | event | entities | level | source | branch |`. `at` is an id such as `T-0412`; `level` defaults to `soft`; `branch` is blank for trunk rows.
 
 ## Worked example (invented world)
 

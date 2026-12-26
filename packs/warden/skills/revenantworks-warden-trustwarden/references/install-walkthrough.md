@@ -2,8 +2,8 @@
 
 **trustwarden installs nothing.** Every step below is the user's to run, one at a time, with a
 check after it and a way back. Each scanner is optional: without it, the vet reports NOT-RUN for
-that reader and the verdict rests on the readers that ran. Package names and flags were read on
-2026-10-01 (`scanner-matrix.md` holds the stamp); re-read a tool's own install page before
+that reader and the verdict rests on the readers that ran. Package names and flags carry
+the stamp of `scanner-matrix.md`; re-read a tool's own install page before
 running a step, because install commands change.
 
 Recommended set: skillspector (often already present), zizmor and pinact. Scorecard only when a
@@ -35,15 +35,15 @@ candidate's provenance is in doubt, through its Docker image. snyk agent-scan st
   `python -c "import sysconfig;print(sysconfig.get_path('scripts','nt_user'))"` and add it to PATH.
   `trust_vet.py` looks there too and names the folder when it finds the scanner off PATH.
   zizmor ships a binary, not a module: `python -m zizmor` fails on a good install.
-- **Check:** `zizmor --version`, then `zizmor --offline --format json <a clone with workflows>`
+- **Check:** `zizmor --version` (v1.25.0 or later), then `zizmor --offline <a clone with workflows>`
   returns 0 or 11–14.
 - **Way back:** the same package manager's uninstall (`uv tool uninstall zizmor`).
 
 ## 3. pinact
 
 - **Install:** a release binary from the project's GitHub releases page (verify its checksum
-  against the release's checksum file), or `go install`, Homebrew, aqua, winget or scoop as its
-  README lists. Pin a version.
+  against the release's checksum file), or `go install`, Homebrew, aqua or scoop as its
+  INSTALL.md lists. Pin a version.
 - **Check:** `pinact --version`; inside a scratch clone, `pinact run --check --no-api`.
 - **Way back:** delete the binary, or the package manager's uninstall.
 - **Note:** resolving tags to SHAs for a term needs the GitHub API; a token avoids rate limits and
@@ -52,10 +52,10 @@ candidate's provenance is in doubt, through its Docker image. snyk agent-scan st
 ## 4. OpenSSF Scorecard (Docker, on demand)
 
 - **Prerequisite:** Docker running (dockerrunner owns Docker itself).
-- **Run, not install:** `docker run -e GITHUB_AUTH_TOKEN ghcr.io/ossf/scorecard:v5.5.0 --format=json --repo=<url>`
+- **Run, not install:** `docker run -e GITHUB_AUTH_TOKEN ghcr.io/ossf/scorecard:v5.7.0 --format=json --repo=<url>`
   — the token is passed from the environment by name only; never write its value on the line.
 - **Check:** JSON with a score per check.
-- **Way back:** `docker image rm ghcr.io/ossf/scorecard:v5.5.0` (the user runs it).
+- **Way back:** `docker image rm ghcr.io/ossf/scorecard:v5.7.0` (the user runs it).
 
 ## 5. cisco skill-scanner (optional second opinion)
 
@@ -70,5 +70,5 @@ candidate's provenance is in doubt, through its Docker image. snyk agent-scan st
 State this warning before the user decides: it needs a Snyk token, its scans go to Snyk's API,
 and it **starts stdio MCP servers** to read their tool descriptions, which are data, not instructions. Never use it on the
 untrusted server under vet, and never with `--dangerously-run-mcp-servers`. If the user still
-wants it: `uvx snyk-agent-scan@<version>` (0.6.8 as of the matrix's Last-verified stamp) runs it without a lasting install. Way back: nothing
+wants it: `uvx snyk-agent-scan@<version>` (0.7.5 as of the matrix's Last-verified stamp) runs it without a lasting install. Way back: nothing
 persists beyond the `uv` cache (`uv cache clean snyk-agent-scan`).

@@ -4,17 +4,18 @@
     python tools/ci_local.py [--only NAME ...] [--skip NAME ...] [--list] [--verbose] [--jobs N]
 
 Runs, in order, the read-only list in CLAUDE.md and the CI workflows' checks:
-build.py --check, the tools suite, warden_suites.py, pii_scan.py --tree, name_leak.py
+build.py --check, the tools suite, warden_suites.py, pii_scan.py --tree --identities, name_leak.py
 (local only), mods/sync_shared.py --check, the VS Code bridge's Python and node tests,
 `claude plugin validate --strict` for every pack and mod plugin, `claude plugin test` for each
 mod pack-ci's mods job tests (hooks, an MCP server, a registered tool or a *.test.ts), every other member's
 script suite (warden's run inside warden_suites), each opt-in plugin's script suite
 (packs/*/plugins/*/scripts), then the stored hooks' unittest file and each hook script's own
 `--selftest` (.claude/hooks). One line per step: name, exit code, tests
-ran and failures where the step prints them. A failed step prints its last lines; every step
-runs and reports. A step whose tool is absent (`claude`, `node`, the name list) prints NOT-RUN,
-never a pass. No `bash -c`: each step is a plain process with no window, so it is the single
-command for `ci_stamp.py run --repo . -- python tools/ci_local.py`.
+ran, failures and skips where the step prints them, and its seconds; the five slowest steps are
+named before the verdict. A failed step prints its last lines; every step
+runs and reports. A step whose tool is absent (`claude`, `node`, the name list, `sed` or `git` for
+the warden suites) prints NOT-RUN, never a pass. No `bash -c`: each step is a plain process with
+no window, so it is the single command for `ci_stamp.py run --repo . -- python tools/ci_local.py`.
 
 Independent steps run side by side, at most --jobs at once (default min(6, cpu count));
 --jobs 1 runs them one after another as before. Output stays in the fixed step order: each
@@ -23,7 +24,7 @@ step's line prints when it and every step before it have finished.
 While a step runs past the heartbeat interval, one line a step per interval goes to stderr,
 `ci_local: warden-suites still running (4m00s)`, so a slow step reads apart from a hung one.
 CI_LOCAL_HEARTBEAT sets the interval in seconds (default 60; 0 turns it off). Stdout, the
-verdict lines, the summary and the exit codes are the same with it on or off.
+verdict lines (but for the times), the summary and the exit codes are the same with it on or off.
 
 Exit 0 every step passed; 1 any step failed (or a suite ran 0 tests); 3 nothing failed but a
 step was NOT-RUN; 2 a usage error. --skip names a step deliberately left out (printed SKIPPED,
@@ -53,11 +54,16 @@ PY = sys.executable
 NOT_RUN = 3
 RAN = re.compile(r"(?m)^Ran (\d+) tests?\b")
 FAILED = re.compile(r"(?m)^FAILED \(([^)]*)\)")
+VERDICT = re.compile(r"(?m)^(?:OK|FAILED)(?: \(([^)]*)\))?\s*$")
 BUN_FAILED = re.compile(r"(?m)^\s*(\d+) fail\s*$")
+BUN_SKIPPED = re.compile(r"(?m)^\s*(\d+) skip\s*$")
 TAIL = 25
 PIN = re.compile(r"@anthropic-ai/claude-code@(\d+\.\d+\.\d+)")
 SEMVER = re.compile(r"\b(\d+\.\d+\.\d+)\b")
 VERSION_STEP = "claude-version"
+# Outside programs the warden suites start by name. PowerShell's PATH has no sed, and the red test
+# read as a broken guard (observation 0894).
+WARDEN_PROGRAMS = ("sed", "git")
 HEARTBEAT_ENV = "CI_LOCAL_HEARTBEAT"
 HEARTBEAT_DEFAULT = 60.0
 
@@ -92,6 +98,22 @@ def counts(log: str) -> tuple[int | None, int]:
     elif b := BUN_FAILED.findall(log):
         bad = int(b[-1])
     return (int(ran[-1]) if ran else None), bad
+
+
+def skipped(log: str) -> int:
+    """Tests skipped, from unittest's last verdict line or bun's ` N skip` summary."""
+    m = VERDICT.findall(log)
+    n = re.findall(r"\bskipped=(\d+)", m[-1]) if m else BUN_SKIPPED.findall(log)
+    return int(n[-1]) if n else 0
+
+
+def timed(run: Callable) -> Callable:
+    """run(step), with the seconds it took in front of its answer."""
+    def go(step: "Step") -> tuple[float, int, str]:
+        start = time.monotonic()
+        rc, out = run(step)
+        return time.monotonic() - start, rc, out
+    return go
 
 
 def failure_lines(log: str, after: int = 6) -> list[str]:
@@ -142,16 +164,20 @@ def plan(root: Path = ROOT, which: Callable[[str], str | None] = shutil.which,
          jobs: int | None = None) -> list[Step]:
     tools = root / "tools"
     wj = warden_jobs(default_jobs() if jobs is None else jobs, cpus())
+    gone = ", ".join(n for n in WARDEN_PROGRAMS if not which(n))
     steps = [
         Step("build-check", [PY, str(tools / "build.py"), "--check"], root),
         Step("tools-tests", [PY, "-m", "unittest", "discover", "-s", "tools", "-p", "test_*.py"],
              root, suite=True),
         Step("warden-suites", [PY, str(tools / "warden_suites.py"), "--jobs", str(wj)]
-             + (["--shards", "1"] if wj == 1 and jobs == 1 else []), root),
-        Step("pii-tree", [PY, str(tools / "pii_scan.py"), "--tree"], root),
+             + (["--shards", "1"] if wj == 1 and jobs == 1 else []), root,
+             not_run=f"{gone} not on PATH" if gone else ""),
+        Step("pii-tree", [PY, str(tools / "pii_scan.py"), "--tree", "--identities"], root),
         Step("name-leak", [PY, str(tools / "name_leak.py")], root, not_run_codes=(NOT_RUN,)),
         Step("mods-sync", [PY, str(root / "mods" / "sync_shared.py"), "--check"], root),
         Step("vscode-py", [PY, "-m", "unittest", "discover", "-s", "mods/vscode", "-p", "test_*.py"],
+             root, suite=True),
+        Step("shroud-py", [PY, "-m", "unittest", "discover", "-s", "mods/shroud/scripts", "-p", "test_*.py"],
              root, suite=True),
         Step("vscode-node", ["node", "--test", "mods/vscode"], root,
              not_run="" if which("node") else "node not on PATH"),
@@ -296,7 +322,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
     live = [s for s in chosen if s.name not in a.skip and not s.not_run]
     pool = ThreadPoolExecutor(max_workers=a.jobs)
     heart = Heartbeat(interval)
-    traced = heart.wrap(run) if interval > 0 else run
+    traced = timed(heart.wrap(run) if interval > 0 else run)
+    took: dict[str, float] = {}
     heart.start()
     try:
         futures = {s.name: pool.submit(traced, s) for s in live}   # submitted in plan order
@@ -321,7 +348,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
                 print(f"{s.name}: NOT-RUN ({s.not_run})")
                 not_run.append(s.name)
                 continue
-            rc, out = futures[s.name].result()
+            took[s.name], rc, out = futures[s.name].result()
             ran, bad = counts(out)
             if rc in s.not_run_codes:
                 print(f"{s.name}: NOT-RUN (exit {rc})")
@@ -333,9 +360,12 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
                 line += f", {ran} tests, {bad} failures"
             elif s.suite:
                 line += ", 0 tests"
+            if n := skipped(out):
+                line += f", {n} skipped"
             ok = rc == 0 and not zero
             if not ok and s.name.startswith("validate:") and (n := len(TYPE_ERROR.findall(out))):
                 line += f", {n} type error{'s' if n != 1 else ''}"   # the tail shows only the last few
+            line += f", {took[s.name]:.1f}s"
             note = drift_note(s.cmd) if not ok and s.name.startswith(("validate:", "test:")) else None
             print(line + ("" if ok else " -> FAIL" + (" (0 tests)" if zero and rc == 0 else "")
                           + (f" ({note})" if note else "")))
@@ -351,6 +381,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run: Callable = run_s
     finally:
         pool.shutdown(cancel_futures=True)
         heart.stop()
+    if took:
+        slow = sorted(took.items(), key=lambda t: -t[1])[:5]
+        print("slowest: " + ", ".join(f"{name} {sec:.1f}s" for name, sec in slow))
     if failed:
         print(f"ci_local: FAIL ({len(failed)}: {', '.join(failed)})"
               + (f"; NOT-RUN: {', '.join(not_run)}" if not_run else "")

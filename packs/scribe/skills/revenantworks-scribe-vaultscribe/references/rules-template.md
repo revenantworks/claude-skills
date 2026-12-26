@@ -34,8 +34,11 @@ sources:
   - raw/example.md
 updated: YYYY-MM-DD
 ---
-Keep pages short. One concept per page. Link pages with [[wikilinks]].
+Keep pages short. One concept per page. The first sentence says which question the page answers, in
+the words people type. Link pages with [[wikilinks]].
 Mark anything no source states with (inferred).
+Add checked: YYYY-MM-DD only when someone other than the page's writer has compared its claims
+with the source.
 
 ## Ingest
 "Ingest new" means every non-empty file in raw/ that no page cites yet; lint lists them as NEW.

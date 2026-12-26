@@ -223,6 +223,25 @@ class S802SignedTopTier(Base):
         rc, _, err = self.L.launch(self.FABLE)
         self.assertEqual(rc, 0, err[:300])
 
+    def test_0961_an_unknown_model_passes_on_the_owner_word_only(self):
+        """Dispatch mode: a model text the guard does not know needs the same two things as the top tier."""
+        self.L.arm()
+        ti = {"subagent_type": "opus-high", "model": "best", "prompt": "You are unit U1 of the run.", "description": "d"}
+        script = {"script": "await agent('Ledger row U1', {model: 'best'})"}
+        self.assertEqual(self.write_open()[0], 0)
+        for notes, want in (("-", 2), ("owner-called", 0)):
+            for tool, body in (("Agent", ti), ("Workflow", script)):
+                (self.L.work / "LEDGER.md").write_text(  # a new row text per launch, or it is a relaunch
+                    "| unit_id | task | class | model | effort | surface | repo | worktree | notes | status |\n"
+                    "|---|---|---|---|---|---|---|---|---|---|\n"
+                    f"| U1 | {tool} | judgment | Claude Fable 5.1 | high | subagent | r | none | {notes} | dispatched |\n",
+                    encoding="utf-8")
+                with self.subTest(notes=notes, tool=tool):
+                    rc, _, err = self.L.launch(body, tool=tool)
+                    self.assertEqual(rc, want, err[:400])
+                    if want:
+                        self.assertIn("'best'", err)
+
     def test_an_edited_signed_file_is_refused_even_with_a_fresh_hash(self):
         self.assertEqual(self.write_open()[0], 0)
         d = json.loads(self.L.budget.read_text(encoding="utf-8"))

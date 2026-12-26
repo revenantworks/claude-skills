@@ -34,7 +34,7 @@ What each line is actually worth:
 
 | Line | What it proves | What it does not prove |
 |---|---|---|
-| `Scripts` | how many test files GUT successfully **parsed and ran** | that this is every file in the test tree |
+| `Scripts` | how many test files, plus inner test classes that extend `GutTest`, GUT **parsed and ran** | that this is every file in the test tree |
 | `Tests` | how many `test_` methods ran | that any of them asserted anything |
 | `Passing Tests` | how many did not fail | that the ones that did not run would have passed |
 | `Asserts` | assertions executed | that they were about the right thing |
@@ -46,7 +46,8 @@ code nobody tested.
 
 **The three-number reconciliation.** One number alone proves nothing. Three must agree:
 
-1. **on disk** — the test files the discovery pattern would find (`find`, below);
+1. **on disk** — the test files the discovery pattern would find, plus the inner test classes
+   in them (`find` and `grep`, below);
 2. **reported** — the `Scripts` line the runner printed;
 3. **pinned** — the exact assert in the CI guard (`ci-guards.md` section 1).
 
@@ -60,15 +61,13 @@ codes against the installed runner version before wiring a guard to them.
 
 | Runner | Summary line | Error marker (grep first) | Exit codes |
 |---|---|---|---|
-| GUT (`-gexit`) | the `Totals` block: `Scripts`, `Tests`, `Passing Tests` | engine `SCRIPT ERROR`, `Parse Error`, `Failed to load` | 0 all passed · 1 any failure |
+| GUT (`-gexit`) | the `Totals` block: `Scripts`, `Tests`, `Passing Tests` | engine `SCRIPT ERROR`, `Parse Error`, `Failed to load`, `Cannot open file`, `Resource file not found`, `Failed loading resource`; GUT `Ignoring script` | 0 all passed · 1 any failure |
 | GdUnit4 (CLI tool) | the overall summary: test cases, errors, failures, orphans | the same engine markers | 0 passed · 100 failures or errors · 101 warnings only (orphans) |
 | Any wrapper emitting JSON | a normalised object: tests, passed, failed, errors, skipped | whatever it forwards; check it forwards the engine markers | the wrapper's own; read its source |
 
 **Parse the block the way CI parses it.** `Tests` and `Passing Tests` both end in "Tests": an
 unanchored `Tests\s+(\d+)` that takes the last match reads the Passing line, and the two differ
-whenever a `Pending` line appears. One project read 2255 on one platform against 2256 on CI for
-two days, wrote it into its floor and its handoffs as a platform conflict, and the cause was the
-reader. Use the line-anchored pattern CI's own check uses, and keep a fixture summary with
+whenever a `Pending` line appears. Use the line-anchored pattern CI's own check uses, and keep a fixture summary with
 Pending above zero in the parser's tests. When two platforms disagree by exactly the pending
 or skipped number, suspect the parser before the platform.
 
@@ -80,13 +79,16 @@ total) and then reconcile the total with disk, exactly as for the raw runner.
 Each row is a comparison to run in Entry — Check step 3, and what it means when the two
 numbers differ.
 
-**D1 — `Scripts` is lower than the number of test files on disk.**
+**D1 — `Scripts` is lower than the test files and inner test classes on disk.**
 A file failed to parse and GUT dropped it silently. The run is green over a suite that is
 missing a whole file. This is the trap the exact script-count assert exists for. Find it by
 counting the files yourself and diffing against the reported count:
 
 ```bash
-find tests -name 'test_*.gd' | wc -l     # what is on disk
+find tests -name 'test_*.gd' | wc -l     # files on disk
+# inner test classes, both forms (`extends` on the class line or indented under it);
+# add the name of the project's own test base to both halves of the pattern
+grep -rhE --include='test_*.gd' '^(class .* extends .*Test|[[:space:]]+extends .*Test)' tests | wc -l
 grep -E '^\s*Scripts\s+[0-9]+\s*$' gut.log   # what GUT parsed
 ```
 
@@ -115,9 +117,7 @@ a partial run.
 
 **D6 — A function looks untested but is driven from outside `tests/`.**
 Not a gap. L2: the population was too narrow. Check every CI job's own scripts before
-reporting a coverage gap. In one real pass, three of four apparent gaps were covered by a
-single required headless script under `tools/`, and a `tests/`-only sweep would have
-reported all three as uncovered — a 75% error in the finding count from one scope choice.
+reporting a coverage gap.
 
 **D7 — A name matches in the test tree but on a different class.**
 Not coverage. Generic names — `_process`, `to_dict`, `size`, `_grow` — match everywhere.
@@ -218,15 +218,17 @@ alone and in suite order: a difference between the two is the finding.
   this; `Scripts` does not.
 - **Whether `-gtest` narrowed anything.** When `.gutconfig.json` names directories, GUT
   still loads them and `-gtest` does not reduce the run to one file: the "single-file" run
-  is the whole suite, at tens of minutes a run. The single-script form passes an empty config
-  with it: `-gconfig= -gtest=res://tests/unit/test_camp.gd` (a comma list takes several
-  scripts, in list order); or narrow with the directory, the file and the test name together:
+  is the whole suite, at tens of minutes a run. Run one file with
+  `godot_check.py --project . --one <file>`: it keeps the project's hooks and fails if more
+  than the file ran. Without the script pass an empty config, which also drops the pre-run
+  hook: `-gconfig= -gtest=res://tests/unit/test_camp.gd` (a comma list takes several scripts,
+  in list order). Or name the directory, the file and the test together:
   `-gdir=res://tests/unit -gselect=test_camp.gd -gunit_test_name=test_winter` (check the
   flag names against the installed GUT version). `-gselect` is a substring match, so keep the
-  `.gd` suffix: `-gselect=test_hud` took five scripts in one repo (observation 0484). A scratch config file with a `"tests"` list
-  and no `dirs`, passed as `-gconfig=<absolute path>`, also works and makes a batch split.
-  Confirm the narrowing worked by reading `Scripts` — a narrowed run says the number you
-  asked for, and any larger count is the wrong command: kill it by its own pid. A target that
+  `.gd` suffix: `-gselect=test_hud` took five scripts in one repo (observation 0484). A scratch
+  config with a `"tests"` list and no `dirs`, passed as `-gconfig=<absolute path>`, makes a
+  batch split. By hand, read `Scripts`: a one-file run must read 1, or 1 plus the file's inner
+  test classes; a larger count is the wrong command: kill it by its own pid. A target that
   fails to parse is dropped with exit 0 and "Could not find script", so the Scripts count and
   a grep for `SCRIPT ERROR` are the witnesses, not the exit code. A one-script run that prints
   no `Scripts` and `Tests` summary at all is no run, whatever the exit code (observation 0493).

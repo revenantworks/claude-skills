@@ -1,10 +1,10 @@
-# Trigger evals — revenantworks-gamedev-uismith — 31 queries (18 should / 13 shouldn't)
+# Trigger evals — revenantworks-gamedev-uismith — 32 queries (19 should / 13 shouldn't)
 
-Counts: 31 queries (18 should, 13 should-not, 3 pairs)
+Counts: 32 queries (19 should, 13 should-not, 3 pairs)
 
-Provenance: derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run); re-anchored to v1.3.6, 2026-12-14 (provenance only; the description is unchanged). Status: **authored, not run** — a cold judge
+Provenance: **Re-anchored to v1.3.12, 2026-12-23**. derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run); re-anchored to v1.3.6, 2026-12-14 (provenance only; the description is unchanged). Status: **authored, not run** — a cold judge
 reading only name + description has not scored this table yet. Read each query against the name and
-description alone and compare with the Expected column.
+description alone and compare with the Expected column. **Re-anchored to v1.3.28, 2026-12-24:** the custom property check judges the elements of the page, so a page that paints correctly gets no finding.
 
 Pairs (same surface, different owner): rows 5 and 15 (a game menu: what it should do versus a scene
 review, godotsmith), rows 6 and 16 (a HUD: its layout versus the icons inside it, pixelsmith). Since
@@ -45,3 +45,4 @@ Direct, versus a critique of the built page, Critique; F3) both fire uismith in 
 | 29 | Build the new radial build menu test-first, one slice at a time. | not fire | slicesmith (native `nearmiss-slicesmith-build`) |
 | 30 | My GUT suite passes locally but one test flakes in CI. Prove which run is real. | not fire | godotsmith (native `nearmiss-godotsmith-flake-proof`) |
 | 31 | Rewrite the tutorial hint lines so they read friendlier. | not fire | commscribe (native `nearmiss-commscribe-hint-text`) |
+| 32 | Lay out our game's store page: where the capsule, trailer, screenshots and feature list go. | fire | Direct, store page (its words are commscribe's) |

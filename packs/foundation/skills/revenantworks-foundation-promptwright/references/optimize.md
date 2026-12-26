@@ -30,7 +30,9 @@ Build a slice of **3–8 cases**: the user's own inputs first, then typical inpu
 
 ## 3. Baseline
 
-Run the current prompt once per case (holdout excluded). Record pass or fail per case, with the one-line reason for each failure. This is the measured baseline; the rubric baseline from Phase 2 sits beside it.
+Run the current prompt **twice** per case (holdout excluded). Record pass or fail per case and run, with the one-line reason for each failure. This is the measured baseline; the rubric baseline from Phase 2 sits beside it.
+
+The **noise** is what the same prompt gains or loses by chance. Same result on every case: the noise is 0, and one run a case is enough from here. Any case that differs: run every case three times, baseline and candidates alike, compare average passes a run, and take as the noise the gap between the baseline's best and worst run, at least one pass.
 
 ## 4. Cluster the failures
 
@@ -48,21 +50,21 @@ Run every candidate on the same non-holdout cases.
 
 ## 6. Pick the winner, then test the holdout
 
-The winner has the most passes; tie → the shorter prompt. Then run the winner **once** on the holdout. A winner that passes the slice and fails the holdout is **overfit**: report it, discard it, and keep the previous best. Never tune against the holdout.
+The winner has the most passes and leads the baseline by more than the noise (§3). No candidate does: report **"no measurable difference"**, keep the current prompt, and say that more cases would be needed to show a smaller gain. Two winners tie → the shorter prompt. Then run the winner **once** on the holdout. A winner that passes the slice and fails the holdout is **overfit**: report it, discard it, and keep the previous best. Never tune against the holdout.
 
 ## 7. The round log
 
 One line per round, in chat:
 
 ```
-Round N — cluster: [cause] · candidates: minimal 4/5 · structure 5/5 · examples 3/5 · winner: structure · holdout: pass
+Round N — cluster: [cause] · candidates: minimal 4/5 · structure 5/5 · examples 3/5 · runs: 1 · winner: structure · holdout: pass
 ```
 
 ## 8. Stop rules
 
 Stop at the first of:
 
-- **Plateau** — a round adds no passes.
+- **Plateau** — a round adds no more passes than the noise.
 - **Oscillation** — a candidate fixes one case and breaks another that passed, twice in a row.
 - **Overfit** — the winner fails the holdout (§6).
 - **Cost** — the stated budget is reached.
@@ -73,7 +75,7 @@ Stop at the first of:
 Deliver the winning prompt through Phase 7 as an improvement run (`Changed` diff, no phase ladder). The Score line shows both numbers side by side:
 
 ```
-**Score**  rubric X.X → Y.Y · measured N/M → P/M (holdout: pass|fail)
+**Score**  rubric X.X → Y.Y · measured N/M → P/M (R runs a case; holdout: pass|fail)
 ```
 
-Then the round log, the stop reason, and one line naming the tool handoff (`references/tool-handoff.md`) for a user who wants the loop run by promptfoo or GEPA/DSPy instead. Ideas credited in `SOURCES.md` (Parity register).
+Then the round log, the stop reason, and one line naming the handoff for a user who wants the loop run by a tool (`references/tool-handoff.md`): Claude Code's own `/claude-api build-eval` and `hillclimb` when the prompt lives in a project there, else promptfoo or GEPA/DSPy. Ideas credited in `SOURCES.md` (Parity register).

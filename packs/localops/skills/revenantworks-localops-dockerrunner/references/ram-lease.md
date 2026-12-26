@@ -30,7 +30,8 @@ writes neither:
 - `gpu-lease.json` in the `localops` folder under the user's local state directory
   (`%LOCALAPPDATA%` on Windows, `$XDG_STATE_HOME` or `~/.local/state` elsewhere). Fields used:
   `holder`, `purpose`, `expires`, and `est_ram_bytes` when present. Held, stale and free are
-  read the same way the pack's `gpu_preflight.py` reads them; an unreadable expiry is stale.
+  read the same way the pack's `gpu_preflight.py` reads them; an unreadable expiry and a
+  damaged file are stale.
 - `gpu-config.json` beside it, key `docker`: `ram_headroom_bytes` and `disk_headroom_bytes`,
   set by the user.
 
@@ -42,8 +43,11 @@ as unknown, never as zero.
 
 For a job needing `need` bytes:
 
-- **WSL cap:** `need ≤ memory cap` (the `.wslconfig` value, or its 50% default). Fails →
-  `reduce`: shrink the job, or propose a higher cap with `wslconfig_plan.py`.
+- **WSL cap:** `need + running containers' use ≤ memory cap` (`docker stats`; the `.wslconfig`
+  value, or its 50% default). Fails → `reduce`: shrink the job, or propose a higher cap with
+  `wslconfig_plan.py`. No readable stats: interactive → `unmeasured`; unattended → `refuse`.
+- **VM full:** `need + vmmem > memory cap`: part of vmmem may be cache, so interactive → `ask`;
+  unattended → a stated reason, no refusal.
 - **Host:** `need + lease reservation + headroom ≤ RAM available now`. The reservation is the
   holder's `est_ram_bytes`. It is counted on top of the live reading because a holder may still
   be loading. That double-counts on purpose: an upper bound is the safe side for a crash gate.

@@ -1,5 +1,297 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.92] — 2026-12-25
+
+- hooks: a long text that outlasts the time budget is told again that one plain command was not judged and may run once more (0970); since 1.1.90 it was only told to shorten the command
+
+## [1.1.91] — 2026-12-25
+
+- The test of a text that outlasts the time budget takes a hook's own refusal as well. A hook that ends its own check before the clock's thread speaks refuses in its own words, which a busy machine showed for the go-live block and a pipe into a shell; the test then asks the same line with the full budget and wants the refusal there too. Test only: no hook changed.
+
+## [1.1.90] — 2026-12-25
+
+- Two forms that 1.1.85 names as read were read only in part, and are read whole now: a backslash at the end of a line inside a text that PowerShell runs (`iex '…'`, a script block), and an escaped string (`$'…'`) that a shell is handed, at every level and by the outbound guard as well.
+- A heredoc's end word may hold any character, as in bash. A comment starts and ends where bash or PowerShell says, also right behind a bracket and at a lone carriage return; a `#` in a pattern (`[[ $x =~ ^(#|a) ]]`) is no comment.
+- Where the reader is not sure of a line, the guards read it a second time by plain quote counting and refuse what either reading shows.
+- The outbound guard has the 20-second time budget of the other guards. A text that outlasts the budget is refused when it runs something that was not read (`eval`, a decode call, a pipe into a shell), or, in the heredoc guard, when it follows a file with no end. The refusal says that a shorter command or a script file helps.
+
+## [1.1.89] — 2026-12-25
+
+- The harmless forms that 1.1.87 let pass now pass in their plain spelling only. `python <(echo '…')` wants each word of the `echo` in quotes and no option but `-n`. `timeout 60 tail -f x` wants a call that cannot run it again: no loop, no `watch`, no script that starts another.
+- Neither form passes in a call that can give a name on it another meaning: a function of that name, an alias, `source`, `eval`, a changed `PATH`.
+- `python -W <(echo x) y.py` passes again: the option takes the substitution for its value, and a script follows.
+
+## [1.1.88] — 2026-12-25
+
+- The go-live block goes by the folder now, not by the spelling of the search. It refuses any read of OBS's own folder that is not plainly harmless: a search, a wildcard, a link, a program or inline code that is given the folder, a copy or an archive of it. **So a backup of the whole OBS folder that Claude is asked for is refused; one you make yourself is not.** From a folder above it (the home folder, AppData) it refuses a read that goes down to the key file.
+- 1.1.86 missed the folder behind PowerShell's `-Path` or in a variable. It also refused harmless lines, such as `docker ps | rg web` in the home folder. Both are right now, and the refusal says what passes.
+- An option between the noun and the verb of `obs-cmd` or `obs-cli` no longer hides the verb either.
+- `perm_audit.py harden` knows a hook of ours by the whole file name of the script it runs, so a hook of yours with a like name keeps its matcher. If it widens an entry that you had narrowed, its note gives the old matcher.
+
+## [1.1.87] — 2026-12-24
+
+- Three harmless forms pass the heredoc guard: `timeout 60 tail -f x` (a plain number up to an hour, no option), a comment on the command line that names a follow, and in Bash `python <(echo 'print(1)')` with one `echo` of literal words. The other guards read that program as they read `python -c`.
+- `python -W <(echo x)` is refused: there the substitution is only an option's value, and Python waits for a program.
+- The hooks page says that a hook on `Bash` also gets the commands of the Monitor tool (Claude Code 2.1.314 and later), and names the shell `dash` again where a rename had put another word.
+
+## [1.1.86] — 2026-12-24
+
+- The go-live block refuses a search that prints the stream key: the Grep tool's content mode, `grep -r`, `rg`, `findstr /s`, `Select-String`, or a file listing whose files are then read, on an OBS profile folder or a folder above it. A plain listing, a file filter that cannot match the key file, and OBS's own source code pass.
+- An option in front of the start verb of `obs-cmd` or `obs-cli` no longer hides it.
+- The hook runs on the `Grep` tool too. **If you wired it before,** run `perm_audit.py harden --add-hooks` once more: it adds the missing tool name to the entry.
+
+## [1.1.85] — 2026-12-24
+
+- The hooks read a line the way its own shell does. One quote read wrongly hid every command behind it, from all six command guards. Six kinds of lines did that: a `#` in quoted text taken for a comment; lines joined that the shell keeps apart (a comment or a PowerShell line that ends in a backslash); an odd quote that is only text (`echo it\'s`, an apostrophe in a heredoc); a heredoc mark in quoted text; quotes with escapes inside a quoted string (`bash -c "echo \"a\"; …"`, `bash -c $'…'`); and a program that reaches its interpreter in another way than `-c '…'`.
+- A line that plain quote counting splits at other places than its shell is read both ways, and a guard refuses what either way shows. A few long scripts with an odd apostrophe in a comment are refused now where they passed before; the same script without the apostrophe was refused all along.
+- The hooks page says what is still not read, and that a change to this reader is judged against bash and PowerShell's own parser.
+
+## [1.1.84] — 2026-12-24
+
+- the drive examples name no folder, as the repo's local-path test asks
+
+## [1.1.83] — 2026-12-24
+
+- hooks: a check that ran past its time budget says that a plain command was not judged and may run once more, not only to split a line that has nothing to split (0970)
+
+## [1.1.82] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.1.81] — 2026-12-24
+
+- work in a clone of another repo keeps that repo's denies; one live file has one staged copy
+
+## [1.1.80] — 2026-12-24
+
+- The hooks find the script behind a launcher with its own options, a redirection, a bracket, a reserved word or `+=`, and refuse a download handed to a shell through a process substitution, `<<<` or `iex`. A block of several readers piped into a shell is refused: write `cat a.sh b.sh | bash`. A script whose name only comes at run time (`echo x.sh | xargs bash`), or that stands behind a quoted value with an operator in it, stays unread.
+- The go-live block refuses a stream that ffmpeg or gst-launch sends to an address.
+- The work guard refuses a line that holds the words of a guarded shape when its check crashes or runs out of time; it passed before.
+- The outbound guard follows names through variables, joined short flags and a file the same line overwrites.
+- The push gate reads an SSH host alias as the GitHub repo behind it, so the rules for public branches apply there.
+- `explain` says ALLOW only for a line it read in full; `layout` reads hook matchers and plugin names as Claude Code does; `map` takes a size cap that YAML reads as text.
+- `audit` names a path rule as dead that starts with a variable (`%APPDATA%/…`, `$HOME/…`), and `harden` writes the live form.
+- The Hyper-V lock keeps a refused call's arguments out of its log, and long lines of brackets or dots are read in one pass.
+- The hooks page says how a change to the way a line is read is judged: old and new hooks side by side, on real lines.
+- The description is 169 characters shorter; SKILL.md and both hook pages name every rule that refuses in every mode.
+
+## [1.1.79] — 2026-12-24
+
+- the push gate and the CI stamp have their own page, references/push-gate.md, and both hook pages drop the build history
+
+## [1.1.78] — 2026-12-24
+
+- A push test run names every line that failed.
+
+## [1.1.77] — 2026-12-24
+
+- A byte that is not UTF-8 in the event no longer opens a hook, and private names with accents match.
+
+## [1.1.76] — 2026-12-24
+
+- The sed test is skipped where GNU sed cannot run.
+
+## [1.1.75] — 2026-12-24
+
+- a version print of a large python or node executable is not an unread script
+
+## [1.1.74] — 2026-12-24
+
+- the go-live hook passes background ffmpeg measurements and a version print
+
+## [1.1.73] — 2026-12-24
+
+- the push gate passes a PowerShell foreach that only reads files
+
+## [1.1.72] — 2026-12-24
+
+- push_gate preflight refuses a merge commit, a secret shape or a push over --max before the CI starts; --dry does only that part
+
+## [1.1.71] — 2026-12-23
+
+- ci_stamp writes the command's output to its log as it comes, not block by block, and closes each step with a line naming its exit code and seconds; two reference lines follow the forced copy and the mod check
+
+## [1.1.70] — 2026-12-23
+
+- Tests: a loaded machine cannot kill a hook run in the test process, and a hook past its budget fails its own case by name.
+
+## [1.1.69] — 2026-12-23
+
+Two limits written down in `references/hooks.md`; no behaviour change.
+
+- Endless commands the heredoc guard does not refuse.
+- Why the hooks' state folder does not follow `CLAUDE_CONFIG_DIR`, and what moves it.
+
+## [1.1.68] — 2026-12-23
+
+The installer copies every hook file or none.
+
+- One live file edited on the rig now stops `install_hooks.py` before the first copy (exit 2). It used
+  to skip that file and install the rest, which could leave new hooks on an old `hooklib.py`.
+
+## [1.1.67] — 2026-12-23
+
+No environment variable switches a hook off.
+
+- `RW_MOD_<ID>=1` stood six hooks down, hard rules included, for a mod that never shipped. The check
+  is gone; a leftover value changes nothing.
+
+## [1.1.66] — 2026-12-23
+
+The push gate, the work guard and the heredoc guard see the command behind an assignment whose value
+holds a command.
+
+- In `x=$(rm y) ./run.sh` and `x=$(rm y) git reset --hard` the words of the value were read as the
+  command, so what follows them went unchecked. Both are now read (`hooklib.after_values`).
+
+## [1.1.65] — 2026-12-23
+
+The push gate and the work guard refuse two harmless lines fewer.
+
+- `bash <script>` passes when the script holds a lone `case` pattern such as `/*)`; a `/*` that can run,
+  and a push behind the pattern, stay refused.
+- `gh pr merge --help` beside `gh pr checks` passes; any merge with another argument stays refused.
+
+## [1.1.64] — 2026-12-23
+
+The Hyper-V lock no longer refuses three harmless kinds of line and says what triggered it.
+
+- A script that lists disk files on one line and deletes a named text file on another passes; a delete
+  of a variable, a glob, a folder or a disk stays refused (0392, 0884).
+- A lone `.` among the arguments of a reading program is no dot-source, and `&&` inside a quoted awk
+  program is no run-time command.
+- The refusal of a command built at run time quotes the call.
+
+## [1.1.63] — 2026-12-23
+
+- joins the hook fixes and the page fixes of the audit; the live-probe case brings the folder it looks at
+
+## [1.1.62] — 2026-12-23
+
+Instructions, counts and the parity register match what the skill ships.
+
+- `hooks` and `capreview` read sections of `hooks.md`, not the whole file.
+- The compatibility line names `perm_friction` and `perm_attack` and says that `refresh` reads the web.
+- The list of hard rules, the list of what `harden` changes, the count of hook files and the exit codes
+  of `cap_review` are complete.
+- `loads.md` gives the fix for a skill that arrives in a claude.ai plugin (`<name>@synced`).
+- `friction.md` has a contents list; private log numbers are gone from the reference pages.
+- `SOURCES.md` lists AgentShield, claude-permissions-audit, ccperm and the native commands.
+- A PowerShell deny written `*words:*` no longer counts as a twin; it can match nothing.
+
+## [1.1.61] — 2026-12-23
+
+The two dated rule pages were read again, and `footprint` counts a user-level `/path` grant.
+
+- Security: a `/path` rule starts where its settings file is stored, so a user-level
+  `Read(/secrets/**)` protects no project folder. `evidence-sources.md` said otherwise.
+- `footprint` lists a `/path` allow rule of the user file under the Claude folder; it was left out.
+- The native cleanup command is `claude purge` (before 2.1.288: `claude project purge`).
+- `rule-grammar.md`: hook matcher characters, MCP parameter rules, `xargs`, `Grep(path)`, UNC reads,
+  drive letters, and what runs before a folder is trusted.
+- Desktop and Cowork transcripts stay at any age unless their own setting is set.
+
+## [1.1.60] — 2026-12-23
+
+`audit` finds path rules that start with a drive letter, and `explain` says where the deciding rule stands.
+
+- Security: a `Read`, `Edit` or `Write` rule on `C:/...` matches nothing. `audit` reports it as
+  `dead-tool-rule` with the `//c/...` form, and `harden` writes that form for a deny.
+- `audit` and `harden` accept a wider PowerShell deny as the twin of a Bash deny.
+- `explain` prints the path and line of the deciding rule, marks a file of the launch folder and says
+  when a bare file name matches at any depth.
+- `explain` runs a probe only where a sandbox runs, and is run on a command before it is offered.
+
+## [1.1.38] — 2026-12-23
+
+- The push gate no longer refuses a read-only xargs line for its quoted search pattern
+  (`find … -not -path '*/__pycache__/*' | xargs -0 cat`). Only `*` or a relative `<folder>/*` that the line
+  writes in quotes everywhere passes, and not on a line that also runs a shell; the rest stays refused.
+- `git subtree push` is refused: it sends a commit it makes at run time, so its range cannot be read.
+- `hooks.md`: the gate's limits name three push routes it does not read, and four stale lines are right.
+
+## [1.1.37] — 2026-12-23
+
+- The work guard now reads what runs inside `$(...)`, `<(...)` and backticks, and a heredoc body piped on
+  to a shell (`cat <<EOF | bash`). A `<<` inside quotes or a comment no longer hides the lines after it.
+- A forced switch that names no path (`git checkout -f`, `git switch -f`, `--discard-changes`),
+  `git read-tree --reset -u`, `git restore ':(top)*'` and `git checkout <commit> -- .` over staged work are
+  refused when the tree has changes; `git reset --merge` is refused like `--hard`.
+- `git worktree add`, `remove` and `move` drop the branch record of the folder they name, so a commit in a
+  worktree made again at the same path passes.
+
+## [1.1.36] — 2026-12-23
+
+`outbound_text_guard` reads every file a `gh` line sends and stops refusing plain reads.
+
+- Security: the body file is found with a quoted path, `-Ffile`, `/v/…` paths, after a `cd`, and through `$PWD` or a literal variable; `--input`, `@file` fields, `< file`, gist files and a `cat` or `Get-Content` that feeds the call are read too. A file argument that cannot be read refuses the call unless the same line writes it in plain sight.
+- Security: `gh` counts by a quoted name, a full path or with flags before the verb, and `new`, `close`, `merge`, `reopen`, `gist create|edit`, `repo create|edit` and `release upload` count as writers. So do the MCP tools `merge_pull_request`, `delete_file`, `create_branch` and `sub_issue_write`.
+- A `gh api` read, a `cd` into a folder named like an entry and an `echo` beside the call are no longer refused.
+
+## [1.1.35] — 2026-12-23
+
+The call cap counts calls made at the same time, and the launch throttle judges each meter alone.
+
+- Security: `call_cap` undercounted when a subagent made several calls at once, so a unit could run
+  past its cap. Each call now adds one byte to the agent's file, and the size is the count.
+- An end line counts every hook refusal in the transcript, also when the text says `command hook N`.
+- Count files untouched for a week are removed when a subagent ends.
+- Security: a figure `launch_throttle` cannot read no longer hides the other window; the note names
+  it. A window whose reset time has passed is not enforced.
+
+## [1.1.34] — 2026-12-23
+
+`loads` no longer offers to uninstall a whole pack to clear one spare copy of a skill.
+
+- When one copy is alone in its plugin, that is the only removal named. When both plugins carry
+  other skills, each removal says how many go with it, the smaller loss first.
+- The report says that the copies the desktop app passes in are not checked.
+
+## [1.1.33] — 2026-12-23
+
+Three false answers from `map` and `drift` are gone.
+
+- `drift` on two single files with different names compares them, not their names, and a Windows
+  line ending at a 64 KB edge no longer reads as drift.
+- `drive_rules` gives `checked_depth` and lists under `partial` each rule that a deeper folder could
+  still break. A rule with a missing or unreadable key is an error (exit 4) that names the rule.
+- A WizTree import leaves out a neighbour folder whose name starts like the scanned one.
+
+## [1.1.32] — 2026-12-23
+
+The report scripts follow a moved user folder, and `layout` reports only hooks that really run twice.
+
+- `audit`, `friction`, `layout` and `footprint` read `CLAUDE_CONFIG_DIR` when it is set, and each
+  names the user folder it read.
+- `layout` no longer calls one script wired on Bash and on PowerShell a double, nor the identical
+  entry in two settings files (that runs once). It does report two different entries for one tool
+  and a plugin's own copy beside a settings hook.
+- `layout` reads the hooks of the plugins that are on, from their install record or in place for a
+  local marketplace. With no record it lists the cache and marks each row `cached, may be inactive`.
+- `layout` names a hook written as `command` plus `args` by its script.
+
+## [1.1.31] — 2026-12-23
+
+Security: `explain` and `audit` match rules the way the permissions page describes, and stop where they cannot.
+
+- Matching: `~/`, `//c/`, `/path` (from the settings file's own project), a bare name at any depth, `*` inside one segment, MCP server and tool globs, exact `domain:` hosts, `:*` as a word prefix, PowerShell aliases, and a `Read` deny on Edit and Write. Many of these printed "default" for a call a deny blocks.
+- Commands inside `$(...)`, backticks, subshells, loops and PowerShell blocks are decided on their own.
+- `explain` exits 3 and names the rule when a form it does not model (`Agent(model:...)`, a `!` carve-out, `C:/...`) could decide the call.
+- A settings file that is missing or is not valid JSON stops `explain` with exit 3; `audit` stops on a missing `--settings` path.
+- `harden` on Windows moves a tracked `ask` to `deny` before it writes the PowerShell twins, so the moved rule gets one.
+- A token in a hook command, a hook url, a hook argument or a rule no longer reaches the output of `audit`, `harden` or `explain`.
+- `audit` reads a hook's `args` with its `command`.
+
+## [1.1.30] — 2026-12-23
+
+Security: `footprint.py` no longer proposes a folder a live session may own.
+
+- Scratch folders: all three temp layouts are read. `<project>/<session>` and `<16 hex>/<session>` are matched on the session id against the transcripts of every project; `s/<number>` names no session, so it is one row with its size and no proposal. A folder with a file younger than 7 days, or one that cannot be read, is never proposed (before, every folder in the two newer layouts was).
+- A transcript or `.claude.json` entry whose drive, share or mounted disk is not connected is an `offline-source` row with no proposal, not a purge.
+- A `settings.local.json` beside the user settings file no longer counts as a grant: Claude reads that name from a project folder only.
+- The summary line counts and sums only rows that carry a proposal.
+- Text: `reach.md`, `evidence-sources.md`, `proposal-format.md` say the same; `mods.md` names the one thing shroud refuses.
+
 ## [1.1.29] — 2026-12-18
 
 Security: the two R16 guards always end in a decision, and the names list closes three gaps (review S8-06, part of S8-07).

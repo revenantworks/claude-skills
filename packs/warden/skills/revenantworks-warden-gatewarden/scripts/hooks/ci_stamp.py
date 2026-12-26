@@ -10,8 +10,9 @@
 runs the command with no shell, stdin from the null device and PYTHONUTF8=1, and
 writes `<git dir>/gatewarden/ci-pass.json` only when the command exits 0 and HEAD
 did not move while it ran. push_gate.py reads that file. The run's combined output
-goes to `<git dir>/gatewarden/ci-last.log` and is echoed; on failure the last 20
-lines are printed again. Each `--excluded` item is recorded in the stamp and
+goes to `<git dir>/gatewarden/ci-last.log` while it runs (a Python step gets
+PYTHONUNBUFFERED=1), each step ends there with `-- ci_stamp: <step>: exit N in S s`,
+and the log is echoed at the end; on failure the last 20 lines are printed again. Each `--excluded` item is recorded in the stamp and
 printed, so the gate shows what the local run did not cover, and the stamp is
 marked partial: the push gate then says loudly that the local verdict is not the CI
 verdict (observation 0354).
@@ -141,7 +142,7 @@ def step_record(text: str) -> tuple[list[str], list[str]]:
             if not m:
                 continue
             name = m.group("name").strip()
-            if name and not name.lower().startswith(("ci_stamp", "ci_local")):
+            if name and not name.lower().startswith(("ci_stamp", "ci_local", "-- ci_stamp")):
                 into = ran if kind == "ran" else skipped
                 if name not in into:
                     into.append(name)
@@ -322,6 +323,19 @@ def run_step(argv: list[str], repo: str, out, env: dict, timeout: float) -> int:
         return 124
 
 
+def close_step(log: str, out, step: list[str], returncode: int, seconds: float) -> str:
+    """Write a step's closing line to the log and return it (observation 0967). A step whose output ends
+    without a newline is closed first, so the line never joins the step's last one."""
+    with open(log, "rb") as fh:
+        size = fh.seek(0, os.SEEK_END)
+        fh.seek(max(0, size - 1))
+        glue = "" if fh.read(1) in (b"", b"\n") else "\n"
+    line = f"-- ci_stamp: {hl.clip(' '.join(step), 160)}: exit {returncode} in {seconds:.0f} s"
+    out.write(f"{glue}{line}\n".encode())
+    out.flush()
+    return line
+
+
 def wsl_shim(argv0: str) -> str:
     """The resolved path when a bare shell name would start the Windows WSL launcher, else ""."""
     if os.name != "nt" or os.path.splitext(os.path.basename(argv0))[0].lower() not in ("bash", "sh", "wsl"):
@@ -493,18 +507,20 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
     log = os.path.join(d, "ci-last.log")
     # A no-window child that inherits an invalid stdin handle dies with WinError 6 in any
     # grandchild it spawns, so stdin is always the null device. PYTHONUTF8=1 stops Windows'
-    # cp1252 default from failing a UTF-8 read that passes on a Linux runner.
+    # cp1252 default from failing a UTF-8 read that passes on a Linux runner. PYTHONUNBUFFERED=1 puts a
+    # Python step's lines in the log as it prints them.
     # GATEWARDEN_TEST_RUN=1 tells a step's scripts they run under a stamp: a script that changes live
     # OS state (a scheduled task) refuses while it is set (observation 0808).
-    env = dict(os.environ, PYTHONUTF8="1", GATEWARDEN_TEST_RUN="1")
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1", GATEWARDEN_TEST_RUN="1")
     runs = max(1, a.runs)
-    returncode = 0
+    returncode, closing = 0, set()
     with open(log, "wb") as out:
         for n in range(runs):
             for s in steps:
                 if len(steps) > 1 or runs > 1:
                     out.write(f"== ci_stamp: run {n + 1}/{runs}: {' '.join(s)}\n".encode())
                     out.flush()
+                begun = time.monotonic()
                 try:
                     returncode = run_step([resolve_exe(s[0], a.repo), *s[1:]], a.repo, out, env,
                                           a.step_timeout)
@@ -512,6 +528,7 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
                     out.write(f"ci_stamp: could not start `{s[0]}` ({exc})\n".encode())
                     out.flush()
                     returncode = 127
+                closing.add(close_step(log, out, s, returncode, time.monotonic() - begun))
                 if returncode != 0:
                     break
             if returncode != 0:
@@ -519,6 +536,8 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
     text = open(log, "rb").read().decode("utf-8", errors="replace")
     if not a.quiet:
         _echo(sys.stdout, text)
+    # The closing lines quote a step's command; what the steps said is read without them.
+    text = "\n".join("" if ln in closing else ln for ln in text.splitlines())
     if returncode != 0:
         why = f" (a step passed its {a.step_timeout:g} s deadline)" if returncode == 124 else ""
         verdict(log, f"failed (exit {returncode}){why}; no stamp written")

@@ -13,15 +13,15 @@ Usage:
          [--source PATH] [--out PATH] [--total-ram-gb N] [--dry-run]
   python scripts/wslconfig_plan.py --selftest
 
-With no --memory-gb, it proposes about a third of installed RAM (the user's default rule),
-labelled PROPOSED. Stdlib only. Exit 0 on a written or dry-run plan, 2 on a refused one.
+With no key at all and no memory line in the file, it proposes about a third of installed RAM (the
+user's default rule), labelled PROPOSED. Stdlib only. Exit 0 on a written or dry-run plan, 2 on a refused one.
 """
 import argparse
 import json
 import os
 import re
 import sys
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 GIB = 1024 ** 3
@@ -71,7 +71,8 @@ def plan(text: str, changes: dict[str, str], nl: str) -> str:
             key = s.split("=", 1)[0].strip()
             hit = next((k for k in pending if k.lower() == key.lower() and KEYS[k] == section), None)
             if hit:
-                out.append(f"{key}={pending.pop(hit)}")
+                comment = re.search(r"\s*#.*$", ln)
+                out.append(f"{key}={pending.pop(hit)}{comment.group(0) if comment else ''}")
                 section_end[section] = len(out)
                 continue
         out.append(ln)
@@ -133,17 +134,22 @@ def validate(before: str, after: str, changes: dict[str, str]) -> list[str]:
     return errs
 
 
-def build_changes(a, ram: int | None) -> tuple[dict[str, str], list[str], list[str]]:
+def build_changes(a, ram: int | None, before: str) -> tuple[dict[str, str], list[str], list[str]]:
     changes, notes, refusals = {}, [], []
+    other_key = a.swap_gb is not None or a.auto_memory_reclaim or a.sparse_vhd
+    mem = None
     if a.memory_gb is not None:
         mem = a.memory_gb
         notes.append(f"memory {mem} GB: owner-given")
+    elif other_key:
+        pass  # only the keys asked for
+    elif "memory" in parse(before).get("wsl2", {}):
+        refusals.append("nothing to change: the file already sets memory; pass --memory-gb to change it")
     elif ram:
         mem = max(1, int(ram / GIB / 3))
         notes.append(f"memory {mem} GB: PROPOSED, about a third of {ram / GIB:.0f} GiB installed RAM "
                      "(the user's default rule); confirm or pass --memory-gb")
     else:
-        mem = None
         refusals.append("installed RAM unmeasured: pass --memory-gb or --total-ram-gb")
     if mem is not None:
         if mem < 1:
@@ -162,10 +168,10 @@ def build_changes(a, ram: int | None) -> tuple[dict[str, str], list[str], list[s
 
 
 def owner_command(src: Path, out: Path, exists: bool) -> str:
-    stamp = date.today().strftime("%Y%m%d")
-    parts = []
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    parts = ["$ErrorActionPreference='Stop'"]  # a failed copy must not reach `wsl --shutdown`
     if exists:
-        parts.append(f'Copy-Item -LiteralPath "{src}" -Destination "{src}.bak-{stamp}" -Force')
+        parts.append(f'Copy-Item -LiteralPath "{src}" -Destination "{src}.bak-{stamp}"')
     parts.append(f'Copy-Item -LiteralPath "{out}" -Destination "{src}" -Force')
     parts.append("wsl --shutdown")
     return "; ".join(parts)
@@ -205,9 +211,7 @@ def main() -> int:
     before = raw.decode("utf-8-sig")
     ram = int(a.total_ram_gb * GIB) if a.total_ram_gb else total_ram()
 
-    changes, notes, refusals = build_changes(a, ram)
-    if not changes and not refusals:
-        refusals.append("nothing to change: pass at least one key")
+    changes, notes, refusals = build_changes(a, ram, before)
     if refusals:
         print(json.dumps({"status": "refused", "reasons": refusals, "notes": notes}, indent=2))
         return 2

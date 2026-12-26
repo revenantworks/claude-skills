@@ -51,14 +51,23 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 |---|---|
 | `holder` | `lmstudiorunner`, `comfyrunner`, `whisperrunner`, `obsrunner`, or `owner` |
 | `purpose` | One line: what the holder is doing |
-| `started`, `expires` | ISO 8601 times. A holder sets a short expiry and renews it |
+| `started`, `expires` | ISO 8601 times **in UTC, ending in `Z`**; a local time without a zone is read as UTC. A holder sets a short expiry (30 minutes) and renews it. `started` also names the session: write it to the microsecond |
 | `est_vram_bytes` | The VRAM estimate the holder loaded against; `null` when unmeasured |
 | `est_ram_bytes` | The system RAM the holder expects to use. Every GPU holder writes it; `null` means unknown, never zero |
 | `device` | The adapter or backend the holder actually got (`Vulkan0`, an encoder name), filled once known |
 | `instance_ids` | The model instances this holder loaded. Only these may be unloaded by it |
 
+```json
+{"holder": "lmstudiorunner", "purpose": "12 cards", "started": "2026-10-01T09:00:00.123456Z", "expires": "2026-10-01T09:30:00Z",
+ "est_vram_bytes": null, "est_ram_bytes": null, "device": null, "instance_ids": []}
+```
+
 - **Take it** only when the pre-flight says the card is free, by writing the
   file. **Release it** at hand-back by deleting it, after the unload in step 4.
+- **The holder names a skill, `started` names the session.** Keep the `started`
+  you wrote. The lease is yours only when holder and `started` both match: check
+  both before you renew, release or unload, and pass `--lease-started` to the
+  pre-flight. The same holder with another `started` is held by someone else.
 - **Renew it** while the work runs: rewrite `expires` before it passes (a
   keep-alive), keeping `started`. A batch renews between files; a long render
   renews between jobs. A lease that lapses mid-run is stale to every reader.
@@ -69,7 +78,7 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
   (interactive) or refuse (unattended).
 - **Held by another holder, not expired:** do not load. Interactive: tell the
   owner who holds it and why. Unattended: set the card aside as `GPU busy`.
-- **Stale** (past `expires`, or unreadable): report it with its content.
+- **Stale** (past `expires`, or a file that does not parse): report it with its content.
   Interactive: the user decides. Unattended: never take it over; set aside.
 - **obsrunner `hold`** takes the lease for an OBS session on the hardware
   encoder: no GPU render, load or transcription while OBS is live or
@@ -91,7 +100,8 @@ Read all of these before a load. `scripts/gpu_preflight.py` reads them in one
 call and prints a JSON verdict; without a shell, hand the user the equivalent
 commands (each holder's own reference names them).
 
-- **LM Studio:** `loaded_instances` from `GET /api/v1/models` (or `lms ps`).
+- **LM Studio:** `loaded_instances` from `GET /api/v1/models`. With the server
+  off, the script asks `lms ps` when memory in use has no other explanation.
 - **ComfyUI** (if it answers, default port 8188): `GET /queue` — anything in
   `queue_running` or `queue_pending` means busy — and `GET /system_stats`
   `vram_total` / `vram_free`.
@@ -111,7 +121,7 @@ commands (each holder's own reference names them).
    `{"unload_models": true, "free_memory": true}`, then re-read occupancy.
 3. **LM Studio instances this run did not load** (an owner's hand load, another
    session's leftover): name each one. Unload it only on the user's yes. The
-   lease's `instance_ids` is the only proof of ownership.
+   `instance_ids` of your own session's lease is the only proof of ownership.
 4. **At hand-back:** unload what this run loaded with the holder's release verb
    (the table above), then release the lease.
 
@@ -137,6 +147,9 @@ unload another holder's work; they wait or run on the CPU.
   script prints both as `lease_fields`.
 - **The rule:** `estimate + VRAM in use + headroom ≤ VRAM total`, and
   `commit in use + estimate + commit headroom ≤ commit limit`.
+- **No model named** (a render, a transcription): VRAM in use above
+  `busy_above_bytes`, less what an idle ComfyUI holds itself, asks, and refuses
+  unattended. Your own lease explains it.
 - **On fail:** offer a lower `--gpu` offload or a shorter context and re-run the
   pre-flight, or refuse. **Never load to find out.**
 - **Any reading unmeasured:** interactive runs say which one and ask; unattended
@@ -155,7 +168,8 @@ beside the lease. When they are absent, the script proposes 10% of each total �
 room for the display compositor and driver allocation spikes an estimate does
 not count — and labels it `PROPOSED`. Interactive: state the proposal and its
 reason, and ask. Unattended: refuse until the user sets it. Every report names
-the value used and its source.
+the value used and its source. `busy_above_bytes` (section 5) sits in the same
+file; unset, it is 25% of VRAM total, a guess labelled `PROPOSED`.
 
 ## 7. When the device is lost
 

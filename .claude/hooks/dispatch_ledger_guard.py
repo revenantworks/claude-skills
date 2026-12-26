@@ -63,6 +63,9 @@ one-writer check keys on the repo column, never report or expected_artifacts;
 a conflict refuses the units in it by name, not the whole wave; a row whose
 cell count differs from its header's is reported and not read; open means
 `dispatched` or `committed`, exactly (and `checking` since 2026-10-20).
+A writer launched into a worktree that another writing row at `dispatched`
+names is refused too (0847). A ledger header line `parallel: N` lowers the
+wave cap for that ledger's launches, and never raises it (0890).
 
 The rig-aware turbo (owner 2026-10-20, observation 0470; reverses the 2026-10-16
 no-cap ruling). concurrent_cap() never returns None: a turbo budget file that
@@ -126,12 +129,12 @@ by Reconcile from verified waves). The rule, kept simple on purpose:
     plan step already asked the owner; the guard has no better number.
   - `five_hour` or `seven_day` `used_percentage` at or above the stop band
     -> BLOCK (exit 2), naming the window and its reset time. The stop band is
-    pacewright's unexpired budget file `stop_bands.stop` (50-95: it may
-    tighten the band, never relax it), else the
+    pacewright's unexpired budget file `stop_bands.stop` (50-95; only the
+    rig's own `stop_max` file lifts the top, see stop_max), else the
     documented default of 95 (dispatchwright meters.md; K8a replaced a 97
     literal that covered the 5-hour window only). Exempt when every open
     row's `window` cell begins with `next` AND the call is the owner's
-    explicit resume (any string in tool_input contains the word "resume"). A
+    explicit resume (a line `resume: <id>` of its own in tool_input). A
     wave the plan already deferred to the next window, re-launched by the
     owner after that window rolled but before a fresh reading landed, is the
     one case a stop-band reading is stale by construction.
@@ -165,9 +168,11 @@ four defects against temp fixtures. Stdlib only.
 """
 import calendar
 import csv
+import functools
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import subprocess
@@ -388,6 +393,21 @@ def ledger_is_current(path: Path, session_id: str, now: float | None = None) -> 
 POINTER_FILE = ".dispatch/ledger-path"
 
 
+def _cwd_walk(cwd: str) -> list[Path]:
+    """The cwd, then each parent up to and including the first one holding
+    `.git`; the cwd alone when there is none."""
+    start = Path(cwd or ".")
+    try:
+        if start.is_dir():  # a cwd that does not exist searches itself only
+            chain = [start] + list(start.resolve().parents)
+            for i, d in enumerate(chain):
+                if (d / ".git").exists():
+                    return [start] + chain[1:i + 1]
+    except Exception:
+        pass
+    return [start]
+
+
 def search_dirs(cwd: str) -> list[Path]:
     """The directories the lookup searches, in order (dispatchwright 1.4.0,
     observation 0172). The cwd, then each parent up to and including the first
@@ -395,20 +415,8 @@ def search_dirs(cwd: str) -> list[Path]:
     finds the repo's run dir. With no `.git` above, the cwd alone (the pre-1.4.0
     behaviour). Then any pinned roots named in CLAUDE_DISPATCH_ROOTS
     (os.pathsep-separated). Printed on a refusal so a miss is diagnosable."""
-    start = Path(cwd or ".")
-    walk = [start]
-    try:
-        if not start.is_dir():
-            raise FileNotFoundError  # a cwd that does not exist searches itself only
-        chain = [start] + list(start.resolve().parents)
-        for i, d in enumerate(chain):
-            if (d / ".git").exists():
-                walk = [start] + chain[1:i + 1]
-                break
-    except Exception:
-        walk = [start]
     pinned = [Path(p) for p in os.environ.get("CLAUDE_DISPATCH_ROOTS", "").split(os.pathsep) if p.strip()]
-    return walk + pinned
+    return _cwd_walk(cwd) + pinned
 
 
 def home_pointer_path() -> Path:
@@ -448,23 +456,166 @@ def _by_mtime(paths: list) -> list:
     return sorted((p for p in paths if p.is_file()), key=_mtime, reverse=True)
 
 
-def ledger_groups(cwd: str) -> list[list[Path]]:
+def main_checkout(root: Path) -> Path | None:
+    """The main checkout of the linked worktree at `root`, or None (observation
+    0980). Its `.git` is a file that names `<main>/.git/worktrees/<name>`, and
+    `commondir` there leads back to `<main>/.git`. A submodule's `.git` file
+    names `.git/modules/<name>` and a broken link names nothing: both give None,
+    and the lookup stays what it was. It reads two small files and starts no
+    git."""
+    try:
+        link = root / ".git"
+        if not link.is_file():
+            return None
+        head, _, named = link.read_text(encoding="utf-8").strip().partition(":")
+        if head != "gitdir" or not named.strip():
+            return None
+        own = (root / named.strip()).resolve()
+        common = (own / (own / "commondir").read_text(encoding="utf-8").strip()).resolve()
+        if own.parent == common / "worktrees" and common.name == ".git" and common.is_dir():
+            return common.parent
+    except Exception:
+        pass
+    return None
+
+
+def _run_ledgers(root: Path) -> list:
+    return _by_mtime(list(root.glob(".dispatch/runs/*/ledger.md")) + list(root.glob(".dispatch/runs/*/ledger.csv")))
+
+
+def _same_text(a: Path, b: Path) -> bool:
+    """Equal bytes, line ends aside: a checkout may rewrite those."""
+    try:
+        return a.read_bytes().replace(b"\r\n", b"\n") == b.read_bytes().replace(b"\r\n", b"\n")
+    except Exception:
+        return False
+
+
+def _copy_or_main(copy: Path, twin: Path) -> Path | None:
+    """The file to read for a worktree ledger whose path in the main checkout is `twin`: the copy
+    when the main checkout has no such file, None when both hold the same text, else the newer file
+    (the main checkout's on a tie)."""
+    if not twin.exists():
+        return copy
+    if _same_text(copy, twin):
+        return None
+    try:
+        return copy if copy.stat().st_mtime > twin.stat().st_mtime else twin
+    except Exception:
+        return copy
+
+
+def walked_folders(cwd: str) -> list:
+    """The folders of the cwd walk, nearest first, as (folder, the same folder of the main checkout,
+    led). The second is None outside a linked worktree. `led` is True when the main checkout may
+    lead from there: neither the folder nor a walked folder above it has a pointer that names a file."""
+    walk = _cwd_walk(cwd)
+    main = main_checkout(walk[-1])
+    if main is None:
+        return [(d, None, False) for d in walk]
+    top, led, out = walk[-1].resolve(), True, []
+    for d in reversed(walk):
+        led = led and _read_pointer(d / POINTER_FILE, d) is None
+        out.append((d, main / d.resolve().relative_to(top), led))
+    return out[::-1]
+
+
+def worktree_groups(root: Path, main: Path, session_id: str = "", data: dict | None = None,
+                    led: bool = True) -> list[list[Path]]:
+    """The groups of one folder of a linked worktree that has no pointer of its own; `main` is the
+    same folder of the main checkout (observation 0980). A checkout gives a tracked ledger of an old
+    run a new date, so it looked current and hid the live run's ledger.
+
+    A run ledger here with the text of the main checkout's file is left out. Where the texts differ,
+    the newer file is read, in the place of the one here.
+
+    With a pointer in `main`: the front group, the pointer's ledger, then the ledgers here. The front
+    group holds only a ledger whose path the main checkout has no file for: every one that names this
+    session, unless the pointer's ledger names it. With none of those, the newest current ledger here,
+    when it holds a `dispatched` row for the one unit that the brief names and the pointer's ledger
+    holds no row for it.
+    With no pointer in `main`: the ledgers here, then the main checkout's.
+    With `led` False (a pointer stands higher up in the worktree): the ledgers here only."""
+    here = _run_ledgers(root)
+    twin = {p: main / p.relative_to(root) for p in here}
+    lying = [q for q in (_copy_or_main(p, twin[p]) for p in here) if q]
+    target = _read_pointer(main / POINTER_FILE, main) if led else None
+    if target is None:
+        groups = [lying, _run_ledgers(main) if led else []]
+    else:
+        front = []
+        if not ledger_names_session(target, session_id):
+            front = [p for p in here if not twin[p].exists() and ledger_names_session(p, session_id)]
+            if not front and data:
+                units, known = launch_unit_ids(data, target), ledger_unit_ids(target)
+                own = next((p for p in here if ledger_is_current(p, session_id)), None)
+                if units and own and not twin[own].exists() and not any(_unit_cell(u) in known for u in units):
+                    mine = launch_unit_ids(data, own)
+                    if len(mine) == 1 and unit_row_problem(own, mine[0]) is None:
+                        front = [own]
+        groups = [front, [target], lying]
+    return [g for g in groups if g]
+
+
+def worktree_ledgers(cwd: str, session_id: str, met: Path | None) -> list:
+    """The worktree's own live runs when the lookup ended on `met`, the ledger that the main
+    checkout's pointer names: every current ledger in the walked folders whose path the main checkout
+    has no file for. [] when `met` came from anywhere else."""
+    folders = [f for f in walked_folders(cwd) if f[1] is not None]
+    if met is None or not any(led and _read_pointer(m / POINTER_FILE, m) == met for _, m, led in folders):
+        return []
+    return [p for d, m, _ in folders for p in _run_ledgers(d)
+            if not (m / p.relative_to(d)).exists() and p.resolve() != met.resolve()
+            and ledger_is_current(p, session_id)]
+
+
+# The first word of a status that ends a unit. A v1 ledger may write more after it: `landed (PR 33)`.
+ENDED_STATUS = re.compile(r"(?:done|verified|landed|pushed|unverified|failed|cancell?ed|superseded|completed?|closed)\b")
+
+
+def rival_runs(data: dict, ledger: Path, cwd: str, session_id: str) -> list:
+    """The worktree's own live ledgers that hold an open row, `planned` included, for a unit that the
+    brief names and `ledger`, the main checkout's pointer's, holds too (REV21-01). Every id of a
+    Workflow counts."""
+    asked = {**data, "tool_name": "Agent"}
+    known = ledger_unit_ids(ledger)
+    held = {_unit_cell(u) for u in launch_unit_ids(asked, ledger)} & known
+    if not held:
+        return []
+    out = []
+    for p in worktree_ledgers(cwd, session_id, ledger):
+        going = {_unit_cell(r.get("unit_id", "")) for r in _status_rows(p)
+                 if not ENDED_STATUS.match(_norm(r.get("status", "")))}
+        mine = {_unit_cell(u) for u in launch_unit_ids(asked, p)} & going
+        if any(a == b or a.endswith("-" + b) or b.endswith("-" + a) for a in mine for b in held):
+            out.append(p)
+    return out
+
+
+def ledger_groups(cwd: str, session_id: str = "", data: dict | None = None) -> list[list[Path]]:
     """The lookup order as groups, nearest first. CLAUDE_DISPATCH_LEDGER (or
     --ledger) is the only group when set. Otherwise one group per searched dir
     that holds a pointer or a run ledger, then the launch-root pointer
-    (home_pointer_path) last. find_ledger takes the first CURRENT ledger across
-    the groups, so a stale ledger near the cwd no longer hides the live one."""
+    (home_pointer_path) last. A folder of a linked worktree brings in the
+    ledgers of the same folder of its main checkout (worktree_groups).
+    find_ledger takes the first CURRENT ledger across the groups, so a stale
+    ledger near the cwd no longer hides the live one."""
     env = _argv_path("--ledger") or os.environ.get("CLAUDE_DISPATCH_LEDGER")
     if env:
         p = Path(env)
         return [[p] if p.is_file() else []]
     groups = []
-    for root in search_dirs(cwd):
+    walked = walked_folders(cwd)
+    pinned = [(d, None, False) for d in search_dirs(cwd)[len(walked):]]  # searched as they are
+    for root, main, led in walked + pinned:
         target = _read_pointer(root / POINTER_FILE, root)
         if target is not None:
             groups.append([target])
             continue
-        found = _by_mtime(list(root.glob(".dispatch/runs/*/ledger.md")) + list(root.glob(".dispatch/runs/*/ledger.csv")))
+        if main is not None:
+            groups += worktree_groups(root, main, session_id, data, led)
+            continue
+        found = _run_ledgers(root)
         if found:
             groups.append(found)
     home = home_pointer_path()
@@ -474,29 +625,51 @@ def ledger_groups(cwd: str) -> list[list[Path]]:
     return groups
 
 
-def ledger_candidates(cwd: str) -> list[Path]:
+def ledger_candidates(cwd: str, session_id: str = "", data: dict | None = None) -> list[Path]:
     """Every ledger the conventions allow, newest first: the first non-empty
     group of ledger_groups. The lookup order: CLAUDE_DISPATCH_LEDGER (names one
     file and wins outright), then a pointer file (`.dispatch/ledger-path`, one
-    line naming the ledger) in a searched dir, then
-    `.dispatch/runs/*/ledger.{md,csv}` in each searched dir, then the
-    launch-root pointer `~/.dispatch/ledger-path`."""
-    for group in ledger_groups(cwd):
+    line naming the ledger) in a searched dir (for a linked worktree, then the
+    main checkout's pointer), then `.dispatch/runs/*/ledger.{md,csv}` in each
+    searched dir, then the launch-root pointer `~/.dispatch/ledger-path`."""
+    for group in ledger_groups(cwd, session_id, data):
         if group:
             return group
     return []
 
 
-def find_ledger(cwd: str, session_id: str = "") -> Path | None:
+def find_ledger(cwd: str, session_id: str = "", data: dict | None = None) -> Path | None:
     """The newest ledger that is still current for this run, nearest group
     first. A stale one is not a ledger for this purpose -- returning it and
     passing would be the D3 bug -- so the lookup moves on to the next group and
-    ends at the launch-root pointer (observation 0735)."""
-    for group in ledger_groups(cwd):
+    ends at the launch-root pointer (observation 0735). `data` is the hook's
+    payload: worktree_groups reads the brief's unit from it."""
+    for group in ledger_groups(cwd, session_id, data):
         for p in group:
             if ledger_is_current(p, session_id):
                 return p
     return None
+
+
+def linked_main(cwd: str) -> Path | None:
+    """The main checkout when the cwd lies in a linked worktree, else None."""
+    return main_checkout(_cwd_walk(cwd)[-1])
+
+
+def search_note(cwd: str, own: Path | None = None) -> str:
+    """Where the lookup began, for a refusal (observation 0980): a shell that
+    moved into a worktree is a likelier cause than a missing row. `own` is a live
+    ledger of the worktree itself; the note then says how to launch from it."""
+    main = linked_main(cwd)
+    note = f" The search began in {cwd}." + (
+        f" That folder lies in a linked worktree of {main}: if your shell moved here, go back to the folder "
+        "the run started in and launch again, before you write a row." if main else "")
+    if own is not None:
+        walk = _cwd_walk(cwd)
+        base = next((d for d in walk if (d / ".dispatch").is_dir()), walk[-1])
+        note += (f" The worktree has a live ledger of its own, {own}: if that is your run, write its path into "
+                 f"{base / POINTER_FILE}, or name its run folder by path in the brief.")
+    return note
 
 
 # ---------------------------------------------------------------------------
@@ -1052,6 +1225,40 @@ def collision_units(path: Path, repo: str | None = None) -> list:
     return sorted(writers.get(repo, [])) if repo else []
 
 
+def _worktree_key(row: dict) -> tuple | None:
+    """What a `worktree` cell points at, or None when it names no path. The path is the first word:
+    it holds a slash, or it is the folder of a `<folder> / <branch>` cell. A `<`, a word that starts
+    with `none` and a word that names no folder give None. The branch or note behind the path is not
+    compared. `/c/` and `C:/` are one drive; a path that is not absolute is read inside its repo."""
+    cell = " ".join(str(row.get("worktree") or "").split()).lower().lstrip("`*\"'([{,;:!")   # a leading `.` stays
+    cell = re.sub(r"^worktree (?=[^ /])", "", cell)
+    first = cell.split(" ")[0]
+    folder = re.match(r"([\w.][\w.-]*) / \S", cell)
+    if folder and folder.group(1) in PLACEHOLDER_CELLS | {"main", "master", "worktree"}:
+        return None
+    if not (folder or re.search(r"[\\/]", first)) or "<" in row.get("worktree", "") or first.startswith("none"):
+        return None
+    path = first.rstrip("`*\"')]}.,;:!").replace("\\", "/").rstrip("/")
+    path = re.sub(r"^/([a-z])(?=/)", r"\1:", re.sub(r"^(?:\./)+", "", path))
+    absolute = re.match(r"[a-z]:/|/|~", path)
+    return ("" if absolute else _norm(row.get("repo", "")), path)
+
+
+def worktree_collision(path: Path, unit: str | None) -> list:
+    """The other units whose row reads `dispatched`, writes, and names the worktree this unit's own
+    writing row names (observation 0847). A row at `committed` or `checking` has handed its tree
+    back, so a fix unit may follow it there."""
+    own = launch_row(path, unit)
+    if own is None or _reads_only(own):
+        return []
+    key = _worktree_key(own)
+    if key is None:
+        return []
+    return [r.get("unit_id", "").strip() or "a row with no id" for r in _rows(path)
+            if _norm(r.get("status", "")) == "dispatched" and not _reads_only(r)
+            and _unit_cell(r.get("unit_id", "")) != _unit_cell(unit) and _worktree_key(r) == key]
+
+
 # ---------------------------------------------------------------------------
 # The rig-aware turbo (owner 2026-10-20, observation 0470; pacewright modes.md, Turbo).
 # ---------------------------------------------------------------------------
@@ -1200,9 +1407,10 @@ def is_top_tier_launch(data: dict) -> bool:
 # S8-01 (2026-12-18): the guard works out which model would really run, from an allow-list, and
 # reads anything it cannot work out as possibly the top tier. A name that merely avoids "fable" no
 # longer passes: an unknown key, an unknown model string, an agent type with no definition, an
-# inherited model with no readable transcript, a Workflow (its agents are not in the payload).
+# inherited model with no readable transcript, a Workflow (only a fable name in its script is seen).
 AGENT_INPUT_KEYS = frozenset(("subagent_type", "model", "prompt", "description", "isolation",
-                              "run_in_background", "name", "team_name", "mode", "cwd"))
+                              "run_in_background", "name", "team_name", "mode", "cwd", "effort"))
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh")  # any other value, max too, stays refused
 BELOW_TOP_ALIASES = ("opus", "sonnet", "haiku")
 _BELOW_TOP_ID = re.compile(r"claude-(opus|sonnet|haiku)-[0-9][0-9a-z.\-]*(\[1m\])?")
 # The tier agents this pack defines (dispatchwright tier-routing.md), used when no definition file
@@ -1224,6 +1432,8 @@ def classify_model(value) -> str:
         return "top"
     if value == "inherit":
         return "inherit"
+    if value in ("opus[1m]", "sonnet[1m]"):   # the 1M-context form of the same alias
+        value = value[:-len("[1m]")]
     if value in BELOW_TOP_ALIASES:
         mapped = os.environ.get("ANTHROPIC_DEFAULT_" + value.upper() + "_MODEL")
         return classify_model(mapped) if mapped else "below"
@@ -1233,7 +1443,7 @@ def classify_model(value) -> str:
 def _frontmatter_model(path: Path):
     """(name, model) from an agent definition's front matter; model None when it names none."""
     try:
-        text = path.read_text(encoding="utf-8")[:8192]
+        text = path.read_text(encoding="utf-8-sig")[:8192]   # a byte order mark hid the front matter
     except OSError:
         return None, None
     if not text.startswith("---"):
@@ -1294,38 +1504,269 @@ def transcript_model(data: dict):
     return None
 
 
+# A whole string literal that is a fable model or agent name: `model: 'fable'`, a const, one arm of a
+# ternary, `agentType: "fable-high"`. The word inside a prompt's prose is not one.
+_FABLE_LITERAL = re.compile(r"([\"'`])\s*(?:claude-)?fable[\w.\-\[\]]*\s*\1", re.I)
+
+
+def workflow_scripts(data: dict) -> list:
+    """The script text and the script file of a Workflow launch, as far as they can be read."""
+    ti = data.get("tool_input")
+    if not isinstance(ti, dict):
+        return []
+    texts = [ti["script"]] if isinstance(ti.get("script"), str) else []
+    path = ti.get("scriptPath")
+    if isinstance(path, str) and path.strip():
+        try:
+            with open(Path(str(data.get("cwd") or os.getcwd())) / path, "rb") as fh:
+                texts.append(fh.read(4 * 1024 * 1024).decode("utf-8", "replace"))
+        except (OSError, ValueError):
+            pass
+    return texts
+
+
+def workflow_names_top_tier(data: dict) -> bool:
+    """True when a Workflow launch's script text, script file or args name a fable model or agent."""
+    ti = data.get("tool_input")
+    if not isinstance(ti, dict):
+        return False
+    texts = workflow_scripts(data)
+    if ti.get("args") is not None:
+        texts.append(json.dumps(ti["args"]))
+        if isinstance(ti["args"], str):
+            texts.append(ti["args"])
+    return any(_FABLE_LITERAL.search(t) for t in texts)
+
+
+# Observation 0961: `model: 'best'` in a Workflow script ran whatever the harness made of it. The
+# script is cut into tokens, so a `model:` inside a prompt string or a comment is never read as a key.
+_JS_FLAT_TEMPLATE = r"`(?:\\.|[^`\\])*`"
+_JS_TOKEN = re.compile(
+    r"(?P<skip>\s+|//[^\n]*|/\*.*?\*/)"
+    r"|(?P<text>\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'"
+    r"|`(?:\\.|\$\{(?:[^`{}]|\{[^`{}]*\}|" + _JS_FLAT_TEMPLATE + r")*\}|\$(?!\{)|[^`\\$])*`"
+    r"|(?P<flat>" + _JS_FLAT_TEMPLATE + r"))"
+    r"|(?P<word>[A-Za-z_$][\w$]*|\d[\w.]*)|(?P<mark>.)", re.S)
+_JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*")
+_JS_NAMES = ("model", '"model"', "'model'", "`model`")
+_JS_NO_OPERAND = {"await", "typeof", "new", "void", "delete", "yield", "async", "function", "class",
+                  "as", "satisfies", "in", "instanceof"}
+# One step per token, and one per 16 characters of a scan that found no end: under a second of work.
+JS_STEP_BUDGET = 400_000
+
+
+class ScriptBudget(Exception):
+    """A Workflow script too long, or too broken, to read within JS_STEP_BUDGET."""
+
+
+def _js_line_end(text: str, pos: int) -> int:
+    end = text.find("\n", pos)
+    while end > 0 and text[end - 1] == "\\":
+        end = text.find("\n", end + 1)
+    return len(text) if end < 0 else end
+
+
+def _js_tokens(text: str) -> list:
+    out, pos, steps = [], 0, 0
+    while pos < len(text):
+        m, lost = None, 0
+        if (text[pos] == "/" and text[pos + 1:pos + 2] not in ("/", "*")
+                and (not out or out[-1] in "(,=:[!&|?{};+-*%<>~^" or out[-1] == "return")):
+            m = _JS_REGEX.match(text, pos)
+            lost = 0 if m else _js_line_end(text, pos) - pos
+        if m is None:
+            m = _JS_TOKEN.match(text, pos)
+            tok = m.group()
+            if m.lastgroup != "skip":
+                out.append(tok)
+            if m.group("flat") is not None or tok == "`" or (tok == "/" and text[pos + 1:pos + 2] == "*"):
+                lost += len(text) - pos
+            elif tok in ('"', "'"):
+                lost += _js_line_end(text, pos) - pos
+        else:
+            out.append("/re/")
+        pos = m.end()
+        steps += 1 + lost // 16
+        if steps > JS_STEP_BUDGET:
+            raise ScriptBudget
+    return out
+
+
+def _js_sets_model(toks: list, i: int) -> bool:
+    """True when toks[i], a `:` or a `=`, gives a `model` key or property its value: `model:`,
+    `['model']:`, `x.model =`, `x['model'] =`, and `||=`, `??=`, `&&=`."""
+    k = i - 1
+    if toks[i] == "=":
+        if toks[i + 1:i + 2] in (["="], [">"]):
+            return False
+        if k > 1 and toks[k] == toks[k - 1] and toks[k] in "|?&":
+            k -= 2
+    computed = k > 1 and toks[k] == "]" and toks[k - 1] in _JS_NAMES[1:] and toks[k - 2] == "["
+    if k < 1 or not (computed or toks[k] in _JS_NAMES[:3]):
+        return False
+    before = toks[k - 3] if computed and k > 2 else "" if computed else toks[k - 1]
+    if toks[i] == ":":
+        return before in ("{", ",")
+    return before == "." or (computed and re.match(r"[\w$)\]]", before) is not None)
+
+
+def _js_value_ends(toks: list, j: int) -> bool:
+    """True when the value before toks[j] is a result as it stands: no `+`, call or comparison follows."""
+    while toks[j:j + 4] in ([".", "trim", "(", ")"], [".", "toString", "(", ")"]):
+        j += 4
+    if toks[j:j + 1] == ["!"] and toks[j + 1:j + 2] != ["="]:
+        j += 1
+    after = toks[j] if j < len(toks) else ""
+    if after == "?":
+        return toks[j + 1:j + 2] == ["?"]
+    return after in ("", ",", "}", ")", "]", ";", ":", "|", "{") or (
+        after not in ("in", "instanceof") and re.match(r"[A-Za-z_$\"']", after) is not None)
+
+
+@functools.lru_cache(maxsize=4)
+def script_model_literals(text: str) -> tuple:
+    """Every plain string literal a script gives as the value of a `model` key or property: the value
+    itself, in brackets too, an arm of a ternary, a fallback after `||`. A variable, a joined string
+    and a template with a `${...}` in it name no model this guard can read, so they are left alone.
+    One pass; ScriptBudget past the step budget."""
+    if "model" not in text:
+        return ()
+    toks, found = _js_tokens(text), []
+    # A frame per open bracket: [in a model value, at a place a result can stand, set by `=`, a
+    # group of the value, where its literals go]. A group's literals count when its bracket ends one.
+    stack = [[False, False, False, False, found]]
+    for i, tok in enumerate(toks):
+        top, prev = stack[-1], toks[i - 1] if i else ""
+        if tok in ("(", "[", "{"):
+            group = tok == "(" and top[0] and top[1]
+            top[1] = False
+            stack.append([group, group, False, group, [] if group else found])
+        elif tok in (")", "]", "}"):
+            if len(stack) > 1:
+                stack.pop()
+                if top[3] and _js_value_ends(toks, i + 1):
+                    stack[-1][4].extend(top[4])
+                stack[-1][1] = False
+            else:
+                top[0] = False
+        elif tok in (",", ";"):
+            top[0] = top[1] = top[3]
+            if top[3]:
+                top[4].clear()   # `(a, b)` is b
+        elif tok in (":", "=") and _js_sets_model(toks, i):
+            top[0], top[1], top[2] = True, True, tok == "="
+        elif top[0]:
+            word_or_text = re.match(r"[\w$\"']", tok) is not None
+            if (top[2] and word_or_text and tok not in _JS_NO_OPERAND and prev not in _JS_NO_OPERAND
+                    and re.match(r"[\w$\"'`)\]}]", prev)):
+                top[0] = False   # a new statement with no `;` before it
+            elif (top[1] and len(tok) > 2 and tok[0] in "\"'`" and not (tok[0] == "`" and "${" in tok)
+                  and _js_value_ends(toks, i + 1)):
+                top[4].append(tok[1:-1])
+            top[1] = tok in (":", "?", "|", "&") or (
+                tok == "=" and prev not in ("=", "!", "<", ">") and toks[i + 1:i + 2] not in (["="], [">"]))
+    for frame in stack[1:]:
+        if frame[3]:
+            found.extend(frame[4])   # a bracket that never closes
+    return tuple(found)
+
+
+def unread_script(data: dict) -> bool:
+    """True when a Workflow launch's script cannot be read for its models within the step budget."""
+    try:
+        for text in workflow_scripts(data) if data.get("tool_name") == "Workflow" else ():
+            script_model_literals(text)
+    except ScriptBudget:
+        return True
+    return False
+
+
+def unknown_model_text(data: dict) -> str | None:
+    """The model text a launch itself gives that is no known model, else None: an Agent's `model`, or
+    a `model` literal in a Workflow script. A launch that gives none keeps its own path."""
+    if data.get("tool_name") == "Workflow":
+        given = [w for text in workflow_scripts(data) for w in script_model_literals(text)]
+    else:
+        ti = data.get("tool_input")
+        given = [ti["model"]] if isinstance(ti, dict) and str(ti.get("model") or "").strip() else []
+    return next((str(w)[:60] for w in given if classify_model(w) == "unknown"), None)
+
+
+def _unknown_model_why(text: str) -> str:
+    alias = text.removesuffix("[1m]")
+    if alias in BELOW_TOP_ALIASES:
+        return (f"model {text!r} is mapped by ANTHROPIC_DEFAULT_{alias.upper()}_MODEL to a model this "
+                "guard does not know")
+    return f"model {text!r} is not a known model below the top tier"
+
+
+def agent_type_model(data: dict, agent) -> str | None:
+    """The model an agent type runs (its definition, the pack's table, a built-in), None when unknown."""
+    if not isinstance(agent, str) or not agent:
+        return None
+    found, model = agent_definition_model(agent, str(data.get("cwd") or os.getcwd()))
+    if found:
+        return model
+    if agent in TIER_AGENT_MODELS:
+        return TIER_AGENT_MODELS[agent]
+    return "inherit" if agent.lower() in INHERITING_AGENTS else None
+
+
+def unknown_agent_type(data: dict) -> str | None:
+    """The agent type of an Agent/Task launch that sets no model and whose type this guard cannot
+    resolve, else None. Such a launch may run any model, so it is refused until it names one."""
+    ti = data.get("tool_input")
+    if data.get("tool_name") == "Workflow" or not isinstance(ti, dict) or str(ti.get("model") or "").strip():
+        return None
+    agent = ti.get("subagent_type", "general-purpose")
+    return None if agent_type_model(data, agent) else (str(agent)[:60] or "(blank)")
+
+
 def launch_model_verdict(data: dict) -> tuple[str, str]:
     """('below' | 'top' | 'unknown', why) for the model this launch would really run."""
     if data.get("tool_name") == "Workflow":
-        return "unknown", "a Workflow launch names its agents inside its script, which this guard cannot read"
+        if workflow_names_top_tier(data):
+            return "top", "the Workflow script names a fable model or agent"
+        literals = [w for text in workflow_scripts(data) for w in script_model_literals(text)]
+        if any(classify_model(w) == "top" for w in literals):
+            return "top", "the Workflow script names a fable model"
+        odd = unknown_model_text(data)
+        if odd:
+            return "unknown", "in the Workflow script, " + _unknown_model_why(odd)
+        return "unknown", ("a Workflow launch names its agents inside its script, and this guard cannot work "
+                           "out every model a script runs")
     ti = data.get("tool_input")
     if not isinstance(ti, dict):
         return "unknown", "the launch input is not an object"
+    verdict, why = _agent_launch_verdict(data, ti)
     extra = sorted(str(k) for k in ti if k not in AGENT_INPUT_KEYS)
-    if extra:
+    if extra and verdict != "top":
         return "unknown", "the launch input has keys this guard does not know (" + ", ".join(extra)[:120] + ")"
+    if "effort" in ti and ti["effort"] not in EFFORT_LEVELS and verdict != "top":
+        return "unknown", "the launch sets an effort other than " + ", ".join(EFFORT_LEVELS)
+    return verdict, why
+
+
+def _agent_launch_verdict(data: dict, ti: dict) -> tuple[str, str]:
     sub_env = os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL")
     if sub_env:
         verdict = classify_model(sub_env)
         if verdict != "below":
             return ("top" if verdict == "top" else "unknown"), "the subagent model setting is not a known model below the top tier"
     model = ti.get("model")
-    if model is not None:
+    if model is not None and model != "":
         verdict = classify_model(model)
-        why = "the model field names the top tier" if verdict == "top" else "the model field is not a known model below the top tier"
+        why = "the model field names the top tier" if verdict == "top" else _unknown_model_why(str(model)[:60])
     else:
         agent = ti.get("subagent_type", "general-purpose")
         if not isinstance(agent, str) or not agent:
             return "unknown", "the agent type is not a name"
-        found, model = agent_definition_model(agent, str(data.get("cwd") or os.getcwd()))
-        if not found:
-            if agent in TIER_AGENT_MODELS:
-                model = TIER_AGENT_MODELS[agent]
-            elif agent.lower() in INHERITING_AGENTS:
-                model = "inherit"
-            else:
-                return "unknown", f"no definition of the agent type {agent[:60]!r} was found"
-        verdict = classify_model(model)
+        resolved = agent_type_model(data, agent)
+        if resolved is None:
+            return "unknown", f"no definition of the agent type {agent[:60]!r} was found"
+        verdict = classify_model(resolved)
+        if model == "" and verdict != "top":
+            return "unknown", "the model field is blank"
         why = f"the agent type {agent[:60]!r} runs " + ("the top tier" if verdict == "top" else "a model this guard does not know")
     if verdict == "inherit":
         parent = transcript_model(data)
@@ -1527,15 +1968,31 @@ def spend_designation_slot(slot, unit: str, agent: str = "") -> bool:
 WINDOWS_STALE_SECONDS = 15 * 60
 WINDOWS_CLOCK_SKEW_SECONDS = 5 * 60
 DEFAULT_STOP_PCT = 95.0   # the documented stop band (dispatchwright meters.md); a default, not a measurement
-STOP_PCT_RANGE = (50.0, 95.0)   # a budget file may tighten the band, never relax it (pacewright section 5)
+STOP_PCT_RANGE = (50.0, 95.0)   # the band a budget file may set; only stop_max() lifts the top
+STOP_MAX_LIMIT = 100.0
+HOOKS_DIR = Path(__file__).resolve().parent
+STOP_MAX_FILE = HOOKS_DIR / "gatewarden" / "launch_throttle.local.json"   # a test points it elsewhere
 SAFETY_MARGIN = 0.15
 WINDOW_LABELS = (("five_hour", "5h"), ("seven_day", "7d"))
 STOP_WINDOWS = (("five_hour", "5-hour"), ("seven_day", "7-day"))
 
 
+def stop_max() -> float:
+    """The highest stop a budget file may set: 95, or the rig's own `stop_max` (95 to 100) in
+    STOP_MAX_FILE, which gatewarden's launch_throttle and the budget writer read too. Only the user
+    writes that folder. A missing, unreadable or wrong value is 95."""
+    try:
+        v = json.loads(STOP_MAX_FILE.read_text(encoding="utf-8")).get("stop_max")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            return STOP_PCT_RANGE[1]
+        return min(max(float(v), STOP_PCT_RANGE[1]), STOP_MAX_LIMIT)
+    except Exception:
+        return STOP_PCT_RANGE[1]
+
+
 def stop_band() -> tuple[float, str]:
     """(stop percent, source). pacewright's unexpired budget file's
-    `stop_bands.stop` when it is a number in STOP_PCT_RANGE, else the
+    `stop_bands.stop` when it is a number from 50 to stop_max(), else the
     documented 95% default. Never raises (K8a, audit K7-2-22: the guard held
     its own 97% literal on the 5-hour window only)."""
     try:
@@ -1547,14 +2004,16 @@ def stop_band() -> tuple[float, str]:
         v = (d.get("stop_bands") or {}).get("stop")
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             return DEFAULT_STOP_PCT, "default"
-        if not STOP_PCT_RANGE[0] <= float(v) <= STOP_PCT_RANGE[1]:
-            return DEFAULT_STOP_PCT, f"default (budget file stop {float(v):g} is outside 50-95, clamped)"
+        top = stop_max()
+        by = f"{STOP_MAX_FILE.parent.name}/{STOP_MAX_FILE.name}"
+        if not STOP_PCT_RANGE[0] <= float(v) <= top:
+            return DEFAULT_STOP_PCT, (f"default (budget file stop {float(v):g} is outside 50-{top:g}, clamped; "
+                                      f"`stop_max` in {by} sets the top)")
+        if float(v) > STOP_PCT_RANGE[1]:
+            return float(v), f"budget file (top {top:g} from {by})"
         return float(v), "budget file"
     except Exception:
         return DEFAULT_STOP_PCT, "default"
-
-
-HOOKS_DIR = Path(__file__).resolve().parent
 
 
 def _argv_path(flag: str) -> Path | None:
@@ -1675,14 +2134,24 @@ def _is_open(row: dict) -> bool:
     return _norm(row.get("status", "")) in OPEN_STATUSES
 
 
-def open_rows(path: Path) -> list:
-    """Every open row as a dict of the cells the window step reads."""
+def _status_rows(path: Path) -> list:
+    """Every row as a dict of the cells the window step reads."""
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except Exception:
         return []
-    rows = _table_rows(text, path.suffix.lower(), ("unit_id", "status", "surface", "estimated_tokens", "window"))
-    return [r for r in rows if _is_open(r)]
+    return _table_rows(text, path.suffix.lower(), ("unit_id", "status", "surface", "estimated_tokens", "window"))
+
+
+def open_rows(path: Path) -> list:
+    """Every open row as a dict of the cells the window step reads."""
+    return [r for r in _status_rows(path) if _is_open(r)]
+
+
+def only_planned_rows(path: Path) -> bool:
+    """True when the ledger holds planned rows and no open one: a plan covers no launch."""
+    rows = _status_rows(path)
+    return any(_norm(r.get("status", "")) == "planned" for r in rows) and not any(_is_open(r) for r in rows)
 
 
 def estimated_open_tokens(path: Path) -> tuple[int, list]:
@@ -1712,29 +2181,28 @@ def all_open_rows_next(path: Path) -> bool:
     return all(_norm(r.get("window", "")).startswith("next") for r in rows)
 
 
-HARD_CEILING_PCT = 99.0   # no launch at or above this, override or not (owner 2026-10-14)
+HARD_CEILING_PCT = 99.0   # the owner override passes no launch at or above this; it binds that path only
 
 
 def is_owner_override(data: dict) -> bool:
     """The owner's override of the stop band, read off the call: any string value
-    in tool_input carries the phrase 'owner-override'. Claude adds it only when the
-    owner said so in the conversation (owner 2026-10-14 18:33Z: a soft guard)."""
+    in tool_input has the line `owner-override`, alone on it, so a brief that bans or
+    explains the phrase grants nothing. Claude adds the line only when the owner said
+    so in the conversation (owner 2026-10-14 18:33Z: a soft guard)."""
     ti = data.get("tool_input")
     if not isinstance(ti, dict):
         return False
-    return any(isinstance(v, str) and re.search(r"\bowner-override\b", v, re.I) for v in ti.values())
+    return any(isinstance(v, str) and re.search(r"(?im)^\s*owner-override\s*$", v) for v in ti.values())
 
 
 def is_resume_call(data: dict) -> bool:
     """The owner's explicit resume, read off the call itself: any string
-    value in tool_input carries the word 'resume'. Coarse by design."""
+    value in tool_input has the line `resume: <id>`, alone on it."""
     ti = data.get("tool_input")
     if not isinstance(ti, dict):
         return False
-    for v in ti.values():
-        if isinstance(v, str) and re.search(r"\bresum(e|ed|ing)\b", v, re.I):
-            return True
-    return False
+    line = r"(?im)^\s*resume:[ \t]*`?[A-Za-z0-9][A-Za-z0-9._-]*`?\s*$"
+    return any(isinstance(v, str) and re.search(line, v) for v in ti.values())
 
 
 def _local(ts, fmt: str) -> str:
@@ -1822,6 +2290,7 @@ def window_step(ledger: Path, data: dict, fixture_windows: Path | None = None,
         return 0, None, None
     cal = read_calibration(fixture_cal or calibration_path())
     stop, stop_src = stop_band()
+    overrides = []
     for key, name in STOP_WINDOWS:
         used = _pct_of(windows, key)
         if used is None or used < stop:
@@ -1830,13 +2299,15 @@ def window_step(ledger: Path, data: dict, fixture_windows: Path | None = None,
         if all_open_rows_next(ledger) and is_resume_call(data):
             continue
         # Soft band (owner 2026-10-14): the owner's override, said in chat and carried
-        # on the call as "owner-override", passes the stop band below the hard ceiling.
+        # on the call as the line `owner-override`, passes the stop band below the hard ceiling. It passes
+        # this window only: the next one is still checked.
         if is_owner_override(data) and used < HARD_CEILING_PCT:
-            return 0, None, (
+            overrides.append(
                 f"dispatch_ledger_guard: OWNER OVERRIDE -- the {name} window is {used:g}% used "
                 f"(stop band {stop:g}%, {stop_src}); launching on the owner's word. The unit must "
                 "commit after every green step: it may stop mid-run at the limit."
             )
+            continue
         fmt = "%H:%M" if key == "five_hour" else "%a %H:%M"
         when = _local((windows.get(key) or {}).get("resets_at"), fmt) or "unknown"
         return 2, (
@@ -1844,7 +2315,8 @@ def window_step(ledger: Path, data: dict, fixture_windows: Path | None = None,
             f"{stop:g}%, the {stop_src} stop band); it resets at {when} local. A unit launched now dies "
             "mid-write. Wait for the reset, or -- if this wave was already fitted to the next "
             "window (every open row's `window` cell says `next`) -- launch it as an explicit "
-            "resume once the window has rolled. See pacewright's references/window-fit.md."
+            "resume once the window has rolled: the line `resume: <id>`, alone, in the prompt. "
+            "See pacewright's references/window-fit.md."
         ), None
     est, unreadable = estimated_open_tokens(ledger)
     margin = safety_margin(cal)
@@ -1872,7 +2344,7 @@ def window_step(ledger: Path, data: dict, fixture_windows: Path | None = None,
         )
     if not fixture:
         record_pct_at_dispatch(ledger, windows)
-    return 0, None, context
+    return 0, None, "\n".join(overrides + ([context] if context else [])) or None
 
 
 TIERED_LEDGER = (
@@ -1880,6 +2352,21 @@ TIERED_LEDGER = (
     "|---------|------|-------|-------|--------|---------|\n"
     "| U1 | thing | judgment | Claude Opus 5 | high | subagent (background) |\n"
 )
+
+
+# Runs this file's main() with STOP_MAX_FILE moved. Its argv: this file, the new path, then the hook's
+# own arguments. A launcher, not a variable or a flag: those would let any caller lift the stop.
+SELFTEST_LAUNCHER = """import importlib.util, sys
+from pathlib import Path
+sys.dont_write_bytecode = True
+guard, stop_max_file = sys.argv[1:3]
+spec = importlib.util.spec_from_file_location("dispatch_ledger_guard_case", guard)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+mod.STOP_MAX_FILE = Path(stop_max_file)
+sys.argv = [guard] + sys.argv[3:]
+sys.exit(mod.main())
+"""
 
 
 def _run_guard_full(payload, flag: dict | None, tmp: Path, env_extra: dict | None = None,
@@ -1908,8 +2395,13 @@ def _run_guard_full(payload, flag: dict | None, tmp: Path, env_extra: dict | Non
     # ... and from the live gatewarden event log: a refusal in a case writes its line under tmp.
     env["GATEWARDEN_EVENTS"] = str(tmp / "events.jsonl")
     env.update(env_extra or {})
+    # ... and from the rig's own throttle file, which can raise the top of the stop band: a case
+    # reads the one under tmp, which is missing unless the case writes it.
+    launcher = tmp / "selftest_launcher.py"
+    launcher.write_text(SELFTEST_LAUNCHER, encoding="utf-8")
     proc = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve())] + list(argv or []),
+        [sys.executable, str(launcher), str(Path(__file__).resolve()),
+         str(tmp / STOP_MAX_FILE.name)] + list(argv or []),
         input=payload if isinstance(payload, str) else json.dumps(payload),
         capture_output=True,
         text=True,
@@ -2431,7 +2923,7 @@ def selftest() -> int:
                                          _row13("U9", status="verified")])
         led_bad_cell = _run13("w-badcell", [_row13("U1", est="a lot"), _row13("U2", est="500000 (owner)")])
         resume_call = {"tool_name": "Task", "session_id": "abc",
-                       "tool_input": {"description": "dispatchwright resume U3", "prompt": "resume U3 from its ledger row"}}
+                       "tool_input": {"description": "dispatchwright resume U3", "prompt": "resume: U3\nRead its ledger row."}}
         plain_call = {"tool_name": "Task", "session_id": "abc",
                       "tool_input": {"description": "verify findings", "prompt": "check the findings"}}
 
@@ -2518,6 +3010,15 @@ def selftest() -> int:
                 if must_not in combined:
                     problems.append(f"{label}: output wrongly carries {must_not!r}")
 
+        # The other side of the 99 clamp: with a raised top in the throttle file the same reading passes.
+        local_stop = tmp / STOP_MAX_FILE.name
+        local_stop.write_text('{"stop_max": 100}', encoding="utf-8")
+        code, out, err = _run_guard_full({**plain_call, "cwd": str(tmp / "w-plain")}, fresh_flag, tmp,
+                                         {"CLAUDE_USAGE_WINDOWS": w_block, "DISPATCH_BUDGET_FILE": str(bud_stop99)})
+        local_stop.unlink()
+        if code != 0:
+            problems.append(f"0965: a throttle file with stop_max 100 did not lift the 99 band: {(out + err)[:200]!r}")
+
         # The dispatch half of the calibration point: an allowed dispatch fills
         # every open row's EMPTY pct_at_dispatch cell, leaves a filled one and a
         # closed row alone, and changes no other byte.
@@ -2571,6 +3072,8 @@ def selftest() -> int:
             problems.append("1.3.0: is_resume_call does not separate a resume from a plain call")
         if any(is_resume_call({"tool_input": {"prompt": p}}) for p in ("check the handoffwright handoff", "update the resumewriter notes")):
             problems.append("1.3.0: is_resume_call matched a skill name or a compound word as a resume")
+        if is_resume_call({"tool_input": {"prompt": "resume U3 from its ledger row"}}):
+            problems.append("A6b-12: is_resume_call read the word resume inside a sentence as a resume")
 
     # --- 1.4.0: lookup order, pointer file, status lint (observation 0172) ---
     with tempfile.TemporaryDirectory() as td:
@@ -3456,6 +3959,8 @@ def status_lint(path: Path) -> list:
 # ---------------------------------------------------------------------------
 RECORDS_PUBLIC_RE = re.compile(r"^(?:#+\s*)?(?:[-+]\s+)?records\s*:\s*public\s*\(\s*off\s+git\s*\)", re.I)
 LEDGER_V2_RE = re.compile(r"^(?:#+\s*)?(?:[-+]\s+)?ledger(?:\s+schema)?\s*:\s*v2\b", re.I)
+PARALLEL_RE = re.compile(r"^(?:#+\s*)?(?:[-+]\s+)?parallel\s*:\s*([0-9]{1,3})$", re.I)
+PARALLEL_LINE_RE = re.compile(r"^(?:#+\s*)?(?:[-+]\s+)?parallel\s*:", re.I)
 
 
 def _header_lines(path: Path) -> list:
@@ -3471,6 +3976,20 @@ def _header_lines(path: Path) -> list:
             continue
         out.append(s.replace("`", "").replace("*", "").strip())
     return out
+
+
+def ledger_parallel(path: Path) -> int | None:
+    """N of the ledger's own `parallel: N` header line, the smallest when there are several, else
+    None. A run that wants fewer lanes says so here, since the budget file belongs to every session
+    (observation 0890). Below 1, or not a whole number: no line."""
+    found = [int(m.group(1)) for m in map(PARALLEL_RE.match, _header_lines(path)) if m]
+    return min((n for n in found if n >= 1), default=None)
+
+
+def unread_parallel_lines(path: Path) -> list:
+    """The header lines that start with `parallel:` and set no limit: `parallel: 3 lanes`."""
+    return [s for s in _header_lines(path) if PARALLEL_LINE_RE.match(s)
+            and not ((m := PARALLEL_RE.match(s)) and int(m.group(1)) >= 1)]
 
 
 def _git_out(cwd: Path, *args: str) -> tuple:
@@ -3518,7 +4037,7 @@ def ledger_version(path: Path) -> int:
 # Row validation (ledger v2), references/ledger-schema.md.
 V2_VALUED = {
     "class": {"mechanical", "structured", "judgment"},
-    "status": {"dispatched", "committed", "checking", "landed locally", "pushed", "verified", "done",
+    "status": {"planned", "dispatched", "committed", "checking", "landed locally", "pushed", "verified", "done",
                "unverified", "stalled", "failed", "resumed"},
     "ci_green": {"yes", "no", "n/a"},
     "bar_met": {"yes", "no", "advisory"},
@@ -3553,7 +4072,7 @@ def _row_tables(path: Path) -> list:
     tables, cur = [], []
     for ln in text.splitlines() + [""]:
         if ln.strip().startswith("|"):
-            cur.append([c.strip() for c in ln.strip().strip("|").split("|")])
+            cur.append(_pipe_cells(ln))
         elif cur:
             tables.append(cur)
             cur = []
@@ -3616,8 +4135,8 @@ def v2_row_problems(path: Path) -> list:
 # Observation 0642: a hand-written v2 ledger with no `status` column took five launches to pass,
 # one rule per refusal. A missing required column is named with the header to copy.
 V2_HEADER_LINE = ("| unit_id | task | class | model | effort | surface | repo | worktree/branch | "
-                  "files_allowed | call_cap | expected_artifacts | estimated_tokens | actual | rework | "
-                  "dispatch_ts | commit_sha | remote_sha | status |")
+                  "files_allowed | call_cap | expected_artifacts | estimated_tokens | actual | harness_tokens | "
+                  "rework | dispatch_ts | done_ts | commit_sha | remote_sha | status |")
 
 
 def v2_missing_columns(path: Path) -> list:
@@ -3729,6 +4248,11 @@ def ledger_warnings(path: Path) -> list:
         notes.append(f"dispatch_ledger_guard WARNING: {path} keeps its records off git (public repo), but git "
                      "would commit it; add an ignore rule for the run directory before the next row "
                      "(references/ledger-schema.md, Where it lives).")
+    unread = unread_parallel_lines(path)
+    if unread:
+        shown = "; ".join(f"`{s[:80]}`" for s in unread[:5]) + (f"; and {len(unread) - 5} more" if len(unread) > 5 else "")
+        notes.append(f"dispatch_ledger_guard WARNING: this ledger line sets no limit on open units: {shown} "
+                     "(observation 0890). Write `parallel: N`, a whole number from 1, alone on its line.")
     widths = row_width_problems(path)
     if widths:
         shown = "; ".join(widths[:5]) + (f"; and {len(widths) - 5} more" if len(widths) > 5 else "")
@@ -3754,15 +4278,19 @@ def ledger_warnings(path: Path) -> list:
 # ledger (references/ledger-schema.md, How a brief names its unit).
 # Observation 0536: `Ledger row <id>` is the explicit id and is read first, with or without
 # parentheses. Observation 0532: `You are dispatched unit <id>` names a unit too.
-_UNIT_TOKEN = r"`?([A-Za-z0-9][A-Za-z0-9._-]*)`?"
+_UNIT_TOKEN = r"`?(?P<unit>[A-Za-z0-9][A-Za-z0-9._-]*)`?"
 UNIT_ID_PATTERNS = (
     re.compile(r"(?i)\bledger\s+row\s+" + _UNIT_TOKEN),
     re.compile(r"(?i)\byou\s+are\s+(?:the\s+)?(?:dispatched\s+)?unit\s+" + _UNIT_TOKEN),
     re.compile(r"(?i)\bdispatched\s+unit\s+" + _UNIT_TOKEN),
     re.compile(r"(?i)\bunit\s+" + _UNIT_TOKEN + r"\s+of\s+(?:the\s+)?run\b"),
     # Observation 0627: a prompt opening `Unit W2-KES (read-only ...)` bound no row and was refused
-    # as heavy. `Unit <id>` at the start of a line is an anchor too.
-    re.compile(r"(?im)^\s*unit\s+" + _UNIT_TOKEN),
+    # as heavy. `Unit <id>` at the start of a line is an anchor too, when a colon, a comma, a semicolon,
+    # a slash, a dash, a bracket, a full stop or the line end follows: "Unit T2 conversion is out of
+    # scope" names no unit. Observation 0961: a Markdown heading mark (`# ` to `###### `), then `**` or
+    # `__`, may come first, and the same mark may close right after the id.
+    re.compile(r"(?im)^\s*(?P<head>#{1,6}[ \t]+)?(?P<mark>\*\*|__)?unit\s+" + _UNIT_TOKEN
+               + r"(?:(?P=mark))?(?![\w.-])(?:(?<=\.)|(?=[ \t]*(?:[:;,/.(\[\u2013\u2014-]|\r?$)))"),
 )
 # The pre-F1 shape (up to three letters, then a digit). A token of this shape, or one with no
 # lowercase letter (HUT-F), names a unit even when the ledger has no row for it, and so is refused
@@ -3785,37 +4313,68 @@ def ledger_unit_ids(path: Path | None) -> set:
     return {_unit_cell(r.get("unit_id", "")) for r in _table_rows(text, path.suffix.lower(), ("unit_id", "status"))} - {""}
 
 
-def launch_unit_id(data: dict, ledger: Path | None = None) -> str | None:
-    """The unit id the launch's brief names, prompt first; None when it names none.
+# How strong each pattern is: the two phrases that say "this launch is unit X", then the two that
+# may also speak of another unit, then a line that only starts with `Unit <id>`.
+_STRENGTHS = (UNIT_ID_PATTERNS[:2], UNIT_ID_PATTERNS[2:4], UNIT_ID_PATTERNS[4:])
 
-    Every token after an anchor phrase is a candidate, `Ledger row <id>` first. The first one that
-    is a literal unit_id in `ledger` binds. Else an id-shaped candidate that is the hyphenated tail
-    of exactly one unit_id binds that row (observation 0536: `U2.1` for `FIX1-U2.1`; never a
-    prefix). Else the first id-shaped candidate binds (it has no row, and the guard refuses it);
-    with none, the brief names no unit."""
+
+def _named_units(text, patterns, known: set) -> list:
+    """The units these patterns name in one text, in order, each once: a literal unit_id in the
+    ledger as written; an id-shaped token that is the hyphenated tail of exactly one unit_id as that
+    row's id (observation 0536: `U2.1` for `FIX1-U2.1`, never a prefix); any other id-shaped token
+    as written (it has no row, and the guard refuses it)."""
+    out = {}
+    for pat in patterns if isinstance(text, str) else ():
+        for m in pat.finditer(text):
+            token = m.group("unit").rstrip("._-")
+            if not token:
+                continue
+            if _unit_cell(token) not in known:
+                # `## UNIT TESTS` is a heading: a marked line with no digit in its id needs a real row.
+                named = m.groupdict()
+                marked = named.get("head") or named.get("mark")
+                if not _id_shaped(token) or (marked and not any(c.isdigit() for c in token)):
+                    continue
+                tails = [k for k in known if k.endswith("-" + _unit_cell(token))]
+                token = tails[0].upper() if len(tails) == 1 else token
+            out.setdefault(_unit_cell(token), token)
+    return list(out.values())
+
+
+def launch_unit_ids(data: dict, ledger: Path | None = None) -> list:
+    """The unit the launch's brief names, prompt first: [] for none, two or more when it names two.
+
+    A weaker phrase counts only in a text that holds no stronger one, with a row or without. An id
+    that a strong phrase names in any text must be the same unit. A Workflow script may brief
+    several units, so there the first strong id with no row of its own binds, else the first id."""
     ti = data.get("tool_input")
     if not isinstance(ti, dict):
-        return None
+        return []
     texts = [ti.get("prompt")] + [v for k, v in ti.items() if k != "prompt"]
     known = ledger_unit_ids(ledger)
-    shaped = []
+    first, strong = [], []
     for text in texts:
-        if not isinstance(text, str):
-            continue
-        for pat in UNIT_ID_PATTERNS:
-            for m in pat.finditer(text):
-                token = m.group(1).rstrip("._-")
-                if not token:
-                    continue
-                if _unit_cell(token) in known:
-                    return token
-                if _id_shaped(token):
-                    shaped.append(token)
-    for token in shaped:
-        tails = [k for k in known if k.endswith("-" + _unit_cell(token))]
-        if len(tails) == 1:
-            return tails[0].upper()
-    return shaped[0] if shaped else None
+        levels = [_named_units(text, patterns, known) for patterns in _STRENGTHS]
+        strong += levels[0]
+        if not first and not levels[0]:
+            weaker = levels[1] or levels[2]
+            first = [u for u in weaker if _unit_cell(u) in known][:1] or weaker[:1]
+        first = first or levels[0][:1]
+    once = {}
+    for u in first + strong:
+        once.setdefault(_unit_cell(u), u)
+    ids = list(once.values())
+    if data.get("tool_name") == "Workflow":
+        return ([u for u in strong if _unit_cell(u) not in known] or ids)[:1]
+    # `U2.1` beside `FIX1-U2.1` is one unit, also when the tail fits several rows.
+    full = [_unit_cell(u) for u in ids if _unit_cell(u) in known]
+    return [u for u in ids if _unit_cell(u) in known
+            or not any(k.endswith("-" + _unit_cell(u)) for k in full)]
+
+
+def launch_unit_id(data: dict, ledger: Path | None = None) -> str | None:
+    """The first unit id the launch's brief names; None when it names none."""
+    return next(iter(launch_unit_ids(data, ledger)), None)
 
 
 def _unit_cell(cell: str) -> str:
@@ -3938,11 +4497,15 @@ REFUSAL_REASONS = {
     "no-populated-row": "the ledger has no tiered row",
     "malformed-v2": "a v2 ledger row is malformed",
     "no-unit-row": "the launch's unit has no open row of its own",
+    "two-units": "the brief names two units",
+    "two-runs": "the brief's unit is open in the worktree's own run and stands in the main checkout's",
+    "unread-script": "the script cannot be read for its models",
     "dispatch-ts": "the unit's dispatch_ts is missing or typed",
     "top-tier": "top tier asked without the owner's word or a designated slot",
     "wave-cap": "over the wave cap",
     "writer-cap": "over the writer cap",
     "bare-writers": "two open writers on one repo with no worktree",
+    "shared-worktree": "another open writer in the unit's worktree",
     "relaunch": "a relaunch on an unchanged row",
     "turbo-estimate": "a turbo row with no numeric estimate",
     "no-rig-gate": "a heavy turbo launch with no rig gate installed",
@@ -4023,6 +4586,12 @@ def _guard(data: dict) -> int:
     session_id = str(data.get("session_id") or "")
     state = session_flag_state(session_id)
     _MODE["state"] = state
+    if unread_script(data):
+        print("dispatch_ledger_guard: refused: the Workflow script is too long, or has too many open quotes "
+              f"or brackets, to read its models within the step budget ({JS_STEP_BUDGET} steps), so this launch "
+              "may run any model. Split the script, or move its long data to a file its agents read.",
+              file=sys.stderr)
+        return _refuse("unread-script")
     if state in ("absent", "stale", "other-session"):
         # The top tier holds in every mode (owner 2026-10-20: "hold Fable till I call it";
         # RV-SKILLS-WF F17). Outside dispatch mode there is no ledger row to say owner-called, so
@@ -4058,26 +4627,33 @@ def _guard(data: dict) -> int:
     # Observation 0675: a brief that names its run folder by path is checked against that run's
     # ledger, not the cwd's newest run. CLAUDE_DISPATCH_LEDGER (or --ledger) still wins outright.
     run_id, named_ledger = named_run(data)
-    ledger = None
+    ledger, looked_up = None, False
     if (named_ledger is not None and not (_argv_path("--ledger") or os.environ.get("CLAUDE_DISPATCH_LEDGER"))
             and ledger_is_current(named_ledger, session_id)):
         ledger = named_ledger
     if ledger is None:
-        ledger = find_ledger(cwd, session_id)
+        ledger = find_ledger(cwd, session_id, data)
+        looked_up = not (_argv_path("--ledger") or os.environ.get("CLAUDE_DISPATCH_LEDGER"))
+
+    def searched_from() -> str:
+        """The word on the lookup; only a refusal pays for its reading."""
+        own = worktree_ledgers(cwd, session_id, ledger) if looked_up else []
+        return search_note(cwd, own[0] if own else None) if looked_up else ""
+
     if ledger is None:
-        stale_seen = [str(p) for p in ledger_candidates(cwd)]
+        stale_seen = [str(p) for p in ledger_candidates(cwd, session_id, data)]
         extra = (
             f" Ledgers were found but none is current for this run: {', '.join(stale_seen)}."
             f" A ledger counts only if it names this session or was written in the last"
             f" {STALE_SECONDS // 3600}h."
             if stale_seen else ""
         )
-        searched = ", ".join(str(d) for d in search_dirs(cwd))
+        searched = ", ".join(str(d) for d in search_dirs(cwd) + [m for _, m, led in walked_folders(cwd) if led])
         print(
             "dispatch_ledger_guard: dispatch mode is active for this session but no current run "
             "ledger was found (checked CLAUDE_DISPATCH_LEDGER, then a .dispatch/ledger-path pointer "
             f"and .dispatch/runs/*/ledger.{{md,csv}} in: {searched}; then the launch-root pointer "
-            f"{home_pointer_path()})." + extra + " Write the ledger row -- model, effort, surface, from "
+            f"{home_pointer_path()})." + extra + searched_from() + " Write the ledger row -- model, effort, surface, from "
             "dispatchwright's own tier table (references/tier-routing.md) -- before this dispatch. "
             "See references/ledger-schema.md.",
             file=sys.stderr,
@@ -4095,7 +4671,7 @@ def _guard(data: dict) -> int:
             + row_table_note(ledger)
             + (f" Failing cells: {' | '.join(cells)}." if cells else "")
             + (f" Also fix (ledger v2): {'; '.join(more[:8])}." if more else "")
-            + wrong_ledger_note(run_id, ledger),
+            + wrong_ledger_note(run_id, ledger) + searched_from(),
             file=sys.stderr,
         )
         return _refuse("no-populated-row")
@@ -4109,13 +4685,33 @@ def _guard(data: dict) -> int:
             f"dispatch_ledger_guard: {ledger} is a v2 ledger (header `ledger: v2`) with malformed rows: "
             f"{shown}. Fix each row before the next launch; a malformed row is never read as calibration "
             "(references/ledger-schema.md, Row validation). The status words a v2 row may carry: "
-            + ", ".join(sorted(V2_VALUED["status"])) + ".",
+            + ", ".join(sorted(V2_VALUED["status"])) + "." + searched_from(),
             file=sys.stderr,
         )
         return _refuse("malformed-v2")
 
     # Observation 0425: bind the launch to its own row when the brief names its unit.
-    unit = launch_unit_id(data, ledger)
+    units = launch_unit_ids(data, ledger)
+    if len(units) > 1:
+        print(
+            f"dispatch_ledger_guard: this launch's brief names two units, {' and '.join(units[:5])}. One "
+            "launch is one unit: name it once with `Ledger row <id>` or `You are unit <id>`, and write "
+            "any other id without those words (references/ledger-schema.md, How a brief names its unit).",
+            file=sys.stderr,
+        )
+        return _refuse("two-units", units[0])
+    unit = units[0] if units else None
+    # REV21-01: unit ids such as U1 repeat between runs, so the other run's row must not open this one.
+    rivals = rival_runs(data, ledger, cwd, session_id) if unit and looked_up else []
+    if rivals:
+        print(
+            f"dispatch_ledger_guard: a unit that this launch's brief names ({unit}) stands in two live runs: "
+            f"{ledger}, which the main checkout's pointer names, and {', '.join(map(str, rivals[:3]))}, which this "
+            "worktree holds and the main checkout does not. The guard picks neither (references/ledger-schema.md, "
+            "Lookup order)." + search_note(cwd, rivals[0]),
+            file=sys.stderr,
+        )
+        return _refuse("two-runs", unit)
     if unit:
         problem = unit_row_problem(ledger, unit)
         if problem:
@@ -4123,7 +4719,7 @@ def _guard(data: dict) -> int:
                 f"dispatch_ledger_guard: this launch's brief names unit {unit}, and {ledger} {problem}. "
                 "Another unit's open row does not cover it. Write this unit's row with status "
                 "`dispatched` first, in its own call, and check that the write landed before the launch "
-                "(references/ledger-schema.md, Writing the ledger)." + wrong_ledger_note(run_id, ledger),
+                "(references/ledger-schema.md, Writing the ledger)." + wrong_ledger_note(run_id, ledger) + searched_from(),
                 file=sys.stderr,
             )
             return _refuse("no-unit-row", unit)
@@ -4136,6 +4732,16 @@ def _guard(data: dict) -> int:
                 file=sys.stderr,
             )
             return _refuse("dispatch-ts", unit)
+
+    elif only_planned_rows(ledger):
+        print(
+            f"dispatch_ledger_guard: {ledger} holds only planned rows and closed ones, and this launch's "
+            "brief names no unit. A planned row launches nothing: set this unit's row to `dispatched` with "
+            "its dispatch_ts, and name the unit in the brief (references/ledger-schema.md, Writing the "
+            "ledger)." + wrong_ledger_note(run_id, ledger) + searched_from(),
+            file=sys.stderr,
+        )
+        return _refuse("no-unit-row")
 
     # The top tier (owner 2026-10-20: "hold Fable till I call it"; dispatchwright SKILL.md section 7).
     row = launch_row(ledger, unit)
@@ -4160,14 +4766,30 @@ def _guard(data: dict) -> int:
                     file=sys.stderr,
                 )
                 return _refuse("top-tier", unit)
+    else:
+        owner_called = top_tier_open() and row and "owner-called" in row.get("_raw", "").lower()
+        odd = unknown_model_text(data)
+        if odd and not owner_called:
+            print(f"dispatch_ledger_guard: refused: {_unknown_model_why(odd)}, so this launch may run the top "
+                  "tier. " + LAUNCH_INSTEAD, file=sys.stderr)
+            return _refuse("top-tier", unit)
+        nameless = unknown_agent_type(data)
+        if nameless and not owner_called:
+            print(f"dispatch_ledger_guard: refused: the launch sets no model and no definition of the agent "
+                  f"type {nameless!r} was found, so it may run the top tier. " + LAUNCH_INSTEAD, file=sys.stderr)
+            return _refuse("top-tier", unit)
 
     open_count = open_unit_count(ledger)
     cap = concurrent_cap()   # never None: 12 in a stamped turbo file, else 6 or a numeric ceiling
+    source = "SKILL.md section 6"
+    own_cap = ledger_parallel(ledger)
+    if own_cap is not None and own_cap < cap:   # the ledger's line only lowers the shared cap
+        cap, source = own_cap, f"this ledger's own header line `parallel: {own_cap}`"
     if open_count > cap:
         print(
             f"dispatch_ledger_guard: {ledger} already shows {open_count} open units (dispatched, "
             f"committed or checking) -- over the {cap}-unit wave cap in "
-            "SKILL.md section 6. Let some units reach pushed/verified before dispatching another, "
+            f"{source}. Let some units reach pushed/verified before dispatching another, "
             "or split the remainder into a second wave.",
             file=sys.stderr,
         )
@@ -4202,6 +4824,17 @@ def _guard(data: dict) -> int:
             file=sys.stderr,
         )
         return _refuse("bare-writers", unit)
+
+    shared = worktree_collision(ledger, unit)
+    if shared:
+        print(
+            f"dispatch_ledger_guard: {ledger} shows {', '.join(shared)} still `dispatched` and writing in "
+            f"{row.get('worktree', '').strip()}, the worktree of this launch's unit {unit}. Two writers in one "
+            "tree mix their changes. Close that row on its hand-back (`committed`, `done`, `failed`), or give "
+            "this unit its own worktree.",
+            file=sys.stderr,
+        )
+        return _refuse("shared-worktree", unit)
 
     # Observation 0425 follow-up: a second launch of a unit whose row was not re-written since the
     # first is refused (the row left `dispatched` by the earlier launch does not cover a new one).
@@ -4250,7 +4883,7 @@ def _guard(data: dict) -> int:
                 # Observation 0627: a lookup miss falls to the strictest branch, so say so first.
                 miss = ("" if row is not None else
                         "dispatch_ledger_guard: no ledger row matched this launch (anchors: `Ledger row <id>`, "
-                        "`Unit <id>` at the start of a line or `Unit <id> of run`, `You are unit <id>`), so it "
+                        "`Unit <id>:` at the start of a line, `Unit <id> of run`, `You are unit <id>`), so it "
                         "is treated as heavy. ")
                 print(
                     miss + "dispatch_ledger_guard: the rig gate refuses this heavy turbo launch -- "

@@ -39,6 +39,7 @@ One batch, before any file is written:
 │   └── <group>/              # that group's pages
 ├── tools/
 │   ├── vault_lint.py
+│   ├── questions.txt         # optional: real questions and the page that answers each (lint-review.md)
 │   ├── vault_snapshot.py     # only with living sources
 │   └── snapshot-sources.txt  # only with living sources
 ├── .gitignore

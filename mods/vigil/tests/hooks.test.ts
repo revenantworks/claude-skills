@@ -25,7 +25,7 @@ const PATH = '/r/src/billing/secret-plan.ts'
 const key = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
 type FsX = { list?: (path: string) => FsEntry[]; stat?: (path: string) => FsStat | undefined }
 /** Fixture tasks: the agent list the engine returns, and a tool result per call description. */
-type TaskFx = { store?: Record<string, unknown>; agents?: AgentInfo[]; results?: Record<string, unknown>; brokenStore?: boolean; registered?: string[]; usage?: SessionUsage }
+type TaskFx = { store?: Record<string, unknown>; agents?: AgentInfo[]; results?: Record<string, unknown>; brokenStore?: boolean; registered?: string[]; usage?: SessionUsage; failWrite?: (path: string) => boolean; kept?: Map<string, unknown> }
 
 // Typed engine inputs and results (obs 0344): no stub casts its shape away, so a stub that drifts
 // from the host's type fails the type check instead of passing a shape the host would refuse.
@@ -54,8 +54,14 @@ const USAGE: SessionUsage = {
 
 const world = (on: On, files: Record<string, string>, surfaces: RenderSurface[] = ['terminal'], fsx: FsX = {}, env: Record<string, string> = {}, fx: TaskFx = {}) => {
   if (fx.brokenStore) on('store.get', async () => { throw new Error('store unavailable') })
-  else mock.store(on, fx.store)
-  mock.clock(on, { now: NOW })
+  else if (fx.kept) {
+    const kept = fx.kept
+    on('store.get', async ($, e) => ({ value: kept.get(e.key) }))
+    on('store.set', async ($, e) => { kept.set(e.key, e.value); return { value: undefined } })
+    on('store.delete', async ($, e) => { kept.delete(e.key); return { value: undefined } })
+    on('store.keys', async () => ({ value: [...kept.keys()] }))
+  } else mock.store(on, fx.store)
+  const clock = mock.clock(on, { now: NOW })
   on('env.get', async ($, e) => ({ value: e.name === 'HOME' || e.name === 'USERPROFILE' ? HOME : env[e.name] }))
   on('session.id', async () => ({ value: 'sess-1' }))
   on('session.cwd', async () => ({ value: '/r' }))
@@ -69,6 +75,7 @@ const world = (on: On, files: Record<string, string>, surfaces: RenderSurface[] 
     throw new Error('ENOENT')
   })
   on('fs.write', async ($, e) => {
+    if (fx.failWrite?.(key(e.path))) throw new Error('EBUSY')
     files[key(e.path)] = e.text
     return { value: undefined }
   })
@@ -91,6 +98,7 @@ const world = (on: On, files: Record<string, string>, surfaces: RenderSurface[] 
   on('skill.prompt', async ($, e) => ({ text: e.text }))
   on('turn.complete', async () => ({ text: '' }))
   on('tool.call', async ($, e) => ({ result: fx.results?.[String((e as { description?: unknown }).description)] ?? { stdout: '', stderr: '', interrupted: false } }))
+  return clock
 }
 
 /** A short session: a typed prompt, an automatic skill, a command with arguments, an edit, a turn. */
@@ -141,6 +149,66 @@ describe('the collector', () => {
     const feed = JSON.parse(files[`${DIR}/feed.json`]!) as { skills: Array<{ name: string; listed: boolean; tokens7: number }> }
     expect(feed.skills.find(s => s.name === 'alpha')).toMatchObject({ listed: true, tokens7: 1050 })
     expect(feed.skills.find(s => s.name === 'beta')?.listed).toBe(true)
+  })
+
+  test('records on, typed again, writes no row twice; the rows from before the yes go in once', async ($, on) => {
+    const files: Record<string, string> = {}
+    world(on, files)
+    const type = (args: string) => $.command.run(cmd({ command: 'rw-vigil', args, origin: { kind: 'composer' } }))
+    await session($)
+    await type('records on')
+    await type('')
+    const once = files[`${DIR}/events.jsonl`]!
+    expect(once.match(/"k":"turn"/g)?.length).toBe(1)
+    await type('records on')
+    await type('')
+    expect(files[`${DIR}/events.jsonl`]).toBe(once)
+    await type('records off')
+    await type('records on')
+    await type('')
+    expect(files[`${DIR}/events.jsonl`]).toBe(once)
+  })
+
+  test('a failed write of events.jsonl keeps its rows for the next one', async ($, on) => {
+    const files: Record<string, string> = { [SW]: RECORDS }
+    let busy = true
+    world(on, files, ['terminal'], {}, {}, { failWrite: p => busy && p.endsWith('/events.jsonl') })
+    await session($)
+    await $.command.run(cmd({ command: 'rw-vigil', args: '', origin: { kind: 'composer' } }))
+    expect(files[`${DIR}/events.jsonl`]).toBeUndefined()
+    busy = false
+    await $.command.run(cmd({ command: 'rw-vigil', args: '', origin: { kind: 'composer' } }))
+    expect(files[`${DIR}/events.jsonl`]?.match(/"k":"turn"/g)?.length).toBe(1)
+  })
+
+  test('a dispatch run that starts after the session did gets its cost rows', async ($, on) => {
+    const RUN = '/r/.dispatch/runs/2026-10-08-x'
+    const files: Record<string, string> = { [SW]: serializeSwitches({ ...defaultSwitches(), features: { D1: true, D7: true } }) }
+    const clock = world(on, files, ['terminal'], {
+      list: p => (p === '/r/.dispatch/runs' && files[`${RUN}/ledger.md`] ? [{ name: '2026-10-08-x', kind: 'dir', size: 0, mtimeMs: 1, isLink: false }] : []),
+      stat: p => (files[p] === undefined ? undefined : { kind: 'file', size: 10, mtimeMs: 1, realPath: p, isLink: false } as FsStat),
+    })
+    await session($)
+    expect(files[`${RUN}/actuals.jsonl`]).toBeUndefined()
+    files[`${RUN}/ledger.md`] = '| unit | status |\n| --- | --- |\n| A1 | running |\n'
+    files[`${HOME}/.claude/dispatch-mode.json`] = JSON.stringify({ ts: NOW, session_id: 'sess-1' })
+    await clock.advance(60_000)
+    await session($)
+    expect(files[`${RUN}/actuals.jsonl`]?.trim().split('\n').length).toBe(1)
+    // Another session's run is not this one's: no row.
+    files[`${HOME}/.claude/dispatch-mode.json`] = JSON.stringify({ ts: NOW, session_id: 'sess-2' })
+    await clock.advance(60_000)
+    await session($)
+    expect(files[`${RUN}/actuals.jsonl`]?.trim().split('\n').length).toBe(1)
+  })
+
+  test('purge removes what was counted and keeps your settings', async ($, on) => {
+    const files: Record<string, string> = { [SW]: RECORDS }
+    const kept = new Map<string, unknown>([['layout', { order: [] }], ['bandHidden', true], ['acceptedDupes', ['alpha']], ['recordsAnswered', true], ['taskHistory', {}]])
+    world(on, files, ['terminal'], {}, {}, { kept })
+    await session($)
+    await $.command.run(cmd({ command: 'rw-vigil', args: 'purge', origin: { kind: 'composer' } }))
+    expect([...kept.keys()]).toEqual(['layout', 'bandHidden', 'acceptedDupes', 'recordsAnswered'])
   })
 
   test('a permission dialog you saw is counted as a prompt; nothing else is', async ($, on) => {
@@ -230,6 +298,8 @@ describe('reading and switching', () => {
     expect(held.deny).toMatch(/only through \/rw-vigil/)
     const sh = await $.tool.call({ tool: 'Bash', command: `echo {} > ${SW}` })
     expect(sh.deny).toMatch(/only through \/rw-vigil/)
+    const cd = await $.tool.call({ tool: 'Bash', command: `cd ~/.claude/revenantworks && echo '{"off":true}' > switches.json` })
+    expect(cd.deny).toMatch(/only through \/rw-vigil/)
     const ok = await $.tool.call({ tool: 'Edit', file_path: '/r/a.ts', old_string: 'a', new_string: 'b' })
     expect(ok.deny).toBe(undefined)
     await $.command.run(cmd({ command: 'rw-vigil', args: 'records on', origin: { kind: 'composer' } }))
@@ -814,7 +884,7 @@ describe('/rw-vigil link', () => {
     const entry = (name: string): FsEntry => ({ name, kind: 'file', size: 10, mtimeMs: 1, isLink: false })
     world(on, files, ['terminal'], {
       list: p => (p === `${OWN}/tiles` ? [entry('step.json')] : p === `${OWN}/themes` ? [entry('house.json')] : []),
-      stat: p => (p === '/c/north/q.yml' ? { kind: 'file', size: 4, mtimeMs: 1, realPath: p, isLink: false } as FsStat : p === HOME || p === '/r' || p === '/c' ? { kind: 'dir', size: 0, mtimeMs: 1, realPath: p, isLink: false } as FsStat : undefined),
+      stat: p => (p === '/c/north/q.yml' ? { kind: 'file', size: 4, mtimeMs: 1, realPath: p, isLink: false } as FsStat : [HOME, '/r', '/c', OWN, '/c/my clones', '/p/my own'].includes(p) ? { kind: 'dir', size: 0, mtimeMs: 1, realPath: p, isLink: false } as FsStat : undefined),
     })
     on('ui.toast', async () => ({ value: undefined }))
   }
@@ -833,6 +903,17 @@ describe('/rw-vigil link', () => {
     expect((await run($, '')).text).toMatch(/Step: 2/)
     expect((await run($, 'link off')).text).not.toMatch(/step: Step/)
     expect((await run($, 'theme')).text).not.toMatch(/house/)
+  })
+  test('a path with a space goes in quotes; a folder that is not there is refused, and nothing is saved', async ($, on) => {
+    const files = FILES()
+    linked(on, files)
+    expect((await run($, 'link /c/my clones')).text).toMatch(/No folder at \/c\/my\b.*quotes/s)
+    expect(files[LINK]).toBeUndefined()
+    expect((await run($, 'link /c /p/none')).text).toMatch(/No folder at \/p\/none/)
+    expect((await run($, 'link /c/my clones /p/own')).text).toMatch(/Usage: .*quotes/s)
+    expect(files[LINK]).toBeUndefined()
+    await run($, 'link "/c/my clones" \'/p/my own\'')
+    expect(JSON.parse(files[LINK]!)).toEqual({ root: '/c/my clones', folder: '/p/my own' })
   })
   test('the tile button drafts its prompt in chat and writes nothing', async ($, on) => {
     const files = FILES()

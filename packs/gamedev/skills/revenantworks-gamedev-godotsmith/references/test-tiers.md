@@ -236,18 +236,17 @@ The general CI-speed rules (one verdict run per tree, deadlines, fail fast, cach
 landwright's `references/ci-speed.md`. These are the Godot-specific ones, from a review of a
 simulation game whose GUT suite is several hundred scripts and several thousand tests.
 
-- **A heavy GUT suite runs on a self-hosted runner, never a hosted one.** A hosted two-vCPU run at
-  that size was still in Tests after three hours and was cancelled. The self-hosted Linux runner is
-  also the Linux gate: it caught a Linux-only rounding red that the Windows stamp missed, so a
-  green local stamp does not replace it. **A fixture kept per platform is
-  retaken for every platform CI runs, in the same commit** (observation 0768): Windows snapshot
-  dumps were retaken and stamped green, the Linux copies were noted "no Linux on the rig", and the
-  hosted Linux job failed on them. No engine for that platform on this machine is a blocker to
-  report, or a run in the CI image; it is not a skip.
-- **Measure balance before tuning it.** Compare the suite's wall against CPU seconds divided by
-  slots. The review measured 34,615 CPU-s over 8 slots: 4,327 s ideal against 4,367 s run, 0.9 %
-  off. Past that point only less work or more real cores cut time; slots equal real free cores,
-  never threads (twelve shards plus six more on eight cores ran every row slower).
+- **In a private repository, a heavy GUT suite runs on a self-hosted runner.** A hosted two-vCPU
+  run at that size was still in Tests after three hours and was cancelled. The self-hosted Linux
+  runner is also the Linux gate: it caught a rounding red the Windows stamp missed, so a green
+  local stamp does not replace it.
+- **Never attach a self-hosted runner to a public repository:** a pull request from outside would
+  run its code on your machine. There, shard on hosted runners, or run the suite locally before
+  the push.
+- **A fixture kept per platform is retaken for every platform CI runs, in the same commit**
+  (observation 0768). No engine for that platform on this machine is a blocker to report, or a
+  run in the CI image; it is not a skip.
+- **Balance and slot count:** landwright `references/ci-speed.md` C2 and C3.
 - **Prove every shard ran.** A sharded green is the sum of its shards, so each shard reports its
   scripts, its test count and its result, and the run fails unless:
   1. the shards' scripts, added up, equal the collector's script list, each script once;
@@ -264,13 +263,12 @@ simulation game whose GUT suite is several hundred scripts and several thousand 
 - **Import once per run.** Cache the engine binary and `.godot/imported` keyed on the hash of
   `project.godot`, the assets and the engine version, never on the date; a workflow that imports
   in two jobs pays twice.
-- **No nightly is assumed** (owner ruling, 2026-11-29: the machine runs no scheduled CI). A land
-  that changes the simulation or core logic runs the full fixed-seed set; a view-only or docs-only
-  land runs the gate set; a playtest build runs the full set. The stamp records which set ran, and
-  a mode variable is set explicitly, never inherited (section 7).
-- **Rework mode** (owner ruling, 2026-11-29; the engine-neutral rule is landwright's
-  `references/ci-speed.md` C19). During a major rework the new rules sit behind a project setting
-  that defaults off, so the old GUT pins stay valid untouched; the safety checks (no crash,
-  determinism, saves load, screens fit, positive controls) run every time; old snapshots and
-  fixed-seed pins are re-measured once per playtest checkpoint, not every batch; a unit runs only
-  the scripts it changes and the full suite runs at each land.
+- **Where no scheduled run exists, never leave the full set to a nightly.** A land that changes
+  the simulation or core logic runs the full fixed-seed set; a view-only or docs-only land runs
+  the gate set; a playtest build runs the full set. The stamp records which set ran, and a mode
+  variable is set explicitly, never inherited (section 7).
+- **Rework mode** (landwright `references/ci-speed.md` C19, where installed). During a major rework the
+  new rules sit behind a project setting that defaults off, so the old pins stay valid. The safety
+  checks (no crash, determinism, saves load, screens fit, positive controls) run every time; old
+  snapshots and fixed-seed pins are re-measured once per playtest checkpoint; a unit runs only the
+  scripts it changes, and the full suite runs at each land.

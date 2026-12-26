@@ -94,9 +94,9 @@ class RegistryParsers(unittest.TestCase):
         # that returns the FIRST pack's conformance line — so pack #2's manifest was
         # stamped with pack #1's checks. A pack with no line of its own must get the
         # stated default, never a neighbour's.
-        _, _, (adopted, checks) = build.pack_lines(SYNTH, "demo", build.registry_pack_notes(SYNTH, "demo"))
+        _, (adopted, checks) = build.pack_lines(SYNTH, "demo", build.registry_pack_notes(SYNTH, "demo"))
         self.assertEqual((adopted, checks), ("2026-01-02", "D-1 first · D-2 second"))
-        _, _, other = build.pack_lines(SYNTH, "other", build.registry_pack_notes(SYNTH, "other"))
+        _, other = build.pack_lines(SYNTH, "other", build.registry_pack_notes(SYNTH, "other"))
         self.assertEqual(other, build.DEFAULT_CHECKS)
 
 
@@ -146,7 +146,7 @@ class LiveRegistry(unittest.TestCase):
         for pack in self.live_packs():
             notes = build.registry_pack_notes(self.text, pack)
             self.assertIn("Conformance checks (", notes, pack)
-            adopted, _ = build.pack_lines(self.text, pack, notes)[2]
+            adopted, _ = build.pack_lines(self.text, pack, notes)[1]
             self.assertIn(f"Conformance checks ({adopted})", notes, pack)
 
 

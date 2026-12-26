@@ -1,6 +1,6 @@
 # Readers, the YAML path, the sandbox and the pin
 
-> **Last verified: 2026-10-01** (calendar surface, 90 days, declared in `volatile.json`).
+> **Last verified: 2026-12-24** (calendar surface, 90 days, declared in `volatile.json`).
 > This is the one file in this skill that carries version numbers and dates. Everything else
 > says "the pin" and points here. `duckrunner refresh` re-verifies it.
 
@@ -21,15 +21,15 @@ query fails inside the sandbox, and in `check` for the pin.
 
 | Fact | Value | Source, read on |
 |---|---|---|
-| Stable release | 1.5.6, released 2026-09-28 | duckdb.org/release_calendar, 2026-10-01 |
-| LTS line | 1.4.x, supported to 2026-11-17 | same page |
-| Next major | 2.0.0, planned 2026-10-21 ("these dates are tentative") | same page |
-| Python package | `duckdb` 1.5.6 on PyPI | PyPI JSON, 2026-09-28 (R1 scan) |
-| yaml community extension | v1.9.2 (teaguesterling/duckdb_yaml) | community-extensions `extensions/yaml/description.yml`, 2026-10-01 |
-| yaml extension Windows build | `windows_amd64/yaml.duckdb_extension.gz` answered HTTP 200 for v1.5.6, v1.5.5 and v1.4.4 | R1 scan, 2026-09-28 |
+| Pinned line | 1.5.6, released 2026-09-28; 1.5 support ends 2027-03-01 | duckdb.org/release_calendar, 2026-12-24 |
+| Stable release, LTS line | 2.0.1, released 2026-11-20 | same page |
+| Ended line | 1.4.x, support ended 2026-11-17 | same page |
+| Python package | `duckdb` 2.0.1 is the newest on PyPI | PyPI JSON, 2026-12-24 |
+| yaml community extension | v1.12.3 (teaguesterling/duckdb_yaml) | community-extensions `extensions/yaml/description.yml`, 2026-12-24 |
+| yaml extension Windows build | `windows_amd64/yaml.duckdb_extension.gz` is served for v1.5.6 and v2.0.1; not loaded here | build URLs, 2026-12-24 |
 
 **The pin is `1.5`** (owner decision): stay on the 1.5.x line until the yaml extension ships a
-build for the next major. Pass it to `check` as `--pin 1.5`. Community extensions are rebuilt
+build for the next major. It has (2.0.1); the move waits for the owner. Pass it to `check` as `--pin 1.5`. Community extensions are rebuilt
 per DuckDB release, so an engine upgrade can silently remove the YAML reader until the rebuild
 lands. Before any upgrade past the pin, confirm the extension build exists for the new version
 (the same URL pattern under `community-extensions.duckdb.org/v<version>/<platform>/`), then
@@ -84,7 +84,7 @@ trustwarden job where that skill is installed.
 3. `SET enable_external_access = false`.
 4. `SET lock_configuration = true`.
 
-DuckDB's security page (duckdb.org/docs, "Securing DuckDB", read 2026-10-01): with external
+DuckDB's security page (duckdb.org/docs, "Securing DuckDB", read 2026-12-24): with external
 access disabled, "ATTACH cannot attach to a database in a file", "COPY cannot read from or
 write to files", and the `read_*` functions cannot read an external source; `allowed_paths` and
 `allowed_directories` restrict access to named files or directories; and
@@ -92,13 +92,13 @@ write to files", and the `read_*` functions cannot read an external source; `all
 that point onwards". The page does not say outright whether `allowed_paths` applies with
 external access still on; its example sets both, and so does the script.
 
-The `.wal` rule comes from duckdb-skills issue 17 (open 2026-09-17): a sandbox that allows a
+The `.wal` rule comes from duckdb-skills issue 17 (still open 2026-12-24): a sandbox that allows a
 `.duckdb` file but not its write-ahead log fails the first query.
 
-`ask` also refuses any statement that is not read-only before DuckDB sees it: one statement,
-starting with `SELECT`, `FROM`, `WITH`, `DESCRIBE`, `SUMMARIZE`, `SHOW`, `EXPLAIN`, `PIVOT`,
-`UNPIVOT`, `VALUES` or `TABLE`, and no `COPY`, `ATTACH`, `INSTALL`, `LOAD`, `PRAGMA`, `EXPORT`,
-`IMPORT` or `CHECKPOINT` outside a string literal.
+`allowed_paths` also lets a write reach a source, so `ask` and `cache` first check the query:
+DuckDB's own parser must read one `SELECT` statement (what `EXPLAIN` wraps included), starting
+with `SELECT`, `FROM`, `WITH`, `DESCRIBE`, `SUMMARIZE`, `SHOW`, `EXPLAIN`, `PIVOT`, `UNPIVOT`,
+`VALUES` or `TABLE`. `ask` then fails if a source's size or time changed during the run.
 
 ## Memory
 

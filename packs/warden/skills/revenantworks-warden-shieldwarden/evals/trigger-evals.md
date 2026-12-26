@@ -1,8 +1,8 @@
 # Trigger evals — revenantworks-warden-shieldwarden
 
-Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28), by the build unit; re-anchored to v1.0.8, 2026-12-09 (provenance only; the description is unchanged); re-anchored to v1.0.7, 2026-12-08 (2026-10-01: rows renamed from shieldrunner, no row changed meaning); P1 (2026-10-01): description routes permission and hook safety to gatewarden and rotation to keywarden, rows 7, 18, 23 and B1 re-judged. FX3 (2026-10-01): J1 E8 — the description now says "scan a repo, a branch or its history" (commit identities dropped: identitywarden owns identity policy); row 4 flipped to the identity member then. **Consolidation (2026-10-08, owner):** the identity and naming policy (from identitywarden) and the signposts scan (from filewarden) merged in; row 4 flips back to fire; rows 29-53 are carried from those members' suites with their origin marked, re-judged by hand against the merged description, not yet cold-judged.
+Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28), by the build unit; re-anchored to v1.0.11, 2026-12-23 (description unchanged, no query moved); re-anchored to v1.0.10, 2026-12-23 (provenance only; the description is unchanged); re-anchored to v1.0.9, 2026-12-23 (provenance only; the description is unchanged); re-anchored to v1.0.8, 2026-12-09 (provenance only; the description is unchanged); re-anchored to v1.0.7, 2026-12-08 (2026-10-01: rows renamed from shieldrunner, no row changed meaning); P1 (2026-10-01): description routes permission and hook safety to gatewarden and rotation to keywarden, rows 7, 18, 23 and B1 re-judged. FX3 (2026-10-01): J1 E8 — the description now says "scan a repo, a branch or its history" (commit identities dropped: identitywarden owns identity policy); row 4 flipped to the identity member then. **Consolidation (2026-10-08, owner):** the identity and naming policy (from identitywarden) and the signposts scan (from filewarden) merged in; row 4 flips back to fire; rows 29-53 are carried from those members' suites with their origin marked, re-judged by hand against the merged description, not yet cold-judged.
 Judged from **name + description only**, as a cold router would. The author wrote the
-description, so this is not a cold judge; a cold re-judge of every row is owed.
+description, so this is not a cold judge; a cold re-judge of every row is owed. **Re-anchored to v1.0.20, 2026-12-24:** dated pages read again, the worktree rule corrected. **Re-anchored to v1.0.21, 2026-12-24:** revoke first, rewrite for what cannot be revoked. **Re-anchored to v1.0.23, 2026-12-24:** Fixed: a names list that holds comments only (the template that setup names writes) let the scan end clean without a word. It is now an owner-name NOT-RUN line, as SKILL.md says.
 
 Counts: 56 queries (33 should, 23 should-not, 10 pairs)
 
@@ -15,7 +15,7 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | # | Request | Why it lands here |
 |---|---|---|
 | 1 | "did my home folder path end up in the public repo?" | User-folder path before publishing, the core claim |
-| 2 | "check this branch for personal data before I push it" | Branch + personal data + before publishing |
+| 2 | "check this branch for personal data before I push it" | Personal data + before publishing |
 | 3 | "is my email anywhere in this repo's history?" | Email address in history |
 | 4 | "are my commit identities clean on this repo?" | Commit identities against the naming policy (`identity --range`); flipped back 2026-10-08 |
 | 5 | "scan the skills for prompt-injection risks" | Audit skills for prompt injection |
@@ -54,7 +54,7 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 |---|---|---|
 | 17 | "search my inbox for the invoice from last month" | Mail, outside the boundary; no skill here |
 | 18 | "harden the hooks on this machine" | gatewarden (hook safety, named in the description) |
-| 19 | "review this skill's security posture against the rubric" | skillwright (named in the description: "a skill's own posture"; restored 2026-10-08, K7-4-14) |
+| 19 | "review this skill's security posture against the rubric" | skillwright (named in the description: "one skill's posture"; restored 2026-10-08, K7-4-14) |
 | 20 | "schedule a weekly scan on Sundays" | agentwright owns the schedule (named) |
 | 21 | "offload this summary to the local model" | lmstudiorunner |
 | 22 | "write a privacy policy for my app" | Drafting, not scanning |
@@ -81,7 +81,7 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | Pair | Request A (fires) | Request B (does not) | The deciding signal |
 |---|---|---|---|
 | B1 | "is the hook config leaking my user folder?" | "make the hook config stricter" | A leak found versus a hardening change (gatewarden) |
-| B2 | "does this SKILL.md tell an agent to follow fetched text?" | "does this SKILL.md pass the rubric?" | An injection finding versus the full skill audit (skillwright) |
+| B2 | "do any of my installed skills tell an agent to follow fetched text?" | "does this SKILL.md pass the rubric?" | An injection finding versus the full skill audit (skillwright) |
 | B3 | "scan the repo now" | "set up the scan to run every Sunday" | The scan versus its schedule (agentwright) |
 | B4 | "check the doc you made for the client's name" | "check my Drive for the client's name" | Claude-made versus the user's own content |
 | B5 | "plan the rewrite to strip my email from history" | "push the rewritten history" | Plan and verify versus the push the user runs |

@@ -16,10 +16,11 @@ escape exists; **low** means noise or a dead line.
 
 | Rule id | Sev | Raised when | Fix |
 |---|---|---|---|
-| `ps-mirror-missing` | high | Windows, a `Bash(…)` deny with no `PowerShell(…)` twin | harden adds the twin (Windows default) |
+| `ps-mirror-missing` | high | Windows, a `Bash(…)` deny with no `PowerShell(…)` twin; a wider one counts, such as `PowerShell(*git push*)` for `Bash(git push *)` | harden adds the twin (Windows default) |
 | `abs-path-escape` | medium | any command-prefix Bash deny | name the escapes; pair with a PreToolUse hook (the push gate is one) |
 | `read-deny-shell-gap` | medium | a `Read` deny with no sandbox | accept and say so, or add a hook; sandbox is not native on Windows |
-| `dead-tool-rule` | medium | a path rule on Write, NotebookEdit, Glob or MultiEdit | rewrite as `Edit(…)` or `Read(…)`; `harden` does this for a deny, and leaves an allow, where the rewrite would widen a grant. Check for a twin first: with one the dead rule loses nothing, without one the path is open |
+| `dead-tool-rule` | medium | a path rule on Write, NotebookEdit, MultiEdit, Glob or Grep; `(*)`, the bare name and `param:value` are live | rewrite as `Edit(…)` or `Read(…)`; `harden` does this for a deny, and leaves an allow, where the rewrite would widen a grant. Check for a twin first: with one the dead rule loses nothing, without one the path is open |
+| `dead-tool-rule` | medium | a Read, Edit or Write path that starts with a drive letter or a variable, such as `Read(C:/**)` or `Read(%APPDATA%/x/**)`: neither is a path form of a rule, so it matches nothing | write `Read(//c/**)`, `Read(~/AppData/Roaming/x/**)`; `harden` does this for a deny, except for a variable that names no folder of the home |
 | `colon-star-literal` | low | a Bash rule with `:*` before its end, such as `Bash(*$*_KEY:**)` | Claude Code warns at startup that the colon is literal. Right if a literal colon was meant, so leave it: moving `:*` to the end makes it a prefix and changes what matches |
 | `param-primary-ignored` | high | `Tool(param:value)` on the tool's primary field | write the plain form, e.g. `Bash(rm *)` |
 | `allow-under-deny` | low | an allow a deny already covers | delete the allow, or narrow the deny |
@@ -54,7 +55,7 @@ routine; the rule rests on a recorded stall. An interactive-only rig may keep `a
 A quoted subcommand (`git 'push'`) and a script file Claude writes and runs are escapes it does not
 model; say so when the question is "can Claude still do X".
 
-**The opposite shape: a deny that matches more than it says** (observation 0660). Claude Code's
+**The opposite shape: a deny that matches more than it says**. Claude Code's
 PowerShell matcher reads a path-shaped first word as its program name, so
 `PowerShell(*\.config\gh *)`, written to guard gh's config folder, acted as `PowerShell(gh *)` and
 denied every gh call under the PowerShell tool for 18 days while `perm_explain.py` and the estate's
@@ -79,8 +80,8 @@ policy, the app's store) from a model alone.
 Only these, each listed in its output: PowerShell twins (Windows, default on); tracked `ask` → `deny`
 (when the named rule is on); the credential-folder deny set with `--credential-denies`
 (`~/.ssh`, `~/.aws`, `~/.npmrc`, `~/.git-credentials`, `~/.config/gh`, the GitHub CLI folder under
-`%APPDATA%`, `.env` files); the gatewarden hook entries with `--add-hooks <dir>`. Everything else it
-reports and leaves for the owner.
+`%APPDATA%`, `.env` files); a dead deny rewritten to its live form; the gatewarden hook entries and
+`Edit(~/.claude/hooks/**)` with `--add-hooks <dir>`. Everything else it reports and leaves for the owner.
 
 ## What audit does not claim
 

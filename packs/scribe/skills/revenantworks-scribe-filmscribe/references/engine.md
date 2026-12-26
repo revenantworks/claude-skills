@@ -40,6 +40,17 @@ Faction keys: `SP FR EN NO NT DU MIG ICE SEA INK`, mapped per theme in `THEMES`.
   "What would you do?" choice that reveals the answer for the option picked.
 - `MARK`, `SERIES`: the corner mark and series line.
 
+## A new film changes
+
+| File | What still holds the first film |
+|---|---|
+| `scenes.js` | everything: this is the episode |
+| `src.html` | page title, search meta, header, canvas label, `THEMES`, `DISP`, `MONO`, `ERA` and its tick loop |
+| `film.html` | page title, meta, canvas label, the clock's start text, cover text |
+| `prep.js` | `inRegion` and `BOXES` (the map area and its close-ups) |
+| `tts.py`, `music.py` | `NAMES`; `SCENE_MOOD` and `BATTLE` (scene ids) |
+| `gen_files.py` | nothing: pass the title, `python3 gen_files.py "<title>"` |
+
 ## Zoom guide (BASE 2050)
 
 0.42 to 0.55 an ocean or continent · 1 the continental US · 2 to 4 a region · 9 to 12 a bay or

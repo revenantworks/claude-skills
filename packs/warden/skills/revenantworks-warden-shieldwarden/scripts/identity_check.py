@@ -46,7 +46,10 @@ import warden_private  # noqa: E402  (pack-shared: the private-file convention, 
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 TRAILER_RE = re.compile(r"^([A-Za-z][A-Za-z0-9-]*):[ \t]*(.+)$")
-HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+HUNK_RE = re.compile(r"^@(@+) (?:-\d+(?:,\d+)? )+\+(\d+)(?:,\d+)? @")  # one @ more than the parents
+DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--unified=0", "--inter-hunk-context=0",
+        "--src-prefix=a/", "--dst-prefix=b/")
+PATHS = ("--name-only", "-z", "--no-renames", "--diff-filter=d")  # each changed path that still exists
 KEY_RE = re.compile(r"^[a-z][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9_.-]*$")
 MIN_VALUE_LEN = 3
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: no console pops up
@@ -250,13 +253,12 @@ def scan_text(m: Matcher, surface: dict, text: str, where: str, field: str, comm
 
 def git(repo: str, *args: str, check: bool = True) -> str:
     try:
-        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, creationflags=NO_WINDOW)
     except FileNotFoundError:
         raise InputError("git not found on PATH")
     if check and r.returncode != 0:
         raise InputError(f"git {args[0]} failed (exit {r.returncode})")  # stderr never echoed
-    return r.stdout if r.returncode == 0 else ""
+    return r.stdout.decode("utf-8", errors="replace") if r.returncode == 0 else ""
 
 
 def short(sha: str) -> str:
@@ -264,32 +266,27 @@ def short(sha: str) -> str:
 
 
 def parse_diff(diff: str):
-    """Yield (path, line_no, added_text) for each added line of a unified=0 diff."""
-    path, line = "", 0
-    for raw in diff.splitlines():
+    """Yield (path, line_no, added_text) for each added line. A combined diff has one mark per
+    parent, and only a line that no parent has counts as added."""
+    path, line, marks = "", 0, 0  # marks is 0 outside a hunk
+    for raw in diff.split("\n"):
+        if marks and raw[:1] in ("+", "-", " ", "\\", ""):
+            if raw[:marks] == "+" * marks:
+                yield path, line, raw[marks:].rstrip("\r")
+            if "-" not in raw[:marks] and raw[:1] != "\\":
+                line += 1
+            continue
+        mm = HUNK_RE.match(raw)
+        marks, line = (len(mm[1]), int(mm[2])) if mm else (0, 0)
         if raw.startswith("+++ "):
-            path = raw[6:] if raw.startswith("+++ b/") else raw[4:]
-        elif raw.startswith("@@"):
-            mm = HUNK_RE.match(raw)
-            line = int(mm.group(1)) if mm else 0
-        elif raw.startswith("+") and not raw.startswith("+++"):
-            yield path, line, raw[1:]
-            line += 1
+            path = (raw[6:] if raw.startswith("+++ b/") else raw[4:]).rstrip("\t\r")
 
 
 def commits(repo: str, rng: str) -> list[dict]:
-    out = git(repo, "log", "--no-color", "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e", rng)
-    rows = []
-    for rec in out.split("\x1e"):
-        rec = rec.strip("\n")
-        if not rec:
-            continue
-        parts = rec.split("\x1f")
-        if len(parts) < 6:
-            continue
-        sha, an, ae, cn, ce, body = parts[:6]
-        rows.append({"sha": sha, "an": an, "ae": ae, "cn": cn, "ce": ce, "body": body})
-    return rows
+    """One row per commit. Only NUL separates: no name or message can hold it."""
+    keys = ("sha", "an", "ae", "cn", "ce", "body")
+    out = git(repo, "log", "--no-color", "-z", "--format=%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B", rng).split("\0")
+    return [dict(zip(keys, out[i:i + 6])) for i in range(0, len(out) - 5, 6)]
 
 
 def metadata_rows(m: Matcher, pol: dict, c: dict, check_message: bool) -> list[dict]:
@@ -360,13 +357,18 @@ def mode_check(m: Matcher, pol: dict, args) -> list[dict]:
         for n, ln in enumerate(sys.stdin.read().splitlines(), 1):
             rows += scan_text(m, surface, ln, f"stdin:{n}", "text")
     if args.staged:
-        for path, n, text in parse_diff(git(args.repo, "diff", "--cached", "--no-color", "--unified=0")):
+        for path, n, text in parse_diff(git(args.repo, "diff", "--cached", *DIFF)):
             rows += scan_text(m, surface, text, f"{path}:{n}", "staged")
-            rows += scan_text(m, surface, path, path, "path") if n == 1 else []
+        for path in filter(None, git(args.repo, "diff", "--cached", *PATHS).split("\0")):
+            rows += scan_text(m, surface, path, path, "path")
     if args.range:
+        seen = {""}
         for c in commits(args.repo, args.range):
             rows += metadata_rows(m, pol, c, check_message=True)
-            diff = git(args.repo, "show", "--no-color", "--unified=0", "--format=", c["sha"])
+            for path in git(args.repo, "show", "-c", *PATHS, "--format=", c["sha"]).split("\0"):
+                rows += scan_text(m, surface, path, path, "path", short(c["sha"])) if path not in seen else []
+                seen.add(path)
+            diff = git(args.repo, "show", "-c", *DIFF, "--format=", c["sha"])
             for path, n, text in parse_diff(diff):
                 rows += scan_text(m, surface, text, f"{path}:{n}", "added", short(c["sha"]))
     if args.branches:

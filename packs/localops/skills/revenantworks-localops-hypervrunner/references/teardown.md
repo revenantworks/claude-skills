@@ -3,9 +3,9 @@
 **Read this file when:** running `teardown` or `purge`, or when someone asks to delete, remove or
 clean up a VM.
 
-`scripts/teardown.py` is the only hypervrunner script that holds a remove command. gatewarden's
-`hyperv_lock.py` allows the remove commands through it and through nothing else, so every other
-Hyper-V delete Claude tries is blocked (owner decision 2026-10-02).
+`scripts/teardown.py` is the only hypervrunner script that holds a remove command. If
+gatewarden's `hyperv_lock.py` hook is installed, it blocks every other Hyper-V delete Claude
+tries (owner decision 2026-10-02).
 
 ## The locks
 
@@ -67,7 +67,7 @@ Purge frees the space for good.
 
 - **Owner command:** `teardown.py purge-command --entry <GUID>` prints
   `python <script> purge --entry <GUID>` and what it discards. The user runs it in their own
-  terminal; gatewarden blocks Claude running it.
+  terminal; gatewarden's hook, if installed, blocks Claude running it.
 - **After N days:** if the user set `purge_after_days` in `config.json`, Claude may run
   `teardown.py purge --due`, which purges only entries at least that old. Not set: nothing is due.
 - Each purge re-checks the entry: inside the quarantine folder by real path, every file named in

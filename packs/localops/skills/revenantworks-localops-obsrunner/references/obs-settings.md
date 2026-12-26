@@ -1,8 +1,8 @@
 # OBS settings — the dated facts the audit reads
 
-> **Last verified: 2026-10-01** — calendar surface, 90 days (`volatile.json`). `obsrunner
-> refresh` re-reads the sources named per section and restamps this file only. Everything here
-> is a fact about OBS or the hardware, read on that date; the audit re-reads this machine live.
+> **Last verified: 2026-12-23** — calendar surface, 90 days (`volatile.json`). `obsrunner
+> refresh` re-reads the sources named per section and restamps this file. Read on that date:
+> sections 1, 2, 3 and 6. Sections 4 and 5 were read 2026-10-01. The audit reads this machine live.
 
 ## Contents
 
@@ -17,9 +17,9 @@
 
 ## 1. Versions
 
-- **Stable:** OBS Studio 32.2.2, published 2026-08-14 (GitHub releases API). **Beta:** 33.0.0-beta5,
-  2026-10-01. Read the running version live: `obs_ws.py status` (GetVersion).
-- obs-websocket is bundled since 28.0.0; it was at 5.7.4 on 2026-06-18.
+- **Stable:** OBS Studio 33.0.3, published 2026-11-22 (GitHub releases API). **Beta:** 33.1.0-beta1,
+  2026-12-04. Read the running version live: `obs_ws.py status` (GetVersion).
+- obs-websocket is bundled since 28.0.0; OBS 33.0.3 carries 5.7.6.
 
 ## 2. Where the profile lives and what the audit reads
 
@@ -36,7 +36,7 @@ installs keep it beside the program; ask the user which). Files:
 | `service.json` | `type` and `settings.service` only — the rest, stream key included, is dropped unread |
 
 Sources: `frontend/utility/AdvancedOutput.cpp` and `SimpleOutput.cpp` (config keys and the
-`streamEncoder.json` / `recordEncoder.json` names), read 2026-10-01.
+`streamEncoder.json` / `recordEncoder.json` names), tag 33.0.3, read 2026-12-23.
 
 ## 3. Encoder ids
 
@@ -44,9 +44,8 @@ Sources: `frontend/utility/AdvancedOutput.cpp` and `SimpleOutput.cpp` (config ke
   `*_fallback_amf` twin. Each registers only when OBS's AMF test reports the adapter supports it
   (`plugins/obs-ffmpeg/texture-amf.cpp`).
 - Simple mode names: `amd` → `h264_texture_amf`, `amd_hevc` → `h265_texture_amf`; the AV1 name
-  maps to `av1_texture_amf` (its string was not shown in the read; the audit matches any name
-  containing `av1`).
-- AMF settings keys and defaults: `rate_control` CBR, `bitrate` 6000, `preset` quality, `bf` 2
+  (constant `SIMPLE_ENCODER_AMD_AV1`) → `av1_texture_amf`; the audit matches any name containing `av1`.
+- AMF settings keys and defaults: `rate_control` CBR, `bitrate` 6000, `preset` quality (AV1: `highQuality`), `bf` 2
   (H.264 and AV1), `keyint_sec` with no default (0 = auto).
 - Software: `obs_x264` / `x264` — no GPU limit applies.
 
@@ -85,6 +84,5 @@ is the HEVC or H.264 AMF encoder.
 ## 6. Plugins and OBS 33
 
 OBS 33 moves first-party plugins into a `core` folder and gives third-party plugins a new install
-location; legacy locations keep loading until 34.0 (33.0.0-beta5 notes). The install walkthrough
+location; legacy locations keep loading until 34.0 (33.0.0 notes). The install walkthrough
 therefore says "read the plugin path live" for any plugin, and trustwarden vets a plugin first.
-Re-verify this section when 33.0.0 ships as stable.

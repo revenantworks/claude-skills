@@ -236,14 +236,15 @@ class DirectionTests(Base):
         self.live_a("print('a v2')\n")
         self.assertIn("differs  c_hook.py", run("--check", *self.args())[1])
 
-    def test_install_refuses_rig_newer_per_file_and_changes_nothing_there(self) -> None:
+    def test_install_with_one_rig_newer_file_copies_nothing(self) -> None:
         self.live_a("print('a edited on the rig')\n")
         (self.live / "b_hook.py").unlink()
         rc, out, _ = run(*self.args())
         self.assertEqual(rc, 2)
         self.assertIn("REFUSED   a_hook.py", out)
         self.assertIn("--force-older", out)
-        self.assertIn("added     b_hook.py", out)
+        self.assertIn("nothing was installed", out)
+        self.assertFalse((self.live / "b_hook.py").exists())
         self.assertEqual((self.live / "a_hook.py").read_text(encoding="utf-8"), "print('a edited on the rig')\n")
         self.assertFalse((self.live / ".backup").exists())
 

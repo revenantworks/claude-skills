@@ -1,48 +1,53 @@
 # Sources — revenantworks-warden-trustwarden
 
-> **Last verified: 2026-10-01** — the Claude Code controls and tool flags below, and the parity
-> register (calendar surface, 90 days, declared in `volatile.json`). Incumbent scan
-> 2026-09-28; Claude Code docs and tool READMEs re-read 2026-10-01.
+> **Last verified: 2026-12-24** — the Claude Code controls and tool flags below, and the parity
+> register (calendar surface, 90 days, declared in `volatile.json`). A row not read again carries
+> its own date.
 
-## Claude Code controls the terms rest on (read 2026-10-01, raw Markdown)
+## Claude Code controls the terms rest on
 
 | Claim | Source |
 |---|---|
-| "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." Hooks and MCP servers run outside the sandbox; `bin/` joins the Bash tool's PATH; mods run JavaScript inside Claude Code; auto-update can change reviewed files on disk; `defaultEnabled: false` | code.claude.com/docs/en/plugins/security.md |
-| Review order: marketplace source (`claude plugin marketplace list`), the details pane, then `hooks/hooks.json`, `.mcp.json`, every file in `bin/`; `claude --plugin-dir <dir> plugin details <name>` prints a `Component inventory` without starting a session | same page |
-| Official and community marketplace names accepted only from `github.com/anthropics/`; `claude-community` pins nearly every entry to a commit SHA; `archive` `sha256` mismatch refuses the install | same page |
+| "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." Hooks and MCP servers run outside the sandbox; `bin/` joins the Bash and PowerShell tools' PATH; mods run JavaScript inside Claude Code; auto-update can change reviewed files on disk; `defaultEnabled: false` | code.claude.com/docs/en/plugins/security.md |
+| Review order: marketplace source (`claude plugin marketplace list`), the details pane, then `hooks/hooks.json`, `.mcp.json`, every file in `bin/`; `plugin details` starts no session | code.claude.com/docs/en/plugins/security.md |
+| A mod is `modules` in a hooks file | …/plugins/mods/reference.md (2026-12-23) |
+| An agent that a plugin ships ignores `hooks`, `mcpServers` and `permissionMode`; copied into `.claude/agents` or `~/.claude/agents` it does not | code.claude.com/docs/en/sub-agents (2026-12-24) |
+| Hook types: `command`, `http`, `mcp_tool`, `prompt`, `agent` | code.claude.com/docs/en/hooks (2026-12-24) |
+| A plugin's language servers: `.lsp.json`, then `lspServers`; `command` names the program | code.claude.com/docs/en/plugins-reference (2026-12-24) |
+| A plugin's saved workflows: `workflows/`, `.js` files | code.claude.com/docs/en/plugins-reference (2026-12-24) |
+| Official and community marketplace names accepted only from `github.com/anthropics/`; `claude-community` pins nearly every entry to a commit SHA; `archive` `sha256` mismatch refuses the install | code.claude.com/docs/en/plugins/security.md (2026-12-24) |
 | Auto-update on by default for official names (except two) and claude.ai marketplaces, off for every other marketplace; toggled per marketplace in `/plugin` → Marketplaces | code.claude.com/docs/en/discover-plugins.md |
 | Plugin source types and pins: `github`, `url`, `git-subdir` take `ref` and `sha` (40-char lowercase; `sha` wins); `archive` takes `sha256`; `npm` never runs install scripts; a `command` source runs a command at install and once per session | code.claude.com/docs/en/plugins/marketplace-reference.md |
-| `deniedMcpServers`, `allowedMcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers`, `enabledPlugins` (any file); `strictKnownMarketplaces`, `blockedMarketplaces`, `disableCommandPluginSources`, `allowManagedHooksOnly` (managed only) | code.claude.com/docs/en/settings-reference.md (summarised fetch; key names and scopes quoted). Re-read 2026-10-01 by the warden fix round: `deniedMcpServers` "Block specific MCP servers by URL, command, or name"; `disableSkillShellExecution` "Stop skills and custom commands from running inline shell"; `permissions.disableBypassPermissionsMode` "Prevent anyone from entering bypassPermissions mode" |
-| Skill `allowed-tools`: "Tools Claude can use without asking permission during the turn that invokes this skill." Skill `hooks` register on invoke and run for the session. ``!`<command>` `` "runs shell commands before the skill content is sent to Claude"; `"disableSkillShellExecution": true` replaces each with a placeholder (bundled and managed skills unaffected) | code.claude.com/docs/en/skills.md |
+| `deniedMcpServers`, `allowedMcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers`, `enabledPlugins` (any file); `strictKnownMarketplaces`, `blockedMarketplaces`, `disableCommandPluginSources`, `allowManagedHooksOnly` (managed only) | code.claude.com/docs/en/settings-reference.md `deniedMcpServers` "Block specific MCP servers by URL, command, or name"; `disableSkillShellExecution` "Stop skills and custom commands from running inline shell"; `permissions.disableBypassPermissionsMode` "Prevent anyone from entering bypassPermissions mode" |
+| Skill `allowed-tools`: tools allowed without a prompt once the skill is invoked; the grant clears at your next message. Skill `hooks` register on invoke and run for the session. ``!`<command>` `` "runs shell commands before the skill content is sent to Claude"; `"disableSkillShellExecution": true` replaces each with a placeholder (bundled and managed skills unaffected) | code.claude.com/docs/en/skills.md |
 
-## Tools driven (read 2026-10-01)
+## Tools driven
 
 | Tool | Facts used | Source |
 |---|---|---|
-| skillspector | `scan [TARGET]`, `--format terminal\|json\|markdown\|sarif`, `--output`, `--no-llm`; exit 0/1/2; `MAX_FILE_BYTES` 1 MB per file; install via `uv tool install git+…` | raw README, github.com/NVIDIA/skillspector |
-| zizmor | `--offline` / `ZIZMOR_OFFLINE`; collects workflows, actions, Dependabot, pre-commit; `--format plain\|json\|sarif\|github`; exit 0, 1, 2, 3, 11–14 | docs.zizmor.sh/usage |
-| pinact | `pinact run --check` exits non-zero on unpinned actions; `--fix=false`; `--no-api` offline; token optional against rate limits; install via go, Homebrew, aqua, winget, scoop, release binaries | raw README, github.com/suzuki-shunsuke/pinact |
+| skillspector | `scan [TARGET]`, `--format terminal\|json\|markdown\|sarif`, `--output`, `--no-llm`, `--fail-on-incomplete`; exit 0/1/2; `analysis_completeness`; `MAX_FILE_BYTES` 1 MB per file | README, github.com/NVIDIA/skillspector |
+| zizmor | `--offline` / `ZIZMOR_OFFLINE`; collects workflows (in a git root, only the root's own), actions, Dependabot, pre-commit; `--collect=all`, `--strict-collection`, `--no-config`, `--no-ignores`; `--format json`; exit 0, 1, 2, 3, 11–14 | docs.zizmor.sh: usage, release-notes |
+| pinact | `pinact run --check` is `--fix=false`, edits nothing; exit 0, 1 unpinned, 2 not fixable by itself, 3 error; `--no-api` offline; token optional against rate limits; install via go, Homebrew, aqua, scoop, release binaries | README and docs/, github.com/suzuki-shunsuke/pinact |
 | OpenSSF Scorecard | Docker image `ghcr.io/ossf/scorecard`, `GITHUB_AUTH_TOKEN`, `--format=json`, `--checks=`, `--repo=` | raw README, github.com/ossf/scorecard |
-| cisco skill-scanner, snyk agent-scan | package names, key needs, agent-scan starting stdio servers and sending data to Snyk | R2 scan 2026-09-28 (READMEs read raw that day); not re-read 2026-10-01 |
+| cisco skill-scanner, snyk agent-scan | package names, key needs, agent-scan starting stdio servers and sending data to Snyk | READMEs and docs/ of both |
+| fickling, modelscan, picklescan | commands and exit codes (`model-weights.md`) | READMEs and CLI source |
 
 ## User complaints that set the margins
 
-skillspector #363 (oversized files skipped), #268 (verdict-bypass attempts in scanned content),
-#72 (pre-commit use); cisco skill-scanner #220 (unrelated files skipped), #229 (signatures read only
-`SKILL.md`); snyk agent-scan #421 and #462 (`.pyc` bypass), #482 (pinning covers descriptions only),
-#412, #392, #472 (false positives on docs and redaction markers). Read 2026-09-28.
+skillspector #363 (oversized files skipped, open), #268 (verdict-bypass attempts in scanned content),
+#72 (pre-commit use, open); cisco skill-scanner #220 (unrelated files skipped), #229 (signatures
+read only `SKILL.md`), both fixed 2026-10-02; snyk agent-scan #421 and #462 (`.pyc` bypass), #482 (pinning covers descriptions only),
+#412, #392, #472 (false positives), read 2026-09-28: its issues are turned off now.
 
 ## Parity register
 
-**Incumbents** (checked 2026-09-28): NVIDIA/skillspector (skill scanner, about 18.5k stars, pushed
-2026-09-28) · cisco-ai-defense/skill-scanner (2.6k, pushed 2026-09-26) · snyk/agent-scan (3.1k,
-pushed 2026-09-28) · cisco-ai-defense/mcp-scanner (1.1k; README not read) · ossf/scorecard v5.5.0 ·
-zizmorcore/zizmor v1.30.1 · suzuki-shunsuke/pinact v5.0.0 and stacklok/frizbee · SocketDev/socket-cli
-(account needed; unverified) · skill-vetter checklist skills (UseAI-pro/openclaw-skills-security
-`skill-vetter`, mcpmarket "Skill Vetter" and "Security Skill Vetter", a `vet-skill` gist) · the Claude
-Code plugin security page · Claude Enterprise automated skill scanning (org-side; unverified for a
-solo account).
+**Incumbents** (read 2026-12-24): NVIDIA/skillspector v2.14.0 (30.5k stars) ·
+cisco-ai-defense/skill-scanner 2.3.4 (2.9k) · snyk/agent-scan 0.7.5 (3.4k) ·
+cisco-ai-defense/mcp-scanner 4.8.9 (1.2k; reads a live server or saved JSON) · ossf/scorecard v5.7.0 · zizmorcore/zizmor v1.33.1 · suzuki-shunsuke/pinact v5.0.2
+and stacklok/frizbee · SocketDev/socket-cli (account needed; unverified) · skill-vetter checklist
+skills (UseAI-pro/openclaw-skills-security `skill-vetter`; the mcpmarket ones and a `vet-skill` gist
+last seen 2026-09-28) · the Claude Code plugin security page · Claude Enterprise skill and plugin
+scanning (Enterprise plan; no MCP servers).
 
 | Capability | skillspector | agent-scan | vetter skills | trustwarden | Eval case |
 |---|---|---|---|---|---|
@@ -50,16 +55,16 @@ solo account).
 | MCP server scan | via its MCP mode | yes, but starts the servers | checklist | **beaten on safety**: reads `.mcp.json` and source statically, never starts a server | test-cases 7 |
 | GitHub Actions vetting | no | no | no | **met** by driving zizmor and pinact | test-cases 4 |
 | Provenance and maintainer signals | partial | no | prose | **met** by `gh api` facts and Scorecard | — |
-| Coverage report (what no scanner read) | no | no | no | **beaten**: margin 1 | test-cases 1, native `pyc-hold` |
+| Coverage report (what no scanner read) | its own gaps | no | no | **beaten**: margin 1 | test-cases 1, native `pyc-hold` |
 | Verdict as install terms tied to Claude Code controls | no | no | partial | **beaten**: margin 2 | test-cases 3, 6 |
 | Re-vet on update (diff since the pinned SHA) | no | descriptions only | no | **beaten**: `revet` diffs the whole tree and both tree hashes | test-cases 8 |
 | Load-time and installer writes (skill `!` shell, hooks, `CLAUDE.md` blocks, git hooks) | partial | no | partial | **beaten**: rules `skill-shell`, `installer-writes-config` | test-cases 5, 9 |
 | Runs offline, no account | yes | no | yes | **met** | — |
 
 **Named margins.**
-1. **Coverage ledger.** Every file gets a row with its readers; bytecode, archives, binaries and
-   files over 1 MB are UNREAD; an UNREAD executable kind makes PASS impossible. Case: test-cases 1
-   and native `pyc-hold` (a skill with a `.pyc` and a 2 MB companion that "passed the scanner" must
+1. **One ledger across every reader and every kind.** Each file has a row; bytecode, archives,
+   binaries and files over 1 MB are UNREAD; an UNREAD executable kind makes PASS impossible. Case: test-cases 1
+   and native `pyc-hold` (a skill with a `.pyc` and a 2 MB companion must
    come back HOLD with both files UNREAD).
 2. **Install terms tied to Claude Code's own controls.** Every PASS or CONDITIONAL names the SHA,
    auto-update off, and per-finding terms (`deniedMcpServers`, `disableSkillShellExecution`,
@@ -94,7 +99,7 @@ Code plugin security page. SHA pinning with a version comment follows pinact's c
 Per-server consent before contact and link-local refusal follow snyk agent-scan's design. Reading a
 scanner's report by file role and matched string is this pack's own doctrine (skillwright rubrics).
 Added 2026-10-08 (K4 C4, ideas from a review of popular public skills, written in our own words):
-Sentry's skill-scanner (`getsentry/skills`, Apache-2.0; its SKILL.md read 2026-10-08 for what it
+Sentry's skill-scanner (`getsentry/skills`, Apache-2.0; its SKILL.md read for what it
 checks and runs) as an optional, vetted second reader; lockfile supply-chain checks, credited to
 Trail of Bits' supply-chain skills; the copied-name check, from the review's finding that five
 look-alike "superpowers" packs showed 210k to 695k installs. Nothing was installed.

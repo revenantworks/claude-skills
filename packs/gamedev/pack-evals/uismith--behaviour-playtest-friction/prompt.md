@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a playtest is measured (R14, test case 27).
+description: Behaviour - a playtest is measured (L14, test case 27).
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

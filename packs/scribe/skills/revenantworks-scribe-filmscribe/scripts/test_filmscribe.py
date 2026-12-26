@@ -70,6 +70,17 @@ class Words(unittest.TestCase):
         self.assertEqual(ns['gap']('Why?'), 0.55)
         self.assertEqual(ns['gap']('Three ships:'), 0.28)
 
+    def test_names_table_agrees_with_the_voice_guide(self):
+        src = read(os.path.join(HERE, 'tts.py'))
+        plain = lambda ipa: ipa.replace('ˌ', '').replace(' deɪ ', ' də ')
+        names = {n: plain(p) for n, p in re.findall(r'\("([^"]+)","([^"]+)"\)', src)}
+        rows = re.findall(r'^\| ([^|]+?) \| ([^|]*ˈ[^|]*?) \|$', read(os.path.join(HERE, '..', 'references', 'voice.md')), re.M)
+        self.assertGreater(len(rows), 20)
+        self.assertEqual({n: names.get(n) for n, _ in rows if n in names or n in ('Grand Canyon', 'Santa Fe', 'Spaniards')},
+                         {n: plain(p) for n, p in rows if n in names or n in ('Grand Canyon', 'Santa Fe', 'Spaniards')})
+        for n, p in names.items():
+            self.assertNotRegex(p, 'ɾ|tsˈɑːnoʊ', n)
+
 
 class Pauses(unittest.TestCase):
     def test_tighten_shortens_a_comma_pause_and_keeps_the_ends(self):
@@ -89,6 +100,204 @@ class Pauses(unittest.TestCase):
         short = np.concatenate([tone, np.zeros(int(sr * .1), np.float32), tone])
         self.assertEqual(len(ns['tighten'](short, sr)), len(short))
         self.assertTrue(np.array_equal(b[:1000], a[:1000]) and np.array_equal(b[-1000:], a[-1000:]))
+
+
+NODE = shutil.which('node')
+TWO = "const SCENES=[\n {id:'open', title:'One', narr:'A first line.'},\n {id:'next', title:'Two', narr:'A last line.'}];\n"
+
+
+def run(cmd, cwd):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding='utf-8')
+
+
+def put(root, name, text):
+    path = os.path.join(root, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+
+
+@unittest.skipUnless(NODE, 'node is not installed')
+class Build(unittest.TestCase):
+    def build(self, d, vo=None, scenes=TWO):
+        shutil.copy(os.path.join(ASSETS, 'src.html'), d)
+        shutil.copy(os.path.join(HERE, 'build.js'), d)
+        put(d, 'scenes.js', scenes)
+        put(d, 'geo.json', '{}')
+        for f in ('@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2',
+                  '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2',
+                  '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2'):
+            put(d, 'node_modules/' + f, 'x')
+        if vo is not None:
+            put(d, 'vo.json', vo)
+        r = run([NODE, 'build.js'], d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout, re.search(r'const VO=(.*?);\n', read(os.path.join(d, 'index.html'))).group(1)
+
+    def test_no_voice_yet_builds_a_draft_page(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, vo = self.build(d)
+            self.assertIn('draft timing', out)
+            self.assertEqual(json.loads(vo), [{'dur': 12, 'sent': []}] * 2)
+
+    def test_a_scene_id_with_a_hyphen_is_counted(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, vo = self.build(d, scenes=TWO.replace("'next'", "'new-world'"))
+            self.assertEqual(len(json.loads(vo)), 2)
+
+    def test_real_timing_is_used_when_it_fits(self):
+        with tempfile.TemporaryDirectory() as d:
+            real = '[{"dur":15,"sent":[]},{"dur":11.5,"sent":[]}]'
+            out, vo = self.build(d, real)
+            self.assertNotIn('draft timing', out)
+            self.assertEqual(vo, real)
+
+    def test_timing_of_an_older_script_falls_back_to_draft(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, vo = self.build(d, '[{"dur":15,"sent":[]}]')
+            self.assertIn('draft timing', out)
+            self.assertEqual(len(json.loads(vo)), 2)
+
+
+STOP_JS = r"""
+const els={}, log=[];
+const mk=()=>({attrs:{},classList:{s:new Set(),add(c){this.s.add(c)},remove(c){this.s.delete(c)}},querySelectorAll:()=>[],
+  getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=String(v)}});
+const $=s=>els[s]||(els[s]=mk()), esc=x=>x;
+const SCENES=[{id:'a',t0:0,dur:10},{id:'b',t0:10,dur:30}], TOTAL=40, STOPS={b:{f:.5,q:'Which way?'}};
+let t=0, playing=true;
+const seek=x=>{t=x;}, setPlay=v=>{playing=v;};
+$('#stp').attrs['aria-pressed']=PRESSED;
+PART
+const step=(from,to)=>{const t0=from;t=to;CROSS};
+step(24.9,25.1);
+const off={card:$('#pt').classList.s.has('on'),playing,t};
+hidePt();$('#stp').attrs['aria-pressed']='true';
+step(24.9,25.1);
+const on={open:$('#stop').classList.s.has('on'),playing,t};
+$('#stop').classList.s.clear();playing=true;step(25,25.2);
+console.log(JSON.stringify({first:PRESSED,off,on,again:!playing,stop:[stopT[0].i,stopT[0].f]}));
+"""
+
+
+@unittest.skipUnless(NODE, 'node is not installed')
+class Stops(unittest.TestCase):
+    def test_a_stop_pauses_only_when_the_viewer_asks(self):
+        page = read(os.path.join(ASSETS, 'film.html'))
+        pressed = re.search(r'id="stp"[^>]*aria-pressed="(\w+)"', page).group(1)
+        part = page[page.index('const STOPON'):page.index("$('#pt').onclick")]
+        cross = re.search(r't\+=dt\*r;(.*)$', page, re.M).group(1)
+        with tempfile.TemporaryDirectory() as d:
+            put(d, 's.js', STOP_JS.replace('PART', part).replace('CROSS', cross).replace('PRESSED', repr(pressed)))
+            r = run([NODE, 's.js'], d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual(got['first'], 'false', 'question stops start off')
+        self.assertEqual(got['off'], {'card': True, 'playing': True, 't': 25.1})
+        self.assertEqual(got['on'], {'open': True, 'playing': False, 't': 25})
+        self.assertFalse(got['again'], 'going on from a stop does not stop there again')
+        self.assertEqual(got['stop'], [1, .5], 'a dot is placed from its own scene')
+
+
+class Score(unittest.TestCase):
+    def test_a_battle_in_another_film_is_skipped(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('numpy is not installed')
+        src = read(os.path.join(HERE, 'music.py'))
+        body = src[src.index('ost = np.zeros'):src.index('sos = butter')]
+        ns = {'np': np, 'N': 24000 * 30, 'SR': 24000, 'TOTAL': 24, 'starts': [0, 12], 'durs': [12, 12],
+              'ids': ['open', 'siege'], 'BATTLE': {'desoto': (.35, .6), 'siege': (.4, .5)},
+              'rng': np.random.default_rng(3), 'hz': lambda m: 100.0,
+              'tone': lambda f, n, harm=8, det=(): np.ones(n, np.float32)}
+        exec(compile(body, 'music_battles', 'exec'), ns)
+        hot = np.flatnonzero(ns['ost'])
+        self.assertGreaterEqual(hot[0] / 24000, 12 + .4 * 12 - .01)
+
+
+class Voice(unittest.TestCase):
+    def test_every_scene_id_gets_its_timing(self):
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(os.path.join(HERE, 'mkvo.py'), d)
+            put(d, 'scenes.js', TWO.replace("'next'", "'new-world'"))
+            put(d, 'voice/voice.json', json.dumps([{'id': i, 'len': 12, 'sent': []} for i in ('open', 'new-world')]))
+            r = run([sys.executable, 'mkvo.py'], d)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(read(os.path.join(d, 'durs.json')))['ids'], ['open', 'new-world'])
+
+
+class Files(unittest.TestCase):
+    TL = {'scenes': [{'t0': 0, 'dur': 12, 'title': 'One', 'narr': 'A first line.',
+                      'caps': [{'t0': 1, 't1': 3, 'txt': 'A first line.'}]},
+                     {'t0': 12, 'dur': 12, 'title': 'Two', 'narr': 'A last line.', 'caps': []}]}
+
+    def gen(self, d, *args):
+        shutil.copy(os.path.join(HERE, 'gen_files.py'), d)
+        put(d, 'timeline.json', json.dumps(self.TL))
+        r = run([sys.executable, 'gen_files.py', *args], d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = os.path.join(d, 'out')
+        return {n: read(os.path.join(out, n)) for n in os.listdir(out)}
+
+    def test_title_argument_names_every_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            got = self.gen(d, "Rivers: the King's road")
+            self.assertEqual(sorted(got), ['Rivers the Kings road narration.txt', 'Rivers the Kings road.srt', 'assemble-voice.ps1'])
+            self.assertTrue(got['Rivers the Kings road narration.txt'].startswith("Rivers: the King's road\n"))
+            ps = got['assemble-voice.ps1']
+            self.assertIn('-c:a aac -ac 2 ', ps)  # observation 0936: a sparse one-channel track can hang the encoder
+            self.assertIn("'Rivers the Kings road.mp4'", ps)
+            self.assertIn('s02.wav', ps)
+            self.assertNotIn('America', ps)
+
+    def test_no_title_uses_the_folder_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            ep = os.path.join(d, 'harbor-film')
+            os.makedirs(ep)
+            self.assertIn('harbor-film.srt', self.gen(ep))
+
+
+class ThreeD(unittest.TestCase):
+    THREE = os.path.join(ASSETS, 'three')
+
+    def cues(self, scenes):
+        js = read(os.path.join(self.THREE, 'film.js'))
+        body = js[js.index('const CUES'):]
+        body = body[:body.index(';\n') + 1]
+        with tempfile.TemporaryDirectory() as d:
+            put(d, 'c.js', 'const SC=' + json.dumps(scenes) + ';const byId=x=>SC.find(s=>s.id===x);\n' + body
+                + '\nconsole.log(JSON.stringify(CUES));\n')
+            r = run([NODE, 'c.js'], d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    @unittest.skipUnless(NODE, 'node is not installed')
+    def test_a_cue_whose_scene_is_absent_is_skipped(self):
+        cold, nxt = {'id': 'cold', 't0': 10, 'k': {'bang': 5}}, {'id': 'next', 't0': 40, 'k': {}}
+        self.assertEqual(self.cues([cold, nxt]), [[15, 1.2], [40.3, .5]])
+        self.assertEqual(self.cues([nxt]), [[40.3, .5]])
+
+    def test_built_page_has_unix_line_ends(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ('build3d.py', 'page.html', 'film.js'):
+                shutil.copy(os.path.join(self.THREE, name), d)
+            put(d, 'scenes.json', json.dumps([{'id': 'only', 'title': 'One', 'narr': 'A first line. A second.'}]))
+            put(d, 'audio/timing.json', json.dumps({'only': {'n': 2, 'len': 4, 'caps': [[0, 2], [2, 4]]}}))
+            r = run([sys.executable, 'build3d.py'], d)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(d, 'film3d.html'), 'rb') as f:
+                page = f.read()
+            self.assertNotIn(b'\r\n', page)
+            self.assertIn(b'"dur": 6.8', page)
+
+    @unittest.skipUnless(NODE, 'node is not installed')
+    def test_stub_player_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as d:
+            put(d, 'bad.html', '<script>\nwindow.__doc={total:1,scenes:1,frame(){throw new Error("broken frame")}};\n</script>')
+            r = run([NODE, os.path.join(HERE, 'stubtest3d.js'), 'bad.html'], d)
+            self.assertIn('broken frame', r.stdout)
+            self.assertNotEqual(r.returncode, 0)
 
 
 if __name__ == '__main__':

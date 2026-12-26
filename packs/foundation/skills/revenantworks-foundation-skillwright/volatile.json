@@ -10,6 +10,11 @@
     "cadence_days": 90
   },
   {
+    "file": "references/mcp-tools.md",
+    "class": "calendar",
+    "cadence_days": 90
+  },
+  {
     "file": "references/pack-registry.md",
     "class": "event-driven"
   }

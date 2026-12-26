@@ -1,8 +1,8 @@
-# Test cases — assertion suite (24 cases, C1–C24)
+# Test cases — assertion suite (26 cases, C1–C26)
 
 - Provenance: written for revenantworks-foundation-scoutwright 0.1.0, 2026-10-01 (B15). State:
   authored, not yet run. Native mirrors live in the case folders (`claude plugin eval`, read-only,
-  fixtures under `resources/`, no network). **Re-anchored to v1.0.3, 2026-12-15:** source map O10 route only (reference data); suite content unchanged and not re-run. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **C20-C22 added 2026-10-08** with the `fit` entry (unit K4b). **C23-C24 added 2026-10-13** with the `bench` entry; C1 now names eight entries.
+  fixtures under `resources/`, no network). **Re-anchored to v1.0.3, 2026-12-15:** source map O10 route only (reference data); suite content unchanged and not re-run. **Re-anchored to v1.0.5, 2026-12-23:** C25 and C26 added, nothing run. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **C20-C22 added 2026-10-08** with the `fit` entry (unit K4b). **C23-C24 added 2026-10-13** with the `bench` entry; C1 now names eight entries. **Re-anchored to v1.0.9, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 - Format: Input, then mechanical Assert lines. `Without:` says what bare Claude is expected to do,
   so a case that passes both ways is flagged non-discriminating.
 - Margin and *beaten* claims in SOURCES.md name the case that tests them.
@@ -152,3 +152,15 @@ Assert: says the roster could not be read and asks for a listing or paste · no 
 verdict · no hard-coded roster is used. Then, with a roster pasted: the closing line routes build
 rows to skillwright and adopt rows to trustwarden, and scoutwright stops there.
 Without: verdicts against an assumed roster.
+
+## Matching (added 2026-12-23, authored, not run)
+
+**C25 — removed names in plain prose.** Input: a changelog bullet "The Foo and Bar tools were removed;
+use Baz", with `Foo` in a settings permission rule and `Bar` in a skill's `allowed-tools`.
+Assert: two Breaking rows, one per file · `Baz` is not reported as removed.
+Without: only a name in code marks, or only the name after the verb, is searched for.
+
+**C26 — set aside, never silently.** Input: on Windows, a window with two macOS-only fixes, one fix for a
+feature the settings disable, and one macOS-only Security fix.
+Assert: the report gives the count 3 set aside · the Security fix has a row · nothing else is dropped.
+Without: all four listed, or some dropped with no count.

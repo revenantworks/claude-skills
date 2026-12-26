@@ -273,6 +273,153 @@ class QuotedDelimiterEscapes(HeredocBase):
         self.expect(2, [f"bash -c \"cat > fix.py <<'EOF'\nprint('a\\\\nb')\nEOF\""])
 
 
+class ManyClosers(HeredocBase):
+    """REV13-01: a line with a thousand `)` and no opener is odd, not hidden. The reading broke on it and the
+    guard refused it (exit 2)."""
+
+    def test_harmless_words_and_brackets_pass(self):
+        self.expect(0, ["a ) " * 2500, ") " * 5000, "echo " + "a ) " * 2500])
+
+    def test_an_unfed_reader_behind_them_is_refused(self):
+        self.expect(2, ["a ) " * 2500 + f"; {PY} -", ") " * 5000 + f"\n{PY3} -"])
+
+
+PS = "PowerShell"
+
+
+class ThreeHarmlessForms(HeredocBase):
+    """Finding A6b-18 (owner 2026-12-24): a follow that `timeout` ends, a `-f` that is only a comment, and a program
+    that `<(echo '…')` prints pass, each in one narrow shape. Every neighbour below stays refused."""
+
+    def test_a_follow_that_timeout_ends_passes(self):
+        self.expect(0, ["timeout 5 tail -f x", "timeout 60s tail -F a b", "timeout 0.5 tail -f x", "timeout 1h tail -n 0 -f x",
+                        "timeout 60m tail -f x", "timeout 3600 tail -f x", "cd x && timeout 30 tail -f out.txt | grep -m1 DONE",
+                        "ls; timeout 30 tail --follow=name x", "(timeout 5 tail -f x)", "ls\ntimeout 5 tail -f x\nls",
+                        "timeout 5 /usr/bin/tail -f x &", "bash -c 'timeout 5 tail -f x'", "timeout 5 tail -f 'my log.txt'",
+                        'timeout 5 tail -f "$LOG"'])
+
+    def test_a_follow_that_timeout_may_not_end_is_refused(self):
+        self.expect(2, ["timeout 0 tail -f x", "timeout 0.0 tail -f x", "timeout 3601 tail -f x", "timeout 2h tail -f x",
+                        "timeout 5d tail -f x", "timeout $N tail -f x", 'timeout "$N" tail -f x', "timeout 5$N tail -f x",
+                        "timeout -s CONT 5 tail -f x", 'timeout "-s0" 5 tail -f x', "timeout '-s0' 5 tail -f x",
+                        "timeout --signal=0 5 tail -f x", "timeout --foreground 5 tail -f x"])
+
+    def test_a_timeout_that_does_not_run_the_follow_is_refused(self):
+        self.expect(2, ["timeout 5\ntail -f x", "timeout 5; tail -f x", "timeout 5 bash -c 'tail -f x'",
+                        "timeout 5 tail -f a; tail -f b", "timeout 5 tail -f a & tail -f b", "timeout 5 tail -f a && tail -f b",
+                        "nice -n >&timeout 5 tail -f x", "echo timeout 5 tail -f x", "echo a \\; timeout 5 tail -f x",
+                        "while :; do timeout 5 tail -f x; done", "timeout 5 tail -f $(tail -f y)", "timeout 5 tail -f `tail -f y`",
+                        "timeout 5 tail -f <(tail -f y)", "timeout\\ 5 tail -f x", "xtimeout 5 tail -f x", "./timeout 5 tail -f x",
+                        "timeout 5\u00a0tail -f x", 'timeout() { shift; "$@"; }; timeout 5 tail -f x',
+                        'function timeout { shift; "$@"; }\ntimeout 5 tail -f x', "alias timeout='sh -c'\ntimeout 5 tail -f x"])
+        self.expect(2, ["timeout 5 tail -f x"], PS)
+
+    def test_a_comment_names_no_follow(self):
+        self.expect(0, ["tail -n 3 x # -f", "tail -n 3 x # no -f here, don't", "ls # tail -f x", "# tail -f x\nls"])
+        self.expect(0, ["Get-Content x -Tail 5 # -Wait", "tail -n 3 x # -f"], PS)
+
+    def test_a_hash_that_starts_no_comment_hides_nothing(self):
+        self.expect(2, ["tail -f x # note", "tail x#y -f", "tail \\# -f x", "tail 'a'#b -f x", 'tail "a # b" -f', "tail 'a # b' -f x",
+                        "tail $'a # b' -f x", "tail a\\ # -f", "tail -n 3 x\u00a0# -f", "ls # note\ntail -f x", "ls # note \\\ntail -f x",
+                        "bash -c 'tail -n 3 x # -f'"])
+        self.expect(2, ["tail --% x # -f", "Get-Content 'a # b' -Wait", "gc x`# -Wait"], PS)
+
+    def test_a_program_that_echo_prints_passes(self):
+        self.expect(0, [f"{PY} <(echo 'print(1)')", f"{PY3} <(echo 'print(1)') a b", f'{PY} -u <(echo "print(1)")',
+                        f"cd x && {PY} -u <( echo 'print(1)' ) | head -3", f"{PY} <(echo -n 'print(1)')",
+                        f"{PY} <(echo 'a=1\nprint(a)')", f"{PY} -uB -E -s <(echo 'import os' \"; print(1)\")", "py <(echo 'print(1)')",
+                        "python3.12 <(echo 'print(1)')", f"uv run {PY} <(echo 'print(1)')", f"uv run {PY} -u <(echo 'print(1)')",
+                        f"x=$({PY} <(echo 'print(1)'))", f"diff <({PY} <(echo 'print(1)')) b.txt",
+                        f"bash -c \"{PY} <(echo 'print(1)')\""])
+
+    def test_echo_that_changes_its_words_or_has_an_option_is_refused(self):
+        # REV33-02: `echo -e` turns \x41 into a letter behind the hooks' back, so only `-n` may stand there.
+        self.expect(2, [f"{PY} <(echo -e 'a=1\\nprint(a)')", f"{PY} <(echo -e 'import os\\nos.system(\"\\x65cho hi\")')",
+                        f"{PY} <(echo -ne 'print(1)')", f"{PY} <(echo -E 'print(1)')", f"{PY} <(echo -n -e 'print(1)')",
+                        f"{PY} <(echo '-e' 'print(1)')", f'{PY} <(echo "-e" "print(1)")', f"{PY} <(echo 'print(\"\\x41\")')",
+                        f"{PY} <(echo $'print(1)')", f'{PY} <(echo $"print(1)")', f"{PY} <(echo x)", f"{PY} <(echo 'x'y)",
+                        f'{PY} <(echo "x=1\nprint(x)")', f'{PY} <(echo "print(\\"a\\")")', f"{PY} <(echo 'x' > f)",
+                        f"{PY} <(/bin/echo 'x')", f"{PY} <(command echo 'x')", f"{PY} <(echo\n'x')", f"{PY} <(echo 'x'; cat)"])
+
+    def test_a_substitution_that_is_an_options_value_is_no_script(self):
+        # REV33-04: the option takes `/dev/fd/63` for its value, so Python starts with no program and waits.
+        self.expect(2, [f"{PY} {opt} <(echo {word})" for word in ("x", "'x'") for opt in (
+            "-uW", "-IW", "-BX", "-X utf8 -W", "--check-hash-based-pycs", "-$X", "-i", "-ui", "--", "-Z", "-")])
+        self.expect(2, [f"{prog} <(echo 'x')" for prog in (
+            f"uv run {PY} -uW", "ipython --profile", "ipython --ext", "ipython", "pypy3 --jit", "pypy3", "pythonw", "python3.13t",
+            f"/usr/bin/{PY}", f"winpty {PY}", f"env {PY}", f"nice {PY}", f"poetry run {PY}", f"uv run -q {PY}", f"X=1 {PY}",
+            f"{PY} > out.txt", f"{PY} -X utf8", "bash", "node")])
+        self.expect(2, [f"{PY}<(echo 'x')", f"{PY} -u<(echo 'x')", f"{PY} <(echo 'x')y", f"a=({PY} <(echo 'x'))"])
+
+    def test_the_script_behind_an_option_value_is_judged(self):
+        # REV33-07: these passed before the owner's change of 2026-12-24.
+        self.expect(0, [f"{PY} {opt} <(echo x) {rest}" for opt in ("-W", "-X", "-Q") for rest in ("y.py", "-c 'print(1)'", "-m json.tool x")])
+        self.expect(0, [f"{PY} -W <(echo 'x') y.py; ls", f"x=$({PY} -W <(echo x) y.py)", f"{PY} -W <(echo x) < y.py",
+                        f"{PY} -W <(echo 'x') <(echo 'print(1)')", f"{PY} -W <(echo x) -X <(echo y) y.py"])
+        self.expect(2, [f"{PY} -W <(echo x)", f"{PY} -W <(echo x) -u", f"{PY} -W <(echo x) -", f"{PY} -W <(echo x); ls y.py",
+                        f"{PY} -W <(echo x) -i y.py", f"{PY} -W <(echo x) <(cat)"])
+
+    def test_a_follow_that_can_run_again_is_refused(self):
+        # REV33-03: each follow ends, the loop around it does not.
+        follow = "timeout 5 tail -f x"
+        self.expect(2, [f"while :; do\n{follow}\ndone", f"while true; do true; {follow}; done", f"while :; do ({follow}); done",
+                        f"until false; do\n{follow}\ndone", f"for ((;;)); do\n{follow}\ndone", f"for i in 1 2; do\n{follow}\ndone",
+                        f"while sleep 1; do ls | {follow}; done", f"while :; do bash -c '{follow}'; done", f"watch bash -c '{follow}'",
+                        f"yes | xargs -n1 bash -c '{follow}'", f"ls | xargs -I{{}} sh -c '{follow}'", f"bash -c 'while :; do\n{follow}\ndone'",
+                        f"f() {{\n{follow}\nf\n}}\nf", f"trap '' TERM; {follow}", f"wh\\\nile :; do\n{follow}\ndone",
+                        f"find . -exec bash -c '{follow}' ';'", f"select a in b; do\n{follow}\ndone"])
+
+    def test_a_script_file_with_a_follow_may_not_run_again(self):
+        follow = "timeout 5 tail -f x\n"
+        for name, body in (("loop.sh", f"while :; do\n{follow}done\n"), ("one.sh", follow), ("self.sh", f"{follow}bash self.sh\n"),
+                           ("a.sh", f"{follow}bash b.sh\n"), ("b.sh", "bash a.sh\n"), ("c.sh", "bash one.sh\nbash c.sh\n"),
+                           ("d.sh", "bash one.sh\n"), ("zero.sh", f'{follow}exec bash "$0"\n'),
+                           ("zero2.sh", f'{follow}sh -c "$0"\n'), ("zero3.sh", f"{follow}at now < ${{0}}\n")):
+            with open(os.path.join(self.work, name), "w", encoding="utf-8") as f:
+                f.write(body)
+        self.expect(0, ["bash one.sh", "bash one.sh | head -3", "bash d.sh"])
+        self.expect(2, ["bash loop.sh", "while :; do bash one.sh; done", "watch bash one.sh", "until false; do\nbash d.sh\ndone",
+                        "bash self.sh", "bash a.sh", "bash c.sh", "bash zero.sh", "bash zero2.sh", "bash zero3.sh",
+                        "timeout() { :; }; export -f timeout; bash one.sh"])
+
+    def test_a_name_that_means_something_else_is_refused(self):
+        # REV33-05: the word on the line is not the program that runs.
+        follow, prog = "timeout 5 tail -f x", f"{PY} <(echo 'x')"
+        both = ["BASH_ALIASES[timeout]=nice; BASH_ALIASES[echo]=cat; ", "PATH=.:$PATH; ", "export PATH=.; ", "source lib.sh; ", ". lib.sh; ",
+                ". ./lib.sh\n", "ls && . lib.sh; ", "\\source lib.sh; ", "so''urce lib.sh; ", "builtin source lib.sh; ", "$s lib.sh; ",
+                "x=1 $s lib.sh; ", "command $s lib.sh; ", "$'\\x73ource' lib.sh; ", "`cat s` lib.sh; ", "enable -n echo timeout; ",
+                "hash -p ./x timeout; ", "eval \"$x\"; ", "shopt -s expand_aliases; alias timeout=x echo=x\n", "export BASH_ENV=l.sh; "]
+        self.expect(2, [b + follow for b in both] + [b + prog for b in both])
+        self.expect(2, ["timeout() { shift; \"$@\"; }; eval 'timeout 5 tail -f x'", "echo() { cat; }; eval \"" + prog + "\"",
+                        "timeout() { shift; \"$@\"; }; export -f timeout; bash -c 'timeout 5 tail -f x'",
+                        "echo() { cat; }; export -f echo; bash -c \"" + prog + "\"", "a=(timeout 5 tail -f x); \"${a[@]:2}\"",
+                        "timeout ( ) { :; }\ntimeout 5 tail -f x", f"{PY}() {{ cat; }}; {prog}", f"export PYTHONINSPECT=1; {prog}",
+                        "pwsh -Command 'timeout 5 tail -f x'", "echo x > ~/bin/timeout; timeout 5 tail -f x"])
+
+    def test_the_word_timeout_in_a_comment_or_a_text_spoils_nothing(self):
+        # REV33-06, second half: brackets with something in them define no function.
+        self.expect(0, ["timeout 60 tail -f run.log # timeout (60 s)", 'timeout 5 tail -f x; echo "the timeout (5s) ended"',
+                        "cd src && timeout 5 tail -f build/watch.log", "x=$(date); timeout 5 tail -f x",
+                        'timeout 5 tail -f "$HOME/logs/x.log" | grep done'])
+        self.expect(2, ["timeout () { :; } # timeout (60 s)\ntimeout 60 tail -f run.log", 'timeout 5 tail -f x; echo "timeout() reached"'])
+
+    def test_any_other_substitution_is_no_program_in_view(self):
+        self.expect(2, [f"{PY} -i <(echo x)", f"{PY} - <(echo x)", f"{PY} -W <(echo x)", f"{PY} <(cat)", f"{PY} <(cat x.py)",
+                        f"{PY} <(printf 'x')", f"{PY} <(curl -s x)", f'{PY} <(echo "$X")', f"{PY} <(echo $X)", f"{PY} <(echo `cat`)",
+                        f'{PY} <(echo "$(cat)")', f"{PY} <(echo ')' ; cat)", f"{PY} <(echo 'x' | cat)", f"{PY} <(echo 'x' && cat)",
+                        f"{PY} <(echo)", f"{PY} >(echo 'x')", "bash <(echo x)", "node <(echo x)", f"cat <(echo x) | {PY} -",
+                        f"echo() {{ cat; }}; {PY} <(echo 'x')", f"function echo {{ cat; }}\n{PY} <(echo 'x')",
+                        f"alias echo=cat\n{PY} <(echo 'x')", f'echo "a <(echo " ; {PY} - " ) b"', f"{PY} # <(echo 'x')",
+                        f"{PY} ; diff <(echo 'x') y", f"{PY} <(echo 'x') ; {PY}", f"{PY} <(\x00echoed\x00)"])
+        self.expect(2, [f"{PY} <(echo 'x')"], PS)
+
+    def test_a_script_file_is_read_with_its_comments(self):
+        for body, want in (("timeout 60 tail -f run.log\n", 0), ("tail -n 3 x # -f\n", 2), ("tail -f run.log\n", 2), ("", 0)):
+            with open(os.path.join(self.work, "s.sh"), "w", encoding="utf-8") as f:
+                f.write(body)
+            self.expect(want, ["bash s.sh"])
+
+
 class RefusalText(HeredocBase):
     """TEXT: the stdin refusal no longer recommends `python -c`."""
 

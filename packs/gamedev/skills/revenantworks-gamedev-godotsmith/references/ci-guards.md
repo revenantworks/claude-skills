@@ -29,6 +29,7 @@ shapes are runner-agnostic, the commands are not.
           # Godot can log any of these and still exit 0. Benign lines are pinned
           # by exact text in ci/benign-errors.txt, each with a comment saying why.
           ERR='SCRIPT ERROR|Parse Error|Failed to load|Cannot open file|Resource file not found'
+          ERR="$ERR|Failed loading resource"
           if grep -E "$ERR" gut.log | grep -v -F -x -f ci/benign-errors.txt; then
             echo "engine errors (above)"; exit 1
           fi
@@ -39,8 +40,8 @@ shapes are runner-agnostic, the commands are not.
           grep -E '^\s*Scripts\s+43\s*$' gut.log || { echo "expected 43 scripts"; exit 1; }
 
           # (c) Floored, because a test total moves on nearly every commit.
-          tests_line=$(grep -E '^\s*Tests\s+[0-9]+\s*$' gut.log)
-          tests_count=$(echo "$tests_line" | grep -oE '[0-9]+')
+          tests_line=$(grep -E '^\s*Tests\s+[0-9]+\s*$' gut.log || true)
+          tests_count=$(echo "$tests_line" | grep -oE '[0-9]+' || true)
           TESTS_FLOOR=411
           SLACK_MAX=10
           [ -n "$tests_count" ] || { echo "no Tests line in gut.log"; exit 1; }
@@ -178,6 +179,8 @@ Never soften the bar itself. A survival floor lowered until the check passes is 
 - **A short-run mode a gate tool inherits** (observation 0553). A switch that makes a check
   cheaper by checking less is refused by every tool that gives a gate verdict, not cleared by the
   one tool that sets it. `test-tiers.md` section 7.
+- **A default that exists only in the source repo.** Print what it resolved to, and name every
+  variable in the CI page.
 - **A lint or parse step with a folder list.** A helper script outside the list can stay broken
   across many commits, each unit calling the error older than its own change. Section 6.
 - **A toolchain fetch with no retry** (observation 0639). The engine download (and any other
@@ -326,7 +329,7 @@ about static initialisers and a pull request's code:
           exit "$fail"
 ```
 
-## 7. What a green guard proves (weekly review 2026-12-06)
+## 7. What a green guard proves
 
 - **Each new guard is seen to fail.** After the tests are final, take each new guard out once (on
   a copy, or with a restore at the start) and name the failing test. The first mutant is a
@@ -334,12 +337,3 @@ about static initialisers and a pull request's code:
 - **Values come from the real source.** A guard reads the switch registry, the engine or a real
   trace, or a second test compares its stand-in with that source. Prove a guard is wired by
   running the real caller with the guard removed. (0778)
-- **Timing figures carry their baseline.** Compare against a known piece of work in the same run,
-  or measure the thread's CPU time. Take builds in turns, one run each, never as two separate
-  blocks. Write the baseline and the machine load beside any millisecond figure. Time a self-test
-  before putting a limit on it. A unit uses the reduced horizon; the full run belongs to the
-  sharded gate. Measure speed again after a detection change. (0783)
-- **Input checks start from the player's input.** Start each screen check with the player's own
-  input alone, before any click or focus call. Prove a click or key landed before trusting
-  "nothing happened". Test Tab under a Control main scene and under a CanvasLayer. Tap a different
-  answer and check that the value changed. Test text with very short and very long words. (0784)

@@ -130,7 +130,7 @@ Step 2's "or holds" is what stops the exercise from manufacturing findings: with
 
 - **The judgment line is anchored.** "Match the tone of the examples" looks unfalsifiable and isn't — the examples are the observable. Same for "follow the schema above". A line backed by something in the prompt already carries its test.
 - **The audience is the constraint.** "Write for a non-technical reader" is checkable against a named audience and needs no word-list.
-- **Tier changes how literal the reader is.** The Phase 5 rule that C-tier targets need explicit steps has a hostile-read corollary: a chat-tier model takes the cheap path far more readily than a flagship one, so the same loose line that survives on an A-tier target will be exploited on a C-tier one. Read the draft as the tier it will actually run on.
+- **Tier changes how literal the reader is.** The Phase 5 rule that C-tier targets need explicit steps has a hostile-read corollary: a fast-tier model takes the cheap path far more readily than a flagship one, so the same loose line that survives on an A-tier target will be exploited on a C-tier one. Read the draft as the tier it will actually run on.
 - **Over-tightening is its own defect.** A prompt bolted shut against every literal reading loses the legitimate edge case: "exactly 3 bullets" on a report with two findings produces an invented third. Prefer ranges, and say what to do when the material doesn't fill them.
 - **Restraint outranks the pass.** A prompt whose *goal* is the problem is not a hostile-read finding; it's the Restraint path in `SKILL.md`.
 

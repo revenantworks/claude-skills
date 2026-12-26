@@ -13,8 +13,10 @@ import os
 import struct
 import sys
 import tempfile
+import tracemalloc
 import unittest
 import wave
+from array import array
 from pathlib import Path
 from unittest import mock
 
@@ -291,6 +293,40 @@ class AudioPostTests(unittest.TestCase):
         self.assertGreater(lo["low_end_share_db"], -1.0)
         self.assertLess(hi["low_end_share_db"], -40.0)
         self.assertEqual(checks(lo)["low-end-share"]["status"], "INFO")
+
+    # ---- a capture is half an hour of play: memory must not grow with its length
+    def test_ten_minute_capture_stays_in_small_memory(self):
+        rate, minutes = 4000, 10
+        second = array("h", (int(v * 32767) for v in tone(500, rate, 1, 0.05))).tobytes()
+        loud = array("h", (int(v * 32767) for v in tone(500, rate, 1, 0.5))).tobytes()
+        f = self.dir / "capture.wav"
+        with wave.open(str(f), "wb") as w:
+            w.setparams((1, 2, rate, 0, "NONE", ""))
+            w.writeframes(loud)
+            for _ in range(60 * minutes - 1):
+                w.writeframes(second)
+        del second, loud
+        tracemalloc.start()
+        try:
+            _, rep = run_json("mix", str(f))
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(rep["files"][0]["seconds"], 60 * minutes)
+        self.assertLess(peak, 5_000_000, f"{peak / 1e6:.0f} MB for {minutes} minutes at {rate} Hz")
+
+    def test_values_do_not_depend_on_where_a_block_ends(self):
+        # clipped run and intersample peak across the 0.1 s block edge; sound starts and stops mid-block
+        rate = 8000
+        x = [0.0] * 8000
+        x[798:802] = [1.0] * 4                                         # samples 798..801, edge at 800
+        r = run_json("measure", self.wav("edge.wav", [x], rate=rate))[1]["files"][0]
+        self.assertEqual(r["clipped_runs"], 1)
+        self.assertAlmostEqual(r["lead_ms"], 1000 * 798 / rate, places=6)
+        self.assertAlmostEqual(r["trail_ms"], 1000 * (8000 - 802) / rate, places=6)
+        y = [0.0] * 8000
+        y[799] = y[800] = 0.5
+        self.assertGreater(run_json("measure", self.wav("pair.wav", [y], rate=rate))[1]["files"][0]["true_peak_dbtp"], -5.0)
 
     def test_measure_mode_carries_no_mix_extras(self):
         f = self.wav("one.wav", [tone(1000, 8000, 4, 0.3)], rate=8000)

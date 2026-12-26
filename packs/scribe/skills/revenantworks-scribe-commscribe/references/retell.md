@@ -1,4 +1,4 @@
-# Retell — when an explanation did not land
+# Retell: when an explanation did not land
 
 Loaded for the `retell` mode only. The reader answered an explanation with confusion ("what?",
 "I don't follow", "that didn't land", "say it again", "explain it like I'm new to this"), or the

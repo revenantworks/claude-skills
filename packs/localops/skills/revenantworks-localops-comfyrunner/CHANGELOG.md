@@ -1,5 +1,45 @@
 # Changelog — revenantworks-localops-comfyrunner
 
+## [1.0.10] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.9] — 2026-12-24
+
+- The untiled-decode judge asks for the untiled video decode as the reason, as Case K1 does, and no longer for a sentence about both modes.
+
+## [1.0.8] — 2026-12-24
+
+- Sources and API page read again. ComfyUI's README no longer gives attention advice per AMD card,
+  and its Triton backend is off unless asked for; the launch section now says so.
+- The 1280×704 and 24 fps figures are credited to the Wan 2.2 README, not to the tutorial.
+- Parity register: Comfy's local server now documents sharing VRAM with LM Studio, but only as
+  steps for the client, with no lease. Three rivals' rows corrected.
+
+## [1.0.7] — 2026-12-23
+
+- A tiled decode of a video that fits one 256 x 256 x 32 tile passes; before, the guard refused it, and refused the
+  file its own `--write-fixed` wrote. One tile over a larger video is still refused.
+
+## [1.0.6] — 2026-12-23
+
+- `references/recipes-special.md` holds the cut-out and music recipes, so an ordinary image or video job no longer loads
+  them. Re-rendering a track: the noise-share formula and the range that keeps the timing (denoise 0.15 to 0.20).
+- No saved video or audio workflow: the skill names ComfyUI's template browser or comfy-local's search (test case A6).
+- The description names `doctor`. SOURCES.md adds the official comfy-local plugin and comfy-mcp server.
+
+## [1.0.5] — 2026-12-23
+
+- `submit` takes a verdict only for the workflow it was made for (SHA-256 in the guard's JSON), needs this
+  session's own lease, and exits 2 when it refuses.
+- The lease belongs to a session: pass the `started` value back as `--lease-started`. A renewal keeps the purpose and
+  the estimates; a damaged lease file is stale, never free.
+- `fetch` never overwrites a file; two outputs of one name both arrive.
+- The guard: Wan 2.2 14B passes on the latent class it shares with Hunyuan; the test variant moves a two-stage split
+  with the steps; a projection over `max_run_minutes` moves the verdict; one tile over the whole video counts as
+  untiled; a decoder known to ignore tiling asks; LTXV frames are 8n+1; ACE-Step tags and lyrics are read back;
+  `--audio-seconds` gives the length of a graph that starts from a file.
+
 ## [1.0.4] — 2026-12-16
 
 - references/recipes.md section 3: music with ACE-Step. Re-rendering a track with `VAEEncodeAudio` and a lower `denoise`, what to do when the guard cannot read the length, and what tempo tags do and do not set.

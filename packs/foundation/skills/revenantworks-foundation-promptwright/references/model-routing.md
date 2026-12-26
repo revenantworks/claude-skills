@@ -47,7 +47,7 @@ Never recommend gated or limited-availability models as defaults.
 
 **Escalation heuristic.** Start at Tier B. Before moving up a tier, raise `effort` on the current tier (levels per model are in the snapshot) — often cheaper than a tier jump. Move to A when failure is expensive or evals show B falling short; S only when stakes justify the premium. Drop to C when the task is simple, high-volume, or latency-bound.
 
-**Tier changes the prompt, not just the price.** Tier C models usually behave as chat models (`model-notes.md` §1): explicit steps and few-shot examples earn their keep. Tier A/S models reason natively: strip chain-of-thought scaffolding and set depth through the `effort` parameter, not prompt text. Re-check after any tier change, including via `switch model`.
+**Tier changes the prompt, not just the price.** Tier C still gains from explicit steps and few-shot examples. Every current Claude tier thinks by itself, the fast one by default: strip chain-of-thought scaffolding and set depth through the `effort` parameter, not prompt text. Re-check after any tier change, including via `switch model`.
 
 **A side-by-side test at a tier boundary.** When the pick sits on a boundary (C or B, B or A), offer a three-case test once, in one line, before committing: the same three representative inputs on both tiers, judged against the prompt's success criteria; the cheaper tier wins if it passes all three. Never run it unasked: each run bills.
 
@@ -61,7 +61,7 @@ Never recommend gated or limited-availability models as defaults.
 
 - **Planning / orchestrator subtask** — defaults one effort notch lower than its tier suggests. High effort reliably over-thinks and scope-creeps a plan; raise it only once the plan fails to converge, never pre-emptively.
 - **Review subtask checking another model's output** — defaults to a **different model family**, stakes permitting. A resampled instance of the same model tends to miss what it already rationalized away.
-- **Verifier that only re-derives evidence already on disk** — defaults to the balanced or fast tier at low or medium effort (added 2026-09-11, observation #0022). Re-reading a file to confirm a finding is not the same job as weighing the votes; the top of the ladder belongs to the judge, not the voters. The rule has a budget form as well as a quality form: **verification costs less than the discovery it verifies.** A run that inherited the session's own top effort across a wave of refuters spent 4.4M tokens, finished 43 of 246 agents, hit the account's usage limit, and killed the completeness critic along with the rest — the expensive half was the cheap-by-design half. Where a verification wave is tiered, state its estimated spend beside the finding wave's and raise effort only on the rows that weigh evidence rather than fetch it.
+- **Verifier that only re-derives evidence already on disk** — defaults to the balanced or fast tier at low or medium effort. Re-reading a file to confirm a finding is not weighing the votes: the top of the ladder belongs to the judge, not the voters. **Verification costs less than the discovery it verifies.** State a verification wave's estimated spend beside the finding wave's, and raise effort only on the rows that weigh evidence rather than fetch it.
 
 ---
 
@@ -78,7 +78,7 @@ No prompt is produced. Model names come from `model-snapshot.md` alone.
 1. **Read the task's demands** from the conversation — reasoning depth, horizon, volume/latency, stakes, any no-cloud constraint. Ask one thing only if it is genuinely undetermined.
 2. **Pick the tier** (S/A/B/C, §1). Claude, unless a local open-weights target is named (§1).
 3. **Name the model** from `model-snapshot.md` under the staleness rule — past the stamp, verify or recommend by **tier name**.
-4. **Deliver one recommendation**, opening the reply with the line in exactly this form: `Tier X — model · effort · one-line why` (e.g. `Tier C — Claude Haiku · effort low — fixed-label tagging`). Then a line headed **Flip:** (what moves it up or down a tier), the cheaper-first note when it applies (raise reasoning depth before jumping a tier), and, when the pick sits on a tier boundary, the one-line offer of §1's side-by-side test, not run. No prompt block, no phase ladder, no Keep going selection.
+4. **Deliver one recommendation**, opening the reply with the line in exactly this form: `Tier X — model · effort · one-line why` (e.g. `Tier C — Claude Haiku · effort low — fixed-label tagging`). Then a line headed **Flip:** (what moves it up or down a tier), the cheaper-first note when it applies (raise reasoning depth before jumping a tier), and, when the pick sits on a tier boundary (a Flip that turns on accuracy puts it there), the one-line offer of §1's side-by-side test, not run. No prompt block, no phase ladder, no Keep going selection.
 
 The Model line attached to a built prompt is Phase 5's job; this entry is the standalone answer when no prompt is in play. A sourced comparison of several models for a decision is researchscribe's verdict, not this.
 
@@ -86,9 +86,9 @@ The Model line attached to a built prompt is Phase 5's job; this entry is the st
 
 ## 5. Who calls Entry — Model
 
-**handoffwright calls this entry as a service** when a handoff or task brief needs a tier line (observation #0072). A direct handoff trigger on promptwright, added at #0071, over-fired: it made one handoff request a contest between two skills' descriptions, when the user wants one skill — handoffwright — to own the whole request. A bare "give me a prompt to hand off" invokes handoffwright, which runs §4's four steps internally for the `Model:` line it folds into the brief.
+**handoffwright calls this entry as a service** when a handoff or task brief needs a tier line: it owns the whole request and runs §4's four steps for the `Model:` line it folds into the brief.
 
-**dispatchwright does not call this entry.** Its per-unit tiering reads its own `references/tier-routing.md` (observation #0073, self-containment). Tiering the units a fan-out dispatches is dispatchwright's job; picking a local model to install or run is lmstudiorunner's. Reach this entry directly only on its own named ask ("which model should this run on"), or when something other than handoffwright assembles a brief and needs the tier line itself.
+**dispatchwright does not call this entry.** It tiers the units it dispatches from its own `references/tier-routing.md`; picking a local model to install or run is lmstudiorunner's. Reach this entry directly on its own named ask ("which model should this run on"), or when something other than handoffwright assembles a brief and needs the tier line.
 
 ---
 

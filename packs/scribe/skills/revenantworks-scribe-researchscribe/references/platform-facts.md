@@ -1,6 +1,6 @@
 # Platform facts — the one dated file
 
-Last verified: 2026-10-01. Calendar surface, 30 days. Every exact command, limit, alias and
+Last verified: 2026-12-23. Calendar surface, 30 days. Every exact command, limit, alias and
 file rule this skill uses lives here and nowhere else; the body and the other references name
 roles and point here. A stale stamp is a refresh, not a rewrite.
 
@@ -18,17 +18,18 @@ models on their own, so the table changes only when an alias is added, removed o
 
 | Role | Used for | Alias (Claude Code) | Source |
 |---|---|---|---|
-| Top tier | Verify and grade on a hard question; the user's "use the best model" | `opus`, or `best` where offered | code.claude.com/docs/en/model-config |
+| Top tier | Verify and grade on a hard question; the user's "use the best model" | `opus` (`best` is the same model); `fable` when the user asks for the strongest model | code.claude.com/docs/en/model-config |
 | Worker tier (default) | Plan, search, verify and grade on an ordinary question | `sonnet` | same |
 | Fast tier | Optional for search on a `small` run when the user asks for the cheapest run | `haiku` | same |
 
 Unset role → the agent inherits the session's model. An organisation's model allowlist may
-substitute a model; the workflow progress view names both. On claude.ai and the API the user
+substitute a model. On claude.ai and the API the user
 picks the model; the skill states the role it would use.
 
 ## Workflow file format (Claude Code dynamic workflows)
 
-Source: code.claude.com/docs/en/workflows and the bundled workflow-authoring reference.
+Source: code.claude.com/docs/en/workflows and the bundled workflow-authoring reference
+(the reference not re-read 2026-12-23).
 
 - `export const meta = {...}` is the **first statement**, a **pure literal** (no variable,
   call, spread or template interpolation); required `name` and `description`; optional
@@ -56,22 +57,23 @@ Source: code.claude.com/docs/en/workflows and the bundled workflow-authoring ref
 
 | Fact | Value | Source |
 |---|---|---|
-| Bundled deep-research workflow | `/deep-research <question>`; runs only when the user invokes it; needs the web search tool | workflows page |
+| Bundled deep-research workflow | `/deep-research <question>`; runs only when the user invokes it (not stated on the page 2026-12-23); needs the web search tool | workflows page |
+| Native `deep-research` skill | synced from the claude.ai account; Claude can start it unasked and it launches research subagents with no spend question | the session's skill list and its SKILL.md, 2026-12-23 |
 | Opt-in to a written workflow | a typed "use a workflow" request, or the ultracode keyword typed by the user | workflows page |
 | Approval | the CLI asks per run in manual mode, first launch in auto mode; `claude -p` and the Agent SDK need a `Workflow` allow rule, a hook or auto mode | workflows page |
 | Saved workflow locations | `.claude/workflows/` (project), `~/.claude/workflows/` (personal); runs as `/<name>` | workflows page |
 | Plugin workflow | a `workflows/` folder at the plugin root, or the manifest's `workflows` path; runs as `/<plugin>:<meta.name>` | workflows page; plugins manifest reference |
 | This skill's plugin command | `/scribe:research` once the pack ships the file (see README) | this skill |
 | Reading the script | the session must be allowed to read the script's folder (add it as a working directory otherwise) | workflows page |
-| Workflows off | `/config` toggle, `disableWorkflows`, or an environment variable; the bundled workflow is then unavailable | workflows page |
-| claude.ai Research | paid plans (Pro, Max, Team, Enterprise); web, desktop, mobile; "+" then "Research"; web search must be on; can use connected Gmail, Calendar and Docs | support.claude.com article 11088861 (page dated 2026-06-02) |
-| Research in Claude Code | none; the feature request was closed as not planned | anthropics/claude-code issue 15982 (read 2026-10-01 by the pack's research unit, not re-read here) |
-| API | server-side web search and web fetch tools with citations; no Research endpoint found | platform.claude.com tool docs (price [unverified]); the absence is [unverified] |
+| Workflows off | the default on Pro until turned on in `/config`; else the `/config` toggle, `disableWorkflows`, or an environment variable; the bundled workflow is then unavailable | workflows page |
+| claude.ai Research | paid plans (Pro, Max, Ultra, Team, Enterprise); web, desktop, mobile; "+" then "Research"; web search must be on; uses the chat's connectors (Gmail, Calendar, Docs, others), except on mobile: web only | support.claude.com article 11088861 |
+| Research in Claude Code | none; the feature request was closed as not planned | anthropics/claude-code issue 15982 |
+| API | server-side web search and web fetch tools with citations; web search costs $10 per 1,000 searches plus tokens; no Research endpoint found | platform.claude.com web search tool page; the fetch tool and the absence are [unverified] |
 | Cowork | Research, workflows and subagents not checked | [unverified] |
 
-## Open issues this skill compensates for
+## Known gaps this skill compensates for
 
-Read 2026-10-01 by the pack's research unit (anthropics/claude-code): blocked sources dropped
+anthropics/claude-code issues, all closed by 2026-12-23 as not planned or duplicate, no fix seen: blocked sources dropped
 without notice (64732), budget-cut claims not marked unverified (89280), "qualifies" scored as
 "contradicts" (83325), rate-limited verify votes not retried (88106), runaway agent counts
 (72456, 74171), placeholder synthesis (76489), workflow agents missing allow rules added

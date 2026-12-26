@@ -1,10 +1,10 @@
 ---
 name: revenantworks-foundation-scoutwright
-description: Finds what changed in Claude — docs, release notes, changelogs, GitHub and community posts on Claude Code, claude.ai, Cowork, the API and models — and turns each change into adopt rows for your setup. Trigger on what changed since a date or version, a weekly sweep, features worth adopting, a feature that broke unannounced, a stale model table, what a new model or feature is good for (a fit card), or how your skills compare with popular or little-known public skill and plugin repos (a monthly bench); or say /rw-scoutwright (sweep, since, watch, adopt, fit, bench, sources, refresh). Outside research is researchscribe's; applying a row, skillwright's; schedules, agentwright's.
+description: Finds what changed in Claude — docs, release notes, changelogs, GitHub and community posts on Claude Code, claude.ai, Cowork, the API and models — and turns each change into adopt rows. Trigger on what changed since a date or version, a weekly sweep, features worth adopting, a feature that broke unannounced, a stale model table, what a new model or feature is good for (a fit card), or how your whole skill set compares with public skill and plugin repos (a monthly bench); or say /rw-scoutwright (sweep, since, watch, adopt, fit, bench, sources, refresh). Outside research is researchscribe's; applying a row or judging one skill, skillwright's; schedules, agentwright's.
 license: Apache-2.0
 compatibility: Works alone. Needs web fetch (and search for the community leg); without them it reports what it could not read and stops. Optional, never required — gh CLI for GitHub reads (WebFetch of the public API otherwise); a shell for exact page hashes (an outline fingerprint otherwise); researchscribe for routes to sites that block bots (those sources are listed as not read otherwise). Writes only its reports, adopt rows, fit cards and ledger. Never installs, schedules or holds a key.
 metadata:
-  version: "1.0.3"
+  version: "1.0.9"
   profile: standalone
   pack: foundation
   brand: revenantworks
@@ -46,7 +46,6 @@ itself: it reports, and the owning skill acts.
 `pack.md` only on boundary doubt. researchscribe's `hard-sources.md` is read through that skill,
 never copied here.
 
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Entries
 
@@ -87,8 +86,9 @@ source map. What do you want to check?"* and stop.
 0. **Ledger.** Read the caller's ledger (`diffing.md` — default path and schema). None found: this
    run is a **baseline** — record state, report the current top entries, claim no changes.
 1. **Official sources.** Changelog, releases, docs indexes, API release notes, models and
-   deprecations, apps release notes, status, the official plugin marketplace and skills repo
-   (`source-map.md` §1). Each read gets a cheap probe first; a failed probe marks the source
+   deprecations, the commands page, apps release notes, news, resource articles and the in-product
+   inventory (O12, O17 and O19, required in every pass), status, the official plugin marketplace and
+   skills repo (`source-map.md` §1). Each read gets a cheap probe first; a failed probe marks the source
    **down** in the report.
 2. **Diffs.** New CHANGELOG versions with first-seen dates; the docs page-set diff and the watched
    page fingerprints; new feed items; tracker issues that name undocumented or silent changes

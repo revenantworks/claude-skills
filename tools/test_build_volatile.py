@@ -14,6 +14,7 @@ import json
 import sys
 import unittest
 from contextlib import redirect_stdout
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -152,6 +153,55 @@ class VolatileJson(unittest.TestCase):
     def test_unknown_key_fails(self):
         probs = self.check([{"file": "notes.md", "class": "event-driven", "owner": "x"}])
         self.assertTrue(any("unknown key" in p and "owner" in p for p in probs), probs)
+
+
+class PastCadence(unittest.TestCase):
+    """A calendar file whose stamp plus cadence has passed is a warning and one total, never a failure."""
+
+    def check(self, ref, cadence, sources):
+        root = tmpdir(self)
+        (root / "SOURCES.md").write_text(sources, encoding="utf-8")
+        (root / "volatile.json").write_text(
+            json.dumps([{"file": ref, "class": "calendar", "cadence_days": cadence}]), encoding="utf-8")
+        _, probs, warns = capture(build.validate_volatile, root)
+        self.assertEqual(probs, [])
+        return warns
+
+    @staticmethod
+    def stamped(days_ago):
+        return f"# Sources\n\nLast verified: {date.today() - timedelta(days=days_ago)}\n"
+
+    def test_past_the_cadence_warns(self):
+        warns = self.check("SOURCES.md", 30, self.stamped(33))
+        self.assertEqual(len(warns), 1, warns)
+        self.assertIn("SOURCES.md", warns[0])
+        self.assertIn("3 day(s) past its 30-day cadence", warns[0])
+
+    def test_on_the_last_day_is_silent(self):
+        self.assertEqual(self.check("SOURCES.md", 30, self.stamped(30)), [])
+
+    def test_a_section_is_judged_by_its_own_stamp(self):
+        section = "\n## Register\n\n" + self.stamped(40).split("\n", 2)[2]
+        warns = self.check("SOURCES.md#register", 30, self.stamped(1) + section)
+        self.assertTrue(any("10 day(s) past" in w for w in warns), warns)
+        section = "\n## Register\n\n" + self.stamped(1).split("\n", 2)[2]
+        self.assertEqual(self.check("SOURCES.md#register", 30, self.stamped(40) + section), [])
+
+    def test_the_build_prints_one_total_and_stays_green(self):
+        for days_ago, total in ((100, "1 of 1"), (1, "0 of 1")):
+            root = foot_root(self, 5000)
+            member = root.joinpath(*MEMBER)
+            member.joinpath("SKILL.md").write_bytes(skill_md('  version: "1.0.0"\n'))
+            member.joinpath("SOURCES.md").write_text(self.stamped(days_ago), encoding="utf-8")
+            member.joinpath("volatile.json").write_text(
+                '[{"file": "SOURCES.md", "class": "calendar", "cadence_days": 90}]', encoding="utf-8")
+            with Rooted(root, check=False):
+                capture(build.main)
+            out = io.StringIO()
+            with Rooted(root, check=True), redirect_stdout(out):
+                rc, probs, _ = capture(build.main)
+            self.assertEqual((rc, probs), (0, []))
+            self.assertIn(f"volatile: {total} calendar file(s) past the re-check cadence", out.getvalue())
 
 
 class FeaturedCopiesVolatileJson(unittest.TestCase):

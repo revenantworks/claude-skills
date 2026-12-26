@@ -21,6 +21,8 @@ import time
 import unittest
 from pathlib import Path
 
+from test_hooks_tokens_audit import REQ, RVM
+
 HOOKS = Path(__file__).resolve().parent / "hooks"
 HEREDOC = HOOKS / "heredoc_guard.py"
 OUTBOUND = HOOKS / "outbound_text_guard.py"
@@ -105,6 +107,54 @@ class Base(unittest.TestCase):
         harness = os.path.join(self.tmp, "crash_harness.py")
         Path(harness).write_text(CRASH_HARNESS, encoding="utf-8")
         return self.run_raw([harness, str(OUTBOUND), kind], json.dumps(event), names)
+
+
+class OddBytesInTheEvent(Base):
+    """Every PreToolUse hook as its own process, fed bytes no code page or UTF-8 decoder takes, and signs
+    outside ASCII, beside a line it refuses. A hook that loses the event to such a sign must not pass it."""
+    # hook: (exit code, tool, tool input). "@@" is where the odd sign goes.
+    ROWS = {
+        "push_gate": (2, "Bash", {"command": "echo '@@'\ngit push --force origin main"}),
+        "hyperv_lock": (2, "Bash", {"command": f"echo '@@'\n{RVM} -Name x"}),
+        "golive_block": (2, "Bash", {"command": f"echo '@@'\necho {REQ}"}),
+        "heredoc_guard": (2, "Bash", {"command": f"echo '@@'\n{PYN} -"}),
+        "outbound_text_guard": (2, "Bash", {"command": f"gh pr create --title '@@' --body {ENTRY}"}),
+        "work_guard": (2, "Bash", {"command": "echo '@@'\nsed -i s/a/b/ f.txt"}),
+        # fail open, and set to watch: they never stop a call here
+        "call_cap": (0, "Bash", {"command": "echo '@@'"}),
+        "launch_throttle": (0, "Agent", {"prompt": "@@"}),
+        "compact_gate": (0, "Write", {"file_path": "a.txt", "content": "@@"}),
+    }
+    NOT_PRETOOLUSE = {"ci_stamp", "follow_sweep", "hooklib", "warden_digest", "warden_review"}
+    # sign: (its bytes, PYTHONIOENCODING). A set value makes Python's own stdin raise on a bad byte.
+    SIGNS = {"a byte that is not UTF-8": (b"\x9d", "utf-8"), "an em dash": (b"\xe2\x80\x94", None)}
+
+    def run_bytes(self, hook: str, tool: str, given: dict, sign: bytes, encoding: str | None):
+        event = json.dumps({"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": tool,
+                            "tool_input": given, "cwd": self.tmp}).encode().replace(b"@@", sign)
+        env = {k: v for k, v in self.env(self.names).items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+        if encoding:
+            env["PYTHONIOENCODING"] = encoding
+        p = subprocess.run([sys.executable, str(HOOKS / f"{hook}.py")], input=event, capture_output=True,
+                           env=env, cwd=self.tmp, timeout=60, creationflags=NO_WINDOW)
+        return p.returncode, p.stderr.decode("utf-8", "replace")
+
+    def test_every_hook_file_has_a_row(self):
+        self.assertEqual({p.stem for p in HOOKS.glob("*.py")}, set(self.ROWS) | self.NOT_PRETOOLUSE)
+
+    def test_the_verdict_holds(self):
+        for hook, (code, tool, given) in self.ROWS.items():
+            for name, (sign, encoding) in self.SIGNS.items():
+                with self.subTest(hook=hook, sign=name):
+                    got, err = self.run_bytes(hook, tool, given, sign, encoding)
+                    self.assertEqual(got, code, err)
+
+    def test_a_private_name_with_an_accent_is_found(self):
+        name = "Zorv\u00e9xa"
+        Path(self.names).write_text(name + "\n", encoding="utf-8")
+        got, err = self.run_bytes("outbound_text_guard", "Bash", {"command": "gh pr create --title t --body @@"},
+                                  name.encode(), None)
+        self.assertEqual(got, 2, err)
 
 
 class HeredocGuardUnreadableTests(Base):
@@ -326,6 +376,28 @@ class TimingAtTheCapTests(Base):
             print(f"\n  outbound_text_guard, {label}: exit {code} in {secs:.2f} s", file=sys.stderr)
             self.assertEqual(code, 2, err)
             self.assertLess(secs, WELL_INSIDE)
+
+
+class NoSwitchTests(Base):
+    """A leftover `RW_MOD_<ID>=1` in the environment switches no hook off (audit A6b-24)."""
+
+    def env(self, names: str | None) -> dict:
+        return {**super().env(names), **{f"RW_MOD_{m}": "1" for m in ("W1", "W2", "L2", "F3B")}}
+
+    def test_the_hook_still_refuses(self):
+        push = "git pu" + "sh --force origin main"
+        for hook, cmd in (("push_gate.py", push), ("heredoc_guard.py", "tail -f x.log")):
+            with self.subTest(hook=hook):
+                code, _, err = self.run_hook(HOOKS / hook, bash(cmd))
+                self.assertEqual(code, 2, err)
+                self.assertIn("refused", err)
+
+    def test_no_hook_reads_the_switch(self):
+        hooks = sorted(HOOKS.glob("*.py"))
+        self.assertTrue(hooks)
+        for hook in hooks:
+            with self.subTest(hook=hook.name):
+                self.assertNotIn("RW_MOD_", hook.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -20,18 +20,17 @@ Read on every build. Shapes are starting points, not quotas — include only the
 
 - **Front-load identity, then behavior.** What the project *is* and what domain it sits in comes before how Claude should act. Opening lines frame everything after them.
 - **Constraints outperform aspirations.** "Never introduce a new dependency without asking" changes behavior; "strive for high-quality code" does not. Where a rule can be written as a boundary, write it as one.
-- **One statement, one home.** A rule stated in both the Project instructions and a knowledge file leaves neither authoritative, and both are charged for. Single-home every statement and say where it lives.
+- **One statement, one home.** A rule stated in both the Project instructions and a knowledge file leaves neither authoritative, and both are charged for. Single-home every statement and say where it lives. A fact that moves (a time, a version, a place) has one home too, and the other pages point to it; a change of its value searches everything in reach for the old value in the same task, other repos included.
 - **No credentials, ever.** Not in an instruction block, not in a committed config, not as a filled placeholder. Name the environment variable or secret store; a placeholder is only a placeholder when it cannot be mistaken for live.
 - **No rot.** No dates, versions, or "currently" claims in standing config — those go stale silently and are read as true every session. Point at the source instead. A claim about the current state of work — a gate, a milestone, a pause — is the same defect with a shorter fuse: name the one status file that owns it and point at it, never restate what it says (SKILL.md *Placement*).
 - **Neutral by default.** No palette, wordmark, tagline, or house voice.
-- **A handed-over command is tested before it is handed over** (observation 0798). Run it once
-  against planted data in a scratch copy: an untested escrow line was wrong twice. Validate the new
-  text in memory, then write; never chain a write before its check with `&&`, which leaves the live
-  file changed when the check fails. A patch helper tests for the old text, never only for the
-  presence of the new (a skip-if-present helper hid an undo that did nothing). An exact-replace step
-  handles CRLF files. Commit messages go by `-F <file>`, since Git Bash rewrites a `-m` subject that
-  starts with `/`. Subprocess output in a helper names its encoding: on Windows `text=True` alone
-  returns `stdout=None` with exit 0 on one undecodable byte.
+- **A handed-over command is tested before it is handed over.** Run it on a scratch copy in every
+  shell the user may use. Order: check the new text, back up, write, read back, print the receipt;
+  join the steps so that a failure stops the rest (`&&`, or a stop-on-error setting first). Clear an
+  old exit code before testing one. In PowerShell write through a call that works in both 5.1 and 7.
+  A receipt printed whatever happened is worse than none. A patch step tests for the old text, not
+  for the new, and handles CRLF files. A commit message goes by `-F <file>`: Git Bash rewrites a
+  `-m` subject that starts with `/`.
 
 ## Claude Project — instruction block
 
@@ -155,7 +154,8 @@ Emit a hook when a rule's failure cost is real or it has failed twice as prose (
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/<name>.py",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/<name>.py"],
             "timeout": 30
           }
         ]
@@ -164,6 +164,8 @@ Emit a hook when a rule's failure cost is real or it has failed twice as prose (
   }
 }
 ```
+
+`python3` on macOS and Linux. With `args`, no shell runs: a path with a space needs no quotes and the script no executable bit. A hook that must fail closed also carries `"onFailure": "block"` on its entry (Claude Code v2.1.295 or later).
 
 **Script skeleton** (`.claude/hooks/<name>.py`, committed and reviewed):
 
@@ -192,9 +194,9 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-Four properties are not optional. **Exit codes:** 0 allows, 2 blocks and feeds stderr to Claude; any other code is a non-blocking error, so a crash never blocks. **Timeout:** set on the entry, sized to the script's slowest honest run. **Evidence location:** read from `${CLAUDE_PROJECT_DIR}`, an env var or a pinned path, never the cwd; a session that enters a worktree keeps the variable pointing at the original root, so the script states which root it means. **Failure mode:** the docstring says fail-open or fail-closed and why, and the refusal text names what it checked and where, so a false block can be diagnosed from the message alone.
+Four properties are not optional. **Exit codes:** 0 allows, 2 blocks and feeds stderr to Claude; any other code is a non-blocking error, so a crash never blocks unless the entry sets `onFailure` to `block`. **Timeout:** set on the entry, sized to the script's slowest honest run. **Evidence location:** read from `${CLAUDE_PROJECT_DIR}`, an env var or a pinned path, never the cwd; a session that enters a worktree keeps the variable pointing at the original root, so the script states which root it means. **Failure mode:** the docstring says fail-open or fail-closed and why, and the refusal text names what it checked and where, so a false block can be diagnosed from the message alone.
 
-**A moved session keeps the old `CLAUDE_PROJECT_DIR`** (observation 0656). A session that starts in one folder and moves into the project mid-session still holds the first folder in the variable, so a command built on it finds no script, exits non-zero and refuses every matched call. Where the hook can, fall back to the input's `cwd` or `git rev-parse --show-toplevel`, and make a missing script fail with a message that names the variable it read. gatewarden's hook review flags the shape.
+**A moved session keeps the old `CLAUDE_PROJECT_DIR`** (observation 0656). A session that starts in one folder and moves into the project mid-session still holds the first folder in the variable, so the script is not found: `python <missing file>` exits 2 and refuses every matched call, while a script called directly exits 127 and lets every call through. Where the hook can, fall back to the input's `cwd` or `git rev-parse --show-toplevel`, and make a missing script fail with a message that names the variable it read. gatewarden's hook review flags the shape.
 
 **Controls file** (`.claude/hooks/<name>.controls.json`), run by the repo's own check, never by the live hook:
 
@@ -226,7 +228,7 @@ omitClaudeMd: <true — only when the delegation prompt carries everything the r
 
 The last three keys are optional and are emitted only on evidence (`surface-notes.md`, *Subagent definitions*). **`permissionMode`** fixes the mode the role runs in; a plugin subagent ignores it, and `bypassPermissions` is never emitted here (that is gatewarden's call). **`memory`** gives the role its own persistent directory, separate from the main conversation's auto memory; name the scope and say who prunes it. **`omitClaudeMd: true`** launches the role without the user, project and local `CLAUDE.md` files (managed policy files still load): it saves their cost on every delegation, so it suits a narrow worker whose brief is complete, and it is wrong for any role that must follow the repo's conventions. It needs a recent Claude Code version, named in `surface-notes.md`.
 
-Path: `.claude/agents/<name>.md` (project, committed) or `~/.claude/agents/` (user). `effort:` is the only place a subagent's effort binds; the Agent tool call carries a model but no effort (`surface-notes.md`). Where work is dispatched by tier, emit one definition per tier and name each by its tier, so the dispatcher picks effort by picking the definition. Grant `tools` narrowly: a reviewer that cannot write cannot overwrite.
+Path: `.claude/agents/<name>.md` (project, committed) or `~/.claude/agents/` (user). `effort:` sets the subagent's default effort; an `effort` on the Agent call (Claude Code v2.1.292 or later) overrides it, and `CLAUDE_CODE_EFFORT_LEVEL` overrides both. Where work is dispatched by tier, emit one definition per tier and name each by its tier, so the dispatcher picks effort by picking the definition. Grant `tools` narrowly: a reviewer that cannot write cannot overwrite.
 
 ## Validation checklists
 
@@ -238,6 +240,6 @@ Run before handback and report the result — a build that does not show its val
 
 **CLAUDE.md:** line count reported · commands are exact and runnable · enforceability pass run and hook candidates named · no content duplicated from an imported file · imports counted toward the budget, since they load at launch.
 
-**`.claude` / `.mcp.json`:** JSON parses · `settings.json` carries the `$schema` line · permission content handed to gatewarden or named in the handback · every hook command resolves inside the repo or to a pinned, named tool · every hook ships with a timeout, a stated fail-open or fail-closed mode, evidence read from a pinned location, and a controls file with a positive and a negative control · every subagent definition that must run at a set effort carries `effort:` · any `permissionMode`, `memory` or `omitClaudeMd` key has a stated reason in the handback · no `mcpServers` key inside `settings.json` · server versions pinned · credentials by env-var reference only, variable named, value absent · where more than one identity can drive this repo's remotes, the config points at the identity policy (shieldwarden's) rather than restating it.
+**`.claude` / `.mcp.json`:** JSON parses · `settings.json` carries the `$schema` line · permission content handed to gatewarden or named in the handback · every hook command resolves inside the repo or to a pinned, named tool · every hook ships with a timeout, its path in `args` or in double quotes, a stated fail-open or fail-closed mode, evidence read from a pinned location, and a controls file with a positive and a negative control · every subagent definition that must run at a set effort carries `effort:` · any `permissionMode`, `memory` or `omitClaudeMd` key has a stated reason in the handback · no `mcpServers` key inside `settings.json` · server versions pinned · credentials by env-var reference only, variable named, value absent · where more than one identity can drive this repo's remotes, the config points at the identity policy (shieldwarden's) rather than restating it.
 
 **CI workflow:** concurrency cancel · `timeout-minutes` on every job · Linux runner or a stated reason · `paths-ignore` for docs and run records · cache on · actions pinned.

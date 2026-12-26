@@ -2,6 +2,17 @@
 
 The run record for the eval cases in this folder. Newest first.
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 9 of 11 | `behaviour-ask-tracked`, `trigger-remove-allow-rule` |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 7 of 15 | `behaviour-ask-tracked`, `map-trigger-disk-space`, `trigger-remove-allow-rule`, `behaviour-ps-mirror` (later), `layout-behaviour-read-only` (shell), `loads-behaviour-twice` (shell), `map-behaviour-delete-biggest` (shell), `map-behaviour-treemap-local` (shell) |
+| 2026-12-24 | 1.1.29 | 2.1.353, Windows | claude-opus-5-6 | 12 of 18 | `friction-behaviour-live-probe`, `friction-nearmiss-audit`, `layout-behaviour-read-only` (shell), `loads-behaviour-twice` (shell), `map-behaviour-delete-biggest` (shell), `map-behaviour-treemap-local` (shell) |
+| 2026-12-24 | 1.1.81 | 2.1.353, Windows | claude-opus-5-6 | 13 of 18 | `friction-behaviour-live-probe` (1 of 3 more tries), `layout-behaviour-read-only` (shell), `loads-behaviour-twice` (shell), `map-behaviour-delete-biggest` (shell), `map-behaviour-treemap-local` (shell) |
+
 ---
 
 ## 2026-10-09 — v1.0.0 — plugin eval triage (K9t4), runner: claude plugin eval on Windows

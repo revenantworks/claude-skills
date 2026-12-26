@@ -3,19 +3,21 @@
 **Two optional Claude Code plugins around the skills: `vigil`, one dashboard that counts how the
 skills are used and suggests what to change, and `shroud`, which masks secrets before Claude
 reads them. No mod contacts a service. Until you say yes, the only thing kept on disk about a
-session is a small health file of counts and times. shroud refuses one thing, and you can
-overrule it.**
+session is a small health file of counts and times. They refuse two things: a save that would put a
+placeholder over a real secret (you can overrule it), and a write by Claude to their switch file.**
 
 A skill tells Claude how to do a job. A mod adds what only a plugin can: a meter on the status
 line, a pane, a read tool for Claude, or a secret masked before Claude reads it. Mods are
 function-hook plugins: each one registers TypeScript hooks on Claude Code events. They change no
 skill, and every skill works without them.
 
-**Mods block one thing only** (owner decisions, 2026-10-06 and 2026-10-08; the exception since
-shroud 1.1.0, 2026-12-17). shroud refuses a save or shell write that would put a placeholder over a
-real secret (see "shroud" below). All other blocking lives in hooks and permissions, never in skills
-or mods: your shell hooks (`heredoc_guard.py`, `push_gate.py`,
-`launch_throttle.py`, `hyperv_lock.py`) and gatewarden's hooks hold a command, a push or an edit.
+**Mods block two things only** (owner decisions, 2026-10-06 and 2026-10-08). shroud refuses a save
+or shell write that would put a placeholder over a real secret (since 1.1.0, 2026-12-17; see
+"shroud" below). Both mods refuse a write by Claude to the switch file
+`~/.claude/revenantworks/switches.json`, so only you turn a feature on or off. All other blocking
+lives in hooks and permissions, never in skills or mods: your shell hooks (`heredoc_guard.py`,
+`push_gate.py`, `launch_throttle.py`, `hyperv_lock.py`) and gatewarden's hooks hold a command, a push
+or an edit.
 
 **The dashboard suggests; it never builds.** When the counts show a pattern (a permission prompt
 that keeps interrupting you, the same job run again and again, skills nobody fires), `vigil` shows

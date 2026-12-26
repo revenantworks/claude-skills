@@ -18,7 +18,7 @@ writes a full-page screenshot to the output folder (`<width>-<theme>.png`, then
 measured as its own state (`<width>-<theme>-view<N>.png`). It also names a font family the page
 uses on visible text that has no loaded face. The contract is `references/probe.md`.
 
-Exit codes: 0 every row ran and passed · 1 at least one finding or NOT-RUN row ·
+Exit codes: 0 every row ran and passed · 1 at least one finding, NOT-RUN or UNMEASURED row ·
 2 Playwright or its browser is missing (a plain message names the install lines) or the browser
 could not start · 3 usage error.
 
@@ -118,6 +118,8 @@ JS_MEASURE = """(maxElements) => {
     scrollWidth: Math.max(de.scrollWidth, document.body ? document.body.scrollWidth : 0),
     visible: 0,
     decorative: 0,
+    dropped: 0,
+    unjudged: 0,
     elements: []
   };
   // A reserved scrollbar gutter (scrollbar-gutter: stable) moves the usable edge: measure against the
@@ -189,19 +191,29 @@ JS_MEASURE = """(maxElements) => {
       (!!par && /grid/.test(getComputedStyle(par).display || ''));
     const spill = hasText && cellLike && r.width > 0 && cs.overflowX === 'visible' &&
       el.scrollWidth > el.clientWidth;
-    if (!edge && !cut && !spill) continue;
-    if (out.elements.length >= maxElements) continue;
-    const clamp = cs.webkitLineClamp;
+    // An edge inside a scroller is never a finding: it takes no place in the list.
+    const scrolled = edge && inScroller(el);
+    if (!cut && !spill && (!edge || scrolled)) continue;
+    const clamped = !!cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
+    if (out.elements.length >= maxElements) {
+      out.dropped++;
+      // Only an ellipsis, a line-clamp or a cut under judge()'s tolerance is surely no finding.
+      const overX = el.scrollWidth - el.clientWidth >= TOL_X, overY = el.scrollHeight - el.clientHeight >= TOL_Y;
+      const harmless = !spill && (!edge || scrolled) &&
+        (overY ? clamped && !overX : !overX || cs.textOverflow === 'ellipsis');
+      if (!harmless) out.unjudged++;
+      continue;
+    }
     out.elements.push({
-      sel: sel(el), left: r.left, right: r.right, in_scroller: edge ? inScroller(el) : false,
+      sel: sel(el), left: r.left, right: r.right, in_scroller: scrolled,
       off_edge: edge, has_text: hasText, spill: spill, overflow_x: cs.overflowX, overflow_y: cs.overflowY,
-      text_overflow: cs.textOverflow, line_clamp: !!clamp && clamp !== 'none',
+      text_overflow: cs.textOverflow, line_clamp: clamped,
       scroll_w: el.scrollWidth, client_w: el.clientWidth,
       scroll_h: el.scrollHeight, client_h: el.clientHeight
     });
   }
   return out;
-}"""
+}""".replace("TOL_X", str(TOLERANCE_PX)).replace("TOL_Y", str(TOLERANCE_Y_PX))
 
 # Which section-like elements are visibly empty. A heading, a table head or a fold's own summary is
 # a label, not content: a script that crashed leaves exactly those behind. Anything the CSS draws (a
@@ -546,7 +558,7 @@ def default_out_dir() -> Path:
 def detect_mechanisms(css_text: str) -> dict:
     """What theme mechanisms the page source shows (probe.md section 2)."""
     mech = {"media": bool(re.search(r"prefers-color-scheme\s*:\s*(dark|light)", css_text, re.I)),
-            "attr": None, "class": None, "on": "html",
+            "attr": None, "class": None, "bare": False, "on": "html",
             "vscode": bool(re.search(r"vscode-(dark|light|high-contrast)|--vscode-", css_text))}
     m = re.search(r"(html|:root|body)?\[\s*(data-[\w-]+)\s*=\s*['\"]?(?:dark|light)\b", css_text, re.I)
     if m:
@@ -556,6 +568,8 @@ def detect_mechanisms(css_text: str) -> dict:
     if c:
         mech["class"] = "dark"
         mech["on"] = "body" if c.group(1) == "body" else mech["on"] if m else "html"
+    elif re.search(r"(?:^|[\s,{}(])\.dark(?=[\s,{:.)\[])", css_text, re.M):
+        mech["class"], mech["bare"] = "dark", True  # a plain .dark rule: a theme only if colours change
     return mech
 
 
@@ -569,6 +583,17 @@ def themes_for(mech: dict, requested: list[str] | None) -> tuple[list[str], str]
     if found:
         return ["light", "dark"], "theme mechanism found (" + ", ".join(found) + "): light and dark"
     return ["light"], "one theme found: the source shows no theme mechanism, so light only"
+
+
+TOOK_NO_EFFECT = "theme did not take effect"
+
+
+def drop_guessed_dark(rows: list[dict]) -> list[dict] | None:
+    """The rows without dark when no dark row changed a colour, else None (probe.md section 2)."""
+    dark = [r for r in rows if r["theme"] == "dark"]
+    if dark and all(r["status"] == "not-run" and TOOK_NO_EFFECT in r["reason"] for r in dark):
+        return [r for r in rows if r["theme"] != "dark"]
+    return None
 
 
 def reference(m: dict) -> tuple[float, float, str | None]:
@@ -612,6 +637,10 @@ def judge(m: dict, tol: int = TOLERANCE_PX) -> dict:
            "past_right": [], "off_left": [], "clipped": [], "truncated": [], "spills": []}
     if ref_note:
         res["reference"] = ref_note
+    if m.get("dropped"):
+        res["not_listed"] = m["dropped"]
+        if m.get("unjudged", m["dropped"]):
+            res["unmeasured"] = m.get("unjudged", m["dropped"])
     if m["scrollWidth"] - vw >= tol:
         res["page_over"] = round(m["scrollWidth"] - vw)
     for e in m.get("elements", []):
@@ -661,6 +690,11 @@ def evidence_problem(m: dict, width: int, status: int | None, url: str, shot: Pa
     return None
 
 
+def state_status(res: dict) -> str:
+    """A state with an unlisted element that could be a finding never passes."""
+    return "finding" if res["finding"] else "unmeasured" if res.get("unmeasured") else "pass"
+
+
 def exit_code(rows: list[dict]) -> int:
     return EXIT_PASS if rows and all(r["status"] == "pass" for r in rows) else EXIT_FINDING
 
@@ -690,7 +724,8 @@ def _state_cells(state: str, j: dict, screenshot: str) -> str:
                     + [f"font: {f}" for f in j.get("fonts_missing", [])])
     return (f"{state} | {j['doc_width']} / {j['viewport']} | {_names(j['past_right'])} | "
             f"{_names(j['off_left'])} | {_names(j['clipped'] + _spilled(j))} | {_names(j['truncated'])} | "
-            f"{sections} | {errors} | {'FINDING' if j['finding'] else 'PASS'} | {screenshot} |")
+            f"{sections} | {errors} | {state_status(j).upper()}"
+            + (f" (and {j['not_listed']} more not listed)" if j.get("not_listed") else "") + f" | {screenshot} |")
 
 
 def bare_url(url):
@@ -761,7 +796,7 @@ def format_report(target: str, note: str, out_dir: Path, rows: list[dict], notes
     if ran and not any(_sections_checked(r) for r in ran):
         lines += ["Sections: none found to check, so an empty region was not ruled out. "
                   "Name the page's own with --section.", ""]
-    verdict = {EXIT_PASS: "PASS", EXIT_FINDING: "FINDINGS or NOT-RUN rows"}[exit_code(rows)]
+    verdict = {EXIT_PASS: "PASS", EXIT_FINDING: "FINDINGS or NOT-RUN or UNMEASURED rows"}[exit_code(rows)]
     if exit_code(rows) == EXIT_PASS and not any(_sections_checked(r) for r in ran):
         verdict = "PASS (empty sections not checked)"
     views = max((len(r.get("views", [])) for r in rows), default=0)
@@ -856,7 +891,7 @@ def _probe_row(browser, url: str, width: int, height: int, theme: str, opts: dic
         status = resp.status if resp is not None else None
         problem = evidence_problem(m, width, status, page.url, shot)
         if problem is None and theme != "light" and (ref_look is None or look == ref_look):
-            problem = (f"the {theme} theme did not take effect: the page's colours match light"
+            problem = (f"the {theme} {TOOK_NO_EFFECT}: the page's colours match light"
                        if ref_look is not None else f"the {theme} theme could not be checked: no light reference")
         got = {"m": m, "look": look, "problem": problem, "open": None}
         if problem is not None:
@@ -958,7 +993,10 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
             opts = {"attr": args.theme_attr or mech["attr"], "class": args.theme_class or mech["class"],
                     "vscode": args.vscode or mech["vscode"], "on": mech["on"], "sections": args.section,
                     "views": [parse_view(v) for v in getattr(args, "view", [])]}
-            themes, note = themes_for({**mech, "vscode": opts["vscode"]}, requested)
+            themes, note = themes_for({**mech, "attr": opts["attr"], "class": opts["class"],
+                                       "vscode": opts["vscode"]}, requested)
+            guessed = mech["bare"] and requested is None and not (
+                mech["media"] or opts["attr"] or args.theme_class or opts["vscode"])
             rows, light_look = [], {}
             for theme in themes:
                 for width in widths:
@@ -975,27 +1013,33 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
                             light_look[width] = got["look"]
                         res = judge(got["m"])
                         row["result"] = res
-                        found = res["finding"]
+                        states = [state_status(res)]
                         if got.get("open"):
                             opened = judge(got["open"]["m"])
                             row["folds_open"] = {"folds": got["open"]["folds"], "result": opened,
                                                  "screenshot": got["open"]["screenshot"]}
-                            found = found or opened["finding"]
+                            states.append(state_status(opened))
                         for v in got.get("views", []):
                             entry = {"view": v["view"], "screenshot": v["screenshot"]}
                             if v["problem"]:
                                 entry.update(status="not-run", reason=v["problem"])
                             else:
                                 vres = judge(v["m"])
-                                entry.update(status="finding" if vres["finding"] else "pass", result=vres)
+                                entry.update(status=state_status(vres), result=vres)
                             row.setdefault("views", []).append(entry)
-                            found = found or entry["status"] != "pass"  # a view nobody measured never passes
-                        row["status"] = "finding" if found else "pass"
+                            states.append(entry["status"])
+                        # a view nobody measured never passes
+                        row["status"] = "finding" if {"finding", "not-run"} & set(states) else \
+                            "unmeasured" if "unmeasured" in states else "pass"
                     rows.append(row)
         finally:
             browser.close()
     finally:
         manager.__exit__(None, None, None)
+    light_only = drop_guessed_dark(rows) if guessed else None
+    if light_only:
+        rows, note = light_only, ("one theme found: a .dark rule is in the source but the page's colours do not "
+                                  "change with it, so no dark theme seen; --theme-class dark makes it a check")
     code = exit_code(rows)
     notes = [n for n in (file_copy_note(url, rows),) if n]
     if args.json:

@@ -1,15 +1,15 @@
-# Trigger Evals — 34 queries (17 should / 17 shouldn't)
+# Trigger Evals — 37 queries (19 should / 18 shouldn't)
 
-Counts: 34 queries (17 should, 17 should-not, 11 pairs)
+Counts: 37 queries (19 should, 18 should-not, 12 pairs)
 
 Read each cold against name + description only. Provenance: authored at
 `revenantworks-gamedev-godotsmith` v1.0.0, 2026-09-12; history of earlier re-anchors is in
 `CHANGELOG.md`. **Re-judged at v1.1.1, 2026-10-01 (pack split P1d)** after the description gained the
 design-and-balance and asset-intake triggers: rows 1 to 23 keep their expected values;
 row 24's note narrows; rows 25 to 30 are new. Hand-judged by the author model only; the run
-record is `RESULTS.md`. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.1.0, 2026-11-29:** the rework-mode rule in `test-tiers.md` section 10. **Re-anchored to v1.1.3, 2026-12-14:** provenance only; the description is unchanged.
+record is `RESULTS.md`. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.1.0, 2026-11-29:** the rework-mode rule in `test-tiers.md` section 10. **Re-anchored to v1.1.7, 2026-12-23:** provenance only; the description is unchanged. **Re-anchored to v1.1.19, 2026-12-24:** A frame cut from a VRAM-compressed sheet comes back blank at the size of its region, not uncut (observation 1019).
 
-The hard half is rows 13 to 24 and 28 to 30. godotsmith sits next to things it must not
+The hard half is rows 13 to 24, 28 to 30 and 37. godotsmith sits next to things it must not
 absorb: general Godot engine and API work, eval-suite authoring, skill building, ordinary
 test writing, game design authoring, and its two pack siblings. Every SHOULD NOT sits
 deliberately close to one of those seams.
@@ -50,6 +50,9 @@ deliberately close to one of those seams.
 | 32 | "Build the save and load feature for the colony game, red test first, one slice at a time" | SHOULD NOT — near-miss: slicesmith wins (writing the feature); godotsmith reviews the save conventions after |
 | 33 | "Did every shard of my sharded GUT run actually run? The jobs are all green but I am not sure the totals add up." | SHOULD — shard proof, `test-tiers.md` section 10 (native `trigger-shard-proof`) |
 | 34 | "Our CI takes two hours on every push. Audit the workflow steps and rank what we can cut." | SHOULD NOT — near-miss: landwright `ci` audits CI time; godotsmith proves the shards ran (native `nearmiss-landwright-ci-slow`) |
+| 35 | "We're on Godot 4.5. Can we jump straight to 4.7, or one minor version at a time?" | SHOULD — the upgrade rule, `project-hygiene.md` |
+| 36 | "This worker thread adds nodes to the scene tree while it loads a chunk. Is that safe by our conventions?" | SHOULD — review entry, threads |
+| 37 | "Is milestone 3 ready to exit?" | SHOULD NOT — near-miss: slicesmith `exit`; godotsmith rules on a gate's figures |
 
 ## Boundary notes for the judge
 
@@ -74,6 +77,8 @@ deliberately close to one of those seams.
 - **24 and 28 versus 25.** Since 2026-10-01 (owner footprint G2) godotsmith proves a design's
   or balance rule's claims — measured headline, the arms, the fallback shape. Writing the
   design itself (an architecture pick, a tech tree) stays out.
+- **37 versus 5** is the exit seam: whether a milestone's exit list is met is slicesmith's
+  `exit`; whether a gate's figures can be believed is godotsmith's.
 - **30** is L5: no machine closes a judgment gate.
 - **32 versus 31** is the slicesmith seam: building the save feature is slicesmith's loop;
   reading a save path against the conventions is godotsmith's review.

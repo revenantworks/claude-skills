@@ -1,5 +1,28 @@
 # Changelog — godot-mcp
 
+## [1.0.2] — 2026-12-23
+
+Security fix. **Copy `addon/claude_mcp/` into each project again**; a new server does not mend an
+old copy. `godot_status` now names the copy's version (`plugin_version`), and a copy without that
+field is older than this one.
+
+- `value_godot` could still build an object, and run a tool script's `_init`, while Godot parsed
+  the text. Two ways in, both in 1.0.0 and 1.0.1: a quote mark inside a `;` comment, and a
+  backslash before a line break, each hid the word `Object` from the filter. A `;` outside a
+  string is now refused, and the filter pairs quote marks the way Godot does.
+- A value of the wrong kind is refused. `position = [10, 20]` used to set (0, 0) and report
+  success, because Godot answers an impossible conversion with a default. Whole numbers, decimals,
+  text names and packed arrays still convert; a typed Array or Dictionary is filled item by item.
+- With several `--project-dir`, a session file left by a crashed editor is skipped.
+- The home folder reads `~` in a log line, in a `file://` address and in an error message too. Until
+  now only a value that began with it was changed, so a line such as `Cannot open file
+  '<home>/game/a.png'` showed the account's folder name. A text is cleaned before it is cut, and
+  a `res://` path or a node path under `/root` stays as it is.
+- plugin.json, plugin.cfg and the server carry one version, and a test compares them.
+- Screenshots stay left out: a picture needs code inside the running game.
+- Tests: 55 unit tests and 78 end-to-end checks (30 new) on Godot 4.8; the 1.0.1 addon fails
+  the new ones.
+
 ## [1.0.1] — 2026-11-16
 
 2026-11-16 (the owner's editor output filled with `WASAPI: GetBufferSize error` and `Current

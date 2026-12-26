@@ -1,23 +1,31 @@
-"""Tests for suite_slot.py: argument parsing and the suite-process count.
+"""Tests for suite_slot.py: argument parsing, the suite-process count and the full-check queue.
 
     python -m unittest discover -s scripts -p "test_*.py"
 
-No test starts, lists or waits on a live process: the process listing is replaced by
-plain strings.
+The process listing is always replaced by plain strings. Only the full-check tests start
+processes, short stubs that queue in a temp folder; no test touches the real `~/.dispatch`.
 """
 import contextlib
 import datetime as dt
 import io
 import json
 import os
+import re
+import signal
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import suite_slot  # noqa: E402
+
+QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+LIMIT = 240  # seconds; each wait takes a few at most, and the machine is often full
 
 
 class ParseArgs(unittest.TestCase):
@@ -355,6 +363,431 @@ class PerfLog(unittest.TestCase):
 
     def test_empty_summary_reads_no_runs(self):
         self.assertIn("no runs", suite_slot.format_report([]))
+
+
+DRIVER = '''\
+"""suite_slot with every machine-wide path and reading swapped for a test's own."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import suite_slot
+
+
+class NoRig:
+    def start(self): pass
+    def close(self): pass
+    def join(self, timeout=None): pass
+    def summary(self): return suite_slot.summarise_rig([])
+
+
+suite_slot.FULL_DIR = Path(sys.argv[2])
+suite_slot.FULL_POLL = 0.05
+suite_slot.running_suites = lambda: 0
+suite_slot.waiting_runs = lambda: 0
+suite_slot.cpu_now = lambda: None
+suite_slot.append_row = lambda row: None
+suite_slot.RigSampler = NoRig
+sys.exit(suite_slot.main(sys.argv[3:]))
+'''
+
+STUB = '''\
+"""stub.py <events> <name> [<release file>]: note the start, wait for the file, note the end."""
+import os
+import sys
+import time
+from pathlib import Path
+
+
+def note(word):
+    with open(sys.argv[1], "a", encoding="utf-8") as fh:
+        fh.write(word + " " + sys.argv[2] + "\\n")
+
+
+note("start")
+end = time.monotonic() + 240
+if len(sys.argv) > 3:
+    while not os.path.exists(sys.argv[3]) and time.monotonic() < end:
+        time.sleep(0.02)
+else:
+    time.sleep(0.2)
+note("end")
+'''
+
+
+class FullArgs(unittest.TestCase):
+    def test_full_takes_a_label_and_land(self):
+        a = suite_slot.parse_args(["--full", "--label", "run-a", "--land", "--", "pytest"])
+        self.assertEqual((a.full, a.label, a.land, a.cmd), (True, "run-a", True, ["pytest"]))
+        b = suite_slot.parse_args(["--", "pytest"])
+        self.assertEqual((b.full, b.land), (False, False))
+
+    def test_bad_mixes_are_errors(self):
+        for argv in (["--full", "--", "pytest"], ["--full", "--label", " \n ", "--", "pytest"],
+                     ["--label", "run-a", "--", "pytest"], ["--land", "--", "pytest"],
+                     ["--full", "--label", "run-a", "--cap", "2", "--", "pytest"]):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    suite_slot.parse_args(argv)
+
+    def test_a_label_is_one_short_printable_line(self):
+        a = suite_slot.parse_args(["--full", "--label", "wave 3\r\nrow\x1b[31m " + "z" * 90, "--", "x"])
+        self.assertEqual(len(a.label), 60)
+        self.assertTrue(a.label.startswith("wave 3 row [31m zz"), a.label)
+        self.assertTrue(a.label.isprintable())
+
+
+class FullTickets(unittest.TestCase):
+    """The ticket folder read and changed in this process."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / "full-check"
+        self.addCleanup(setattr, suite_slot, "FULL_DIR", suite_slot.FULL_DIR)
+        suite_slot.FULL_DIR = self.folder
+
+    def put(self, number, start=None, **more):
+        self.folder.mkdir(exist_ok=True)
+        ticket = {"number": number, "label": f"t{number}", "cmd": "stub", "pid": os.getpid(),
+                  "start": suite_slot.process_start(os.getpid()) if start is None else start,
+                  "asked": "2026-01-02T03:04:05+00:00", "land": False, "running": None, **more}
+        (self.folder / f"{number}.json").write_text(json.dumps(ticket), encoding="utf-8")
+
+    def order(self):
+        return [t["number"] for t in suite_slot.full_queue()]
+
+    def test_the_process_start_tells_two_processes_apart(self):
+        mine = suite_slot.process_start(os.getpid())
+        self.assertTrue(mine)
+        self.assertEqual(mine, suite_slot.process_start(os.getpid()))
+        p = subprocess.Popen([sys.executable, "-c", ""], stdin=subprocess.DEVNULL, **QUIET)
+        p.wait()
+        self.assertIsNone(suite_slot.process_start(p.pid))
+
+    def test_a_ticket_of_a_reused_pid_is_dropped(self):
+        self.put(1, start="1")
+        self.put(2)
+        self.assertEqual(self.order(), [2])
+        self.assertFalse((self.folder / "1.json").exists())
+
+    def test_a_ticket_stays_while_the_command_it_names_lives(self):
+        me, start = os.getpid(), suite_slot.process_start(os.getpid())
+        self.put(1, start="1", cmd_pid=me, cmd_start=start, running="2026-01-02T03:05:00+00:00")
+        self.put(2, start="1", cmd_pid=me, cmd_start="1")  # that id belongs to another process now
+        self.put(3, start="1", cmd_pid="x", cmd_start=start)
+        self.assertEqual(self.order(), [1])
+        self.assertIn(f"process {me} still runs", self.said(["clear", "1"]))
+
+    def test_the_running_one_leads_then_lands_then_the_rest(self):
+        self.put(1)
+        self.put(2, running="2026-01-02T03:05:00+00:00")
+        self.put(3, land=True)
+        self.put(4)
+        self.put(5, land=True)
+        self.assertEqual(self.order(), [2, 3, 5, 1, 4])
+
+    def test_a_damaged_ticket_blocks_nobody(self):
+        self.put(2)
+        (self.folder / "1.json").write_text('{"number": 1, "pi', encoding="utf-8")
+        (self.folder / "3.json").write_text("[]", encoding="utf-8")
+        self.assertEqual(self.order(), [2])
+
+    def test_a_number_is_not_used_twice(self):
+        first = suite_slot.take_ticket("a", False, ["stub"])
+        suite_slot.leave_queue(first)
+        second = suite_slot.take_ticket("b", False, ["stub"])
+        self.assertEqual((first["number"], second["number"]), (1, 2))
+
+    def test_the_ticket_holds_no_path(self):
+        t = suite_slot.take_ticket("a", False, ["one/two/python.exe", "three/ci.py", "--x", "four"])
+        self.assertEqual(t["cmd"], "python.exe ci.py --x")
+
+    def test_who_prints_the_queue(self):
+        self.assertIn("no full check", self.said(["who"]))
+        self.assertFalse(self.folder.exists())
+        self.put(7, label="wave 3", running="2026-01-02T03:05:00+00:00")
+        self.put(8, land=True)
+        lines = self.said(["who"]).splitlines()
+        self.assertEqual(len(lines), 2)
+        for word in ("7", "running since 2026-01-02 03:05Z", "wave 3", str(os.getpid())):
+            self.assertIn(word, lines[0])
+        for word in ("8", "waiting since 2026-01-02 03:04Z", "land"):
+            self.assertIn(word, lines[1])
+
+    def test_one_ticket_is_cleared_by_hand(self):
+        self.put(1, running="2026-01-02T03:05:00+00:00")
+        self.put(2)
+        text = self.said(["clear", "1"])
+        self.assertIn("cleared ticket 1", text)
+        self.assertIn(f"process {os.getpid()} still runs", text)
+        self.assertEqual(self.order(), [2])
+        self.said(["clear", "1"], rc=2)
+        self.said(["clear", "x"], rc=2)
+        self.said(["clear"], rc=2)
+        self.assertEqual(self.order(), [2])
+
+    def said(self, argv, rc=0):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(suite_slot.main(argv), rc)
+        return out.getvalue()
+
+
+TREE = '''\
+"""Start a process that starts another, print the inner one's id, wait."""
+import subprocess
+import sys
+
+inner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(240)"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+print("inner", inner.pid, flush=True)
+inner.wait()
+'''
+
+
+class RunCommand(unittest.TestCase):
+    """run_command in this process, with every machine-wide reading replaced."""
+
+    def setUp(self):
+        self.rigs, test = [], self
+
+        class Rig:
+            def __init__(self):
+                self.open = True
+                test.rigs.append(self)
+
+            def start(self): pass
+            def join(self, timeout=None): pass
+            def summary(self): return suite_slot.summarise_rig([])
+
+            def close(self):
+                self.open = False
+
+        for name, value in (("RigSampler", Rig), ("append_row", lambda row: self.rows.append(row)),
+                            ("waiting_runs", lambda: 0)):
+            patch = mock.patch.object(suite_slot, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.rows, self.said = [], io.StringIO()
+
+    def run_it(self, cmd, env=None):
+        a = suite_slot.parse_args(["--", *cmd])
+        with mock.patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())), \
+                contextlib.redirect_stderr(self.said):
+            return suite_slot.run_command(a, 1, 0, None, 75, time.time(), env=env)
+
+    def test_a_command_that_does_not_start_leaves_nothing_behind(self):
+        for env in (None, dict(os.environ)):
+            self.assertEqual(self.run_it(["no-such-command-here"], env), 2)
+        self.assertEqual(self.said.getvalue().count("did not start"), 2)
+        self.assertEqual([r for r in self.rigs if r.open], [], "a counter process was left running")
+        self.assertEqual(self.rows, [])
+
+    def test_a_caught_exit_ends_the_whole_process_tree(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            script, ids, seen = Path(tmp) / "tree.py", [], bytearray()
+            script.write_text(TREE, encoding="utf-8")
+
+            def feed(counter, chunk):
+                seen.extend(chunk)      # with PYTHONUNBUFFERED set the line comes in pieces
+                line = re.search(rb"inner (\d+)\r?\n", seen)
+                if line:
+                    ids.append(int(line[1]))
+                    raise KeyboardInterrupt
+
+            with mock.patch.object(suite_slot.TestCounter, "feed", feed), \
+                    self.assertRaises(KeyboardInterrupt):
+                self.run_it([sys.executable, str(script)], dict(os.environ))
+            end = time.monotonic() + 20
+            while suite_slot.process_start(ids[0]) and time.monotonic() < end:
+                time.sleep(0.05)
+            left = suite_slot.process_start(ids[0])
+            if left:
+                os.kill(ids[0], signal.SIGTERM)
+            self.assertIsNone(left, "the command's own child outlived the full check")
+            self.assertEqual([r for r in self.rigs if r.open], [])
+
+
+class FullRuns(unittest.TestCase):
+    """Real runs of short stub commands. Each wait ends on an event; LIMIT is only the bound."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.tickets, self.events = self.tmp / "full-check", self.tmp / "events"
+        self.driver, self.stub = self.tmp / "driver.py", self.tmp / "stub.py"
+        self.driver.write_text(DRIVER, encoding="utf-8")
+        self.stub.write_text(STUB, encoding="utf-8")
+
+    def slot(self, *argv):
+        return [sys.executable, str(self.driver), str(Path(suite_slot.__file__).parent),
+                str(self.tickets), *argv]
+
+    def full(self, name, *more, hold=False, cmd=None, env=None):
+        """Start `--full` around the stub; `hold` keeps the stub running until release(name)."""
+        cmd = cmd or [sys.executable, str(self.stub), str(self.events), name,
+                      *([str(self.tmp / f"go-{name}")] if hold else [])]
+        if hold:
+            self.addCleanup(self.release, name)
+        out = (self.tmp / f"out-{name}").open("wb")
+        self.addCleanup(out.close)
+        env = {**{k: v for k, v in os.environ.items() if k != "SUITE_SLOT_FULL"}, **(env or {})}
+        p = subprocess.Popen(self.slot("--full", "--label", name, *more, "--", *cmd), env=env,
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, **QUIET)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p
+
+    def release(self, name):
+        (self.tmp / f"go-{name}").touch()
+
+    def seen(self):
+        return self.events.read_text(encoding="utf-8").splitlines() if self.events.exists() else []
+
+    def out(self, name):
+        return (self.tmp / f"out-{name}").read_text(encoding="utf-8", errors="replace")
+
+    def until(self, check, what):
+        end = time.monotonic() + LIMIT
+        while not check():
+            self.assertLess(time.monotonic(), end, f"no {what}; events {self.seen()}")
+            time.sleep(0.02)
+
+    def started(self, name):
+        self.until(lambda: f"start {name}" in self.seen(), f"start of {name}")
+
+    def waits(self, name):
+        self.until(lambda: "waits" in self.out(name), f"wait line of {name}")
+
+    def left(self):
+        return sorted(p.name for p in self.tickets.glob("*.json"))
+
+    def test_calls_at_the_same_moment_run_in_ticket_order(self):
+        runs = [self.full(name) for name in ("a", "b", "c")]
+        for p in runs:
+            self.assertEqual(p.wait(LIMIT), 0)
+        numbers = {re.search(r"ticket (\d+)", self.out(n)).group(1): n for n in ("a", "b", "c")}
+        order = [numbers[k] for k in sorted(numbers, key=int)]
+        self.assertEqual(self.seen(), [f"{w} {n}" for n in order for w in ("start", "end")])
+        self.assertEqual(self.left(), [])
+
+    def test_a_land_passes_a_waiting_check_but_not_the_running_one(self):
+        a = self.full("a", hold=True)
+        self.started("a")
+        b = self.full("b")
+        self.waits("b")
+        c = self.full("c", "--land")
+        self.waits("c")
+        self.assertEqual(self.seen(), ["start a"])
+        self.release("a")
+        for p in (a, b, c):
+            self.assertEqual(p.wait(LIMIT), 0)
+        self.assertEqual(self.seen(), ["start a", "end a", "start c", "end c", "start b", "end b"])
+
+    def test_a_waiting_check_names_the_holder_its_place_and_the_way_out(self):
+        self.full("a", hold=True)
+        self.started("a")
+        self.full("b")
+        self.waits("b")
+        text = self.out("b")
+        for word in ("place 2 of 2", "'a'", "running since 20", "clear 1"):
+            self.assertIn(word, text)
+
+    def test_a_killed_holder_frees_the_next(self):
+        a = self.full("a", hold=True)
+        self.started("a")
+        b = self.full("b")
+        self.waits("b")
+        a.kill()
+        a.wait(LIMIT)
+        who = subprocess.run(self.slot("who"), capture_output=True, text=True, timeout=LIMIT,
+                             stdin=subprocess.DEVNULL, **QUIET).stdout
+        self.assertIn("ticket 1 'a' running", who, "the command still runs, so its ticket stays")
+        self.assertNotIn(f"process {a.pid}:", who, "the line names the process that lives")
+        self.assertEqual((self.seen(), self.left()), (["start a"], ["1.json", "2.json"]))
+        self.release("a")
+        self.assertEqual(b.wait(LIMIT), 0)
+        self.assertEqual(self.seen(), ["start a", "end a", "start b", "end b"])
+        self.assertEqual(self.left(), [])
+
+    def test_a_killed_waiting_check_leaves_no_ticket(self):
+        a = self.full("a", hold=True)
+        self.started("a")
+        b = self.full("b")
+        self.waits("b")
+        b.kill()
+        b.wait(LIMIT)
+        c = self.full("c")
+        self.waits("c")
+        self.assertEqual(self.left(), ["1.json", "3.json"])
+        self.release("a")
+        self.assertEqual((a.wait(LIMIT), c.wait(LIMIT)), (0, 0))
+        self.assertEqual(self.seen(), ["start a", "end a", "start c", "end c"])
+
+    def test_a_command_that_does_not_start_gives_one_line_and_no_ticket(self):
+        missing = str(self.tmp / "no-such-command")
+        for name, more, cmd in (("m", (), [missing]), ("d", ("--cwd", missing), [sys.executable, "-V"])):
+            p = self.full(name, *more, cmd=cmd)
+            self.assertEqual(p.wait(LIMIT), 2, self.out(name))
+            text = self.out(name)
+            self.assertNotIn("Traceback", text)
+            self.assertEqual(text.count("did not start"), 1)
+            self.assertEqual(len(text.splitlines()), 2, text)  # the ticket's start, then the reason
+            self.assertEqual(self.left(), [])
+
+    def test_a_cleared_waiting_ticket_never_runs(self):
+        a = self.full("a", hold=True)
+        self.started("a")
+        b = self.full("b")
+        self.waits("b")
+        done = subprocess.run(self.slot("clear", "2"), capture_output=True, timeout=LIMIT,
+                              stdin=subprocess.DEVNULL, **QUIET)
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(b.wait(LIMIT), 2)
+        self.assertIn("did not run", self.out("b"))
+        self.release("a")
+        self.assertEqual(a.wait(LIMIT), 0)
+        self.assertEqual(self.seen(), ["start a", "end a"])
+
+    def test_a_full_check_inside_a_full_check_runs_on_its_parents_ticket(self):
+        count = self.tmp / "count.py"
+        count.write_text("import os, sys\nprint('tickets seen', len([n for n in os.listdir(sys.argv[1])"
+                         " if n.endswith('.json')]))\nsys.exit(5)\n", encoding="utf-8")
+        inner = self.slot("--full", "--label", "inner", "--", sys.executable, str(count), str(self.tickets))
+        p = self.full("outer", cmd=inner)
+        self.assertEqual(p.wait(LIMIT), 5)
+        self.assertIn("tickets seen 1", self.out("outer"))
+        self.assertEqual(self.left(), [])
+
+    def test_a_marker_without_its_live_ticket_is_ignored(self):
+        a = self.full("a", hold=True)
+        self.started("a")
+        ticket = json.loads((self.tickets / "1.json").read_text(encoding="utf-8"))
+        for n, mark in enumerate(("99:1:1", f"1:{ticket['pid']}:0", "x", "1")):
+            name = f"m{n}"
+            p = self.full(name, env={"SUITE_SLOT_FULL": mark})
+            self.waits(name)
+            p.kill()
+        self.assertEqual(self.seen(), ["start a"])
+        self.release("a")
+        self.assertEqual(a.wait(LIMIT), 0)
+
+    def test_the_ticket_goes_on_a_failed_command_too(self):
+        p = self.full("a", cmd=[sys.executable, "-c", "raise SystemExit(7)"])
+        self.assertEqual(p.wait(LIMIT), 7)
+        q = self.full("b", cmd=[str(self.tmp / "no-such-command")])
+        self.assertNotEqual(q.wait(LIMIT), 0)
+        self.assertEqual(self.left(), [])
+
+    def test_a_run_without_full_takes_no_ticket(self):
+        done = subprocess.run(self.slot("--cap", "2", "--", sys.executable, str(self.stub),
+                                        str(self.events), "plain"),
+                              capture_output=True, timeout=LIMIT, stdin=subprocess.DEVNULL, **QUIET)
+        self.assertEqual((done.returncode, self.seen()), (0, ["start plain", "end plain"]))
+        self.assertFalse(self.tickets.exists())
 
 
 if __name__ == "__main__":

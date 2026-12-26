@@ -32,7 +32,6 @@ Usage: perm_friction.py [--since DAYS] [--transcripts DIR] [--events FILE]
 from __future__ import annotations
 
 import argparse
-import bisect
 import json
 import os
 import re
@@ -44,12 +43,11 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perm_common as pc  # noqa: E402
 import perm_audit as pa  # noqa: E402
-import warden_fs as wfs  # noqa: E402
 
 NOTE = ("counts come from the transcripts' permissionDecision records and the gatewarden event log; "
         "shapes are program and subcommand only. The mode check models the documented rules; "
         "it is not the harness.")
-HOME = os.path.expanduser("~")
+HOME = pc.HOME
 PROG = re.compile(r"^[a-z0-9][a-z0-9_.+\-]{0,40}$")
 SCRIPT = re.compile(r"\.(py|ps1|sh|js|mjs|ts|rb|pl|cmd|bat)$", re.I)
 WIN_DRIVE = re.compile(r"^[A-Za-z]:")
@@ -143,190 +141,7 @@ def attach_name(name) -> str:
     return label(text, 40) if HOOK_EVENT.match(text.strip()) else "<inline>"
 
 
-def redact(path: str) -> str:
-    p = os.path.abspath(path)
-    if HOME and p.lower().startswith(HOME.lower()):
-        p = "~" + p[len(HOME):]
-    return redact_text(p.replace("\\", "/"))
-
-
-def _home_res() -> list[re.Pattern]:
-    """One pattern per home form: either slash, any drive-letter case, and the Git Bash /c/ form."""
-    out = []
-    for h in wfs.HOMES:
-        parts = [re.escape(s) for s in h.split("/") if s]
-        if not parts:
-            continue
-        body = r"[\\/]+".join(parts)
-        m = re.match(r"^([a-z]):$", parts[0])
-        if m:
-            tail = r"[\\/]+".join(parts[1:])
-            body = rf"(?:{m.group(1)}:|/{m.group(1)})" + (r"[\\/]+" + tail if tail else "")
-        elif h.startswith("/"):
-            body = "/" + body
-        out.append(re.compile(body + r"(?![A-Za-z0-9_.\-])", re.I))
-    return out
-
-
-HOME_RES = _home_res()
-TOKEN = re.compile(r"[^\s/\\:()'\"=,|;]+")
-# One folder-name word of a path: lower case and digits, a capitalised or CamelCase word (trailing
-# capitals or digits allowed), or a short capitals-and-digits id. A random key piece is none of these.
-PATH_WORD = re.compile(r"(?:[a-z0-9]+|[A-Z]?[a-z]+(?:[A-Z][a-z]+)*[A-Z0-9]*|[A-Z0-9]{1,8})")
-SUB_WORD = re.compile(r"[_\-]")
-
-
-def _path_span(span: str) -> bool:
-    """True when a secret-shaped span holding '/' reads as a path: no '+', and every '/' part is
-    folder words joined by '_' or '-'. Such a span keeps the narrower per-part test."""
-    if "/" not in span or "+" in span:
-        return False
-    return all(PATH_WORD.fullmatch(w) for part in span.split("/") for w in SUB_WORD.split(part) if w)
-
-
-WORD = re.compile(r"\S+")
-QUOTES = "'\"`"
-# The general key test (YA4): a run over the base64 and URL-safe alphabets, %XX escapes included.
-KEY_RUN = re.compile(r"(?:[A-Za-z0-9+/=_\-]|%[0-9A-Fa-f]{2})+")
-KEY_MIN = 20
-PLAIN_PART = re.compile(r"[A-Za-z0-9_\-]*")
-# 'name=' in front of a value (--key=, ZQ_K=): one-case name, so only the value is replaced.
-NAME_EQ = re.compile(r"-{0,2}(?:[a-z][a-z0-9_\-]{0,31}|[A-Z][A-Z0-9_\-]{0,31})=+")
-# The warden_fs 40-character shape, found linearly: its lookaheads rescan a long run from every
-# start. A maximal run of these characters, 40 or more, holding a digit and a letter, is a match.
-RUN40 = re.compile(r"[A-Za-z0-9+/_\-]{40,}")
-UPPER, LOWER, DIGIT, ALPHA = (re.compile(c) for c in ("[A-Z]", "[a-z]", "[0-9]", "[A-Za-z]"))
-# The work cap: a longer word is replaced whole as '<long>'; a longer narrow token is replaced
-# whole without the warden_fs shapes (they can rescan it from every start).
-LONG_WORD = 4000
-LONG_TOKEN = 128
-CUT_RUN = re.compile(rb"\x00+|\x01+|\x02+")
-_USER_RES: dict = {}
-
-
-def _mixed(w: str) -> bool:
-    return bool(DIGIT.search(w)) and bool(ALPHA.search(w))
-
-
-def _plain(run: str) -> bool:
-    """True when every '/' part of a run is a plain path part: letters, digits, '_' and '-' only,
-    each '_'/'-' word a folder word (PATH_WORD) and none a 20-character digit-and-letter mix."""
-    for part in run.split("/"):
-        if not PLAIN_PART.fullmatch(part):
-            return False
-        for w in SUB_WORD.split(part):
-            if w and ((len(w) >= KEY_MIN and _mixed(w)) or not PATH_WORD.fullmatch(w)):
-                return False
-    return True
-
-
-def _keyish(run: str) -> bool:
-    """The general rule: 20 or more characters that mix two of upper case, lower case and digits,
-    and do not read as a plain path."""
-    if len(run) < KEY_MIN:
-        return False
-    kinds = bool(UPPER.search(run)) + bool(LOWER.search(run)) + bool(DIGIT.search(run))
-    return kinds >= 2 and not _plain(run)
-
-
-def _user_re():
-    """One compiled pattern for every user-name form, built once per name set."""
-    names = tuple(sorted(wfs.USERS, key=len, reverse=True))
-    if names not in _USER_RES:
-        _USER_RES[names] = re.compile(
-            r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(u) for u in names) + r")(?![A-Za-z0-9])", re.I
-        ) if names else None
-    return _USER_RES[names]
-
-
-def _word_cuts(x: str, mark) -> None:
-    """Every cut one word needs, marked through mark(a, b) as spans of x. Linear in len(x)."""
-    pieces = [(m.start(), m.end()) for m in TOKEN.finditer(x)]
-    starts = [p[0] for p in pieces]
-
-    def piece_at(i):
-        k = bisect.bisect_right(starts, i) - 1
-        return pieces[k] if k >= 0 and pieces[k][0] <= i < pieces[k][1] else None
-
-    for a, b in pieces:
-        if b - a > LONG_TOKEN or wfs.looks_secret(x[a:b]):
-            mark(a, b)
-    for m in RUN40.finditer(x):
-        run = m.group()
-        if not _mixed(run) or _path_span(run):
-            continue
-        a, b = m.start(), m.end()
-        # Widened to the narrow token edges, as the old character-by-character walk did.
-        left, right = piece_at(a - 1) if a else None, piece_at(b)
-        mark(left[0] if left else a, right[1] if right else b)
-    for m in KEY_RUN.finditer(x):
-        run = m.group()
-        if not _keyish(run):
-            continue
-        a = m.start()
-        n = NAME_EQ.match(run)
-        if n and not _keyish(run[:n.end()]) and _keyish(run[n.end():]):
-            a += n.end()
-        mark(a, m.end())
-
-
-def redact_text(s: str) -> str:
-    """Home folder -> '~', the user name as a word -> '<user>', a secret-shaped token -> '<redacted>'.
-
-    Every whitespace-delimited word is tested whole, and again with its quote marks taken out (a
-    quoted span, or a key split across quotes), before any narrower split. In each, a run of 20 or
-    more characters from the base64 and URL-safe alphabets (A-Z a-z 0-9 + / = _ - and %XX escapes)
-    that mixes two of upper case, lower case and digits is replaced whole, unless every '/' part is
-    a plain path part (see _plain); after a one-case 'name=' only the value goes. The warden_fs
-    secret shapes still run on each narrow token, and a 40-character secret-shaped span that does
-    not read as a path (see _path_span) is widened to the narrow token edges around it.
-
-    The work is linear in the input: every pattern is compiled once and none rescans a long run,
-    a word over 4,000 characters is replaced whole as '<long>', and a narrow token over 128 is
-    replaced whole without the warden_fs shapes.
-    """
-    s = str(s)
-    for r in HOME_RES:
-        s = r.sub("~", s)
-    user_re = _user_re()
-    if user_re:
-        s = user_re.sub("<user>", s)
-    cut = bytearray(len(s))  # 0 kept, 1 '<redacted>', 2 '<long>'
-    for wm in WORD.finditer(s):
-        w, o = wm.group(), wm.start()
-        if len(w) > LONG_WORD:
-            cut[o:o + len(w)] = b"\x02" * len(w)
-            continue
-
-        def mark(a, b, o=o):
-            cut[o + a:o + b] = b"\x01" * (b - a)
-
-        _word_cuts(w, mark)
-        keep = [i for i, c in enumerate(w) if c not in QUOTES]
-        if len(keep) < len(w):
-
-            def mark_d(a, b, o=o, keep=keep):
-                if b > a:
-                    lo, hi = o + keep[a], o + keep[b - 1] + 1
-                    cut[lo:hi] = b"\x01" * (hi - lo)
-
-            _word_cuts("".join(w[i] for i in keep), mark_d)
-    out = []
-    for m in CUT_RUN.finditer(cut):
-        v = cut[m.start()]
-        out.append(s[m.start():m.end()] if v == 0 else ("<long>" if v == 2 else "<redacted>"))
-    return "".join(out)
-
-
-def scrub(obj):
-    """Every printed string, keys included, through redact_text."""
-    if isinstance(obj, str):
-        return redact_text(obj)
-    if isinstance(obj, dict):
-        return {scrub(k) if isinstance(k, str) else k: scrub(v) for k, v in obj.items()}
-    if isinstance(obj, (list, tuple)):
-        return [scrub(v) for v in obj]
-    return obj
+redact, redact_text, scrub = pc.redact, pc.redact_text, pc.scrub
 
 
 def label(text, limit: int = 60) -> str:
@@ -424,10 +239,19 @@ def shell_parts(tool: str, command: str) -> list[str]:
     return [p for p in parts if p.strip()]
 
 
+def only_sets(part: str) -> bool:
+    """`x=1`: the part sets a variable and runs no program."""
+    word, rest, closed = first_word(part.strip())
+    return bool(closed and not rest.strip() and pc.ASSIGNED.match(word))
+
+
 def path_class(path: str) -> str:
     if not path:
         return "nopath"
     p = str(path).replace("\\", "/")
+    conf = pc.claude_home().replace("\\", "/").lower()
+    if (p.lower() + "/").startswith(conf + "/"):
+        return "~/.claude"
     home = HOME.replace("\\", "/").lower()
     if home and p.lower().startswith(home):
         p = "~" + p[len(home):]
@@ -447,7 +271,7 @@ def tool_shape(name: str, inp: dict) -> str:
     inp = inp if isinstance(inp, dict) else {}
     if name in pc.SHELL_FAMILY:
         parts = shell_parts(name, str(inp.get("command") or ""))
-        prim = next((p for p in parts if not pc.hl.CD_SEG.match(p)), parts[0] if parts else "")
+        prim = next((p for p in parts if not pc.hl.CD_SEG.match(p) and not only_sets(p)), parts[0] if parts else "")
         return f"{name}: {part_shape(prim)}"
     if name.startswith("mcp__"):
         return label(name, 80)
@@ -789,6 +613,7 @@ def build(args) -> tuple[int, dict | str]:
                                                     "grant_reuse", "cancelled", "allowed_unasked")}
     data = {
         "window_days": args.since,
+        "claude_home": redact(pc.claude_home()),
         "transcripts": {"root": redact(root), "files": len(tfiles), "records": tally.records},
         "settings": [f["path"] for f in files],
         "sessions": len(tally.sessions),
@@ -811,7 +636,7 @@ def build(args) -> tuple[int, dict | str]:
 def text_of(d: dict) -> str:
     t = d["totals"]
     out = [f"perm_friction: last {d['window_days']:g} days, {d['transcripts']['files']} transcript file(s), "
-           f"{d['sessions']} session(s)",
+           f"{d['sessions']} session(s); user folder {d['claude_home']}",
            f"prompts {t['prompts']} (approved {t['approved']}, rejected {t['rejected']}); denials {t['denials']}; "
            f"hook refusals {t['hook_refusals']}; grant reuse {t['grant_reuse']}; cancelled {t['cancelled']}",
            "", "top friction (tool and shape; no arguments):"]
@@ -836,11 +661,17 @@ def text_of(d: dict) -> str:
     return "\n".join(out)
 
 
+def events_log() -> str:
+    """The hooks' event log, by the rule hooklib writes it: GATEWARDEN_EVENTS, else the state folder."""
+    state = os.environ.get("GATEWARDEN_STATE") or os.path.join("~", ".claude", "gatewarden")
+    return os.environ.get("GATEWARDEN_EVENTS") or os.path.join(state, "events.jsonl")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Count where permission prompts come from. Writes nothing.")
     ap.add_argument("--since", type=float, default=14, help="days to look back (default 14)")
-    ap.add_argument("--transcripts", default=os.path.join("~", ".claude", "projects"))
-    ap.add_argument("--events", default=os.path.join("~", ".claude", "gatewarden", "events.jsonl"))
+    ap.add_argument("--transcripts", default=os.path.join(pc.claude_home(), "projects"))
+    ap.add_argument("--events", default=events_log(), help="the hooks' event log (default: where the hooks write it)")
     ap.add_argument("--settings", action="append", help="settings file to attribute ask rules (repeatable)")
     ap.add_argument("--project", default=os.getcwd(), help="project folder for settings discovery")
     ap.add_argument("--remove-ask", action="append", metavar="RULE", help="ask rule to mode-check (repeatable)")

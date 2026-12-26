@@ -1,7 +1,9 @@
 // The one switch file both Revenantworks mods read: ~/.claude/revenantworks/switches.json.
 // Owner 2026-10-08: two plugins (vigil, shroud) and one on/off file. Pure logic only.
 
-/** Owner 2026-10-06: mods show (lens), note (assist), mask (privacy) or write a file (feed); none blocks. */
+/** Owner 2026-10-06: mods show (lens), note (assist), mask (privacy) or write a file (feed).
+ *  They refuse two things only: a save that would put a placeholder over a secret (shroud), and a write by Claude to the
+ *  switch file (both). */
 export const MOD_TYPES = ['privacy', 'lens', 'assist', 'feed'] as const
 export type ModType = (typeof MOD_TYPES)[number]
 

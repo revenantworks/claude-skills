@@ -4,7 +4,7 @@ description: Writes and cleans up messages and docs for their channel and reader
 license: Apache-2.0
 compatibility: Works alone. No scripts, no packages, no network of its own. Reads voice files and handed-in text with the surface's file tools and writes a voice or defaults file only after the requester approves it; writes a Claude Doc only through the Claude Docs connector when present. With no file tools everything comes back in chat. brandscribe, skillwright, researchscribe, lorescribe, lmstudiorunner and whisperrunner are pointers only, never required.
 metadata:
-  version: "1.0.3"
+  version: "1.0.8"
   profile: standard
   pack: scribe
   brand: revenantworks
@@ -64,7 +64,7 @@ Every draft is humanized silently. H1 to H9 are the complete hard set and this i
 
 ## Facts never move
 
-Every repair is checked at claim level: each claim in the output is one the source makes, with the same subject, object, scope and modality. The seven fact moves, any one of which rejects the repair: (1) a word arrives, usually an actor; (2) a manner, means, time or scope word drops; (3) a modifier reattaches; (4) a noun is promoted to actor; (5) two events merge; (6) a completed act becomes a state or a need; (7) an implied agent is deleted. A word diff catches only the first two. Examples and the read-back test: `references/fact-integrity.md`.
+Every repair is checked at claim level: each claim in the output is one the source makes, with the same subject, object, scope and modality. The seven fact moves, any one of which rejects the repair: (1) a word arrives, usually an actor; (2) a manner, means, time or scope word drops; (3) a modifier reattaches; (4) a noun is promoted to actor; (5) two events merge; (6) a completed act becomes a state or a need, or a claim changes strength ("avoid" becomes "must not"); (7) an implied agent is deleted. A word diff catches only the first two. Examples and the read-back test: `references/fact-integrity.md`.
 
 **Precedence, top down:** frozen facts → channel length and required structure → H1 to H9 (with the active dash and emoji switch) → the judgement catalog → voice lexicon. A required structure binds the shape, not the characters: where a template shows a dash, the structure holds and H1 picks the punctuation.
 
@@ -76,7 +76,7 @@ Every repair is checked at claim level: each claim in the output is one the sour
 - **audit**: score without rewriting. Score 1 to 10 per area (register, length, structure, title or subject, hygiene, tell density, voice fit when a voice was named) with anchors 7+ ships, 4 to 6 drifts, 1 to 3 off-channel. Findings strongest first: `ID · P0/P1/P2 · category A-F · where · the fix`. P0 is an unredacted secret or a moved fact; an H breach is P1; a catalog or lexicon finding is P2. **Ship or revise:** it ships only with no P0 or P1 and every area at 7 or above; otherwise revise. Rewriting runs only on approval, as reshape.
 - **retell**: an explanation did not land ("say it again", "I don't follow"). Name the sticking point, then a shorter second try from a new angle with one concrete example, facts unmoved (`references/retell.md`).
 - **formats**: list the channel profiles in one table. No draft.
-- **cadence**: release comms or a comms plan as a dated set: build-log note, release-day posts per channel, follow-up. Each item names channel, date slot and profile. Vary the opening move across the set (fact, ask, number, name) and let one run long.
+- **cadence**: release comms or a comms plan as a dated set: build-log note, release-day posts per channel, follow-up. Start from the list of accounts the requester holds (ask when none is at hand) and name the ones left out and why. Each item names channel, date slot, profile and what it waits for: the release or tag it announces, never a general address. When that date moves, re-date or withdraw every item that names the day in the same change. Vary the opening move across the set (fact, ask, number, name) and let one run long.
 - **voice**: `voice learn` turns 3 to 5 samples of the writer's own unedited text into a proposed voice file with before/after pairs. `voice diff` compares a draft with the writer's final edit and proposes rule changes and one new pair. Both end on the approval block; nothing is written without a yes.
 - **docs**: long-form prose: READMEs, guides, memos, and Claude Docs. In Claude Docs, write only through the Claude Docs connector: the outline lands in one batch, then one update per section, and the doc is read before any revision. No connector: a Markdown file on request, else a copy-ready block. A skill package's own files stay skillwright's.
 
@@ -94,11 +94,7 @@ Deceptive impersonation of a real person, or harassment: decline in one sentence
 
 ## Optional local helpers
 
-Pointers, never dependencies; each works with the other absent.
-- **lmstudiorunner** for offline drafts or bulk rewrites: commscribe writes the brief (facts block, channel profile, active H rules, voice pairs) and runs the full Check and fact test on what returns. Without it, Claude drafts.
-- **whisperrunner** turns a voice note into text; commscribe treats the transcript as the source and its facts as frozen. Without it, ask for a paste.
-
-Brief format: `references/handoffs.md`.
+lmstudiorunner (offline drafts) and whisperrunner (voice notes); brief and checks in `references/handoffs.md`. Neither is required.
 
 ## Load budget
 
@@ -107,6 +103,4 @@ A standard draft opens one file: the target section of `references/channel-profi
 **Check before hand-back**, every draft: (1) codepoint scan for H1 and H2 under the active switch; (2) claim check against the source with all seven moves; (3) ceiling and required structure; (4) first and last line (H4, H5, H6); (5) H3 count. A failed item sends the draft back to repair.
 
 **Never pad.** Length contracts are ceilings, not targets.
-
-Optional mods: `references/mods.md`, only when their data is present.
 

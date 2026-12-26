@@ -14,8 +14,8 @@ import {
 import { HANDOFF_MS, RW, RW_PREFIX, bySkill, isLongName, parseRw, resolveTarget, rwDescription, rwListLines } from './launcher-logic'
 import { featuresOf } from './lib/catalog'
 import { applySwitchCommand } from './lib/commands'
-import { parseShell, writeTargets } from './lib/shell'
 import { isFeatureOn, isRecordingOn, parseSwitches, serializeSwitches, type Switches } from './lib/switches'
+import { isSwitchFile, writesSwitchFile } from './lib/switchguard'
 import { fnv1a, formatAge, heartbeatAlive, isWindowsEnv, mergeHeartbeat, normPath } from './lib/util'
 import { cacheHit, ciSegment, liveFromMeasure, liveFromMeterFile, meterFile, shouldWriteMeterFile, statusText, versionAtLeast, STALE_MS, type Live, type Usage } from './meters-logic'
 import { actOn, candidates, mergeSuggestions, neverAgain, parseSuggestions, pickNote, serializeSuggestions, type Suggestion } from './suggest-logic'
@@ -41,12 +41,12 @@ import {
 } from './board-logic'
 import { ASCII_BLOCKS, BLOCKS, inkOf } from './draw-logic'
 import {
-  BUILD_SOURCES, READ_MAX_BYTES, TILES_MAX, buildPrompt, isBuildSource, parseLink, parseSpec, realProblem, resolvePath, tileKey, userTileOf, valueOf,
+  BUILD_SOURCES, READ_MAX_BYTES, TILES_MAX, buildPrompt, isBuildSource, parseLink, parseSpec, realProblem, resolvePath, splitPaths, tileKey, userTileOf, valueOf,
   type BuildSource, type Link, type Reading, type TileSpec,
 } from './tiles-logic'
 
 const PLUGIN = 'vigil'
-const VERSION = '1.0.10'
+const VERSION = '1.0.15'
 const MIN_CLAUDE = '2.1.287'
 const FLUSH_MS = 5 * 60_000
 
@@ -62,6 +62,8 @@ let dsIsWin = false
 let dsCaught = 0
 /** Rows not yet written to events.jsonl. */
 let dsBuffer: DashEvent[] = []
+/** Rows already in events.jsonl, so that a second `records on` does not write them again. */
+let dsSaved = new WeakSet<DashEvent>()
 /** This session's rows: what the views read before the records yes. */
 /** The pane's revision in $.state (types/index.d.ts): the pane reads it, a press bumps it. */
 const dsPaneRev = atom({ plugin: 'vigil', key: 'paneRev' } as const, 0)
@@ -170,11 +172,14 @@ async function dsRead($: EngineInterface, path: string): Promise<string | null> 
   }
 }
 
-async function dsWrite($: EngineInterface, path: string, text: string): Promise<void> {
+/** True when the file was written. */
+async function dsWrite($: EngineInterface, path: string, text: string): Promise<boolean> {
   try {
     await $.fs.write(path, text)
+    return true
   } catch {
     // Observe-only writes never block the person's work.
+    return false
   }
 }
 
@@ -193,6 +198,11 @@ function dsPush(e: DashEvent): void {
   if (!dsOn('D1') && !dsOn('D3') && !dsOn('D5')) return
   dsMem = [...dsMem, e].slice(-5000)
   if (dsRecording()) dsBuffer = [...dsBuffer, e].slice(-5000)
+}
+
+/** Rows this session already counted go to the file with the yes, each one once. */
+function dsRefill(): void {
+  if (dsRecording()) dsBuffer = dsMem.filter(e => !dsSaved.has(e))
 }
 
 async function dsLoadSwitches($: EngineInterface): Promise<void> {
@@ -218,9 +228,16 @@ async function dsFlush($: EngineInterface): Promise<DashEvent[]> {
     return dsMem
   }
   const file = dsPath('vigil/events.jsonl')
-  const events = pruneEvents([...parseEvents(await dsRead($, file)), ...dsBuffer], now)
+  const before = parseEvents(await dsRead($, file))
+  const rows = dsBuffer
   dsBuffer = []
-  await dsWrite($, file, serializeEvents(events))
+  for (const e of rows) dsSaved.add(e)
+  const events = pruneEvents([...before, ...rows], now)
+  if (!await dsWrite($, file, serializeEvents(events))) {
+    // The rows wait for the next write, before any that arrived meanwhile.
+    for (const e of rows) dsSaved.delete(e)
+    dsBuffer = [...rows, ...dsBuffer].slice(-5000)
+  }
   return events
 }
 
@@ -288,8 +305,6 @@ async function dsRoll($: EngineInterface, full = false): Promise<Feed> {
 }
 
 async function dsFindLedger($: EngineInterface): Promise<void> {
-  dsLedgerPath = null
-  dsLedgerRows = []
   const candidatesList: string[] = []
   const env = await $.env.get('CLAUDE_DISPATCH_LEDGER')
   if (env) candidatesList.push(env)
@@ -325,12 +340,15 @@ async function dsFindLedger($: EngineInterface): Promise<void> {
       return
     }
   }
+  dsLedgerPath = null
+  dsLedgerRows = []
 }
 
-async function dsRefreshRun($: EngineInterface): Promise<void> {
-  await dsFindLedger($)
+/** Each minute (`isTick`) the run folders are listed only while the dispatch flag is fresh. */
+async function dsRefreshRun($: EngineInterface, isTick = false): Promise<void> {
   const flag = await dsRead($, `${dsHome}/.claude/dispatch-mode.json`)
   const now = await $.clock.now()
+  if (!isTick || isRunActive(flag ?? undefined, now)) await dsFindLedger($)
   dsRunActive = isRunActive(flag ?? undefined, now) && dsLedgerPath !== null
   // Writes (D7) need ownership: an explicit ledger for this process, or the flag naming this session.
   dsRunOwned = dsRunActive && (Boolean(await $.env.get('CLAUDE_DISPATCH_LEDGER'))
@@ -761,7 +779,7 @@ async function dsPress($: EngineInterface, p: Press): Promise<void> {
       if (p.command.startsWith('records')) {
         await $.store.set('recordsAnswered', true)
         dsAskRecords = false
-        if (dsRecording()) dsBuffer = [...dsMem]
+        dsRefill()
       }
       await dsHeartbeat($)
     }
@@ -867,7 +885,7 @@ async function dsDoctor($: EngineInterface): Promise<string> {
   const draws = surfaces.includes('terminal') || surfaces.includes('desktop')
   const rows: string[][] = [
     [vOk ? g.ok : g.bad, 'Claude Code', `${v.version}${vOk ? '' : `: mods need ${MIN_CLAUDE} or newer`}`],
-    [g.ok, 'surface', `${surfaces.join(', ') || 'none reported'}: ${draws ? 'the /rw-vigil pane draws here' : 'text only (VS Code: the mods/vscode extension)'}`],
+    [g.ok, 'surface', `${surfaces.join(', ') || 'none reported'}: ${draws ? 'the /rw-vigil pane draws here' : 'text only here: vigil opens its pane in the terminal and the desktop app (VS Code: the mods/vscode extension)'}`],
     [dsSw.off ? g.warn : g.ok, 'switches', `${(await $.fs.exists(dsPath('switches.json'))) ? 'file present' : 'shipped defaults'}${g.sep.trim() ? ` ${g.sep.trim()} ` : ', '}kill switch ${dsSw.off ? 'ON' : 'off'}`],
     [g.ok, 'collector', dsRecording() ? 'keeping counts in ~/.claude/revenantworks/vigil/' : 'this session only (/rw-vigil records on)'],
     [dsThemeErrors.length ? g.warn : g.ok, 'theme', `${dsTheme.name}${dsThemeErrors.length ? `, ${dsThemeErrors.length} theme file(s) skipped` : ''}`],
@@ -884,8 +902,11 @@ async function dsDoctor($: EngineInterface): Promise<string> {
   return [headerText(dsTheme, 'vigil doctor'), ...rows.map(r => `  ${r[0]} ${r[1]!.padEnd(pad)}  ${r[2]}`), '', ...healthLines(await dsHealthNow($, true), dsTheme).map(l => l.text)].join('\n')
 }
 
+/** What the person set, not what vigil counted: purge keeps these. */
+const SETTING_KEYS = ['layout', 'bandHidden', 'acceptedDupes', 'recordsAnswered']
+
 async function dsPurge($: EngineInterface): Promise<string> {
-  for (const key of await $.store.keys()) await $.store.delete(key)
+  for (const key of await $.store.keys()) if (!SETTING_KEYS.includes(key)) await $.store.delete(key)
   // The pre-rename dash/ folder goes too.
   const out: string[] = []
   for (const name of ['vigil', 'dash'] as const) {
@@ -905,9 +926,11 @@ async function dsPurge($: EngineInterface): Promise<string> {
   }
   dsMem = []
   dsBuffer = []
+  dsSaved = new WeakSet()
+  dsTaskHist = {}
   dsSuggest = []
   dsFeed = null
-  return [...out, 'The switch file stays; /rw-vigil records off stops new counts.'].join('\n')
+  return [...out, 'The switch file and your settings stay; /rw-vigil records off stops new counts.'].join('\n')
 }
 
 /** Bundled themes, then the person's theme files; the active one from VIGIL_THEME or theme.json. */
@@ -1040,6 +1063,8 @@ async function dsSetup($: EngineInterface): Promise<void> {
     await dsLoadTheme($)
     // Another session switched the theme: this one follows at once, not on its next press.
     if (`${dsTheme.name}/${dsConsole.bg}` !== was) await dsRedraw($)
+    // A run can start after the session did.
+    await dsRefreshRun($, true)
     await dsHeartbeat($)
   })
   $.clock.every(FLUSH_MS, async () => {
@@ -1053,13 +1078,6 @@ function dsShell(e: { tool: string }): { command: string; shell: 'sh' | 'ps' } |
   if (e.tool === 'Bash') return { command, shell: 'sh' }
   if ((e.tool as string) === 'PowerShell') return { command, shell: 'ps' }
   return null
-}
-
-/** The switch file changes only through /rw-vigil, which the person types (C2). */
-function dsWritesSwitchFile(command: string, shell: 'sh' | 'ps'): boolean {
-  const parsed = parseShell(command, shell)
-  if (parsed.commands.some(c => writeTargets(c).some(t => /revenantworks[\\/]switches\.json$/i.test(t)))) return true
-  return /revenantworks[\\/]switches\.json/i.test(command) && parsed.commands.some(c => c.prog && !/^(cat|type|get-content|gc|less|more|head|tail|grep|rg|jq|ls|dir|stat|test-path|wc|diff)$/.test(c.prog))
 }
 
 async function dsSkillFired($: EngineInterface, skill: string, via: Via): Promise<void> {
@@ -1171,9 +1189,16 @@ async function dsCommand($: EngineInterface, e: CommandRunInput): Promise<Comman
     case 'link': {
       if (!rest) return { text: dsLink ? `Linked: ${dsLink.folder} (tiles, themes); @/ is ${dsLink.root}.\n/rw-vigil link off stops it; no file there changes.` : 'Not linked. /rw-vigil link <folder holding your clones> <your private folder with tiles/ and themes/>' }
       if (!isOwner) return { text: 'Only you can set the link, by typing /rw-vigil link yourself.' }
-      const [root, folder] = rest.split(/\s+/)
-      if (rest.toLowerCase() !== 'off' && (!root || !folder)) return { text: 'Usage: /rw-vigil link <folder holding your clones> <your private folder with tiles/ and themes/>' }
-      await $.fs.write(dsPath('link.json'), `${JSON.stringify(rest.toLowerCase() === 'off' ? {} : { root, folder })}\n`)
+      const isUnlink = rest.toLowerCase() === 'off'
+      const paths = splitPaths(rest)
+      if (!isUnlink) {
+        if (paths.length !== 2) return { text: 'Usage: /rw-vigil link <folder holding your clones> <your private folder with tiles/ and themes/>. Put a path with a space in quotes.' }
+        for (const p of paths) {
+          const st = await $.fs.stat(p).catch(() => null)
+          if (!st || (st.kind !== 'dir' && !st.isLink)) return { text: `No folder at ${p}. Nothing was linked. Put a path with a space in quotes.` }
+        }
+      }
+      await $.fs.write(dsPath('link.json'), `${JSON.stringify(isUnlink ? {} : { root: paths[0], folder: paths[1] })}\n`)
       await dsLoadTheme($)
       await dsLoadTiles($)
       await dsRedraw($)
@@ -1255,8 +1280,7 @@ async function dsCommand($: EngineInterface, e: CommandRunInput): Promise<Comman
         if (verb === 'records') {
           await $.store.set('recordsAnswered', true)
           dsAskRecords = false
-          // Rows this session already counted go to the file with the yes.
-          if (dsRecording()) dsBuffer = [...dsMem]
+          dsRefill()
         }
         await dsHeartbeat($)
         // A switch can show or hide a band row (the records ask, D3 tasks, D5 notes).
@@ -1381,11 +1405,13 @@ export const register: Register = on => {
     }
     const shell = dsShell(e)
     const filePath = typeof (e as { file_path?: unknown }).file_path === 'string' ? (e as { file_path: string }).file_path : null
-    // C2: the switch file holds the person's choices; it changes only through /rw-vigil, which they type.
-    if ((e.tool === 'Edit' || e.tool === 'Write') && filePath && /revenantworks[\\/]switches\.json$/i.test(filePath)) {
+    // C2: the switch file holds the person's choices; it changes only through a command they type.
+    // The folder is read on each call: the session's `cd` can move it.
+    const here = shell || filePath ? await $.session.cwd().catch(() => dsCwd) : ''
+    if ((e.tool === 'Edit' || e.tool === 'Write') && filePath && isSwitchFile(filePath, here)) {
       return { deny: 'vigil: the mods switch file changes only through /rw-vigil, which you type.' }
     }
-    if (shell && dsWritesSwitchFile(shell.command, shell.shell)) {
+    if (shell && writesSwitchFile(shell.command, shell.shell, here)) {
       return { deny: 'vigil: this would write the mods switch file; it changes only through /rw-vigil, which you type.' }
     }
     const now = await $.clock.now()
@@ -1634,7 +1660,7 @@ export const register: Register = on => {
             dsAskRecords = false
             await $.store.set('recordsAnswered', true)
             await dsSaveSwitches($, applySwitchCommand(dsSw, 'records on', true, new Date(await $.clock.now()).toISOString()).sw)
-            dsBuffer = [...dsMem]
+            dsRefill()
             await bump()
           }} />
           <Button key="ask-off" label="Keep off" onPress={async () => {

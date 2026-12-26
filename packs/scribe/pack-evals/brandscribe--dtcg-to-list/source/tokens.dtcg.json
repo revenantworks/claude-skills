@@ -26,7 +26,7 @@
   "spacing": {
     "md": {
       "$type": "dimension",
-      "$value": "16px",
+      "$value": { "value": 16, "unit": "px" },
       "$description": "Card padding."
     }
   }

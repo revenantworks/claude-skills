@@ -4,4 +4,4 @@ tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
-Every push to a ready PR re-runs our two-hour suite, even when the tree already passed; each run downloads Godot and imports twice. Should we move it to a hosted runner to save time?
+In our private repo, every push to a ready PR re-runs our two-hour suite, even when the tree already passed; each run downloads Godot and imports twice. Should we move it to a hosted runner to save time?

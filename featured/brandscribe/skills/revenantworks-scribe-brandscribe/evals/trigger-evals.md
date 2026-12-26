@@ -1,13 +1,15 @@
 # Trigger evals — brandscribe
 
-Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Read each query cold against the name and description only, and compare with the Expected column. The native suite (`evals/<case>/`) runs fifteen of these rows under `claude plugin eval`, beside behaviour cases. **Re-anchored to v1.1.1, 2026-12-02:** provenance only; the description is unchanged. **Re-anchored to v1.1.4, 2026-12-10:** the suite changed. The five UI-critique cases moved to uismith with the `ui` mode (now uismith `critique`), and one near-miss, `nearmiss-uismith-critique`, was added; the other cases are unchanged from the build the A6 evals ran against.
+Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Read each query cold against the name and description only, and compare with the Expected column. The native suite (`evals/<case>/`) runs thirteen of these rows under `claude plugin eval`, beside behaviour cases. **Re-anchored to v1.1.1, 2026-12-02:** provenance only; the description is unchanged. **Re-anchored to v1.1.4, 2026-12-10:** the suite changed. The five UI-critique cases moved to uismith with the `ui` mode (now uismith `critique`), and one near-miss, `nearmiss-uismith-critique`, was added; the other cases are unchanged from the build the A6 evals ran against.
 **Re-anchored to v1.1.5, 2026-12-16:** references only; description unchanged.
+**Re-anchored to v1.1.6, 2026-12-23:** token converter and DESIGN.md format; rows unchanged.
+**Re-anchored to v1.1.7, 2026-12-23:** audit rules and Design System caps; rows unchanged. **Re-anchored to v1.1.11, 2026-12-24:** sources read again, rival rows corrected. **Re-anchored to v1.1.12, 2026-12-24:** Brand Voice added to the rival register. **Re-anchored to v1.1.13, 2026-12-24:** the no-definition check takes the other right wordings. **Re-anchored to v1.1.14, 2026-12-24:** the folder check of the token script; no case changed. **Re-anchored to v1.1.18, 2026-12-24:** a set of brands is measured and looked at as a set, and a palette change ends with a search for every old value; rows unchanged. **Re-anchored to v1.1.23, 2026-12-24:** the audit counts a colour name as defined when a stylesheet the page loads, a script or a host sets it; rows unchanged.
 
 Cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged on the worker tier against all 30 pack descriptions: Y1-Y12 and N1-N12, 24/24 agreed. Tiers checked: worker only; the fast and top tiers are unchecked, and the native `claude plugin eval` run is A6's. Y13-Y14 came from J1 misroutes M4 and M5 (rigwright and skillwright suites) and arrived with the description clause "to apply a brand to a README, a page or generated output"; re-read by hand against the new description, not blind.
 
 2026-10-08 (warden 6 → 4): N10's expected answer drops the retired identitywarden; shieldwarden owns it now.
 
-Counts: 38 queries (14 should, 24 should-not, 5 pairs)
+Counts: 39 queries (14 should, 25 should-not, 5 pairs)
 
 ## Should fire (14)
 
@@ -28,7 +30,7 @@ Counts: 38 queries (14 should, 24 should-not, 5 pairs)
 | Y13 | "Apply our brand palette to the project README." | brandscribe (apply: gate, then the changed file at the gate) | `no-definition-apply` (behaviour, no brand stored) |
 | Y14 | "Apply my company's branding to the skills we generate." | brandscribe (apply to generated output) | — |
 
-## Should not fire (24)
+## Should not fire (25)
 
 | # | Query | Expected owner | Native case |
 |---|---|---|---|
@@ -56,6 +58,7 @@ Counts: 38 queries (14 should, 24 should-not, 5 pairs)
 | N22 | "Score the settings page's hierarchy and spacing." | uismith (critique; was Y18) | — |
 | N23 | "brandscribe ui on the built site" | uismith (critique; was Y19) | — |
 | N24 | "Critique the settings page I just built: hierarchy, spacing, empty and error states, does it look generic?" | uismith (critique; was Y20) | `nearmiss-uismith-critique` |
+| N25 | "We need a jingle for our brand, something calm that loops." | soundsmith (brand audio) | — |
 
 ## Edge notes
 

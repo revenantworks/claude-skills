@@ -1,5 +1,27 @@
 # Changelog — revenantworks-gamedev-pixelsmith
 
+## [1.0.7] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.6] — 2026-12-24
+
+- evals: the billboard check accepts the texel rule in the words a right answer uses (one sprite pixel equals one art pixel, faces the camera on both axes)
+
+## [1.0.5] — 2026-12-24
+
+- SOURCES.md: both parity registers read again; a 3D rival has billboards, and the textured-mesh PR was closed unmerged
+
+## [1.0.4] — 2026-12-23
+
+- pixel_post.py: the key colour is the ground when any corner is near it, so a sprite over two corners of a key ground is kept and reported; a failed corner now carries a note that a drifting ground looks the same, and names `--flatten-tol`
+
+## [1.0.3] — 2026-12-23
+
+- pixel_post.py: a corner unlike the others is left alone and fails the pre-screen, so a sprite touching a corner is no longer eaten; a spec with no `palette_source` is refused.
+- Value targets hold the 25-step gap over the lightest terrain; the generator templates take a light or a dark subject; the look test scores motion.
+- SOURCES.md: 2D parity register read again; volatile line corrected.
+
 ## [1.0.2] — 2026-12-08
 
 - references/briefing.md: diffusion briefs name colours with plain colour words, never food names, and leave marked objects out of the scene rather than relying on a no-text negative. Observation 0805.

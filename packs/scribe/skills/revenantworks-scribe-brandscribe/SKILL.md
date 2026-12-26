@@ -1,10 +1,10 @@
 ---
 name: revenantworks-scribe-brandscribe
-description: Keeps brand definitions, several side by side, and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit for brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say /rw-brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique, layout and fit uismith's; no logos.
+description: Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say /rw-brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique and fit uismith's; brand music soundsmith's; no logos.
 license: Apache-2.0
-compatibility: Works alone. Uses the surface's file tools and, where present, the Artifact tool (Design System type), web fetch and browser tools; without them every deliverable comes back as files in chat. One optional stdlib Python script, scripts/tokens_check.py (contrast, tokens.json check, DTCG conversion); without Python, Claude's code tool computes the figures or they are reported unmeasured. Siblings named are pointers, never required.
+compatibility: Works alone. Uses the surface's file tools and, where present, the Artifact tool (Design System type), web fetch and browser tools; without them every deliverable comes back as files in chat. One optional stdlib Python script, scripts/tokens_check.py (contrast, tokens.json and folder checks, DTCG conversion); without Python, Claude's code tool computes the figures or they are reported unmeasured. Siblings named are pointers, never required.
 metadata:
-  version: "1.1.5"
+  version: "1.1.23"
   profile: standard
   pack: scribe
   brand: revenantworks
@@ -28,7 +28,7 @@ Keeps one or more brand definitions in plain files and turns the selected one in
 6. **Measured, never eyeballed.** A contrast ratio, lightness or colour distance comes from a computation (the script, or Claude's code tool). With neither, write "unmeasured on this surface" and never assert the figure.
 7. **Assets are copied, never approximated.** No mark file means the name set in type and a note. brandscribe never draws a logo.
 8. **Raster art becomes a vector from a flat copy, never the textured render**; lines are measured strokes, not traced glow. A changed asset rebuilds whatever embeds it.
-9. **No brand in another skill's files.** brandscribe serves other work only through the Design System, repo files and exports the user places. A credential or personal identifier met in an audit is a P0, reported by location and fingerprint, never echoed.
+9. **No brand in another skill's files.** brandscribe serves other work only through the Design System, repo files and exports the user places. A credential or personal identifier met in an audit is a P0, reported by location, type and length, never echoed.
 
 ## Which brand
 
@@ -63,11 +63,11 @@ Write the answers into the brand's `prefs` block on the user's yes, and say the 
 
 **Design System work starts with the feature check:** where the Artifact tool lists the Design System type, read the live type's own instructions first; they win over `design-system.md`, and any difference is named in the handback. The tokens file is list-shaped (`{"tokens": [...]}`), never a DTCG map. After a build or re-sync, tell the user how to mark the system as their default, so decks and designs pick it up without any skill.
 
-**Quality loop for every written file:** draft the file set → check it (tokens through `scripts/tokens_check.py check` or the same checks by hand: shape, names, duplicates, dropping values, aliases, usage notes; contrast per `measurement.md`) → fix and re-check → show at the gate → write.
+**Quality loop for every written file:** draft the file set → check it (tokens through `scripts/tokens_check.py check` or by hand: shape, names, values, aliases, usage notes, themes, text styles, families; contrast per `measurement.md`) → fix and re-check → show at the gate → write.
 
 ## Audit and gate, in brief
 
-Categories, in order: naming-template conformance · palette drift · typography and mark usage · voice and register drift · tagline and sign-off surfaces · stale identity strings (hunted from History rows) · co-occurrence breaches. Score 1-10 each (7+ on-brand · 4-6 drifts · 1-3 off-brand). Catalog rows: `ID (P0/P1/P2) · where · scope (which brand owns the path) · drift · exact fix · Apply/Optional/Skip`. **P0** = a co-occurrence breach, or a credential or personal identifier found. **Any open P0 caps the overall at 3.0** with a `VERDICT: off-brand — <the P0>` line, the plain mean shown beside it in brackets. A repeat audit adds new / fixed / recurring columns against the last report. Details: `audit.md`.
+Seven categories, their scale and the catalog row format: `audit.md`. **P0** = a co-occurrence breach, or a credential or personal identifier found. **Any open P0 caps the overall at 3.0** with a `VERDICT: off-brand — <the P0>` line, the plain mean shown beside it in brackets.
 
 ## Optional local tools (pointers, never dependencies)
 

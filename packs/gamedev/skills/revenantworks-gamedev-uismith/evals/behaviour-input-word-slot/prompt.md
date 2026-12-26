@@ -1,5 +1,5 @@
 ---
-description: Behaviour - word slots carry their input (R11, test case 23).
+description: Behaviour - word slots carry their input (L11, test case 23).
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

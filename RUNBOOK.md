@@ -5,10 +5,11 @@
 
 **One command runs the whole close-of-pass loop (added 2026-08-17):**
 `python tools/release.py foundation=X.Y.Z -m "<message>"` —
-bump-pack, changelog gate, build, `--check`, tests, commit, tag, push with
-tags, then the list of member zips that changed and the exact claude.ai
-upload list. Add `--swaps <dir>` to also build install zips carrying your own
-`LICENSE` or namespace token (see below), `--export-dir <dir>` to copy every zip
+bump-pack, changelog gate, build, `--check`, tests, commit, history scan, tag,
+push with tags, then the list of member zips that changed. It stops when a file
+outside the release's own paths has changed: commit that on its own first. Add
+`--swaps <dir>` to also build install zips carrying your own `LICENSE` or
+namespace token (see below), `--export-dir <dir>` to copy every zip
 plus a README.txt there, `--dry-run` to see the plan. Steps 1 to 5 below
 describe what it does by hand.
 
@@ -42,7 +43,9 @@ warns past the member's budget row too (P1e2, 2026-10-01).
 
 ## Contributor install from a local clone
 
-**Edit in the clone; it is live next session.** Register your clone as the
+**Edit in the clone; it is live next session** in the terminal and VS Code. The
+desktop app runs the claude.ai copy when the pack is also on that account, so
+check an edit in the terminal. Register your clone as the
 marketplace, then install the packs from it (in Claude Code):
 
 ```
@@ -73,7 +76,7 @@ diff and blocks the commit on any hit. Arm it once per clone:
 
 `core.hooksPath` lives in the clone's shared config, so every `git worktree`
 of that clone runs the same hook. The `pii-scan` job in
-`.github/workflows/pii-scan.yml` runs `python tools/pii_scan.py --tree` on
+`.github/workflows/pii-scan.yml` runs `python tools/pii_scan.py --tree --identities` on
 every push to `main`. Generic rules always run: email addresses (no-reply
 addresses pass), user and home folder paths, drive-letter paths outside the
 system folders, and secret shapes. A private names list (the same one
@@ -92,12 +95,8 @@ blocking; no `ask` rules anywhere in this repo.
    version bump, re-anchor its eval provenance lines in the same commit
    (skillwright `eval-refresh.md`, Provenance discipline; the build gate warns on drift).
    **Any change to a member's shipped files — evals and fixtures included —
-   bumps that member's version in the same commit.** The claude.ai re-upload
-   step is keyed on the member zip's version, so an unbumped change is
-   invisible to the lazy-upload rule and never ships there: three members
-   went out that way in foundation-v2.2.3 (eval changes at unchanged
-   versions, two of them in members since retired), and for one the stranded
-   change was the personal-name scrub itself.
+   bumps that member's version in the same commit.** An uploaded claude.ai
+   zip is replaced by its version, so an unbumped change never ships there.
 2. `python tools/build.py --bump-pack <pack> <X.Y.Z>`: writes the
    marketplace entry + pack plugin.json + root CHANGELOG scaffold in one
    stroke (never hand-edit the two version fields separately: the
@@ -110,7 +109,7 @@ blocking; no `ask` rules anywhere in this repo.
    plugin.json == marketplace version, `displayName` "Revenantworks <Name>" on every
    pack and featured plugin and its marketplace entry, eval provenance freshness + table
    integrity, string-only `metadata`, and each `volatile.json`: legal classes, files
-   exist, calendar surfaces stamped `Last verified:` with a sane cadence),
+   exist, calendar surfaces stamped `Last verified:`, a warning past their cadence),
    builds `dist/` zips. `--check` = CI mode, writes nothing.
 4. Commit, tag `<pack>-vX.Y.Z`, push branch + tag. Confirm CI attached the
    member zips to the Release. README points installers at Releases, so a
@@ -123,8 +122,9 @@ blocking; no `ask` rules anywhere in this repo.
    pushes. Merge the bump PR; once pack-ci is green on main, the `autotag`
    workflow (`.github/workflows/autotag.yml`, `tools/autotag.py`) tags the
    first-parent commit that set the version and makes the Release with the
-   zips. It refuses a tag whose CHANGELOG entry is missing, reads
-   "(fill in)" or has a Breaking item with no "Migrate:" line.
+   zips. It refuses a tag whose commit has no green CI of its own, or whose
+   CHANGELOG entry is missing, reads "(fill in)" or has a Breaking item with
+   no "Migrate:" line.
    `python tools/autotag.py` alone is the dry run. Two closes on this step:
    - **Fetch the tag back**: `git fetch --tags origin`. A release cut with
      `gh release create` tags server-side and the clone never learns it, so
@@ -139,25 +139,28 @@ blocking; no `ask` rules anywhere in this repo.
    sync, nor has a legacy junction install. A GitHub-marketplace install
    runs `claude plugin marketplace update revenantworks`, then `claude plugin update <pack>@revenantworks`, then `--parity`: the
    plugin cache is what Claude Code loads and the pack version is its key, so
-   a member-only bump never reaches it. Then re-upload changed members on
-   claude.ai below.
+   a member-only bump never reaches it. On claude.ai only an uploaded
+   file needs replacing (below).
 
 ## Install / update on claude.ai
-Per skill: download the member zip from Releases -> Customize -> Skills -> + ->
-Create skill -> upload. `python tools/release.py` prints, at the end of every
-release, which member zips changed; every upload is an optional convenience
-copy (an install zip from `apply-install-swaps.py`, see below, is listed in
-place of the plain one when you built it). Every SKILL.md frontmatter carries only the six keys the
+**A whole pack** updates itself: Plugins -> Add -> Add marketplace ->
+`revenantworks/claude-skills`, add the pack, and turn on **Sync automatically**
+for the marketplace. Not yet tried with gamedev, which nests two more plugins.
+
+**One skill** is an optional copy that does not update itself: download its zip
+from Releases -> Plugins -> Add -> Upload plugin (older sidebar: Customize ->
+Skills -> + -> Create skill -> Upload a skill). To update it, remove it and
+upload the new zip; `python tools/release.py` lists the zips that changed (an
+install zip from `apply-install-swaps.py`, below, in place of the plain one
+when you built it).
+Never upload a skill whose pack is already on the account: it loads twice.
+Team and Enterprise owners can provision a skill for everyone.
+
+Every SKILL.md frontmatter carries only the six keys the
 upload form accepts (name, description, license, compatibility, metadata,
 allowed-tools — `build.py --check` does not enforce this; the 2026-08-14
 upload failure was on `compatibility` length, which it does). Every release
-carries the full foundation member set frozen at that moment (10 members).
-Releases stay immutable — this is a reading
-rule, not an asset to go back and fix. Updating is delete-then-re-upload — the unavoidable
-manual step **on personal accounts**. Team/Enterprise accounts have had
-org-wide admin provisioning since Dec 2025 (as of 2026-08-01; Organization
-settings -> Skills, zip upload, enabled by default with per-user opt-out).
-One central upload replaces the per-user x8.
+carries all member zips as they were at that moment and is never changed after.
 
 **No skill applies a brand (decision 36, 2026-10-01).** The repo and every
 install ship neutral; the brand member and its definition swap retired that day.
@@ -190,8 +193,6 @@ the repo; config lives in your local `~/.claude` copy. Updating: `claude plugin
 marketplace update revenantworks`, then `claude plugin update
 foundation@revenantworks` (both, in that order — the pack version is the
 cache key). A local-clone install does none of this (above).
-Migrating from the pre-2.0.0 `revenant` marketplace name: remove the old
-marketplace locally first, then add + install under the new name.
 
 ## Add a member or a pack
 New member: build it, add its registry row (registry members table), run
@@ -247,8 +248,9 @@ command. A NOT-RUN is not a pass.
 
 1. Validate the commit history: every subject on `main` follows the commit rule in CLAUDE.md
    (`git log --format=%s`).
-2. `python tools/build.py --check`, the tools suite, `python tools/pii_scan.py --tree`, the
-   name-leak check and a shieldwarden `scan . --history --identities --pii-only` all clean.
+2. `python tools/build.py --check`, the tools suite, `python tools/pii_scan.py --tree --identities`,
+   the name-leak check and `python tools/pii_scan.py --history` all exit 0. A history hit stops the
+   release until the owner rules on it; an accepted one is listed by rule and commit in `.pii-scan.json`.
 3. Push the tag (it publishes the Release).
 
 ## Policies

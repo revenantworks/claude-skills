@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a non-modal pop-up says so (R4, test case 18).
+description: Behaviour - a non-modal pop-up says so (L4, test case 18).
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

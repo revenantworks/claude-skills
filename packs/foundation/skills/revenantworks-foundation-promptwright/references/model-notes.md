@@ -23,7 +23,7 @@ Current models ship in two modes, and the prompt changes with the mode — this 
 | Mode | Examples | How to prompt |
 |---|---|---|
 | **Reasoning / "thinking" models** | Claude with adaptive thinking; local open-weights families run with a thinking variant on | Give the objective, the constraints, and what "done" looks like, then get out of the way. Do **not** add "think step by step" or a prescribed reasoning outline — it's redundant and can degrade quality or inflate cost. Control depth with the model's API parameter, not prompt language. |
-| **Non-reasoning / chat models** | Most fast-tier models, any model with thinking off, local open-weights models in chat mode, most smaller open models | Explicit chain-of-thought framing and few-shot examples still earn their keep. Spell out the steps and show examples. |
+| **Non-reasoning / chat models** | Any model with thinking off, local open-weights models in chat mode, most smaller open models | Explicit chain-of-thought framing and few-shot examples still earn their keep. Spell out the steps and show examples. |
 
 Before engineering an elaborate CoT prompt, check whether the target has a reasoning mode you can switch on with a parameter — you get better results with less prompt complexity.
 
@@ -44,7 +44,7 @@ Tier routing lives in `model-routing.md` since 1.6.0: the tier table, the local-
 | Behavior | Guidance |
 |---|---|
 | **Literal instruction following** | Current Claude does what you say precisely. Be exact, remove contradictory rules, and request "above and beyond" behavior explicitly. Give the reason behind a constraint ("no ellipses — read by text-to-speech") and the model honors it more reliably. |
-| **Adaptive thinking** | Recommended mode; default on current flagship tiers. The model decides per turn whether and how much to think — don't add CoT framing when it's on. Set depth with the `effort` parameter, not with prompt text. On the newest frontier tier, thinking is always on and cannot be disabled. Manual token budgets are deprecated. |
+| **Adaptive thinking** | Recommended mode; default on every current tier. The model decides per turn whether and how much to think — don't add CoT framing when it's on. Set depth with the `effort` parameter, not with prompt text. On most current tiers thinking cannot be disabled (`model-snapshot.md`). Manual token budgets are deprecated. |
 | **Mid-task instruction updates** | The Messages API accepts `system` entries inside the `messages` array, so an agent harness can update instructions, permissions, or context mid-run without breaking the prompt cache. |
 | **No assistant prefill** | Current Claude models reject a prefilled final assistant turn. Steer format with explicit output-format instructions, structured outputs, or strict tool use. |
 | **XML tags** | Claude respects hierarchical tags for separating instructions, context, examples, and input. A terse, clean prompt yields terse, clean output. |

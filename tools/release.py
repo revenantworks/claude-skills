@@ -5,6 +5,9 @@
                             [--swaps DIR] [--export-dir DIR]
     python tools/release.py --dry-run foundation=2.5.0   # print the plan, write nothing
 
+Before step 1 the run stops when git lists a changed or untracked file outside the release's own
+paths (release_paths below), so nothing else can ride into the public commit.
+
 Steps, in order (each stops the run on failure, nothing after it runs):
   1. bump-pack       build.py --bump-pack <pack> <ver> for each pack named — marketplace
                      entry + plugin.json + root CHANGELOG scaffold in one stroke; idempotent.
@@ -19,9 +22,11 @@ Steps, in order (each stops the run on failure, nothing after it runs):
   4. check           python tools/build.py --check must be clean
   5. tests           python -m unittest discover -s tools -p "test_*.py", then
                      python tools/warden_suites.py (every warden member's script suite)
-  6. commit          git add -A; pii_scan.py --staged (the public CHANGELOG included, armed
+  6. commit          git add the release's own paths, and stop when the build changed any other
+                     file; pii_scan.py --staged (the public CHANGELOG included, armed
                      hook or not); git commit -m <message>
-  7. tag + push      git tag -a <pack>-v<ver> per pack (annotated); on main only, git push
+  7. tag + push      pii_scan.py --history (every commit and message) must pass first;
+                     git tag -a <pack>-v<ver> per pack (annotated); on main only, git push
                      origin main, then each tag by its full ref, one push per tag
                      (GitHub fires no event past three tags in one push); success only after
                      git ls-remote reads main and every tag back from origin at this commit
@@ -74,6 +79,48 @@ def sh(*args: str, cwd: Path = ROOT, check: bool = True, quiet: bool = False) ->
 
 def step(n: int, title: str) -> None:
     print(f"\n[{n}] {title}")
+
+
+def release_paths(packs) -> list[str]:
+    """What a release of these packs may change: a folder ends in a slash."""
+    return [f"packs/{p}/" for p in packs] + [
+        "featured/", "CHANGELOG.md", ".claude-plugin/marketplace.json",
+        "docs/assets/skills-per-pack-dark.svg", "docs/assets/skills-per-pack-light.svg"]
+
+
+def changed_paths(cwd: Path = ROOT) -> list[str]:
+    """Every path `git status` lists, untracked files one by one, a rename as both its names."""
+    fields = iter(sh("git", "status", "--porcelain", "-z", "-uall", cwd=cwd, quiet=True).stdout.split("\0"))
+    out = []
+    for f in fields:
+        if f:
+            out.append(f[3:])
+            if "R" in f[:2] or "C" in f[:2]:
+                out.append(next(fields))
+    return out
+
+
+def _owned(path: str, own: list[str]) -> bool:
+    return any(path.startswith(o) if o.endswith("/") else path == o for o in own)
+
+
+def strays(packs, cwd: Path = ROOT) -> list[str]:
+    own = release_paths(packs)
+    return [p for p in changed_paths(cwd) if not _owned(p, own)]
+
+
+def stop_on_strays(packs) -> None:
+    left = strays(packs)
+    if left:
+        raise SystemExit("✗ changed outside this release; commit or move these first, then rerun:\n"
+                         + "\n".join(f"    {p}" for p in left))
+
+
+def stage(packs, cwd: Path = ROOT) -> None:
+    changed = changed_paths(cwd)
+    own = [o for o in release_paths(packs) if any(_owned(p, [o]) for p in changed)]
+    if own:  # git refuses a path that matches nothing, so only the ones that changed
+        sh("git", "add", "-A", "--", *own, cwd=cwd, quiet=True)
 
 
 # Step 7 (observation 0618). A lightweight tag never rides `--follow-tags`, so the 2026-11-04 releases
@@ -208,6 +255,8 @@ def main() -> int:
             print("\n".join("    " + ln for ln in (body or "(no user-facing commits)").split("\n")))
         return 0
 
+    stop_on_strays(bumps)
+
     step(1, "bump-pack")
     for p, v in bumps.items():
         if pack_version(p) == v:
@@ -251,7 +300,8 @@ def main() -> int:
     step(6, "commit")
     tags = [f"{p}-v{v}" for p, v in bumps.items()]
     message = msg or f"release: {' + '.join(tags)}"
-    sh("git", "add", "-A", quiet=True)
+    stop_on_strays(bumps)
+    stage(bumps)
     sh(PY, str(ROOT / "tools" / "pii_scan.py"), "--staged")  # the CHANGELOG is public; armed hook or not
     if sh("git", "diff", "--cached", "--quiet", check=False, quiet=True).returncode == 0:
         print("  = nothing to commit (already committed)")
@@ -260,6 +310,7 @@ def main() -> int:
         print(f"  ✓ committed: {message}")
 
     step(7, "tag + push")
+    sh(PY, str(ROOT / "tools" / "pii_scan.py"), "--history")  # a tag publishes every commit behind it
     make_tags(tags)
     if push:
         push_release(tags)
@@ -284,7 +335,8 @@ def main() -> int:
         req = REQUIRED_ON_CLAUDE_AI.get(member)
         flag = "REQUIRED" if req else "optional"
         print(f"  {flag:<8} {member}  {b} → {a}   {inst[0] if inst else zip_path}" + (f"   ({req})" if req else ""))
-    print("  claude.ai: Settings → Capabilities → Skills → delete the old copy → Create skill → upload the zip")
+    print("  claude.ai: a pack added from the marketplace needs no zip. Only a skill you uploaded yourself does: "
+          "remove it, then upload its zip (RUNBOOK.md, Install / update on claude.ai)")
 
     if export_dir:
         step(9, f"export → {export_dir}")
@@ -293,7 +345,8 @@ def main() -> int:
         for z in sorted(build.DIST.glob("*.zip")) + (sorted((build.DIST / "install").glob("*.zip")) if (build.DIST / "install").is_dir() else []):
             shutil.copy2(z, export_dir / z.name); copied.append(z.name)
         lines = [f"claude-skills member zips — built {date.today().isoformat()} · tags: {', '.join(tags)}", "",
-                 "Re-upload on claude.ai (Settings → Capabilities → Skills → delete old → Create skill → upload):", ""]
+                 "Only for a skill you uploaded to claude.ai yourself: remove it there, then upload its zip.",
+                 "Never upload a skill whose pack is on the account: it loads twice.", ""]
         for member, (b, a) in sorted(changed.items()):
             req = REQUIRED_ON_CLAUDE_AI.get(member)
             inst = [c for c in copied if c.startswith(f"{member}-{a}+install")]

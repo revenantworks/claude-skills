@@ -1,5 +1,36 @@
 # Changelog — revenantworks-localops-duckrunner
 
+## [1.0.4] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.3] — 2026-12-24
+
+- Sources and version table read again. The yaml extension now has a Windows build for DuckDB
+  2.0.1. The pin stays at 1.5 until the owner moves it.
+- Parity register: mcp-server-motherduck moved to 1.1.1.
+
+## [1.0.2] — 2026-12-23
+
+- Version table re-read: DuckDB 2.0.1 is the long-term line, 1.4 has ended and 1.5 support ends
+  2027-03-01. The pin stays at 1.5: the Windows build of the yaml extension for 2.0.1 is not
+  confirmed.
+- Parity register: duckdb-skills moved to 0.2.5; a repeated search still finds no YAML reader in it.
+
+## [1.0.1] — 2026-12-23
+
+- `ask` and `cache` let DuckDB's own parser type the query and accept one `SELECT` only. Before, an
+  escape string, a dollar-quoted string or `EXPLAIN ANALYZE` could carry a `COPY` that wrote over a
+  source file.
+- `ask` fails when a source's size or time changed while the query ran.
+- A column or alias named `load`, `import`, `export` or `copy` is no longer refused.
+- The stamp records the manifest's sql and format; `check` reports the cache stale when either
+  changed. A cache built before this version reads as stale once: rebuild it.
+- A `duckdb` cache that shares its source's name reports its own row count, not the source's.
+- A locked `.duckdb` file or wrong cache sql gives an error record and exit 2, not a traceback, with
+  the home folder shown as `~`. A failed build leaves no temp file.
+- A source named after a reserved word (`order.csv`) loads; query it as `"order"`.
+
 ## [1.0.0] — 2026-10-01
 
 2026-10-16 (owner eval run, U38): a no-shell answer carries the literal word `NOT-RUN`; the reply to `behaviour-no-shell-shows-sql` paraphrased it.

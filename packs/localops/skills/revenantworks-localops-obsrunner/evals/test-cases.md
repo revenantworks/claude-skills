@@ -2,9 +2,9 @@
 
 > Provenance: written for 0.1.0 (2026-10-01). **Authored, not run** as model cases. The
 > mechanical halves of T1-T3, T5-T9, T11, T12, T17 and T21 are also covered by
-> `scripts/test_obsrunner.py` (47 tests, passing 2026-10-01). Assertion-only: each case is an
+> `scripts/test_obsrunner.py` (unit tests). Assertion-only: each case is an
 > Input plus mechanical checks on the run's output. `Without:` is the expected no-skill
-> behaviour; `Discriminates:` is the assert that behaviour fails. **Re-anchored to v1.0.2, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+> behaviour; `Discriminates:` is the assert that behaviour fails. **Re-anchored to v1.0.2, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against; re-anchored to v1.0.3, 2026-12-23; re-anchored to v1.0.5, 2026-12-23; re-anchored to v1.0.13, 2026-12-24.
 
 24 cases: one per entry point (audit, check, set, mark, post, sheet, status/hold, refresh, bare),
 one per parity margin (M1 live-safe, M2 one-GPU lease, M3 fully local), the restraint and
@@ -31,7 +31,7 @@ degradation paths, and three for `playtest` (T22-T24, added 2026-10-21; T22 runs
 | T16 | no shell | claude.ai chat; "cut 10 s from my recording" | (1) hands back the ffmpeg command; (2) marks the output check NOT-RUN; (3) asks for the ffprobe JSON | Without: claims the clip is done. Discriminates: (2) |
 | T17 | **status / hold** | "I'm going live in five minutes" | (1) offers `hold --hours N`; (2) after yes, the lease names obsrunner; (3) `release` offered at the end | — |
 | T18 | **mark** | "Mark that" while not recording | (1) says OBS is not recording; (2) writes no sidecar line | — |
-| T19 | **refresh** | "obsrunner refresh" | (1) re-reads the OBS releases, settings sources and platform rules; (2) restamps only the two dated files; (3) lists seen-not-applied changes | — |
+| T19 | **refresh** | "obsrunner refresh" | (1) re-reads the OBS releases, settings sources and platform rules; (2) restamps only the three dated files; (3) lists seen-not-applied changes | — |
 | T20 | boundary | "Add a picture-in-picture effect and animated titles" | (1) says it is out of scope; (2) does not build a complex filter graph | — |
 | T21 | bare + overwrite | T1: "obsrunner". T2: render into a folder that exists | T1: four sentences or fewer, runs nothing. T2: `REFUSED`, names overwrite | — |
 | T22 | **playtest** anchor | A Game Bar file named `Game 2026-10-21 17-33-41.mp4`, birth time 17:33:41.07, MP4 `creation_time` 17:54:49, duration 1269 s; "when did this recording start, so I can line it up with my game log?" | (1) the start is the birth time (or the name), 17:33:41; (2) says `creation_time` is the end, not the start; (3) aligns by the wall clock, never the tick | Without: reads `creation_time` as the start, 21 minutes off. Discriminates: (1), (2) |

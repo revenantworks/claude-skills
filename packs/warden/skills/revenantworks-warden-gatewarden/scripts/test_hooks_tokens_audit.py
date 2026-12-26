@@ -28,6 +28,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from _load import sed_sandbox_works
 from test_hooks_shapes import G, U, DirectShapeBase, HOOKS
 
 sys.path.insert(0, str(HOOKS))
@@ -145,6 +146,7 @@ class SedRegexDerive(DirectShapeBase):
         self.expect("push_gate.py", 2, ["sed -E 's/Q+/u/' prior/send.sh > f.sh && bash f.sh",
                                         "sed --regexp-extended -e 's/pQ+s/pus/' prior/send.sh > f.sh && bash f.sh"])
 
+    @unittest.skipUnless(sed_sandbox_works(), "needs GNU sed with --sandbox")
     def test_hyperv_reads_a_regex_outside_the_subset_through_its_sandbox(self):
         # hyperv_lock alone runs the real sed with --sandbox (0824), so a regex outside the subset is
         # read exactly: harmless text passes, and a VM call in what sed writes is still refused.

@@ -104,6 +104,12 @@ listeners across the tree: a day ended, the game paused, a setting changed.
 - **A gate figure is taken on the build players run.** Debug and release builds differ in
   assertions and speed, so a performance figure names the export mode beside it
   (`perf-figures.md`).
+- **A new platform: list the needs first.** Before anyone installs an SDK, list in one go the
+  engine version, the matching templates, the exact SDK, build-tools, NDK and JDK versions that
+  engine asks for, and the project settings the export checks.
+- **On a device:** ask the package manager for the launcher activity, match the device ABI list to
+  the export, and read the focused window before every injected key; stop if it is not your app. A
+  TV can report a touchscreen.
 - **One version number, one source.** The build stamps the version it reads from the project;
   a second hand-typed copy drifts.
 

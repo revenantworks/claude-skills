@@ -4,7 +4,7 @@ description: Vets third-party skills, plugins, MCP servers, GitHub Actions and m
 license: Apache-2.0
 compatibility: Python 3 (stdlib) for scripts/trust_vet.py, and git for the scratch clone and revet. Optional and never installed by the skill - skillspector, zizmor, pinact, OpenSSF Scorecard via Docker, cisco skill-scanner; snyk agent-scan opt-in only. The claude CLI for plugin details. Without a shell it walks the vet list by hand and marks every scanner NOT-RUN. Network only to clone the candidate and read its GitHub, Civitai or Hugging Face metadata (read-only). Siblings are named, never required.
 metadata:
-  version: "1.0.2"
+  version: "1.0.21"
   profile: standard
   pack: warden
   brand: revenantworks
@@ -18,8 +18,8 @@ Decides **whether, and on what terms,** a third-party skill, plugin, MCP server,
 set of model weights gets installed. Existing scanners do the pattern work; trustwarden drives them, then adds two
 things none of them gives:
 
-- **A coverage ledger.** Every file in the candidate gets a row: who read it, or UNREAD. Scanners
-  skip files silently (over 1 MB, `.pyc` bytecode, archives, binaries). An UNREAD executable,
+- **One coverage ledger** across every reader and every kind of candidate: each file gets a row,
+  who read it or UNREAD. A scanner reports at most its own gaps. An UNREAD executable,
   bytecode, archive or oversized file means the verdict cannot be PASS.
 - **Terms, not a score.** A PASS or CONDITIONAL verdict names the commit SHA to pin, auto-update
   off, a read-only copy for skills, and the exact rules gatewarden should add — each tied to a
@@ -58,7 +58,6 @@ or CONDITIONAL, and `terms`, read `references/install-terms.md`. A missing scann
 fresh vet. `references/pack.md` only on boundary doubt.
 
 A candidate with weight files (pickle, torch, safetensors, GGUF) opens `references/model-weights.md`.
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## 1. Fetch — one commit, in scratch
 
@@ -68,17 +67,17 @@ Optional mods: `references/mods.md`, only when their data is present.
 - A marketplace entry: read its `source` first. A `command` source runs a command on the machine
   every session; an unpinned `github`, `url` or `git-subdir` source has no `sha`.
 - A local folder the user points at: vet it in place, read-only.
-- **A release binary, installer or archive from an unknown author** never runs on the host. It goes
-  to hypervrunner (Windows Sandbox, networking off) for a first run, and the verdict holds until
-  that run's writes are listed. Without hypervrunner: HOLD, with the user's sandbox steps.
+- **A release binary, installer or archive from an unknown author** never runs on the host: HOLD.
+  A first run goes to hypervrunner (Windows Sandbox, networking off) or the user's own sandbox.
+  It returns its output folder, not a list of writes.
 
 ## 2. Inventory — the ground truth
 
 For a plugin: `claude --plugin-dir <plugin dir> plugin details <name>` reads its files without
-starting a session and prints a `Component inventory` (skills, commands, agents, hooks with their
-events, MCP and LSP servers). For a marketplace: `claude plugin marketplace list` shows where each
-was added from. The vet's own file list must match the inventory; a component the inventory shows
-and the vet did not read is UNREAD.
+starting a session and prints a `Component inventory` (skills, agents, hooks, MCP and LSP servers).
+It lists no monitors or mods: take those from the files, and copy a mod's `hooks` and `calls` lines
+from `claude plugin validate <plugin dir>`. For a marketplace: `claude plugin marketplace list`.
+A component any of these shows and the vet did not read is UNREAD.
 
 ## 3. Read — the script, then the scanners
 
@@ -163,8 +162,8 @@ Hand the user one command to remove the scratch clone.
 - **`trustwarden vet <url | path | plugin@marketplace>`** — steps 1–7.
 - **`trustwarden revet <path> --from <pinned SHA> --to <new SHA>`** — the drift check. `trust_vet.py
   revet` lists every changed file from git objects (nothing is checked out or run) and both tree
-  hashes; any change to code, config, hooks, servers or SKILL.md holds the pin until those files
-  are vetted. It also compares the top-level licence file at both SHAs (`licence`: same, renamed,
+  hashes; any change beyond the root readme and changelog, pictures and fonts holds the pin until
+  those files are vetted. It also compares the top-level licence file at both SHAs (`licence`: same, renamed,
   changed, added or gone); a changed, added or gone licence holds the pin, a rename is reported. The
   host's licence label is a separate read-only step the script does not take (for GitHub,
   `gh api repos/<owner>/<repo>/license`): run it and compare with the licence recorded beside the

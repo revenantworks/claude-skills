@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import ntpath
 import os
 import re
 import sys
@@ -28,13 +29,14 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from perm_common import claude_home, parse_rule  # noqa: E402
 from warden_fs import header, human, looks_secret, norm, redact, write_json  # noqa: E402
 
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 READ_TOOLS = {"Read", "Glob", "Grep", "LS", "NotebookRead"}
 SHELL_TOOLS = {"Bash", "PowerShell"}
 PATH_KEYS = ("file_path", "path", "notebook_path")
-PATH_TOOLS = {"Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "MultiEdit"}
+GRANT_TOOLS = {"Read", "Edit"}  # a path in an allow rule for any other file tool is never matched
 SPLIT_RE = re.compile(r"""[\s"'`=;|&()<>,]+""")
 PATHISH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|/[A-Za-z]/|~[\\/]|/(?:home|Users|tmp|var|etc|opt|mnt|srv|root|private)/)")
 CASE_FOLD = os.name == "nt"
@@ -168,17 +170,18 @@ def read_transcripts(projects: Path, since_epoch: float):
     return events, cwds_by_proj, sessions, skipped
 
 
-def rule_root(spec: str, project: str | None) -> str | None:
-    """A path-scoped permission rule's literal prefix, before its first glob character."""
+def rule_root(spec: str, project: str | None, source: str | None = None) -> str | None:
+    """A path-scoped permission rule's literal prefix, before its first glob character.
+    source: the folder a `/path` rule starts from, when it is not the project (the user file)."""
     s = spec.strip()
     if s.startswith("//"):
         p = s[1:]
     elif s.startswith("~/"):
         p = os.path.expanduser(s)
     elif s.startswith("/"):
-        if not project:
+        if not (source or project):
             return None
-        p = project.rstrip("/") + s
+        p = (source or project).rstrip("/") + s
     else:
         if not project:
             return None
@@ -193,8 +196,9 @@ def granted_roots(claude_home: Path, cwds: set[str], temp: Path):
     out = []
     for c in sorted(cwds):
         out.append((c, "working-directory", "session cwd"))
-    files = [(claude_home / "settings.json", None, "user settings"),
-             (claude_home / "settings.local.json", None, "user local settings")]
+    # A settings.local.json beside the user file is read only when the home folder is the project;
+    # the loop below finds it then.
+    files = [(claude_home / "settings.json", None, "user settings")]
     for c in sorted(cwds):
         if os.path.isdir(c):
             for name in ("settings.json", "settings.local.json"):
@@ -210,24 +214,94 @@ def granted_roots(claude_home: Path, cwds: set[str], temp: Path):
             if ap:
                 out.append((ap, "additionalDirectories", label))
         for rule in perms.get("allow", []) or []:
-            m = re.match(r"^(Read|Edit|Write|Glob|Grep|NotebookEdit)\((.+)\)$", str(rule))
-            if m:
-                r = rule_root(m.group(2), proj)
+            tool, spec = parse_rule(str(rule))
+            if tool in GRANT_TOOLS and spec:
+                r = rule_root(spec, proj, None if proj else str(claude_home))
                 if r:
-                    out.append((r, f"allow {m.group(1)}", label))
+                    out.append((r, f"allow {tool}", label))
     out.append((norm(str(temp)), "scratchpad", "Claude temp folder"))
     return out
 
 
 def dir_size(p: Path) -> int:
-    total = 0
-    for dp, dns, fns in os.walk(p, followlinks=False):
-        for fn in fns:
+    return size_and_newest(p)[0]
+
+
+def size_and_newest(p: Path) -> tuple[int, float]:
+    """Bytes in a folder and the newest date in it. What cannot be read counts as new, so an age
+    built on it can only protect a folder."""
+    total, newest, now = 0, 0.0, time.time()
+
+    def unread(_err):
+        nonlocal newest
+        newest = now
+    for dp, dns, fns in os.walk(p, followlinks=False, onerror=unread):
+        for full in [dp] + [os.path.join(dp, fn) for fn in fns]:
             try:
-                total += os.lstat(os.path.join(dp, fn)).st_size
+                st = os.lstat(full)
             except OSError:
-                pass
-    return total
+                newest = now
+                continue
+            newest = max(newest, st.st_mtime)
+            total += st.st_size if full != dp else 0
+    return total, newest or now
+
+
+YOUNG_DAYS = 7
+SESSION_RE = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", re.I)
+OWNER_UNKNOWN = "none: owner unknown"
+
+
+def scratch_rows(projects: Path, temp: Path, now: float) -> list:
+    """Session scratch folders in the Claude temp folder. Two layouts name the session:
+    `<project>/<session id>` and `<16 hex digits>/<session id>`. The third, `s/<number>`, does not:
+    one row with its size, and no proposal. A session with a transcript in any project owns its folder."""
+    if not temp.is_dir():
+        return []
+    live = {f.stem.casefold() for f in projects.glob("*/*.jsonl")}
+    out = []
+    for group in sorted(temp.iterdir()):
+        if not group.is_dir():
+            continue
+        folders = [d for d in sorted(group.iterdir()) if d.is_dir()]
+        if group.name == "s":
+            if folders:
+                size, newest = size_and_newest(group)
+                out.append({"kind": "scratchpad", "path": redact(str(group)), "folders": len(folders),
+                            "age_days": round((now - newest) / 86400), "bytes": size,
+                            "proposal": OWNER_UNKNOWN})
+            continue
+        for sess in folders:
+            if sess.name.casefold() in live:
+                continue
+            size, newest = size_and_newest(sess)
+            age = (now - newest) / 86400
+            proposal = "remove-folder"
+            if not SESSION_RE.fullmatch(sess.name):
+                proposal = OWNER_UNKNOWN
+            elif age < YOUNG_DAYS:
+                proposal = f"none: a file in it is younger than {YOUNG_DAYS} days"
+            out.append({"kind": "scratchpad", "path": redact(str(sess)), "age_days": round(age),
+                        "bytes": size, "proposal": proposal})
+    return out
+
+
+MOUNT_RE = re.compile(r"(/Volumes/[^/]+|/(?:run/)?media/[^/]+/[^/]+)")
+
+
+def offline(p: str) -> bool:
+    """True when the drive, share or mounted disk that holds a path is not connected."""
+    drive = ntpath.splitdrive(p)[0]
+    m = MOUNT_RE.match(p)
+    base = drive + "/" if drive else m.group(1) if m else None
+    return base is not None and not os.path.exists(base)
+
+
+OFFLINE = {"kind": "offline-source", "proposal": "none: the drive is not connected"}
+
+
+def proposed(rows: list) -> list:
+    return [o for o in rows if not o["proposal"].startswith("none")]
 
 
 def redact_slug(slug: str) -> str:
@@ -244,25 +318,19 @@ def orphans(projects: Path, cwds_by_proj, temp: Path, claude_json: Path, now: fl
         if cwds and not any(os.path.exists(c) for c in cwds):
             d = projects / proj
             age = (now - d.stat().st_mtime) / 86400 if d.exists() else 0
-            out.append({"kind": "project-transcripts", "path": redact(str(d)),
-                        "source": [redact(c) for c in sorted(cwds)][:3], "age_days": round(age),
-                        "bytes": dir_size(d), "proposal": "purge"})
+            row = {"kind": "project-transcripts", "path": redact(str(d)),
+                   "source": [redact(c) for c in sorted(cwds)][:3], "age_days": round(age),
+                   "bytes": dir_size(d), "proposal": "purge"}
+            out.append({**row, **OFFLINE} if any(offline(c) for c in cwds) else row)
     try:
         cj = json.loads(claude_json.read_text(encoding="utf-8"))
         for p in sorted((cj.get("projects") or {}).keys()):
             if not os.path.exists(p):
-                out.append({"kind": "claude-json-entry", "path": redact(p), "proposal": "purge"})
+                row = {"kind": "claude-json-entry", "path": redact(p), "proposal": "purge"}
+                out.append({**row, **OFFLINE} if offline(p) else row)
     except (OSError, ValueError, AttributeError):
         pass
-    if temp.is_dir():
-        for proj in sorted(temp.iterdir()):
-            if not proj.is_dir():
-                continue
-            for sess in sorted(proj.iterdir()):
-                if sess.is_dir() and not (projects / proj.name / f"{sess.name}.jsonl").exists():
-                    out.append({"kind": "scratchpad", "path": redact(str(sess)),
-                                "age_days": round((now - sess.stat().st_mtime) / 86400),
-                                "bytes": dir_size(sess), "proposal": "remove-folder"})
+    out.extend(scratch_rows(projects, temp, now))
     seen = set()
     for cwds in cwds_by_proj.values():
         for c in cwds:
@@ -329,8 +397,9 @@ def main(argv=None) -> int:
     ap.add_argument("--json", dest="out", default="-")
     ap.add_argument("--since", type=float, default=30, help="days of transcripts to read")
     ap.add_argument("--depth", type=int, default=3, help="path segments in a reach root")
-    ap.add_argument("--claude-home", default=os.path.join(os.path.expanduser("~"), ".claude"))
-    ap.add_argument("--claude-json", default=os.path.join(os.path.expanduser("~"), ".claude.json"))
+    ap.add_argument("--claude-home", default=claude_home())
+    ap.add_argument("--claude-json", default=os.path.expanduser(
+        os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or "~", ".claude.json")))
     ap.add_argument("--temp", default=os.path.join(tempfile.gettempdir(), "claude"))
     ap.add_argument("--fields-only", action="store_true",
                     help="report transcript field names and counts only (the first live run, owner Q37)")
@@ -373,6 +442,7 @@ def main(argv=None) -> int:
              if k not in ("working-directory", "scratchpad") and (g, k) not in hit_grants]
     out = header("footprint")
     out.update({
+        "claude_home": redact(str(home)),
         "window_days": a.since, "depth": a.depth, "sessions": len(sessions),
         "events": len(events), "skipped_lines": skipped, "unreadable_files": UNREADABLE[0],
         "reach": reach,
@@ -383,10 +453,15 @@ def main(argv=None) -> int:
         "note": "paths only; command text and file contents are never read into this report",
     })
     write_json(out, a.out)
+    orph = proposed(out["orphans"])
+    kept = len(out["orphans"]) - len(orph)
     if a.out and a.out != "-":
-        print(f"{len(sessions)} sessions, {len(events)} path events in {a.since:g} days -> {len(reach)} roots; "
+        print(f"user folder: {out['claude_home']}\n"
+              f"{len(sessions)} sessions, {len(events)} path events in {a.since:g} days -> {len(reach)} roots; "
               f"{len(out['reached_not_granted'])} reached-not-granted, {len(never)} granted-never-reached, "
-              f"{len(out['orphans'])} orphans ({human(sum(o.get('bytes', 0) for o in out['orphans']))})")
+              f"{len(orph)} orphans ({human(sum(o.get('bytes', 0) for o in orph))})"
+              + (f"; {kept} more listed with no proposal (owner unknown, too young or drive not connected)"
+                 if kept else ""))
     return 0
 
 

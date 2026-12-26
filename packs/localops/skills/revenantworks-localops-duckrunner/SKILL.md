@@ -4,7 +4,7 @@ description: Answers plain-word questions from a repo's CSV, JSON, Parquet and Y
 license: Apache-2.0
 compatibility: Requires git and Python 3.9+ to run scripts/duck_run.py (run, not read). ask and cache need the duckdb Python package at the pin in references/readers.md; without it they return the plan and NOT-RUN. Optional - the DuckDB yaml community extension and PyYAML (the two YAML paths). Owner installs only (references/install-walkthrough.md). Local files only, no network, no GPU. Siblings researchscribe and trustwarden are named, never required.
 metadata:
-  version: "1.0.0"
+  version: "1.0.4"
   profile: standard
   pack: localops
   brand: revenantworks
@@ -31,8 +31,8 @@ Optional mods: `references/mods.md`, only when their data is present.
 ## Ask — a question over files
 
 1. **Scope the sources.** Name the files or globs inside the repo that hold the answer; open one only to see its columns. A path outside the repo is refused by the script. Never pull from a URL, a cloud bucket or a server.
-2. **Write the SQL.** One read-only statement. Each source is a view named after its file stem (`state/queue.yml` is `FROM queue`); a `.duckdb` source is attached read-only as `<stem>.<table>`. Prefer friendly SQL (`FROM queue WHERE done`, `SUMMARIZE queue`).
-3. **Run it.** Write the SQL to a temp `.sql` file (or pipe it with `--sql -`), then `duck_run.py ask --sql FILE --sources GLOB... --repo <repo>`. Add `--memory-limit` for large sources after reading free RAM live (readers.md, "Memory"). The script refuses a write, a second statement or an `ATTACH` before DuckDB sees it, then runs inside the sandbox: only the listed sources (and an attached file's `.wal`) are reachable, external access is off, and the configuration is locked. A refusal is fixed in the SQL, never by loosening the sandbox.
+2. **Write the SQL.** One read-only statement. Each source is a view named after its file stem (`state/queue.yml` is `FROM queue`; quote a reserved word, `FROM "order"`); a `.duckdb` source is attached read-only as `<stem>.<table>`. Prefer friendly SQL (`FROM queue WHERE done`).
+3. **Run it.** Write the SQL to a temp `.sql` file (or pipe it with `--sql -`), then `duck_run.py ask --sql FILE --sources GLOB... --repo <repo>`. Add `--memory-limit` for large sources after reading free RAM live (readers.md, "Memory"). The script refuses a write, a second statement or an `ATTACH` before it runs, then uses the sandbox: only the listed sources (and an attached file's `.wal`) are reachable, external access is off, the configuration is locked. A refusal is fixed in the SQL, never by loosening the sandbox.
 4. **Answer** with four things: the result in plain words; the SQL, verbatim, in a code block; the files read; and **the reader used per file**, so a YAML answer always says `yaml extension` or `fallback (PyYAML ...)`. Say when rows were truncated (`truncated: true`) and how many were shown. A number in the answer comes from the output, never from reading the file by eye.
 
 Never enable external access, never install an extension, and never write to a source file, whatever the question asks.

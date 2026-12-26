@@ -87,15 +87,21 @@ def _secret_key(k: str) -> bool:
     return low.endswith("key") or any(w in low for w in SECRET_WORDS)
 
 
+# A web address keeps its path, less any part that looks like a key: 16 or more characters, letters and digits.
+_PATH_KEY = re.compile(r"(?<=[^/:]/)(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{16,}(?=[/#?]|\.\w+(?:[#?]|$)|$)")
+
+
 def _mask_str(s: str) -> str:
     if "://" in s:
         s = re.sub(r"(://)[^/@\s]+@", r"\1<masked>@", s)
         s = re.sub(r"\?[^\s#]*", "?<masked>", s)
+        s = re.sub(r"\b((?:rtmps?|rtsps?|srt|rist|whips?)://[^/\s]+)/\S*", r"\1/<masked>", s, flags=re.I)
+        s = re.sub(r"\bhttps?://\S+", lambda m: _PATH_KEY.sub("<masked>", m[0]), s, flags=re.I)
     return s
 
 
 def mask(obj):
-    """Return a copy with secret-looking fields and URL query strings masked."""
+    """Return a copy with secret-looking fields, URL query strings and keys in a URL path masked."""
     if isinstance(obj, dict):
         return {k: ("<masked>" if _secret_key(str(k)) and obj[k] not in (None, "") else mask(v))
                 for k, v in obj.items()}
@@ -204,11 +210,12 @@ def obs_state(factory=None) -> str:
     """live | recording | idle | unknown — what OBS reports right now."""
     s = call("GetStreamStatus", factory=factory)
     r = call("GetRecordStatus", factory=factory)
-    if s["status"] != "OK" or r["status"] != "OK":
+    b = call("GetReplayBufferStatus", factory=factory)  # a running replay buffer encodes too
+    if s["status"] != "OK" or r["status"] != "OK" or (b["status"] != "OK" and not _replay_buffer_off(b)):
         return "unknown"
     if s["response"].get("outputActive"):
         return "live"
-    if r["response"].get("outputActive"):
+    if r["response"].get("outputActive") or b.get("response", {}).get("outputActive"):
         return "recording"
     return "idle"
 
@@ -243,9 +250,8 @@ def cmd_status(factory=None) -> dict:
     else:
         out["verdict"] = "OK"
     try:
-        from gpu_preflight import lease_state, state_dir  # pack-shared, byte-identical
-        p = state_dir() / "gpu-lease.json"
-        lease = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+        from gpu_preflight import lease_state, read_lease, state_dir  # pack-shared, byte-identical
+        lease = read_lease(state_dir() / "gpu-lease.json")
         out["lease"] = {"lease": lease, "state": lease_state(lease, datetime.now(timezone.utc))}
     except (OSError, ValueError) as e:
         out["lease"] = {"state": "unreadable", "error": str(e)}

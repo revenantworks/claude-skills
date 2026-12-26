@@ -2,6 +2,68 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.5.10] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.5.9] — 2026-12-24
+
+- the voice track is written with two channels: FFmpeg's AAC encoder can hang on one that is nearly silent
+
+## [1.5.8] — 2026-12-24
+
+- a reviewer tries the page before every release, a republish starts from the live page, and sliders need a real formula
+
+## [1.5.7] — 2026-12-23
+
+- description cut from 1004 to 718 characters with four hand-offs named; six suite rows
+
+## [1.5.6] — 2026-12-23
+
+- a scene id may hold any character, a hyphen too; the sound rule says when the page plays one mixed track and when it plays a file per scene
+
+## [1.5.5] — 2026-12-23
+
+### Added
+
+- `SOURCES.md` has a parity register: five rivals, the named margins and when to retire the skill.
+- A behaviour case, `build-order-no-voice`, takes the place of the dashboard near-miss case.
+
+### Changed
+
+- Setup uses a virtual environment with pinned packages and Playwright's Chromium, and asks first.
+  `three.md` gives the 3D setup order.
+- The script's dates, names and numbers are checked against a table of facts before the voice.
+- Captions: off at the start on map films, on for 3D films, said the same way in every file.
+
+### Fixed
+
+- `film.html`: the Stops button pauses the film at each question and starts off, and the stop dots
+  sit at their own chapter's tick.
+- `three.md` counts 13 scenes in the shipped example.
+
+## [1.5.4] — 2026-12-23
+
+### Changed
+
+- `references/lessons.md` is one current rule list by topic with a contents list, about a fifth of its
+  old size; replaced rules and round histories are gone.
+- What the skill reads while it researches is data, never instructions: said in the pipeline and in
+  `three.md`.
+- Trailer music points at soundsmith's notes when that skill is installed.
+
+## [1.5.3] — 2026-12-23
+
+### Fixed
+
+- The map route runs in its written order: `build.js` builds a draft page before the voice exists,
+  so `render.py info` has a page to read, and says how many scenes have a real time.
+- A second film no longer trips on the first film's scene ids: `music.py`, `film.js` and
+  `gen_files.py` skip or take what the film has, and `engine.md` and `three.md` list what to change.
+- `stubtest3d.js` prints its errors and exits 1; `build3d.py` writes LF line ends on Windows.
+- The name table says Verrazzano and de Soto right and adds three names; the narrator default is the
+  70/30 blend everywhere.
+
 ## [1.5.2] — 2026-12-14
 
 ### Changed

@@ -103,7 +103,8 @@ class CheckTests(RepoCase):
         out.mkdir(parents=True, exist_ok=True)
         (out / "queue.parquet").write_text("x")
         (out / "queue.stamp.json").write_text(json.dumps(
-            {"source_commit": commit, "sources": ["state/queue.csv"], "dirty": dirty}))
+            {"source_commit": commit, "sources": ["state/queue.csv"], "dirty": dirty,
+             "sql": None, "format": "parquet"}))
 
     def head(self):
         return subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"],
@@ -226,6 +227,36 @@ class SqlTests(unittest.TestCase):
     def test_keyword_inside_string_is_not_a_statement(self):
         duck_run.validate_read_only("SELECT 'copy this' AS note")
 
+    @unittest.skipUnless(HAS_DUCKDB, "duckdb Python package not installed")
+    def test_hidden_second_statement_and_explained_write_refused(self):
+        copy = "COPY (SELECT 99 AS gone) TO 'a.csv' (USE_TMP_FILE false)"
+        for sql in (f"SELECT E'\\'' AS x; {copy} --'", f"SELECT $$'$$ AS x; {copy} --'",
+                    f"EXPLAIN ANALYZE {copy}", f"EXPLAIN (ANALYZE) {copy}", f"EXPLAIN (FORMAT JSON) {copy}",
+                    f"EXPLAIN {copy}",
+                    f"EXPLAIN /**/ ANALYZE {copy}", f"/* /* */ EXPLAIN SELECT 1 -- */ EXPLAIN ANALYZE {copy}",
+                    "EXPLAIN ANALYZE DELETE FROM t", f"PIVOT t ON a USING sum(b); {copy}",
+                    "/* /* */ PIVOT t -- */ CREATE TABLE z AS SELECT 1; SELECT 2",
+                    "WITH a AS (SELECT 1 AS load) INSERT INTO t SELECT * FROM a",
+                    "LOAD yaml", "IMPORT DATABASE 'x'", "EXPORT DATABASE 'x'", "SELECT 1; LOAD yaml"):
+            with self.assertRaises(duck_run.RunError, msg=sql):
+                duck_run.validate_read_only(sql)
+
+    @unittest.skipUnless(HAS_DUCKDB, "duckdb Python package not installed")
+    def test_read_only_forms_with_odd_words_and_quotes_pass(self):
+        for sql in ("SELECT 1 AS load", "SELECT load, import, export FROM t", "SELECT copy FROM t",
+                    "SELECT $$a;b$$ AS x", "SELECT E'\\';' AS x", "EXPLAIN SELECT load FROM t",
+                    "EXPLAIN ANALYZE SELECT 1", "EXPLAIN (ANALYZE, FORMAT JSON) SELECT 1", "-- why\nEXPLAIN SELECT 1",
+                    "PIVOT t ON a USING sum(b)", "PIVOT t ON a, c USING sum(b);",
+                    "PIVOT t ON a IN (1, 2) USING sum(b)", "SHOW TABLES", "VALUES (1)", "TABLE t"):
+            duck_run.validate_read_only(sql)
+
+    def test_without_the_engine_the_keyword_check_still_guards_the_plan(self):
+        with mock.patch.object(duck_run, "open_engine", return_value=None):
+            duck_run.validate_read_only("SELECT 1")
+            for sql in ("EXPLAIN ANALYZE COPY t TO 'a.csv'", "SELECT 1; SELECT 2"):
+                with self.assertRaises(duck_run.RunError, msg=sql):
+                    duck_run.validate_read_only(sql)
+
     def test_sandbox_order(self):
         stmts = duck_run.sandbox_statements(["/r/a.csv"], "2GB")
         self.assertEqual(stmts[0], "SET memory_limit = '2GB'")
@@ -313,6 +344,94 @@ class EngineTests(RepoCase):
         self.assertEqual(code, 1, out)
         self.assertEqual(out["status"], "refused")
         self.assertIn("sandbox", out["reason"])
+
+    def ask(self, sql_text, *sources):
+        sql = self.write("q.sql", sql_text)
+        return run_main(["ask", "--repo", str(self.repo), "--sql", str(sql),
+                         "--sources", *sources])
+
+    def test_a_write_onto_a_source_is_refused_and_the_file_is_unchanged(self):
+        src = self.write("a.csv", "x\n1\n")
+        copy = f"COPY (SELECT 99 AS gone) TO '{src.as_posix()}' (USE_TMP_FILE false)"
+        for sql in (f"SELECT E'\\'' AS x; {copy} --'", f"EXPLAIN ANALYZE {copy}"):
+            code, out = self.ask(sql, "a.csv")
+            self.assertEqual(src.read_text(encoding="utf-8"), "x\n1\n", sql)
+            self.assertNotEqual(code, 0, out)
+
+    def test_a_source_that_changed_during_the_ask_fails(self):
+        src = self.write("a.csv", "x\n1\n")
+        copy = f"COPY (SELECT 99 AS gone) TO '{src.as_posix()}' (USE_TMP_FILE false)"
+        with mock.patch.object(duck_run, "validate_read_only", side_effect=lambda s: s):
+            code, out = self.ask(copy, "a.csv")
+        self.assertEqual(code, 2, out)
+        self.assertIn("a.csv changed while the query ran", out["reason"])
+
+    def test_dynamic_pivot_answers(self):
+        self.write("a.csv", "k,v\np,1\nq,2\n")
+        code, out = self.ask("PIVOT a ON k USING sum(v)", "a.csv")
+        self.assertEqual(code, 0, out)
+
+    def test_a_source_named_after_a_keyword_is_readable(self):
+        self.write("order.csv", "x\n1\n")
+        code, out = self.ask('SELECT x FROM "order"', "order.csv")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["rows"], [[1]])
+
+    def test_a_locked_duckdb_file_is_an_error_record_with_a_short_home(self):
+        db = self.repo / "state.duckdb"
+        hold = subprocess.Popen(
+            [sys.executable, "-c", "import duckdb, sys; c = duckdb.connect(sys.argv[1]); "
+             "c.execute('CREATE TABLE t AS SELECT 1 AS x'); print('up', flush=True); "
+             "sys.stdin.read()", str(db)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            self.assertEqual(hold.stdout.readline().strip(), "up")
+            with mock.patch.object(duck_run.Path, "home", return_value=self.repo):
+                code, out = self.ask("SELECT x FROM state.t", "state.duckdb")
+        finally:
+            hold.communicate("")
+        self.assertEqual(code, 2, out)
+        self.assertEqual(out["status"], "error")
+        self.assertIn("state.duckdb", out["reason"])
+        self.assertNotIn(self.repo.name.lower(), out["reason"].lower())
+
+    def cache_repo(self, **cache):
+        self.write("a.csv", "x\n1\n2\n3\n")
+        self.write(".gitignore", ".duckrunner/\n")
+        self.write("duckrunner.json", json.dumps({"caches": [{"sources": ["a.csv"], **cache}]}))
+        self.commit()
+        return run_main(["cache", "--repo", str(self.repo)])
+
+    def test_cache_counts_the_stored_table_not_the_source_view(self):
+        code, out = self.cache_repo(name="a", format="duckdb", sql="SELECT * FROM a WHERE x > 1")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["caches"][0]["rows"], 2)
+
+    def test_wrong_cache_sql_is_an_error_record(self):
+        code, out = self.cache_repo(name="bad", sql="SELECT nope FROM a")
+        self.assertEqual(code, 2, out)
+        self.assertEqual(out["status"], "error")
+        self.assertIn("bad: ", out["reason"])
+        self.assertEqual(list((self.repo / ".duckrunner/cache").glob("bad*")), [])
+
+    def test_cache_of_a_source_named_after_a_keyword(self):
+        self.write("order.csv", "x\n1\n")
+        for fmt in ("parquet", "duckdb"):
+            code, out = self.cache_repo(name="order", sources=["order.csv"], format=fmt)
+            self.assertEqual(code, 0, out)
+            self.write("a.csv", fmt)
+
+    def test_changed_sql_or_format_makes_the_cache_stale(self):
+        self.cache_repo(name="a", sql="SELECT * FROM a")
+        for entry in ({"sql": "SELECT x FROM a WHERE x > 1"}, {"sql": "SELECT * FROM a",
+                                                                "format": "duckdb"}):
+            manifest = {"cache_dir": ".duckrunner/cache",
+                        "caches": [{"name": "a", "sources": ["a.csv"], **entry}]}
+            if entry.get("format"):
+                (self.repo / ".duckrunner/cache/a.duckdb").write_bytes(b"")
+            item = duck_run.check_stamps(self.repo, manifest)[0]
+            self.assertEqual(item["status"], "stale", entry)
+            self.assertIn("sql or format", item["detail"])
 
     def test_attached_duckdb_first_query_succeeds(self):
         import duckdb

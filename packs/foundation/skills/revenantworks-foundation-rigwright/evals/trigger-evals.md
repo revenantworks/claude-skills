@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-foundation-rigwright
 
-- Provenance: derived from revenantworks-foundation-rigwright v1.0.0; last re-anchored to v1.0.2, 2026-11-24; 2026-10-04 changes carry no version bump (private-test-phase rule). Full re-anchor history moved to evals/RESULTS.md. **Re-anchored to v1.0.3, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
+- Provenance: derived from revenantworks-foundation-rigwright v1.0.0; last re-anchored to v1.0.2, 2026-11-24; 2026-10-04 changes carry no version bump (private-test-phase rule). Full re-anchor history moved to evals/RESULTS.md. **Re-anchored to v1.0.5, 2026-12-23:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.11, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 - Counts: 39 queries (22 should, 17 should-not, 8 pairs), judged cold against name + description only (method notes moved to evals/RESULTS.md).
 - Owed: rows 21-31 not yet judged cold; the 20/20 cold results in RESULTS.md cover rows 1-20 only. Rows 19-31 were re-read by hand against the 2026-10-01 slim description (gatewarden, filewarden and the retired names); the cold re-judge is still owed. 2026-10-08 (no version bump, owner-approved consolidation): tokenwright retired and this skill gained `slim`; rows 18 and 24 flip to should, rows 32-37 added. Authored, not run. Same day (warden 6 → 4): rows 30-31 and the #31 note re-pointed from the retired filewarden to gatewarden.
 
@@ -45,7 +45,7 @@
 | 19 | "Apply our brand palette to the project README" | brandscribe | Identity, not configuration |
 | 20 | "Draft the announcement telling the team about the new Project" | commscribe | Message to a channel |
 | 28 | "Lock down my settings.json so Claude can never read ~/.ssh" | gatewarden | Permission content, not placement |
-| 29 | "Is the hook in my repo safe to install?" | gatewarden | Hook safety review |
+| 29 | "Is the hook in my repo safe?" | gatewarden | Your own or an existing hook; someone else's before install is trustwarden's |
 | 30 | "Map what Claude can write on this machine" | gatewarden | Reach map, not config placement |
 | 31 | "Is my live ~/.claude/settings.json in sync with the repo copy?" | gatewarden | Live/tracked map; rigwright only names the pair |
 | 35 | "Slim this system prompt — it's 6k tokens and I need it under 3k." | promptwright | A prompt's slim is promptwright's; same verb, different object |

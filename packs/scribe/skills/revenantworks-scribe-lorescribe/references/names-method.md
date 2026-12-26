@@ -38,7 +38,7 @@ A name passes when all hold:
 
 1. It parses into the culture's `shapes` from its `onsets`, `nuclei` and `codas`.
 2. It contains no `forbidden` cluster.
-3. After `folds`, it is at edit distance 3 or more from every existing name in the bible (any culture). Distance 1–2 is `NAME-VARIANT` with the near name shown; the user decides.
+3. After `folds`, it is at edit distance 3 or more from every existing name in the bible (any culture). Distance 1–2, between names of four or more letters, is `NAME-VARIANT` with the near name shown; the user decides.
 
 ## Pronunciation key
 
@@ -46,7 +46,7 @@ Each culture file ends with a table: `| spelling | say it | stress |`. Every nam
 
 ## Worked example (invented culture)
 
-Rules: onsets `k t v r`, nuclei `a e i`, codas `n l ""`, shapes `CV.CVC`, forbidden `ii`, folds `c → k`.
+Rules: onsets `k t v r l`, nuclei `a e i`, codas `n l ""`, shapes `CV.CVC`, forbidden `ii`, folds `c → k`.
 
 - `Kaelen` → fails shape (`ae` is not a nucleus): `NAME-RULE`.
 - `Kelin` → passes; existing name `Kalin` sits at distance 1: `NAME-VARIANT`, shown beside `Kalin`.

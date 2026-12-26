@@ -1,5 +1,47 @@
 # Changelog — revenantworks-localops-dockerrunner
 
+## [1.0.9] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.8] — 2026-12-24
+
+- the prune step no longer reads as if every listed volume goes; the body names the steps only the user runs
+
+## [1.0.7] — 2026-12-24
+
+- Without a shell the proposed .wslconfig and the copy line come in one answer, also when nothing is to change yet. The WSL cap judge takes the proposed file as text.
+
+## [1.0.6] — 2026-12-24
+
+- Docker Desktop's per-user install, now the default, needs no admin to install or update; only an
+  all-users install does. The walkthrough no longer asks for a sign-out for `docker-users`.
+- Version notes moved to Docker Desktop 4.103.0 and `docker mcp` 0.44.3, whose repository is
+  archived.
+- `.wslconfig`: two more networking modes, and the cap does not cover `wslc.exe` containers.
+- Incumbents read again: fauxnix is not a WSL server.
+
+## [1.0.5] — 2026-12-23
+
+- a damaged GPU lease file is stale, never a free card
+
+## [1.0.4] — 2026-12-23
+
+- `up` shows the plan with `docker compose config --no-interpolate --no-env-resolution`; the plain form printed the values from `.env` and `env_file`. Literal secrets are masked, tags come from `config --images`, and a bind source that holds `${...}` is a question.
+- One rule for `.wslconfig` without a shell: the complete proposed file as text and the copy line.
+- The prune promise names the build cache, which has no IDs.
+- Routing: Docker Sandboxes, Dockerfiles and compose files go to Docker's own docker-skills plugin.
+- SOURCES.md: docker/skills and cleaning-wsl-docker are in the register; margin 2 is narrower; the retire condition was checked and is not met.
+- commands.md: the note on container entrypoints is gone; it was not this skill's work.
+
+## [1.0.3] — 2026-12-23
+
+- scripts/docker_preflight.py: a Docker command that fails reads as `unmeasured`, never as an empty list, in `audit`, `status` and `prune-list`.
+- `check` adds what the running containers use (`docker stats`) to the job before it compares with the WSL cap. A VM that is already full is `ask`. Unreadable stats are `unmeasured`, or `refuse` in an unattended run.
+- scripts/wslconfig_plan.py: changes only the keys passed; it proposes a memory cap only on a bare run with no `memory` line. A comment behind a value stays.
+- The owner command stops at the first failed step, and its backup name holds the time, so a second change on one day keeps the first backup.
+- 15 new tests; references/ram-lease.md and wslconfig.md follow.
+
 ## [1.0.2] — 2026-12-08
 
 - references/commands.md section 4: a docker commit of a CI runner's container carries its credentials; run it with no network, a read-only mount and a temporary tag, never send it to a registry or save it, and remove it with a read-back in the same session. Observation 0815.

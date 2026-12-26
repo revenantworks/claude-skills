@@ -201,6 +201,10 @@ export const parseLink = (text: string | null): Link | null => {
   }
 }
 
+/** The paths a person typed: split at spaces, except inside "double" or 'single' quotes. */
+export const splitPaths = (text: string): string[] =>
+  [...text.matchAll(/"([^"]+)"|'([^']+)'|(\S+)/g)].map(m => m[1] ?? m[2] ?? m[3]!)
+
 // ---------- reading a source ----------
 
 /** What vigil read for a tile: the raw material, gathered by the caller's $.fs, decided on here. */

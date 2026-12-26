@@ -16,9 +16,9 @@ NAMES = [
  ("Pánfilo de Narváez","pˈɑːnfiloʊ deɪ nɑːɹvˈɑːɛs"),("Álvar Núñez Cabeza de Vaca","ˈɑːlvɑːɹ nˈuːnjɛs kəbˈeɪsə deɪ vˈɑːkə"),
  ("García López de Cárdenas","ɡɑːɹsˈiːə lˈoʊpɛz deɪ kˈɑːɹdənɑːs"),("Juan Rodríguez Cabrillo","hwˈɑːn ɹɑːdɹˈiːɡɛz kəbɹˈiːoʊ"),
  ("Pedro Menéndez de Avilés","pˈeɪdɹoʊ mənˈɛndɛz deɪ ˌɑːviːlˈeɪs"),("Juan Ponce de León","hwˈɑːn pˌɔːnseɪ deɪ leɪˈoʊn"),
- ("Francisco Vázquez de Coronado","fɹænsˈɪskoʊ vˈɑːskɛz deɪ kˌɔːɹənˈɑːdoʊ"),("Giovanni da Verrazzano","dʒoʊvˈɑːni də vˌɛɹətsˈɑːnoʊ"),
- ("Juan de Oñate","hwˈɑːn deɪ oʊnjˈɑːteɪ"),("Ponce de León","pˌɔːnseɪ deɪ leɪˈoʊn"),("Hernando de Soto","hɛɹnˈændoʊ deɪ sˈoʊɾoʊ"),
- ("De Soto","deɪ sˈoʊɾoʊ"),("Leif Erikson","lˈiːf ˈɛɹɪksən"),("L'Anse aux Meadows","lˈɑːns oʊ mˈɛdoʊz"),
+ ("Francisco Vázquez de Coronado","fɹænsˈɪskoʊ vˈɑːskɛz deɪ kˌɔːɹənˈɑːdoʊ"),("Giovanni da Verrazzano","dʒoʊvˈɑːni də vɛɹəzˈɑːnoʊ"),
+ ("Juan de Oñate","hwˈɑːn deɪ oʊnjˈɑːteɪ"),("Ponce de León","pˌɔːnseɪ deɪ leɪˈoʊn"),("Hernando de Soto","ɛɹnˈɑːndoʊ də sˈoʊtoʊ"),
+ ("De Soto","də sˈoʊtoʊ"),("Leif Erikson","lˈiːf ˈɛɹɪksən"),("L'Anse aux Meadows","lˈɑːns oʊ mˈɛdoʊz"),
  ("Haudenosaunee","hˌoʊdənoʊʃˈoʊni"),("Tsenacommacah","sˌɛnəkˈɑːməkə"),("Guanahani","ɡwˌɑːnəhˈɑːni"),("Lucayan","luːkˈaɪən"),
  ("Estevanico","ɛstˌɛvənˈiːkoʊ"),("Narváez","nɑːɹvˈɑːɛs"),("Tascalusa","tˌæskəlˈuːsə"),("Mabila","məbˈiːlə"),
  ("Cofitachequi","kˌoʊfiːtətʃˈɛki"),("Apalachee","ˌæpəlˈætʃi"),("Coosa","kˈuːsə"),("Cíbola","sˈiːbələ"),("Hawikuh","hˈɑːwɪkuː"),
@@ -27,6 +27,7 @@ NAMES = [
  ("Acoma","ˈækəmə"),("Croatoan","kɹˌoʊətˈoʊən"),("Cahokia","kəhˈoʊkiə"),("Calusa","kəlˈuːsə"),("Cabot","kˈæbət"),
  ("Helluland","hˈɛlʊlænd"),("Powhatan","pˌaʊəhˈætən"),("Zuni","zˈuːni"),("Hopi","hˈoʊpi"),("Wichita","wˈɪtʃɪtɔː"),
  ("Huguenots","hjˈuːɡənɑːts"),("Secotan","sˈiːkətæn"),("Chumash","tʃˈuːmæʃ"),("Beringia","bɚɹˈɪndʒiə"),("Pueblo","pwˈɛbloʊ"),
+ ("Grand Canyon","ɡɹˈænd kˈænjən"),("Santa Fe","sæntəfˈeɪ"),("Spaniards","spˈænjɚdz"),
 ]
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()

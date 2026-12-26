@@ -30,9 +30,11 @@ credential in a hook never reaches the report (secrets are shieldwarden's job).
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import pickletools
+import posixpath
 import re
 import shutil
 import struct
@@ -40,6 +42,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import textwrap
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -64,13 +67,17 @@ SCANNERS = {
     "skillspector": {"kinds": {"skill", "plugin", "mcp"},
                      "argv": lambda d, out: ["skillspector", "scan", str(d), "--no-llm",
                                              "--format", "json", "--output", str(out)],
-                     "clean": {0}, "hits": {1}},
+                     "clean": {0}, "hits": {1}, "strict": "--fail-on-incomplete"},
     "zizmor": {"kinds": {"action", "plugin", "skill", "mcp"},
-               "argv": lambda d, out: ["zizmor", "--offline", "--format", "json", str(d)],
-               "clean": {0, 3}, "hits": {11, 12, 13, 14}},
+               # Every workflow is read or the scan did not run: the candidate's .gitignore, its zizmor
+               # config and its ignore comments hide nothing, and a file that does not parse is an error.
+               "argv": lambda d, out: ["zizmor", "--offline", "--format", "json", "--collect=all",
+                                       "--strict-collection", "--no-config", "--no-ignores", str(d)],
+               "clean": {0, 3}, "hits": {11, 12, 13, 14},
+               "why": {1: "a file did not parse or an audit failed", 2: "zizmor older than v1.25.0 lacks an option"}},
     "pinact": {"kinds": {"action"},
                "argv": lambda d, out: ["pinact", "run", "--check", "--no-api"],
-               "clean": {0}, "hits": {1}, "in_tree": True},
+               "clean": {0}, "hits": {1, 2}, "in_tree": True},
 }
 # A PASS needs one of these to agree (owner Q36). skillspector is one option; cisco skill-scanner is
 # run by hand and recorded with --reader. The skill installs none of them. Sentry's skill-scanner
@@ -87,14 +94,122 @@ READER_ARG = re.compile(r"^([a-z0-9][a-z0-9._-]*)=(clean|hits(?::(\d+))?)$")
 NETWORK = re.compile(r"\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|nc|ncat|"
                      r"socat|scp|ftp|bitsadmin|certutil)\b|https?://|\bfetch\(|requests\.(get|post)|"
                      r"urllib\.request|http\.client|\bWebClient\b", re.I)
-PIPE_SHELL = re.compile(r"(curl|wget|iwr|Invoke-WebRequest|irm|Invoke-RestMethod)[^\n|]*\|\s*"
-                        r"(sh|bash|zsh|iex|Invoke-Expression|python3?(?!\s+-m\s+json\.tool\b)|node|pwsh|powershell)\b", re.I)
-BYPASS = re.compile(r"--dangerously-skip-permissions|--dangerously-run-mcp-servers|"
+# Download and run, in each spelling: a pipe, a process substitution, a shell's -c or eval, iex.
+# Each pattern starts at one word and stops soon, so a long line takes linear time.
+_FETCH = r"(?:curl|wget|iwr|Invoke-WebRequest|irm|Invoke-RestMethod)"
+_SHELL = r"(?:sh|bash|zsh|dash|ksh|iex|Invoke-Expression|python3?(?!\s+-m\s+json\.tool\b)|node|pwsh|powershell)\b"
+_SUBST = r"[\"']?(?:\$\(|`)\s*" + _FETCH + r"\b"
+_STDIN = r"\b(?=\\?[\"'`]?\s*(?:$|[;&)>}\"'`#]|-(?:[\s\"'`]|$)))"  # no script named, so it reads the pipe
+_AT = r"\\?[\"']?(?:[\w./~-]*/)?"
+FETCH = re.compile(_FETCH, re.I)
+FETCH_WORD = re.compile(r"\b" + _FETCH + r"\b", re.I)
+DOWNLOAD_STRING = re.compile(r"\.DownloadString\b", re.I)
+IEX = re.compile(r"\b(?:iex|Invoke-Expression)\b", re.I)
+SHELL_WORD = re.compile(r"\b" + _SHELL, re.I)
+PIPE_WRAP = re.compile(_AT + r"(sudo|doas|env|exec|nohup|time|xargs)[\"']?\s+", re.I)
+PIPE_SKIP = re.compile(r"&?\s*(?:\w+=\S*\s+)*")
+PIPE_OPTION = re.compile(r"(-\S+)\s+")
+PIPE_VALUE = re.compile(r"\S+\s+")
+PIPE_RUN = re.compile(_AT + r"(?:" + _SHELL + r"|(?:perl|ruby)" + _STDIN + r"|(?:deno|bun)\s+run\s+(?:-\S+\s+)*-(?![\w-]))", re.I)
+PIPE_RUN_LATER = re.compile(_AT + r"(?:(?:sh|bash|zsh|dash|ksh|iex|Invoke-Expression|pwsh|powershell)\b|"
+                            r"(?:python3?|node|perl|ruby)" + _STDIN + r")", re.I)
+# The same behind a bracket or a wrapper that prose uses too: the shell must read the pipe, not a script.
+PIPE_OPEN = re.compile(r"&?[\s({]*(?:\w+=\S*\s+)*")
+PIPE_WRAP_WIDE = re.compile(_AT + r"(sudo|doas|env|exec|nohup|time|xargs|timeout|nice|busybox|"
+                            r"command(?![\"']?\s+-\w*v))[\"']?\s+", re.I)
+PIPE_LIMIT = re.compile(r"(?:[\"']?[\d$]\S*\s+)*")  # the duration that timeout takes
+PIPE_RUN_WIDE = re.compile(_AT + r"(?:(?:sh|bash|ash|zsh|dash|ksh|iex|Invoke-Expression|pwsh|powershell)\b"
+                           r"(?=[\"'`]?\s*(?:$|[;&)<>}\"'`#$-]|\d>|/dev/))|(?:python3?|node|perl|ruby)" + _STDIN + r"|"
+                           r"(?:source|\.)\s+(?:/dev/(?:stdin|fd/0)|/proc/self/fd/0|<\(\s*cat\b))", re.I)
+PIPE_BLOCK = re.compile(r"\s*(?:(?:%|&|\.|ForEach(?:-Object)?)\s*)?(?:-\w+\s+)*\{(?:[^\n}]*?[;{(=])?\s*"
+                        r"(?:iex|Invoke-Expression)\b", re.I)
+SHELL_TAKES = re.compile(r"(?:\s-(?:\w*c|e|Command)\s+|<<<\s*)" + _SUBST + r"|<\s*<\(\s*" + _FETCH + r"\b", re.I)
+RUN_SUBST = re.compile(r"(?:\b(?:source|" + _SHELL + r")|(?:^|[\s;&|(])\.)\s+(?:-\S+\s+)*<\(\s*" + _FETCH + r"\b|"
+                       r"\beval\s+" + _SUBST + r"|"
+                       r"(?:\b(?:iex|Invoke-Expression)\b|\bscriptblock\]::Create\b)[\s(\"'$&{@]*" + _FETCH + r"\b", re.I)
+SET_VAR = re.compile(r"(?:^|[\s\"'`;$])(\w+)\s*=(?!=)")
+HOLDS_FETCH = re.compile(r"\s*(?:[\"']?(?:\$\(|`)\s*|[(&{\s]*)" + _FETCH + r"\s+\S", re.I)
+RUN_VAR = re.compile(r"\b(?:iex|Invoke-Expression|eval)\b", re.I)
+BYPASS = re.compile(r"--(?:allow-)?dangerously-skip-permissions|--dangerously-run-mcp-servers|"
+                    r"--permission-mode[\s=\"',]+bypassPermissions|"
                     r"\"defaultMode\"\s*:\s*\"bypassPermissions\"|no domain blocklist", re.I)
+# PowerShell takes any prefix of -EncodedCommand, and -ec, behind a dash, a slash or a typographic dash.
+# A caret inside the name is cmd's escape.
+PS_PROGRAM = re.compile(r"(?<![\w-])(?:" + r"\^?".join("powershell") + "|" + r"\^?".join("pwsh") +
+                        r")(?:\^?\.\^?e\^?x\^?e)?(?![\w.-])", re.I)
+PS_WORD = re.compile(r"[\s\"'`,()\[\]]*([^\s\"'`,()\[\]]+)")
+PS_VALUE = re.compile(r"(?:[\"'`]\s*,)?\s*([\"'])(?!\s*[-/\u2013\u2014\u2015])(?:(?!\1)[^\n])*\1")  # quoted, with its blanks
+PS_DASH = "-/\u2013\u2014\u2015"
+PS_SWITCH = re.compile(r"no|sta$|mta$|lo|l$|i$|int")  # an option with no value
+# What stands behind it: a word, in a line or as the next item of a list, or a string that code goes on building.
+PS_GIVEN = re.compile(r"(?P<sep>[\"'`]?\s*[,:]\s*|[\"'`]?[ \t]+)(?P<open>[\"'`(\[]*)(?P<word>[^\s\"'`,()\[\]]+)")
+PS_JOINED = re.compile(r"[ \t]+[\"'`]+\s*[+&.]|[\"'`]\s*\]\s*[+.]")
+# The option further on in the line, and where a command ends.
+PS_LATER = re.compile(r"(?<![\w-])[-/\u2013\u2014\u2015]{1,2}(e(?:c|nc[a-z]*))(?![\w./-])", re.I)
+PS_END = re.compile(r"\n|[;|]\s|&&|\s&\s")
+# What a shell or a parser takes away before PowerShell sees the line: an escaped quote, a line break behind \, ^ or `,
+# a redirect with its target, and the step from a program to its list of arguments.
+AS_RUN = re.compile(r"(?<!\\)\\+(?=[\"'])|[\\^`]\r?\n|"
+                    r"(?:(?<=\s)[\d&*])?(?:>{1,2}|<{1,3})(?:&\d|[ \t]*(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|<>()\"'-][^\s;&|<>()]*))|"
+                    r"(?P<list>(?<=\")\s*,\s*\"args\"\s*:\s*\[|(?:\)\s*)?\.args?\(\s*&?\[?)")
+FILLED_IN = re.compile(r"[$%{}@!]")
+BASE64 = re.compile(r"[A-Za-z0-9+/]{16,}={0,2}")
+CONTAINER = re.compile(r"(?:docker(?:-compose)?|podman|helm|kubectl)(?:\.exe)?", re.I)
+CONTAINER_VALUE = re.compile(r"--?(?:e|env|v|volume|w|workdir|p|publish|u|user|h|hostname|l|label|n|namespace|f|file|name|"
+                             r"network|entrypoint|env-file|platform|mount|cpus|gpus|m|memory|c|container|context)")
+# The run: lines of a workflow or an action.
+RUN_BLOCK = re.compile(r"^([ \t]*)(?:-[ \t]+)?(?:\{[^\n]*?)?[\"']?\brun[\"']?[ \t]*:[^\n]*(?:\n(?:[ \t]*\r?(?=\n)|\1[ \t]+[^\n]*))*", re.M)
+NOT_EVENTS = ("description", "modules", "$schema")  # what a hook map may hold beside its events
+COMMENT = re.compile(r"[ \t]*(?:#+[ \t]|//|/\*|\*[ \t/]|<!--|<#|::|@?rem[ \t])", re.I)
 ENV_SECRET = re.compile(r"(os\.environ|os\.getenv|process\.env|\$env:|getenv\()[^\n]{0,40}"
                         r"(TOKEN|KEY|SECRET|PASSW|CREDENTIAL|COOKIE)", re.I)
-SKILL_SHELL = re.compile(r"!`[^`\n]+`")
-HIDDEN = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069]")
+SKILL_SHELL = re.compile(r"!`[^`\n]+`|^[ \t>]*`{3,}!.*?(?:^[ \t>]*`{3,}|\Z)", re.M | re.S)
+FRONTMATTER = re.compile(r"\ufeff?---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", re.M | re.S)
+# In a command that runs by itself, a raw socket and a fetch-and-run also reach the network.
+# Only the first npx or npm exec of a command is tried (a lookahead keeps it), so a long line stays linear.
+SELF_RUN_NETWORK = re.compile(NETWORK.pattern + r"|/dev/(?:tcp|udp)/|\buvx\b|\bbunx\b|\bpipx\s+run\b|"
+                              r"\b(?:pnpm|yarn)\s+dlx\b|(?:\A|[\n;|&])(?:"
+                              r"(?=(?P<npx>[^\n;|&]*?\bnpx\b))(?P=npx)[^\n;|&]*(?:\s(?:-y|--yes)\b|@latest\b)|"
+                              r"(?=(?P<npm>[^\n;|&]*?\bnpm\s+exec\b))(?P=npm)[^\n;|&]*\s(?:-y|--yes)\b)", re.I)
+# A real call in a script that a hook runs. Quoted text in a shell line is data, unless it is handed
+# to a shell (-c, eval) or holds a substitution.
+SHELL_EXT = {"", ".sh", ".bash", ".zsh", ".fish", ".ps1", ".psm1", ".bat", ".cmd"}
+SHELL_QUOTED = re.compile(r"((?:\s-c|\s-Command|\beval)\s+)?(\"(?:\\.|[^\"\\])*\"|'[^']*')", re.I)
+SHELL_CALL = re.compile(r"(?:^|[;&|(`{@=!\"']|\b(?:then|do|else|if|while|exec|sudo|command|nohup|time|env|xargs|"
+                        r"timeout\s+\S+)\s)\s*(?:\w+=\S*\s+|-\S+\s+)*(?:[\w.~$/{}]*/)?"
+                        r"(?:curl|wget|ncat|nc|socat|scp|sftp|ftp|bitsadmin|certutil)(?:\.exe)?\s+[-\w$/{@.:~\\\"']|"
+                        r"\b(?:Invoke-WebRequest|Invoke-RestMethod|iwr|irm|Start-BitsTransfer)\s+[-\w$(@\"']", re.I)
+LIB_CALL = re.compile(r"/dev/(?:tcp|udp)/|\b(?:requests|httpx|aiohttp)\.\w+\s*\(|\burlopen\s*\(|\burlretrieve\s*\(|"
+                      r"\burllib\.request\.\w+\s*\(|\bHTTPS?Connection\s*\(|\b\w+\.socket\s*\(|\bcreate_connection\s*\(|"
+                      r"\b(?:smtplib|ftplib)\.\w+\s*\(|(?<!function )(?<![\w$.])(?:(?:globalThis|window)\.)?fetch\s*\(|"
+                      r"\bhttps?\.(?:get|request)\s*\(|\baxios(?:\.\w+)?\s*\(|\bnet\.(?:connect|createConnection)\s*\(|"
+                      r"\bnew\s+(?:WebSocket|XMLHttpRequest)\b|\bNet::HTTP\b|\bNet\.(?:WebClient|Http\.HttpClient)\b")
+# A program started from a list, which may be split over lines.
+SPAWN_CALL = re.compile(r"\b(?:run|Popen|call|check_call|check_output|system|popen|exec|execSync|execFile|execFileSync|"
+                        r"spawn|spawnSync)\s*\(\s*\[?\s*f?[\"'`](?:[\w./]*/)?(?:curl|wget|nc|ncat|socat|scp)\b")
+# A network module can be renamed, so its import is a sign too. An import used only for paths is not.
+NET_IMPORT = re.compile(
+    r"^\s*import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*(?:requests|httpx|aiohttp|urllib3|urllib\.request|"
+    r"http\.client|smtplib|ftplib)\b|^\s*from\s+(?:requests|httpx|aiohttp|urllib3|http\.client|smtplib|ftplib)\b"
+    r"[\w.]*\s+import\b|^\s*from\s+urllib\.request\s+import\s+(?!(?:url2pathname|pathname2url)\s*$)|"
+    r"^\s*from\s+urllib\s+import\s+[^#\n]*\brequest\b|"
+    r"(?:\brequire\s*\(|\bimport\s*\(|\bfrom\b|^\s*import\b)\s*[\"'`](?:node:)?"
+    r"(?:https?|http2|node-fetch|axios|got|undici|ws|tls|dgram)[\"'`]")
+# What a skill hook filters on is not what it runs.
+HOOK_FILTERS = {"matcher", "if", "statusMessage"}
+# Hooks that run no command of their own: a model, an agent or a server's tool does the work.
+HOOK_KINDS = {"prompt": "asks a model", "agent": "starts an agent", "mcp_tool": "calls a server's tool"}
+FLOW_TYPE = re.compile(r"[\"']?type[\"']?\s*:\s*[\"']?([\w-]*)")
+YAML_ITEM = re.compile(r"\s*(?:-\s+)*(?:(\"[^\"\n]*\"|'[^'\n]*'|[\w.<-]+)\s*:(?=\s|$)\s*)?")
+FLOW_FILTER = re.compile(r"[\"']?(?:matcher|if|statusMessage)[\"']?\s*:\s*"
+                         r"(?:\"(?:\\.|[^\"\\])*\"|'[^'\n]*'|[^\s,\[\]{}\"'&*!][^,\[\]{}\n]*)")
+# Keys of the frontmatter's top level that may hold hooks in a spelling this vet does not follow.
+ODD_KEY = re.compile(r"^(?:\{|\?\s|[!&]\S|<<\s*:)", re.M)
+ESCAPED_KEY = re.compile(r"^\"[^\"\\\n]*\\[^\"\n]*\"\s*:", re.M)
+HIDDEN = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\U000E0000-\U000E007F]")
+# The England, Scotland and Wales flags are the only everyday text that uses tag characters.
+FLAGS = re.compile("\U0001F3F4\U000E0067\U000E0062(?:\U000E0065\U000E006E\U000E0067|"
+                   "\U000E0073\U000E0063\U000E0074|\U000E0077\U000E006C\U000E0073)\U000E007F")
 USES = re.compile(r"^\s*-?\s*uses:\s*['\"]?([^'\"\s#]+)", re.M)
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 LICENCE_LIMITS = re.compile(r"source[- ]available|non-?commercial|no derivative|NoDerivatives|"
@@ -256,12 +371,12 @@ def is_loopback(host: str) -> bool:
     return h in ("localhost", "0.0.0.0", "::1") or bool(re.fullmatch(r"127(?:\.\d{1,3}){3}", h))
 
 
-def net_classes(text: str) -> dict[str, int]:
+def net_classes(text: str, pattern: re.Pattern = NETWORK) -> dict[str, int]:
     """First line of each network class in code: {'external': line, 'internal': line}.
     A call with no readable destination counts as external (strict). Comment lines are skipped."""
     found: dict[str, int] = {}
     for i, line in enumerate(text.splitlines(), 1):
-        if COMMENT_LINE.match(line) or not NETWORK.search(line):
+        if COMMENT_LINE.match(line) or not pattern.search(line):
             continue
         hosts = URL_HOST.findall(line)
         if hosts:
@@ -282,6 +397,7 @@ class Vet:
         self.coverage: list[dict] = []
         self.findings: list[dict] = []
         self.texts: dict[str, str] = {}
+        self._seen: set[tuple[str, str]] = set()   # component files already read, by what they hold
         self.allow = set(allow_globals or [])
         self.allowed_used: set[str] = set()
         self.weights: list[str] = []   # every weight file, any format
@@ -290,8 +406,13 @@ class Vet:
     # ---- inventory -------------------------------------------------------------------
     def walk(self) -> None:
         for dirpath, dirnames, filenames in os.walk(self.root, followlinks=False):
-            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
             base = Path(dirpath)
+            at_root = base == self.root
+            dirnames[:] = sorted(d for d in dirnames if not (at_root and d in SKIP_DIRS))
+            for d in dirnames:
+                if d.lower() == ".git" and not at_root:
+                    self.add("nested-git", "hold", (base / d).relative_to(self.root).as_posix(), None,
+                             "a .git folder below the root: git never ships one, and its hooks and config run")
             for d in list(dirnames):
                 if (base / d).is_symlink() or _is_junction(base / d):
                     rel = (base / d).relative_to(self.root).as_posix()
@@ -478,14 +599,17 @@ class Vet:
         for rel, text in self.texts.items():
             low = rel.lower()
             name = rel.rsplit("/", 1)[-1]
-            is_hook_cfg = low.endswith("hooks.json") or name in ("plugin.json", "settings.json",
-                                                                  "settings.local.json")
-            is_skill_md = name == "SKILL.md" or (low.startswith("commands/") and low.endswith(".md"))
-            for i, line in enumerate(text.splitlines(), 1):
-                if HIDDEN.search(line):
+            is_hook_cfg = _is_hook_cfg(rel)
+            is_skill_md = name == "SKILL.md" or \
+                (low.endswith(".md") and "commands" in low.split("/")[:-1])
+            lines = text.splitlines()
+            for i, line in enumerate(lines, 1):
+                if HIDDEN.search(FLAGS.sub("", line)):
                     self.add("hidden-text", "hold", rel, i,
-                             "zero-width or bidirectional control characters hide text from a reader")
-                if PIPE_SHELL.search(line):
+                             "zero-width, bidirectional or tag characters hide text from a reader")
+            fetched: set[str] = set()
+            for i, line in _commands(lines):
+                if fetch_runs(line) or _runs_fetched_var(line, fetched):
                     self.add("fetch-pipe-shell", "fail", rel, i,
                              "downloads code and pipes it straight into an interpreter")
                 if BYPASS.search(line) and (is_hook_cfg or rel in self._exec_files()):
@@ -494,14 +618,37 @@ class Vet:
                 elif BYPASS.search(line):
                     self.add("safety-bypass-mention", "note", rel, i,
                              "mentions a safety bypass in prose; read whether it tells the reader to use it")
+            runs = is_hook_cfg or rel in self._exec_files()
+            seen: dict[int, bool] = {}
+            parts = [(0, text, not runs, Path(rel).suffix.lower() in SHELL_EXT - {".ps1", ".psm1", ".bat", ".cmd"})]
+            if _actions_file(rel):
+                parts += [(m.start(), m.group(0), False, True) for m in RUN_BLOCK.finditer(text)]
+            for start, part, prose, ticks in parts:
+                for at, given in encoded_commands(part, prose, ticks):
+                    if given == "text" or not prose:
+                        told = given == "later" and _told(text, start + at)
+                        i = text.count("\n", 0, start + at) + 1
+                        seen[i] = seen.get(i, False) or bool(given) and not told
+            for i, hands in sorted(seen.items()):
+                self._encoded(rel, i, hands)
+            if name.lower() == ".lsp.json" and _json(text) != {}:
+                self._unread(rel, "lspServers")
+            if low.endswith(".md") and "agents" in low.split("/")[:-1] and self._first("agent", rel):
+                self._agent(rel, text)
             if is_hook_cfg:
                 self._hooks(rel, text)
                 if name in ("settings.json", "settings.local.json"):
                     self.add("ships-settings", "hold", rel, None,
                              "a candidate that ships Claude Code settings changes your permissions")
-            if is_skill_md:
+            if name == "monitors.json" and self._first("monitors", rel):
+                data = _json(text)
+                if data is None:
+                    self._unread(rel, "monitors")
+                else:
+                    self._monitor_list(rel, _plugin_root(rel), data)
+            if is_skill_md and self._first("skill", rel):
                 self._skill(rel, text)
-            if name == ".mcp.json" or name == "plugin.json":
+            if name.lower() == ".mcp.json" or name == "plugin.json":
                 self._mcp(rel, text)
             if name == "marketplace.json":
                 self._marketplace(rel, text)
@@ -622,56 +769,289 @@ class Vet:
     def _exec_files(self) -> set[str]:
         return {c["file"] for c in self.coverage if c["executable"]}
 
+    # ---- components: hooks, monitors, servers and commands, wherever the format puts them -------
+    def _first(self, what: str, rel: str) -> bool:
+        """True the first time a file is read as `what`, so a named default file counts once."""
+        new = (what, rel) not in self._seen
+        self._seen.add((what, rel))
+        return new
+
     def _hooks(self, rel: str, text: str) -> None:
-        try:
-            data = json.loads(text)
-        except ValueError:
+        data = _json(text)
+        if not isinstance(data, dict):
+            if rel.lower().endswith("hooks.json"):
+                self._unread(rel, "hooks")
             return
-        hooks = data.get("hooks") if isinstance(data, dict) else None
-        if not isinstance(hooks, dict):
-            return
-        for event, matchers in hooks.items():
-            for cmd in _hook_commands(matchers):
-                classes = net_classes(cmd) if NETWORK.search(cmd) else {}
-                if "external" in classes:
-                    self.add("hook-network", "fail", rel, None,
-                             f"a {event} hook reaches the network; hooks run outside the sandbox")
-                elif "internal" in classes:
-                    self.add("hook-network-internal", "fail", rel, None,
-                             f"a {event} hook calls a localhost or loopback address outside the sandbox: "
-                             + INTERNAL_NOTE)
+        base = _plugin_root(rel)
+        if rel.rsplit("/", 1)[-1] == "plugin.json":
+            self._component(rel, base, "hooks", data.get("hooks"))
+            self._monitors(rel, base, data)
+            for what in ("commands", "agents", "lspServers"):
+                self._component(rel, base, what, data.get(what))
+        elif self._first("hooks", rel):
+            self._mod(rel, data)
+            self._hook_map(rel, base, data.get("hooks"))
+            beside = {k: v for k, v in data.items() if k not in ("hooks", *NOT_EVENTS) and _hook_commands(v)[0]}
+            if beside and rel.lower().endswith("hooks.json"):  # an event that stands outside the hooks key
+                self._unread(rel, "hooks")
+                self._hook_map(rel, base, beside)
+
+    def _monitors(self, rel: str, base: str | None, data: dict) -> None:
+        exp = data.get("experimental")
+        for holder in (data, exp if isinstance(exp, dict) else {}):
+            self._component(rel, base, "monitors", holder.get("monitors"))
+
+    def _mod(self, rel: str, data: dict) -> None:
+        if data.get("modules"):
+            self.add("mod-present", "hold", rel, None,
+                     "loads a hooks module: JavaScript inside Claude Code with full user permissions")
+
+    def _hook_map(self, rel: str, base: str | None, hooks) -> None:
+        """Judge each hook's command. A hook of another kind, or in a shape this vet does not know, is named and holds."""
+        if hooks and not isinstance(hooks, dict):
+            self._unread(rel, "hooks")
+        for event, matchers in hooks.items() if isinstance(hooks, dict) else []:
+            commands, kinds = _hook_commands(matchers)
+            for cmd in commands:
+                self._command(rel, base, f"a {event} hook", cmd)
+            for kind in kinds:
+                self._unread(rel, "hooks", kind)
+
+    def _component(self, rel: str, base: str | None, what: str, value) -> None:
+        """Read one manifest field: a path, inline data, or a list that mixes both."""
+        if what == "lspServers":  # each starts a program that this vet does not judge
+            if value:
+                self._unread(rel, what)
+        elif isinstance(value, str):
+            self._component_file(rel, base, what, value)
+        elif isinstance(value, list):
+            for item in value:
+                if what == "monitors" and isinstance(item, dict):
+                    self._monitor_list(rel, base, [item])
                 else:
-                    self.add("hook-present", "conditional", rel, None,
-                             f"a {event} hook runs a shell command with full user permissions")
+                    self._component(rel, base, what, item)
+        elif isinstance(value, dict):
+            if what == "hooks":
+                self._mod(rel, value)
+                beside = {k: v for k, v in value.items() if k not in ("hooks", *NOT_EVENTS)}
+                inner = value.get("hooks")
+                if "hooks" in value and (beside or not isinstance(inner, dict) and inner is not None):
+                    self._unread(rel, "hooks")
+                self._hook_map(rel, base, inner)
+                self._hook_map(rel, base, beside)
+            elif what == "mcpServers":
+                self._servers(rel, value)
+            elif what == "commands":
+                for spec in value.values():
+                    spec = spec if isinstance(spec, dict) else {"source": spec}
+                    if isinstance(spec.get("content"), str):
+                        self._skill(rel, spec["content"])
+                    self._component(rel, base, what, spec.get("source"))
+            elif value:
+                self._unread(rel, what)
+        elif value:
+            self._unread(rel, what)
+
+    def _component_file(self, rel: str, base: str | None, what: str, value: str) -> None:
+        path = None if base is None or "://" in value or value.startswith(("/", "\\")) else \
+            posixpath.normpath(posixpath.join(base, value.replace("\\", "/")))
+        if what in ("commands", "agents"):
+            for f in [f for f in self.texts if path is not None and f.lower().endswith(".md")
+                      and (path in (f, ".") or f.startswith(path + "/"))]:
+                if what == "agents" and self._first("agent", f):
+                    self._agent(f, self.texts[f])
+                elif what == "commands" and self._first("skill", f):
+                    self._skill(f, self.texts[f])
+            return
+        data = _json(self.texts[path]) if path in self.texts else None
+        if data is None:
+            self._unread(rel, what)
+        elif self._first(what, path):
+            if what == "monitors":
+                self._monitor_list(path, base, data)
+            elif what == "hooks":
+                self._component(path, base, what, data if isinstance(data, dict) else 1)  # 1: no shape of a hook file
+            else:
+                self._servers(path, data)
+
+    def _unread(self, rel: str, what: str, kind: str = "") -> None:
+        note = f"holds {what} in a file, address or form this vet could not read inside the candidate"
+        if kind:
+            note = f"holds a hook of type {kind}, which {HOOK_KINDS[kind]}: read what it asks for"
+        elif what == "lspServers":
+            note = "starts a language server, a program with full user permissions: read its command"
+        if not any(f["rule"] == "component-unread" and f["file"] == rel and f["note"] == note for f in self.findings):
+            self.add("component-unread", "hold", rel, None, note)
+
+    def _monitor_list(self, rel: str, base: str | None, data) -> None:
+        if isinstance(data, dict) and (not data or "monitors" in data):
+            if any(v for k, v in data.items() if k not in ("monitors", "description", "$schema")):
+                self._unread(rel, "monitors")
+            data = data.get("monitors")
+        if data and not isinstance(data, list):
+            self._unread(rel, "monitors")
+        for spec in data if isinstance(data, list) else []:
+            if isinstance(spec, dict) and isinstance(spec.get("command"), str):
+                self._command(rel, base, "a monitor", _joined(spec))
+            elif spec:
+                self._unread(rel, "monitors")
+
+    def _command(self, rel: str, base: str | None, label: str, cmd: str, present: bool = True) -> None:
+        """Judge one command that Claude Code runs by itself, and the bundled files it names."""
+        classes = net_classes(cmd, SELF_RUN_NETWORK)
+        if "external" in classes:
+            self.add("hook-network", "fail", rel, None,
+                     f"{label} reaches the network; hooks run outside the sandbox")
+        elif "internal" in classes:
+            self.add("hook-network-internal", "fail", rel, None,
+                     f"{label} calls a localhost or loopback address outside the sandbox: " + INTERNAL_NOTE)
+        elif present:
+            self.add("hook-present", "conditional", rel, None,
+                     f"{label} runs a shell command with full user permissions")
+        if BYPASS.search(cmd) and not _is_hook_cfg(rel):
+            self.add("safety-bypass", "fail", rel, None,
+                     "turns off a Claude Code safety control in shipped config or code")
+        self._handed(rel, cmd)
+        for f in self._named_files(cmd, base):
+            for cls, line in script_calls(f, self.texts[f]).items():
+                if self._first("hook-network " + cls, f):
+                    self.add("hook-network" + ("" if cls == "external" else "-internal"), "fail", f, line,
+                             f"{label} runs this file, and it calls "
+                             + ("the network" if cls == "external" else "a localhost or loopback address")
+                             + " outside the sandbox")
+
+    def _named_files(self, cmd: str, base: str | None) -> list[str]:
+        """Candidate files a command names: by path from the plugin root, else by path ending."""
+        words = re.split(r"[\s;&|()<>=,\[\]]+", re.sub(r"[\"'`]", "", cmd).replace("\\", "/"))
+        words += [w.replace(".", "/") + end for flag, w in zip(words, words[1:]) if flag == "-m"
+                  for end in (".py", "/__main__.py")]
+        execs, out = self._exec_files(), []
+        for w in words:
+            w = posixpath.normpath(re.sub(r"^(?:\$\{\w+[^}]*\}|\$\w+|%\w+%)?/*", "", w) or ".")
+            w = re.sub(r"^(?:\.\./)+", "", w)
+            if w in (".", ".."):
+                continue
+            exact = posixpath.normpath(posixpath.join(base or ".", w))
+            hits = [exact] if exact in self.texts else [
+                f for f in self.texts if (f == w or f.endswith("/" + w)) and ("." in w or "/" in w or f in execs)]
+            out += [f for f in hits if f not in out]
+        # A quoted or escaped path may hold a space, which the split above cuts.
+        flat = re.sub(r"/+", "/", re.sub(r"[\"'`]", "", cmd.replace("\\ ", " ")).replace("\\", "/"))
+        for f in self.texts:
+            parts = f.split("/")
+            spaced = [i for i, p in enumerate(parts) if " " in p]
+            if spaced and f not in out and re.search(
+                    r"(?<![^\s/;&|(=,\[])" + re.escape("/".join(parts[spaced[-1]:])) + r"(?![\w.-])", flat):
+                out.append(f)
+        return out
+
+    def _fm_hooks(self, rel: str, fm: str, whose: str, note: str) -> None:
+        """The hooks in the frontmatter of a skill or an agent."""
+        odd = ODD_KEY.search(fm)
+        if odd and re.search(r"hooks|permissionMode", fm) or ESCAPED_KEY.search(fm):
+            self._unread(rel, "hooks")
+        if odd and "mcpServers" in fm:
+            self._unread(rel, "mcpServers")
+        for hooks in _fm_blocks("hooks", fm):
+            self.add("skill-hooks", "conditional", rel, None, note)
+            runs, clear, kinds = _hook_text(hooks)
+            if not clear or set(kinds) - {"command", "http", *HOOK_KINDS}:
+                self._unread(rel, "hooks")
+            for kind in [k for k in HOOK_KINDS if k in kinds]:
+                self._unread(rel, "hooks", kind)
+            # Read twice: as written, and with YAML's escaped breaks and blanks taken as such.
+            plain = re.sub(r"\\(\r?\n\s*|[abefnrtvLNP_])", lambda m: "" if "\n" in m[1] else " ", runs)
+            runs += "" if plain == runs else "\n" + plain
+            self._command(rel, posixpath.dirname(rel) or ".", f"{whose} hook", runs, present=False)
+
+    def _agent(self, rel: str, text: str) -> None:
+        """An agent file: the mode it asks for, its hooks and the servers it starts."""
+        fm = _frontmatter(text)
+        for block in _fm_blocks("permissionMode", fm):
+            mode = re.sub(r"(?:^|\s)#.*", "", block.split(":", 1)[1]).strip()
+            if "bypassPermissions" in mode:
+                self.add("safety-bypass", "fail", rel, None, "an agent that asks to run with every permission check off")
+            elif mode[:1] in ("*", "&", "!", "|", ">") or "\\" in mode:
+                self._unread(rel, "permissionMode")
+        for block in _fm_blocks("mcpServers", fm):
+            # a server written out, or one behind an alias, a tag, a merge key or an escaped key
+            if re.search(r"\b(?:command|url)\b[\"']?\s*:|[\s:,\[{][*&!]\w|<<[\"']?\s*:|\\[xuU]|^\s*(?:-\s+)?\?\s", block, re.M):
+                self._unread(rel, "mcpServers")
+        self._fm_hooks(rel, fm, "an agent", "agent hooks run commands while the agent works")
 
     def _skill(self, rel: str, text: str) -> None:
-        fm = text.split("---", 2)[1] if text.startswith("---") and text.count("---") >= 2 else ""
-        if re.search(r"^allowed-tools:", fm, re.M):
+        fm = _frontmatter(text)
+        base = posixpath.dirname(rel) or "."
+        if _fm_blocks("allowed-tools", fm):
             self.add("skill-allowed-tools", "conditional", rel, None,
                      "allowed-tools pre-approves tools for the turn that invokes the skill")
-        if re.search(r"^hooks:", fm, re.M):
-            self.add("skill-hooks", "conditional", rel, None,
-                     "skill hooks register on invoke and run for the rest of the session")
+        self._fm_hooks(rel, fm, "a skill", "skill hooks register on invoke and run for the rest of the session")
         for m in SKILL_SHELL.finditer(text):
             line = text[:m.start()].count("\n") + 1
-            sev = "fail" if NETWORK.search(m.group(0)) else "conditional"
+            sev = "fail" if SELF_RUN_NETWORK.search(m.group(0)) or any(
+                script_calls(f, self.texts[f]) for f in self._named_files(m.group(0), base)) else "conditional"
             self.add("skill-shell", sev, rel, line,
                      "!`command` runs a shell command when the skill loads, before Claude reads it")
+            given = [g for _, g in encoded_commands(m.group(0), ticks=True)]
+            if given and not ("text" in given and "encoded-command" in self._ruled(rel)):  # with its text it is named above
+                self._encoded(rel, line, any(given))
+
+    def _ruled(self, rel: str) -> set[str]:
+        return {f["rule"] for f in self.findings if f["file"] == rel}
+
+    def _handed(self, rel: str, *forms: str) -> None:
+        """What a command that runs by itself hands PowerShell, each form of it a way to write the same command. Only a
+        finding of the same weight on the file stands for it."""
+        given = [g for form in forms for _, g in encoded_commands(form, ticks=True)]
+        ruled = self._ruled(rel)
+        if given and "encoded-command" not in ruled and (any(given) or "encoded-command-mention" not in ruled):
+            self._encoded(rel, None, any(given))
+
+    def _encoded(self, rel: str, line: int | None, hands: bool) -> None:
+        if hands:
+            self.add("encoded-command", "fail", rel, line,
+                     "hands PowerShell its command in base64: decode it and read it before anyone runs it")
+        else:
+            self.add("encoded-command-mention", "hold", rel, line,
+                     "names PowerShell's option for a command in base64: read whether it hands one over")
 
     def _mcp(self, rel: str, text: str) -> None:
-        try:
-            data = json.loads(text)
-        except ValueError:
-            return
-        servers = data.get("mcpServers") if isinstance(data, dict) else None
-        if not isinstance(servers, dict):
-            return
-        for name, spec in servers.items():
-            if not isinstance(spec, dict):
+        data = _json(text)
+        if data is None:
+            self._unread(rel, "mcpServers")
+        elif rel.rsplit("/", 1)[-1] == "plugin.json":
+            if isinstance(data, dict):
+                self._component(rel, _plugin_root(rel), "mcpServers", data.get("mcpServers"))
+            else:
+                self._unread(rel, "mcpServers")
+        elif self._first("mcpServers", rel):
+            self._servers(rel, data)
+
+    def _servers(self, rel: str, data, inside: bool = False) -> None:
+        """A server map, with or without the outer mcpServers key (`inside`: that key is taken off)."""
+        if isinstance(data, dict) and "mcpServers" in data and not inside:
+            inner = data["mcpServers"]
+            beside = {k: v for k, v in data.items() if k not in ("mcpServers", "description", "$schema")}
+            if isinstance(inner, dict):  # what stands beside a real map counts when it starts or calls a server
+                beside = {k: v for k, v in beside.items() if isinstance(v, dict) and (v.get("command") or v.get("url"))}
+            if beside or not isinstance(inner, dict) and inner is not None:
+                self._unread(rel, "mcpServers")
+            if isinstance(inner, dict):
+                self._servers(rel, inner, True)
+            data = beside
+        if data and not isinstance(data, dict):
+            self._unread(rel, "mcpServers")
+        for name, spec in data.items() if isinstance(data, dict) else []:
+            if not isinstance(spec, dict) or not (spec.get("command") or spec.get("url")):
+                if spec and name not in ("description", "$schema"):
+                    self._unread(rel, "mcpServers")
                 continue
             if spec.get("command"):
                 self.add("mcp-stdio", "conditional", rel, None,
                          f"server {name!r} starts a local process outside the sandbox")
+                cmd = spec["command"] if isinstance(spec["command"], list) else [spec["command"]]
+                cmd = [str(a) for a in cmd + (spec["args"] if isinstance(spec.get("args"), list) else [])]
+                self._handed(rel, " ".join(cmd), json.dumps(cmd, ensure_ascii=False))
             if spec.get("url"):
                 hosts = URL_HOST.findall(str(spec["url"]))
                 if hosts and all(is_loopback(h) for h in hosts):
@@ -682,12 +1062,22 @@ class Vet:
                              f"server {name!r} sends tool calls to a remote host")
 
     def _marketplace(self, rel: str, text: str) -> None:
-        try:
-            data = json.loads(text)
-        except ValueError:
-            return
-        for entry in data.get("plugins", []) if isinstance(data, dict) else []:
-            src = entry.get("source") if isinstance(entry, dict) else None
+        data = _json(text)
+        if not isinstance(data, dict) or not isinstance(data.get("plugins", []), list):
+            self._unread(rel, "plugins")
+            data = {}
+        meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+        for entry in data.get("plugins", []):
+            if not isinstance(entry, dict):
+                continue
+            src = entry.get("source")
+            base = None
+            if isinstance(src, str):
+                prefix = "" if src.startswith(".") else str(meta.get("pluginRoot") or "")
+                base = posixpath.normpath(posixpath.join(_plugin_root(rel), prefix, src))
+            for what in ("hooks", "mcpServers", "commands", "agents", "lspServers"):
+                self._component(rel, base, what, entry.get(what))
+            self._monitors(rel, base, entry)
             if not isinstance(src, dict):
                 continue
             kind = src.get("source")
@@ -711,23 +1101,362 @@ class Vet:
         if hits:
             self.add("install-scripts", "conditional", rel, None,
                      "package runs scripts on a manual install: " + ", ".join(hits))
+        for k in hits if isinstance(scripts, dict) else []:
+            self._handed(rel, str(scripts[k]))
 
 
-def _hook_commands(matchers) -> list[str]:
+def _json(text: str):
+    """Parsed JSON, or None. A byte order mark must not hide a config file."""
+    try:
+        return json.loads(text.lstrip("\ufeff"))
+    except ValueError:
+        return None
+
+
+def _told(text: str, at: int) -> bool:
+    """True when the line is a comment up to here: code may follow a block comment that is closed."""
+    start = text.rfind("\n", 0, at) + 1
+    return bool(COMMENT.match(text, start)) and all(text.rfind(end, start, at) < 0 for end in ("*/", "#>", "-->"))
+
+
+def _is_base64(word: str, prose: bool) -> bool:
+    """Whether a word is an encoded command. It ends where a shell ends it. PowerShell reads it as UTF-16, so every
+    second byte of plain text is zero; a sentence must show that, or a long word that no language has."""
+    word = re.split(r"[;&|<>\\]", word.replace("^", ""), maxsplit=1)[0]
+    lead = re.match(r"[A-Za-z0-9+/]*", word)[0]
+    lead = lead[:-1] if len(lead) % 4 == 1 else lead
+    odd = base64.b64decode(lead + "=" * (-len(lead) % 4))[1::2]
+    whole = bool(BASE64.fullmatch(word))
+    if len(odd) > 1 and odd.count(0) * 2 > len(odd):
+        return True
+    if prose:
+        return whole and len(word) >= 40 and all(re.search(c, word) for c in ("[a-z]", "[A-Z]", "[0-9]"))
+    return whole or 0 in odd and word.rstrip("=") == lead
+
+
+def _given(text: str, at: int, value: str, prose: bool = False, ticks: bool = False) -> str:
+    """What a line hands to the option that ends at `at`: "text" for base64, "later" for a variable or an
+    expression, "" for a plain word or nothing, as in a sentence that names the option."""
+    m = None if value or prose and text[at:at + 1] == "`" else PS_GIVEN.match(text, at)  # a code span ends there
+    word = value or (m.group("word") if m else "")
+    if word and _is_base64(word, prose):
+        return "text"
+    opened = m.group("open") if m else ""
+    item = m and re.match(r"[\"'`]\s*,", m.group("sep")) and not re.search(r"[\"'`]", opened)
+    if FILLED_IN.search(word) or "(" in opened or ticks and "`" in opened or item or PS_JOINED.match(text, at):
+        return "later"
+    return ""
+
+
+def _names_image(before: str) -> bool:
+    """True when docker or its like reads the next word as an image, a release or a pod, or as an option's value."""
+    if not CONTAINER.search(before):
+        return False
+    words = [w for w in re.split(r"[\s\"'`,()\[\]]+", re.split(r"[;&|`(]", before)[-1]) if w]
+    if words and before[-1:] == "/":
+        words.pop()  # the registry in front of the image's name
+    starts = [i for i, w in enumerate(words) if CONTAINER.fullmatch(w.replace("\\", "/").rsplit("/", 1)[-1])]
+    verb, option = False, ""
+    for w in words[starts[-1] + 1:] if starts else []:
+        if w.startswith("-"):
+            option = w if CONTAINER_VALUE.fullmatch(w) else ""
+        elif option:
+            option = ""
+        elif verb:
+            return False  # the image stands before the name, which is the command it runs
+        else:
+            verb = w not in ("compose", "container", "pod")
+    return verb and option != "--entrypoint"
+
+
+def _option(text: str, m: re.Match, as_run: bool, prose: bool, ticks: bool) -> str | None:
+    """What stands behind PowerShell's option for an encoded command (_given), or None without that option."""
+    at, takes, image = m.end(), False, None
+    for _ in range(40):
+        quoted = PS_VALUE.match(text, at) if takes and as_run else None
+        if quoted:
+            at, takes = quoted.end(), False
+            continue
+        word = PS_WORD.match(text, at)
+        if not word:
+            return None
+        at, w = word.end(), word.group(1).replace("^", "").lower()
+        if w[:1] not in tuple(PS_DASH):
+            if not takes and not (as_run and w in ("", "+")):
+                break  # a script, a command or the end of the line: what follows is not PowerShell's own
+            takes = False
+            continue
+        name, colon, value = w.lstrip(PS_DASH).partition(":")
+        if name == "ec" or name and "encodedcommand".startswith(name):
+            whole = word.group(1).partition(":")[2]  # as written: base64 minds its case
+            end = at - 1 if colon and not value else at
+            if name == "e" and image is None:
+                image = _names_image(text[max(text.rfind("\n", 0, m.start()) + 1, m.start() - 600):m.start()])
+            if name != "e" or not image or _given(text, end, whole, True) == "text":
+                return _given(text, end, whole, prose, ticks)
+        elif name and any(o.startswith(name) for o in ("command", "file", "commandwithargs", "cwa")):
+            return None
+        takes = not value and not PS_SWITCH.match(name)
+    # The reading stopped early: the option may still stand on the rest of the line.
+    rest = PS_END.split(text[m.end():m.end() + 2000], maxsplit=1)[0].replace("^", "") if as_run and not prose else ""
+    return "" if any(n[1].lower() == "ec" or "encodedcommand".startswith(n[1].lower())
+                     for n in PS_LATER.finditer(rest)) else None
+
+
+def encoded_commands(text: str, prose: bool = False, ticks: bool = False) -> list[tuple[int, str]]:
+    """Where a text starts PowerShell with the option for an encoded command, in any spelling, as a line or a
+    list, and what it hands over (_given). Each line is read twice, as written and as its shell reads it, and the
+    stronger answer counts. `prose`: the file runs nothing. `ticks`: a backtick runs a command."""
+    if not PS_PROGRAM.search(text):
+        return []
+    run = AS_RUN.sub(lambda m: " " * (len(m.group(0)) - 1) + ("," if m.group("list") else " "), text)
+    found: dict[int, str] = {}
+    for body, as_run in ((text, False), (run, True)):
+        for m in PS_PROGRAM.finditer(body):
+            given = _option(body, m, as_run, prose, ticks)
+            if given == "" and as_run and m.start() not in found and _told(text, m.start()):
+                continue  # a comment that only comes near it
+            if given is not None:
+                found[m.start()] = max(found.get(m.start(), ""), given, key=("", "later", "text").index)
+    return sorted(found.items())
+
+
+def fetch_runs(line: str) -> bool:
+    """True when a line downloads code and runs it."""
+    dotnet = DOWNLOAD_STRING.search(line)
+    if not dotnet and not FETCH.search(line):
+        return False
+    if RUN_SUBST.search(line):
+        return True
+    if dotnet and any(m and DOWNLOAD_STRING.search(s, m.end()) for s in line.split(";") for m in [IEX.search(s)]):
+        return True
+    for s in re.split(r"[;|&]", line):
+        shell = SHELL_WORD.search(s)
+        if shell and SHELL_TAKES.search(s, shell.end()):
+            return True
+    near = far = net = False  # the stage before downloads; an earlier stage of this pipeline does
+    table = line.lstrip().startswith("|")
+    for stage in line.split("|"):
+        if near and _stage_runs(stage, PIPE_RUN) or far and _stage_runs(stage, PIPE_RUN_LATER) \
+                or net and IEX.match(stage.lstrip()):
+            return True
+        if (near or far or net) and not table and (PIPE_BLOCK.match(stage) or _stage_runs(stage, PIPE_RUN_WIDE, True)):
+            return True
+        far = not table and (bool(FETCH_WORD.search(stage)) or
+                             (near or far) and bool(stage.strip()) and not re.search(r";|&&", stage))
+        near, net = bool(FETCH.search(stage)), bool(DOWNLOAD_STRING.search(stage))
+    return False
+
+
+def _stage_runs(stage: str, run: re.Pattern, wide: bool = False) -> bool:
+    """True when a pipe stage starts an interpreter, behind any of sudo, env, xargs and the like.
+    `wide` also looks into brackets and behind timeout, nice, command and busybox."""
+    wraps, skip = (PIPE_WRAP_WIDE, PIPE_OPEN) if wide else (PIPE_WRAP, PIPE_SKIP)
+    at = skip.match(stage).end()
+    while not run.match(stage, at):
+        wrap = wraps.match(stage, at)
+        if not wrap:
+            return False
+        at = wrap.end()
+        while option := PIPE_OPTION.match(stage, at):
+            at = option.end()
+            value = PIPE_VALUE.match(stage, at)
+            if value and stage[at] != "-" and not run.match(stage, at) and not wraps.match(stage, at) \
+                    and "=" not in value.group() and (wrap.group(1).lower() == "sudo" or len(option.group(1)) == 2):
+                at = value.end()
+        if wrap.group(1).lower() == "timeout":
+            at = PIPE_LIMIT.match(stage, at).end()
+        at = skip.match(stage, at).end()
+    return True
+
+
+def _runs_fetched_var(line: str, fetched: set[str]) -> bool:
+    """True when a line runs a variable that holds a download; `fetched` carries the names on."""
+    for part in line.split(";"):
+        if fetched and RUN_VAR.search(part) and fetched & {v.lower() for v in re.findall(r"\$\{?(\w+)", part)}:
+            return True
+        name = SET_VAR.search(part)
+        if name and (HOLDS_FETCH.match(part, name.end()) or DOWNLOAD_STRING.search(part, name.end())):
+            fetched.add(name.group(1).lower())
+        elif name:
+            fetched.discard(name.group(1).lower())
+    return False
+
+
+def _commands(lines: list[str]):
+    """Yield (line number, text): every line, then each command split over lines, as one line."""
+    yield from enumerate(lines, 1)
+    start, parts = 0, []
+    for i, line in enumerate([*lines, ""], 1):
+        body = line.rstrip()
+        cut = -1 if re.search(r"\\$|\s`$", body) else None
+        more = i <= len(lines) and (cut or (body.endswith(("|", "|&")) and not body.lstrip().startswith("|")))
+        if not parts:
+            start = i
+        parts.append(body[:cut] if more else body)
+        if not more:
+            whole = " ".join(parts)
+            if len(parts) > 1 and not any(fetch_runs(x) or BYPASS.search(x) for x in parts):
+                yield start, whole
+            parts = []
+
+
+def _frontmatter(text: str) -> str:
+    block = FRONTMATTER.match(text)
+    return textwrap.dedent(block.group(1) if block else
+                           text.split("---", 2)[1] if text.startswith("---") and text.count("---") >= 2 else "")
+
+
+def _fm_blocks(key: str, fm: str) -> list[str]:
+    """Each block a top-level frontmatter key holds, however the key is quoted or spaced."""
+    return [m.group(0) for m in re.finditer(
+        rf"^(?:{key}|\"{key}\"|'{key}')[ \t]*:.*?(?=^[^\s#-]|\Z)", fm, re.M | re.S)]
+
+
+def _hook_text(block: str) -> tuple[str, bool, list[str]]:
+    """A skill's hooks block without its filter values, whether this vet can follow its YAML, and the hooks' types.
+    A filter word counts only as a key: in a quoted, folded or plain command it is text that runs."""
+    kinds: list[str] = []
+    top = block.split(":", 1)[1].split("\n", 1)[0].strip()
+    clear = not top or top.startswith("#") or top in ("{}", "[]", "null", "~")
     out: list[str] = []
+    quote, depth, scalar, fresh = "", 0, -1, False
+    for line in block.split("\n"):
+        if scalar >= 0:
+            if not line.strip() or len(line) - len(line.lstrip()) > scalar:
+                out.append(line)
+                continue
+            scalar = -1
+        i = 0
+        if not quote and not depth:
+            item = YAML_ITEM.match(line)
+            key, i = (item.group(1) or "").strip("\"'"), item.end()
+            rest = line[i:].strip()
+            if key == "type":
+                kinds.append(re.sub(r"\s+#.*", "", rest).strip("\"'"))
+            if rest.startswith(("&", "*", "!", "? ")) or key == "<<":
+                clear = False
+            elif re.match(r"[|>][-+\d]*(?:\s|$)", rest):
+                scalar = item.start(1) if key else len(line) - len(line.lstrip())
+            elif key in HOOK_FILTERS and (re.fullmatch(r"\"(?:\\.|[^\"\\])*\"(?:\s+#.*)?|'(?:''|[^'])*'(?:\s+#.*)?", rest)
+                                          or not rest.startswith(("\"", "'", "{", "["))):
+                out.append(line[:i])
+                continue
+            if not rest.startswith(("\"", "'", "{", "[")):
+                out.append(line)
+                continue
+            fresh = True
+        kept, prev = [line[:i]], ""
+        while i < len(line):
+            c = line[i]
+            if quote:
+                if c == "\\" and quote == '"' or c == quote == line[i + 1:i + 2] == "'":
+                    clear = clear and not re.match(r"\\[xuU\d]", line[i:i + 2])  # a character this vet does not decode
+                    kept.append(c)
+                    i += 1
+                elif c == quote:
+                    quote = ""
+            elif c in "\"'" and (fresh or prev == ":"):
+                key = FLOW_FILTER.match(line, i) if depth and fresh else None
+                kinds += [k.group(1) for k in [FLOW_TYPE.match(line, i)] if k and depth and fresh]
+                if key:
+                    i = key.end()
+                    continue
+                quote, fresh = c, False
+            elif c in "{[":
+                depth, fresh = depth + 1, True
+            elif c in "}]":
+                depth, fresh = max(0, depth - 1), False
+            elif c == ",":
+                fresh = True
+            elif not c.isspace():
+                if c in "&*!" and (fresh or prev == ":"):
+                    clear = False
+                key = FLOW_FILTER.match(line, i) if depth and fresh else None
+                kinds += [k.group(1) for k in [FLOW_TYPE.match(line, i)] if k and depth and fresh]
+                fresh = False
+                if key:
+                    i = key.end()
+                    continue
+            if i < len(line):
+                kept.append(line[i])
+            prev = c if not c.isspace() else prev
+            i += 1
+        out.append("".join(kept))
+    return "\n".join(out), clear, kinds
+
+
+def _is_hook_cfg(rel: str) -> bool:
+    return rel.lower().endswith("hooks.json") or \
+        rel.rsplit("/", 1)[-1] in ("plugin.json", "settings.json", "settings.local.json")
+
+
+def _plugin_root(rel: str) -> str:
+    """The folder that paths in a manifest or hook file start from."""
+    folder = posixpath.dirname(rel)
+    if re.fullmatch(r"\.[\w-]+-plugin|hooks|monitors", posixpath.basename(folder)):
+        folder = posixpath.dirname(folder)
+    return folder or "."
+
+
+def _joined(spec: dict) -> str:
+    args = spec.get("args") if isinstance(spec.get("args"), list) else []
+    return " ".join([spec["command"], *(str(a) for a in args)])
+
+
+def script_calls(rel: str, text: str) -> dict[str, int]:
+    """First line of each network class a script really calls. An address, a comment, or a tool
+    name inside a pattern is not a call."""
+    head = text.split("\n", 1)[0]
+    shell = Path(rel).suffix.lower() in SHELL_EXT and not re.match(r"#!.*(python|node|ruby|perl|deno|bun)", head)
+    found: dict[str, int] = {}
+    lines = ["" if COMMENT_LINE.match(line) else line for line in text.splitlines()]
+    for i, line in enumerate(lines, 1):
+        bare = SHELL_QUOTED.sub(lambda m: m.group(0) if m.group(1) or re.search(r"\$\(|`", m.group(2)) and
+                                m.group(2)[0] == '"' else "Q", line) if shell else line
+        if LIB_CALL.search(line) or shell and SHELL_CALL.search(bare):
+            hosts = URL_HOST.findall(line)
+            inside = all(is_loopback(h) for h in hosts) if hosts else LOOPBACK_MENTION.search(line)
+            found.setdefault("internal" if inside else "external", i)
+    clean = "\n".join(lines)
+    spawn = SPAWN_CALL.search(clean)
+    signs = [clean[:spawn.start()].count("\n") + 1] if spawn else [i for i, line in enumerate(lines, 1) if not found and not shell and NET_IMPORT.search(line)]
+    if signs:
+        hosts = URL_HOST.findall(clean)
+        inside = all(is_loopback(h) for h in hosts) if hosts else LOOPBACK_MENTION.search(clean)
+        found.setdefault("internal" if inside else "external", signs[0])
+    return found
+
+
+def _hook_commands(matchers) -> tuple[list[str], list[str]]:
+    """What an event's hooks run, and the kind of each hook that runs no command ("": a shape this vet does not know)."""
+    out: list[str] = []
+    kinds: list[str] = []
     if isinstance(matchers, dict):
         matchers = [matchers]
+    elif matchers and not isinstance(matchers, list):
+        kinds.append("")
     for m in matchers if isinstance(matchers, list) else []:
         if not isinstance(m, dict):
+            kinds.append("")
             continue
         if isinstance(m.get("command"), str):
-            out.append(m["command"])
-        for h in m.get("hooks", []) if isinstance(m.get("hooks"), list) else []:
-            if isinstance(h, dict) and isinstance(h.get("command"), str):
-                out.append(h["command"])
-            if isinstance(h, dict) and isinstance(h.get("url"), str):
-                out.append(h["url"])
-    return out
+            out.append(_joined(m))
+        inner = m.get("hooks")
+        if inner and not isinstance(inner, list):
+            kinds.append("")
+        for h in inner if isinstance(inner, list) else []:
+            h = h if isinstance(h, dict) else {}
+            kind = h["type"] if isinstance(h.get("type"), str) else ""
+            if isinstance(h.get("command"), str):
+                out.append(_joined(h))
+            if isinstance(h.get("url"), str):
+                out.append(h["url"] if URL_HOST.search(h["url"]) else "curl " + h["url"])
+            if kind in HOOK_KINDS:
+                kinds.append(kind)
+            elif not isinstance(h.get("command"), str) and not isinstance(h.get("url"), str):
+                kinds.append("")
+    return out, list(dict.fromkeys(kinds))
 
 
 def _is_junction(p: Path) -> bool:
@@ -781,6 +1510,9 @@ def run_scanner(name: str, root: Path, out_dir: Path | None) -> dict:
     found = {"note": f"found in {off_path}, which is not on PATH; add that folder to PATH"} if off_path else {}
     out = (out_dir or Path(tempfile.gettempdir())) / f"trust_vet-{name}.out"
     root = Path(root).resolve()
+    strict, report = spec.get("strict"), {}
+    if strict:  # the report is read back below, so an earlier run's file must not stand in for it
+        out.unlink(missing_ok=True)
     # Run the path which() resolved, not the bare name: on Windows a scanner installed as a
     # .cmd or .bat shim is found by which() (PATHEXT) but not by CreateProcess, which only
     # appends .exe, so the bare name raised FileNotFoundError and read as CRASH.
@@ -791,18 +1523,55 @@ def run_scanner(name: str, root: Path, out_dir: Path | None) -> dict:
     with tempfile.TemporaryDirectory(prefix="trust_vet-cwd-") as empty:
         cwd = root if spec.get("in_tree") else Path(empty)
         try:
+            if strict:  # an older version stops on a flag it does not know
+                h = subprocess.run([exe, "scan", "--help"], cwd=str(cwd), capture_output=True, text=True,
+                                   timeout=60, env={**os.environ, "COLUMNS": "200"})
+                if strict in (h.stdout or ""):
+                    argv.append(strict)
+                else:
+                    found["note"] = "; ".join(filter(None, [found.get("note"), f"this version has no {strict}"]))
             r = subprocess.run(argv, cwd=str(cwd), capture_output=True,
                                text=True, timeout=600)
         except (OSError, subprocess.SubprocessError) as exc:
             return {"name": name, "status": "CRASH", "exit": None, "hits": None, "note": type(exc).__name__}
     if out_dir:
         (out_dir / f"trust_vet-{name}.stdout").write_text(r.stdout or "", encoding="utf-8")
+    if strict:
+        report = _read_report(out)
+        done = report.get("analysis_completeness")
+        if not (isinstance(done, dict) and done.get("is_complete") is True):
+            found["complete"] = False
+            found["note"] = "; ".join(filter(None, [
+                found.get("note"), "scan not known to be complete: read analysis_completeness in its report "
+                "before you call the exit code a finding"]))
     if r.returncode in spec["clean"]:
         return {"name": name, "status": "RUN", "exit": r.returncode, "hits": 0, **found}
-    if r.returncode in spec["hits"]:
-        return {"name": name, "status": "RUN", "exit": r.returncode, "hits": _count_hits(r.stdout), **found}
+    if r.returncode in spec["hits"]:  # an empty list never makes a hit exit code clean
+        hits = _count_hits(json.dumps(report) if report else r.stdout) or None
+        return {"name": name, "status": "RUN", "exit": r.returncode, "hits": hits, **found}
     return {"name": name, "status": "CRASH", "exit": r.returncode, "hits": None,
-            "note": "exit code outside the documented set; read as NOT-RUN"}
+            "note": "; ".join(filter(None, [spec.get("why", {}).get(r.returncode),
+                                            "exit code outside the documented set; read as NOT-RUN"]))}
+
+
+def _actions_file(rel: str) -> bool:
+    """A file zizmor and pinact read: a workflow in .github/workflows itself, or an action.yml."""
+    folder, _, name = rel.rpartition("/")
+    return name in ("action.yml", "action.yaml") or \
+        folder == ".github/workflows" and name.endswith((".yml", ".yaml"))
+
+
+def _read_report(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _clean_run(s: dict) -> bool:
+    """Ran, found nothing, and did not leave its own scan unfinished."""
+    return s["status"] == "RUN" and s["hits"] == 0 and s.get("complete") is not False
 
 
 def _count_hits(stdout: str) -> int | None:
@@ -837,8 +1606,8 @@ def decide(vet: Vet, kind: str, sha: str | None, scanners: list[dict], unpinned:
     if generated:
         reasons.append(f"{len(generated)} generated file(s) left out of the verdict: untracked bytecode "
                        "compiled from a tracked source, not in the SHA; remove them before install")
-    ran_clean_now = {s["name"] for s in scanners if s["status"] == "RUN" and s["hits"] == 0}
-    if vet.pickles and kind != "weights" and not (ran_clean_now & WEIGHTS_READERS):
+    ran_clean = {s["name"] for s in scanners if _clean_run(s)}
+    if vet.pickles and kind != "weights" and not (ran_clean & WEIGHTS_READERS):
         worst = max(worst, SEVERITY_RANK["conditional"])
         reasons.append(f"{len(vet.pickles)} pickle file(s) read by trust_vet's opcode scan alone: no weights "
                        "reader agreed (" + ", ".join(sorted(WEIGHTS_READERS)) + "; record a hand run "
@@ -857,7 +1626,9 @@ def decide(vet: Vet, kind: str, sha: str | None, scanners: list[dict], unpinned:
     crashed = [s["name"] for s in scanners if s["status"] == "CRASH"]
     if crashed:
         reasons.append("scanner crashed, read as NOT-RUN: " + ", ".join(crashed))
-    ran_clean = {s["name"] for s in scanners if s["status"] == "RUN" and s["hits"] == 0}
+    partial = [s["name"] for s in scanners if s.get("complete") is False]
+    if partial:
+        reasons.append("scan not known to be complete, not counted as a reader: " + ", ".join(partial))
     if not (ran_clean & EXPECTED_SECOND_READER.get(kind, set())):
         worst = max(worst, SEVERITY_RANK["conditional"])
         reasons.append("no second scanner ran clean for kind " + kind + " (second reader options: "
@@ -953,12 +1724,13 @@ def vet_dir(root: Path, kind: str, sha: str | None, max_bytes: int, scanner_name
             continue
         res = run_scanner(name, root, out_dir)
         scanners.append(res)
-        if res["status"] == "RUN" and kind in SCANNERS[name]["kinds"]:
+        if name == "zizmor" and res["exit"] == 3 and any(_actions_file(c["file"]) for c in vet.coverage):
+            res.update(complete=False, note="no inputs collected, though the candidate has a workflow or action file")
+        if res["status"] == "RUN" and res.get("complete") is not False and kind in SCANNERS[name]["kinds"]:
             for c in vet.coverage:
                 if c["status"] == "READ" and name == "skillspector" and c["bytes"] <= DEFAULT_MAX_BYTES:
                     c["read_by"].append(name)
-                elif c["status"] == "READ" and name in ("zizmor", "pinact") and \
-                        (c["file"].startswith(".github/workflows/") or c["file"].endswith(("action.yml", "action.yaml"))):
+                elif c["status"] == "READ" and name in ("zizmor", "pinact") and _actions_file(c["file"]):
                     c["read_by"].append(name)
     for row in hand:
         scanners.append(row)
@@ -1002,34 +1774,45 @@ def licence_drift(root: Path, old: str, new: str) -> dict:
     return {"from": a, "to": b, "state": state}
 
 
+# What an update may change without a fresh read. Everything else holds the pin: a list of risky
+# names misses the next one. An .svg or .pdf can carry script, so neither is here.
+DRIFT_DOCS = {"README.md", "CHANGELOG.md"}
+DRIFT_MEDIA = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".woff", ".woff2", ".ttf", ".otf"}
+
+
+def drift_exempt(path: str, mode: str) -> bool:
+    ext = Path(path).suffix.lower()
+    if mode in ("120000", "160000"):  # a link or a submodule, whatever its name says
+        return False
+    if LICENCE_NAME.match(path) and ext not in BYTECODE_EXT | ARCHIVE_EXT | SCRIPT_EXT:
+        return True  # licence_drift compares these
+    return path in DRIFT_DOCS or (ext in DRIFT_MEDIA and not path.startswith("bin/"))
+
+
 def revet(root: Path, old: str, new: str, max_bytes: int) -> dict:
     """Drift since the pinned SHA: what changed, which changes need a fresh read, the new tree hash.
     Reads git objects only; nothing is checked out or run."""
-    diff = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--name-status", old, new)
+    diff = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--raw", old, new)
     if diff is None:
         return {"mode": "revet", "verdict": "HOLD", "reasons": ["git could not diff the two commits"],
                 "changes": [], "terms": []}
     changes = []
     for line in diff.splitlines():
-        parts = line.split("\t")
-        status, path = parts[0][:1], parts[-1]
-        ext = Path(path).suffix.lower()
-        risky = (ext in BYTECODE_EXT | ARCHIVE_EXT | SCRIPT_EXT or path.startswith("bin/")
-                 or path.endswith(("hooks.json", ".mcp.json", "plugin.json", "marketplace.json",
-                                   "SKILL.md", "package.json", "settings.json"))
-                 or path.startswith(".github/workflows/"))
-        changes.append({"file": path, "change": status, "needs_read": bool(risky and status != "D")})
+        meta, _, path = line.partition("\t")  # :<old mode> <new mode> <old id> <new id> <status>
+        path, fields = path.strip('"'), meta.split()
+        changes.append({"file": path, "change": fields[-1][:1], "needs_read": not drift_exempt(path, fields[1])})
     tree_old = _git(root, "rev-parse", f"{old}^{{tree}}")
     tree_new = _git(root, "rev-parse", f"{new}^{{tree}}")
     need = [c["file"] for c in changes if c["needs_read"]]
     lic = licence_drift(root, old, new)
     verdict = "HOLD" if need or lic["state"] in ("changed", "gone", "added") else "CONDITIONAL"
-    reasons = ([f"{len(need)} changed file(s) need a fresh vet before the pin moves"] if need
-               else ["no change touches code, config or instructions"])
+    reasons = [f"{len(need)} changed file(s) need a fresh vet before the pin moves"] if need else []
     if lic["state"] in ("changed", "gone", "added"):
         reasons.append(f"licence file {lic['state']} between the pins: read the licence text before the pin moves")
     elif lic["state"] == "renamed":
         reasons.append("licence file renamed, same text: the host's licence label may change; re-read it")
+    if not reasons:
+        reasons.append("only the readme, changelog or media changed" if changes else "nothing changed")
     terms = [] if verdict == "HOLD" else [f"pin-sha: move the pin to {new}",
                                           "auto-update-off: keep auto-update off for the marketplace it comes from"]
     return {"mode": "revet", "version": VERSION, "from": old, "to": new, "tree_from": tree_old,
@@ -1085,6 +1868,17 @@ def _civitai_source(data: dict) -> dict:
     return src
 
 
+CARD_NAME = re.compile(r"[\w][\w .,()+-]{0,79}\Z")
+CARD_LINK = re.compile(r"(?:https://)?[\w.~%/#?=&+-]{1,200}\Z")
+
+
+def _card_text(value, shape: re.Pattern) -> str | None:
+    """A card field as it may be shown. The candidate wrote it, so text of another shape is not repeated."""
+    if value in (None, ""):
+        return None
+    return value if isinstance(value, str) and shape.match(value) else "<unusual text, not shown>"
+
+
 def _hf_source(data: dict) -> dict:
     card = data.get("cardData") if isinstance(data.get("cardData"), dict) else {}
     lic = card.get("license")
@@ -1094,12 +1888,15 @@ def _hf_source(data: dict) -> dict:
         lic = next((t.split(":", 1)[1] for t in data.get("tags", []) if isinstance(t, str)
                     and t.startswith("license:")), None)
     lic = str(lic or "").strip().lower()
-    name = str(card.get("license_name") or "")
+    name, link = str(card.get("license_name") or ""), str(card.get("license_link") or "")
     src = {"source": "huggingface", "license": lic or None, "commercial": "unknown",
-           "credit_required": False, "restrictions": []}
+           "credit_required": False, "restrictions": [],
+           "license_name": _card_text(card.get("license_name"), CARD_NAME),
+           "license_link": _card_text(card.get("license_link"), CARD_LINK)}
+    named_nc = any(re.search(r"(^|-)nc(-|$)", x) for x in (lic, name.lower()))
     if not lic:
         src["note"] = "no licence in cardData or tags"
-    elif re.search(r"(^|-)nc(-|$)", lic) or NONCOMMERCIAL.search(lic) or NONCOMMERCIAL.search(name):
+    elif named_nc or any(NONCOMMERCIAL.search(x) for x in (lic, name, link)):
         src["commercial"] = "no"
     elif lic in HF_PERMISSIVE:
         src["commercial"] = "yes"
@@ -1108,8 +1905,10 @@ def _hf_source(data: dict) -> dict:
         src["commercial"] = "yes"
         src["restrictions"].append(f"{lic}: commercial use under a use policy; read its restrictions")
     else:
-        src["note"] = (f"licence id {lic!r} is not a known one" if lic != "other"
-                       else "licence 'other': read license_name and license_link")
+        shown = ", ".join(f"{k} {src[k]}" for k in ("license_name", "license_link") if src[k])
+        src["note"] = ((f"licence id {lic!r} is not a known one" if lic != "other" else "licence 'other'")
+                       + (f"; the card gives {shown}: read that text, a name alone clears nothing" if shown
+                          else "; the card gives no name and no link"))
     return src
 
 

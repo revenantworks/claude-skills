@@ -196,9 +196,9 @@ def synced_plugin_folders(acct: Path) -> set[str] | None:
     return out
 
 
-def in_place_path(home: Path, market: str, pname: str) -> Path | None:
+def in_place_path(plugins_root: Path, market: str, pname: str) -> Path | None:
     """A relative-path plugin of a local-directory marketplace loads from there, not its cache."""
-    known = read_json(home / "plugins" / "known_marketplaces.json")
+    known = read_json(plugins_root / "known_marketplaces.json")
     entry = known.get(market) if isinstance(known, dict) else None
     if not isinstance(entry, dict) or not isinstance(entry.get("source"), dict):
         return None
@@ -232,7 +232,7 @@ def plugin_sources(home: Path, settings: dict, notes: list) -> list[dict]:
                 path = Path(str(inst.get("installPath") or ""))
                 if not str(inst.get("installPath") or "") or not path.is_dir():
                     path = home / "plugins" / "cache" / market / pname / str(inst.get("version", ""))
-                path = in_place_path(home, market, pname) or path
+                path = in_place_path(home / "plugins", market, pname) or path
                 meta = read_json(path / ".claude-plugin" / "plugin.json") or {}
                 ns = meta.get("name") if isinstance(meta, dict) and meta.get("name") else pname
                 skills = path / "skills"
@@ -314,7 +314,7 @@ def mcp_twins(home: Path, projects: list[Path], notes: list) -> list[dict]:
             path = Path(str(inst.get("installPath") or ""))
             if not str(inst.get("installPath") or "") or not path.is_dir():
                 path = home / "plugins" / "cache" / market / pname / str(inst.get("version", ""))
-            path = in_place_path(home, market, pname) or path
+            path = in_place_path(home / "plugins", market, pname) or path
             meta = read_json(path / ".claude-plugin" / "plugin.json")
             found = _servers(read_json(path / ".mcp.json"))
             found.update(_servers(meta.get("mcpServers") if isinstance(meta, dict) else None))
@@ -372,7 +372,24 @@ def overrides(home: Path, projects: list[Path]) -> tuple[dict, dict, dict, dict]
     return user, dict(uo), off, visibility
 
 
-def classify(name: str, srcs: list[dict], off: dict, retired: set[str]) -> dict:
+def uninstall_fix(plug: list[dict], local: list[dict], carried: dict) -> str:
+    """One copy to remove. A copy alone in its plugin goes first: removing a pack takes its other skills."""
+    ways = set()
+    for s in plug:
+        if s.get("plugin"):
+            others = max(carried.get((s["type"], s["plugin"]), 1) - 1, 0)
+            way = (f"claude plugin uninstall {s['plugin']}" if s["type"] == "plugin"
+                   else f"remove {s['plugin']} on claude.ai")
+            ways.add((others, s["type"] != "plugin", way))
+    if any(not others for others, _, _ in ways):
+        ways = {w for w in ways if not w[0]}
+    text = [way + (f" ({others} other skill{'s' if others > 1 else ''} go{'' if others > 1 else 'es'} with it)"
+                   if others else "") for others, _, way in sorted(ways)]
+    return ("uninstall one copy: " + " | ".join(text)
+            + (" (or drop the local copy; owner's choice)" if local else ""))
+
+
+def classify(name: str, srcs: list[dict], off: dict, retired: set[str], carried: dict) -> dict:
     live = [s for s in srcs if s["loads"]]
     syn = [s for s in live if s["type"] == "synced"]
     local = [s for s in live if s["type"] in ("user", "project")]
@@ -407,11 +424,7 @@ def classify(name: str, srcs: list[dict], off: dict, retired: set[str]) -> dict:
         fixes.append(f'skillOverrides "{key}": "off" in user settings (block below)')
         add_off = True
     if 3 in kinds:
-        ids = sorted({s["plugin"] for s in plug if s.get("plugin") and s["type"] == "plugin"})
-        synced_ids = sorted({s["plugin"] for s in plug if s.get("plugin") and s["type"] == "synced-plugin"})
-        ways = [f"claude plugin uninstall {i}" for i in ids] + [f"remove {i} on claude.ai" for i in synced_ids]
-        fixes.append("uninstall one copy: " + " | ".join(ways)
-                     + (" (or drop the local copy; owner's choice)" if local else ""))
+        fixes.append(uninstall_fix(plug, local, carried))
     if 4 in kinds:
         fixes.append("personal scope wins over project: keep one copy (owner's call; "
                      "gatewarden never proposes removing a skill)")
@@ -520,7 +533,11 @@ def main(argv=None) -> int:
     by: dict[str, list[dict]] = {}
     for s in uniq:
         by.setdefault(s["name"], []).append(s)
-    rows = [classify(n, ss, off, set(a.retired)) for n, ss in sorted(by.items())]
+    carried: dict[tuple, int] = {}       # how many skills each plugin holds
+    for s in uniq:
+        if s.get("plugin"):
+            carried[(s["type"], s["plugin"])] = carried.get((s["type"], s["plugin"]), 0) + 1
+    rows = [classify(n, ss, off, set(a.retired), carried) for n, ss in sorted(by.items())]
     rows = [r for r in rows if r["status"] != "single"]
     rows.sort(key=lambda r: (ORDER[r["status"]], r["skill"]))
     new = {f"{SYNC_NS}:{r['skill']}": "off" for r in rows if r.pop("_add_off")}
@@ -536,6 +553,7 @@ def main(argv=None) -> int:
     listing = listing_cost(uniq, visibility, fraction)
     ids = plugin_ids(home, user_settings)
     twins = mcp_twins(home, projects, notes)
+    notes.append("copies the desktop app passes in")
     out.update({"counts": counts, "skills_seen": len(by), "listing": listing, "rows": rows, "not_checked": notes,
                 "plugin_ids": ids, "mcp_twins": twins,
                 "settings_block": block,

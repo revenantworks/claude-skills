@@ -35,4 +35,4 @@ tpl=open('page.html',encoding='utf-8').read()
 js=open('film.js',encoding='utf-8').read().replace('__SCENES__',json.dumps(out,ensure_ascii=False).replace('</','<\\/'))
 html=tpl.replace('/*__FILM__*/',js).replace('__MARK__',MARK).replace('__TOTAL__',f"{int(t)//60}:{int(t)%60:02d}")
 assert '__' not in html.replace('__doc','').replace('__proto__',''),[m for m in re.findall(r'__\w+__',html)]
-open('film3d.html','w',encoding='utf-8').write(html);print('total',round(t,1),'s',len(html),'bytes')
+open('film3d.html','w',encoding='utf-8',newline='\n').write(html);print('total',round(t,1),'s',len(html),'bytes')

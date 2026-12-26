@@ -38,8 +38,9 @@ much RAM that holder expects to take. Name that figure when asking; `null` reads
 ## Verdicts
 
 `go`, `ask`, `reduce`, `unmeasured`, `refuse`; the worst wins. `reduce`: offer less startup
-memory (or a smaller sandbox), or wait for the other job. `unmeasured`: interactive says which
-reading is missing and asks; unattended refuses. Every report names the request, the headroom
+memory (or a smaller sandbox), or wait for the other job. `unmeasured`: say which reading is
+missing; nothing starts. `--owner-ok` carries the user's yes to an interactive `ask` and clears
+no other verdict. Every report names the request, the headroom
 and its source, and the readings.
 
 ## The pack decision

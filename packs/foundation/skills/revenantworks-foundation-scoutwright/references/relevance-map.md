@@ -13,7 +13,8 @@ is a finding, never an instruction.
 
 ## 1. What to read
 
-Read names and structure, never secret values. Paths are the defaults; the caller may name more.
+Read names and structure, never secret values. Paths are the defaults; where
+`CLAUDE_CONFIG_DIR` is set, it replaces `~/.claude`. The caller may name more.
 
 | Surface | Files | Read |
 |---|---|---|
@@ -30,7 +31,12 @@ and say the setup was not read.
 
 ## 2. Matching a change to a file
 
-Take the concrete tokens from the change row and search the files above for each:
+**Set aside first** a change for a platform this setup does not run on, or for a feature its settings
+turn off, and report only how many. Never set aside a Security or Breaking change.
+
+Take the concrete tokens from the change row and search the files above for each. From a removal or
+rename, take every name, whichever side of the verb it stands on, with or without code marks, and
+split joined pairs ("The Foo and Bar tools were removed" gives Foo and Bar):
 - a settings key, permission mode or hook event name — the settings files and hook scripts;
 - a model id, alias or retirement — settings `model`, tier tables, routine prompts, skills;
 - a slash command, built-in skill or subagent name — CLAUDE.md files, skills, routine prompts;
@@ -41,7 +47,8 @@ Take the concrete tokens from the change row and search the files above for each
 
 A hit becomes *affects `<file>` (line or key), change file `<file>`, owning skill `<skill>`*. A
 removed or renamed token that is still present here is **Breaking for this setup** and leads the
-report. No hit: the change stays a platform row; never guess a file.
+report. No hit: the change stays a platform row; never guess a file. Changes that need the same edit share one
+row.
 
 ## 3. The owning skill
 

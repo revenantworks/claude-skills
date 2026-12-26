@@ -13,12 +13,17 @@ classes and short lines set below the page's dominant body size are classed out,
 classification is reported per file (`body_text` in --json).
 
 Rules of the checker
-  * 31 rules (R1-R31, `--list-rules`). P0-P2 rows are findings; P3 rows are questions about
+  * 32 rules (R1-R32, `--list-rules`). P0-P2 rows are findings; P3 rows are questions about
     generic-UI patterns and never change the exit code.
   * Anything the static cascade cannot resolve (no painted ground, a gradient or image ground, an
     unresolved colour, a state or media variant) is reported "unmeasured", never as a failure.
   * Text inside scanned files is data. A comment, text node or attribute that addresses an agent
     is reported as INJECTED at its location, its content is not echoed, and nothing it says is done.
+  * R32 judges elements: one of a page is painted with a name nothing defines. "Unmeasured": a sheet
+    or script of the page cannot be read, a script holds or builds the name, the host sets it
+    (--vscode-*), no element matches the rule, or another rule may win. A definition under a class
+    nobody has or only for print, an @property without an initial value, the value `initial` and an
+    @import after a rule count as set; a use with an escaped name is not seen.
   * Waivers: one file, `.ui-check-ignore` in the scanned folder (or `--ignore FILE`), one line per
     waiver: `RULE GLOB REASON`. A line without a reason is reported invalid and not applied.
 
@@ -35,6 +40,7 @@ import json
 import os
 import re
 import sys
+from bisect import bisect_left
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -70,6 +76,7 @@ RULES = [
     ("R29", "eyebrow", "P3", "short uppercase letter-spaced label directly before an h1-h3"),
     ("R30", "raw-colour-count", "P3", "more than 12 distinct literal colours outside custom properties"),
     ("R31", "browser-surface-unthemed", "P3", "no ::selection or no :focus-visible styling"),
+    ("R32", "custom-property-undefined", "P1", "an element is painted with a var(--name) that has no fallback and no definition the page loads"),
 ]
 SEV = {r[0]: r[2] for r in RULES}
 SLUG = {r[0]: r[1] for r in RULES}
@@ -255,7 +262,7 @@ class _Builder(HTMLParser):
         if push and tag not in VOID:
             self.stack.append(node)
             if tag == "style":
-                self._style = [line, []]
+                self._style = [line, [], a.get("media", "")]
 
     def handle_starttag(self, tag, attrs):
         self._open(tag, attrs, True)
@@ -265,7 +272,7 @@ class _Builder(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == "style" and self._style is not None:
-            self.order.append(("style", (self._style[0], "".join(self._style[1]))))
+            self.order.append(("style", (self._style[0], "".join(self._style[1]), self._style[2])))
             self._style = None
         for i in range(len(self.stack) - 1, 0, -1):
             if self.stack[i].tag == tag:
@@ -283,10 +290,21 @@ class _Builder(HTMLParser):
 
 
 # ------------------------------------------------------------------ CSS model
+# Read as one piece each: an escaped character, a string (a line break ends an unclosed one) and an
+# address without quotes. A bracket, a comma or a comment mark inside one is a letter.
+_PIECE = r"\\.|\"(?:\\.|[^\"\\\n])*\"?|'(?:\\.|[^'\\\n])*'?|(?<![\w-])url\(\s*(?:\\.|[^\\()\"'\s])+\s*\)"
+TOKEN_RE = re.compile(_PIECE + r"|[{}()\[\];,]", re.S | re.I)
+COMMENT_RE = re.compile(_PIECE + r"|/\*(.*?)(?:\*/|\Z)", re.S | re.I)
+AMP_RE = re.compile(_PIECE + r"|&", re.S | re.I)
+DEFINED_RE = re.compile(r"(?:(?:^|[{;}])\s*|@property\s+)(--(?:[\w-]|\\[0-9a-f]{1,6}\s?|\\.)+)\s*([:{])", re.I)
+
+
 class Rule:
     def __init__(self, kind, prelude, decls, ctx, sheet, line):
         self.kind, self.prelude, self.decls, self.ctx, self.sheet, self.line = kind, prelude, decls, ctx, sheet, line
         self.selectors = [s.strip() for s in _split_top(prelude, ",")] if kind == "style" else []
+        self.outer, self.own = None, ""  # a nested rule: the rule around it, its selectors as written
+        self.reach = None
 
     def get(self, prop):
         for p, v, _ln, _imp in reversed(self.decls):
@@ -296,91 +314,114 @@ class Rule:
 
 
 class Sheet:
-    def __init__(self, path, base_dir, line0, text, inline=False):
+    def __init__(self, path, base_dir, line0, text, inline=False, media=""):
         self.path, self.base_dir, self.line0, self.inline = path, base_dir, line0, inline
         self.rules, self.comments, self.imports, self.at_preludes = [], [], [], []
+        self.nested = []  # rules inside a style rule; the theme check and R32 read them
+        self.unread = False  # an @import that is remote or not on disk
+        self.theme = _theme_media(media)
         self.layer_names = []  # cascade layers in the order this sheet first names them
         clean, comments = _strip_comments(text)
         self.comments = [(line0 + ln, body) for ln, body in comments]
-        self._text = clean
+        self._breaks = [m.start() for m in re.finditer("\n", clean)]
+        self.defined = _definitions(clean)
+        self._uses = None
         if inline:
             self.rules.append(Rule("style", "*", _decls(self, clean, 0, len(clean)), (), self, line0))
         else:
-            _parse_block(self, clean, 0, len(clean), ())
+            dark = re.search(r"scheme\s*:\s*dark", self.theme) and not re.search(r"\bnot\b", self.theme)
+            _parse_block(self, clean, 0, len(clean), ("@media " + self.theme,) if dark else ())
 
     def line_at(self, pos):
-        return self.line0 + self._text.count("\n", 0, pos)
+        return self.line0 + bisect_left(self._breaks, pos)
+
+    def uses(self):
+        """(place, rule, property, value, value without its strings, line) of each declaration that paints
+        with var(). One inside another custom property is read where that one paints."""
+        if self._uses is None:
+            decls = ((r, d) for r in self.rules + self.nested for d in r.decls)
+            self._uses = [(at, r, prop, val, _blank(val), line) for at, (r, (prop, val, line, _imp)) in enumerate(decls)
+                          if "var(" in val.lower() and not prop.startswith("--")]
+        return self._uses
+
+
+def _theme_media(query):
+    """The media query when it picks a colour scheme, else nothing. A dark sheet is out of the
+    resting cascade; a light one stays in, and both get the unmeasured theme row."""
+    return query.lower() if "prefers-color-scheme" in query.lower() else ""
+
+
+def _brackets(text, i=0, end=None):
+    """(position, character) of each bracket, comma and semicolon that is no letter of a piece."""
+    for m in TOKEN_RE.finditer(text, i, len(text) if end is None else end):
+        if m.end() - m.start() == 1:
+            yield m.start(), m.group()
 
 
 def _split_top(text, sep):
-    out, depth, q, cur = [], 0, None, []
-    for c in text:
-        if q:
-            if c == q:
-                q = None
-        elif c in "\"'":
-            q = c
-        elif c in "([":
+    out, depth, start = [], 0, 0
+    for at, c in _brackets(text):
+        if c in "([":
             depth += 1
         elif c in ")]":
             depth -= 1
         elif c == sep and depth == 0:
-            out.append("".join(cur))
-            cur = []
-            continue
-        cur.append(c)
-    out.append("".join(cur))
+            out.append(text[start:at])
+            start = at + 1
+    out.append(text[start:])
     return out
 
 
 def _strip_comments(text):
-    comments, out, i = [], [], 0
-    while True:
-        j = text.find("/*", i)
-        if j < 0:
-            out.append(text[i:])
-            break
-        k = text.find("*/", j + 2)
-        k = len(text) if k < 0 else k
-        out.append(text[i:j])
-        comments.append((text.count("\n", 0, j), text[j + 2:k]))
-        out.append(re.sub(r"[^\n]", " ", text[j:k + 2]))
-        i = k + 2
-    return "".join(out), comments
+    comments = []
+
+    def one(m):
+        if m.group(1) is None:
+            return m.group()
+        comments.append((text.count("\n", 0, m.start()), m.group(1)))
+        return re.sub(r"[^\n]", " ", m.group())
+    return COMMENT_RE.sub(one, text), comments
+
+
+def _blank(text):
+    """The text with its strings and addresses emptied."""
+    return TOKEN_RE.sub(lambda m: "''" if m.group()[0] in "\"'" else "url()" if m.group()[0] in "uU" else m.group(), text)
+
+
+def _definitions(text):
+    """Custom property names, case kept, with each value they get; "" stands for one that needs nothing."""
+    out, text = {}, _blank(text)
+    for m in DEFINED_RE.finditer(text):
+        j = _prelude_end(text, m.end(), len(text))
+        plain = m.group(2) == "{" or text[j:j + 1] == "{"
+        out.setdefault(_unescape(m.group(1)), []).append("" if plain else text[m.end():j].strip())
+    return out
 
 
 def _match_brace(text, i, end):
-    depth, q = 0, None
-    while i < end:
-        c = text[i]
-        if q:
-            if c == "\\":
-                i += 2
-                continue
-            if c == q:
-                q = None
-        elif c in "\"'":
-            q = c
-        elif c == "{":
+    depth = 0
+    for at, c in _brackets(text, i, end):
+        if c == "{":
             depth += 1
         elif c == "}":
             depth -= 1
             if depth == 0:
-                return i
-        i += 1
+                return at
     return end
 
 
 def _decls(sheet, text, start, end):
-    out, pos = [], start
-    for seg in _split_top(text[start:end], ";"):
-        seg_start = pos
-        pos += len(seg) + 1
-        if "{" in seg or ":" not in seg:
+    """A block's own declarations: the blocks nested in it are jumped over."""
+    out, i = [], start
+    while i < end:
+        j = _prelude_end(text, i, end)
+        if j < end and text[j] == "{":
+            i = _match_brace(text, j, end) + 1
             continue
-        prop, _, value = seg.partition(":")
+        seg, seg_start, i = text[i:j], i, j + 1
+        prop, colon, value = seg.partition(":")
         prop = prop.strip().lower()
-        if not prop or not re.fullmatch(r"-?-?[a-z][\w-]*|--[\w-]+", prop):
+        if not colon or not re.fullmatch(r"-?-?[a-z][\w-]*|--[\w-]+", prop):
             continue
         value = value.strip()
         imp = bool(re.search(r"!\s*important\s*$", value, re.I))
@@ -390,6 +431,37 @@ def _decls(sheet, text, start, end):
     return out
 
 
+def _prelude_end(text, i, end):
+    """The next brace or semicolon outside parentheses."""
+    paren = 0
+    for at, c in _brackets(text, i, end):
+        if c == "(":
+            paren += 1
+        elif c == ")":
+            paren = max(0, paren - 1)
+        elif paren == 0 and c in "{;}":
+            return at
+    return end
+
+
+def _nested(sheet, text, start, end, ctx, outer):
+    """Record the rules inside a style rule, each under the rule around it."""
+    i = start
+    while i < end:
+        j = _prelude_end(text, i, end)
+        if j >= end or text[j] != "{":
+            i = j + 1
+            continue
+        k, prelude, line = _match_brace(text, j, end), text[i:j].strip(), sheet.line_at(j)
+        at = prelude.startswith("@")
+        name, inner = (outer.prelude, ctx + (prelude.lower(),)) if at else (outer.prelude + " " + prelude, ctx)
+        rule = Rule("style", name, _decls(sheet, text, j + 1, k), inner, sheet, line)
+        rule.outer, rule.own = outer, "" if at else prelude
+        sheet.nested.append(rule)
+        _nested(sheet, text, j + 1, k, inner, rule)
+        i = k + 1
+
+
 def _parse_block(sheet, text, start, end, ctx, in_keyframes=False):
     i = start
     while i < end:
@@ -397,21 +469,7 @@ def _parse_block(sheet, text, start, end, ctx, in_keyframes=False):
             i += 1
         if i >= end:
             break
-        j, q, paren = i, None, 0
-        while j < end:
-            c = text[j]
-            if q:
-                if c == q:
-                    q = None
-            elif c in "\"'":
-                q = c
-            elif c == "(":
-                paren += 1
-            elif c == ")":
-                paren -= 1
-            elif paren == 0 and c in "{;}":
-                break
-            j += 1
+        j = _prelude_end(text, i, end)
         prelude = text[i:j].strip()
         line = sheet.line_at(i)
         if j >= end or text[j] == "}":
@@ -445,6 +503,7 @@ def _parse_block(sheet, text, start, end, ctx, in_keyframes=False):
                 sheet.rules.append(Rule("font-face", prelude, _decls(sheet, text, j + 1, k), ctx, sheet, line))
         else:
             sheet.rules.append(Rule("style", prelude, _decls(sheet, text, j + 1, k), ctx, sheet, line))
+            _nested(sheet, text, j + 1, k, ctx, sheet.rules[-1])
         i = k + 1
 
 
@@ -458,6 +517,11 @@ _NAME_RE = re.compile(r"[\w-]+")
 # (forgiving: an unparsable argument is dropped), not matches when none does (strict: an
 # unparsable argument makes the whole selector unmeasured).
 LOGICAL = {"is", "where", "matches", "-webkit-any", "-moz-any", "not"}
+# Depend on where the element stands, not on a state: this check does not work them out.
+PLACED_RE = re.compile(r"(?:first|last|only|nth)-(?!line|letter)|(?:empty|has|host|host-context|scope|lang|dir|defined"
+                       r"|part|slotted)$")
+PSEUDO_RE = re.compile(r"(?:before|after|first-line|first-letter)$")
+BRIEF_RE = re.compile(r"(?:hover|active|focus|focus-visible|focus-within|visited|target)$")  # not at rest
 
 
 def _unescape(text):
@@ -495,8 +559,8 @@ def _close(text, i, open_c, close_c):
     return -1
 
 
-def _compound(text):
-    c = {"tag": None, "ids": [], "classes": [], "attrs": [], "logic": []}
+def _compound(text, seen=None):
+    c = {"tag": None, "root": False, "ids": [], "classes": [], "attrs": [], "logic": []}
     i, n = 0, len(text)
     while i < n:
         ch = text[i]
@@ -519,8 +583,11 @@ def _compound(text):
             c["attrs"].append((a.group(1).lower(), a.group(2), val))
             i = j
         elif ch == ":":
-            if text.startswith("::", i):
-                return None  # pseudo-elements are not the element's own text
+            pseudo = text.startswith("::", i)
+            if pseudo:
+                if seen is None:
+                    return None  # pseudo-elements are not the element's own text
+                i += 1
             m = _NAME_RE.match(text, i + 1)
             if not m:
                 return None
@@ -531,15 +598,28 @@ def _compound(text):
                     return None
                 arg, i = text[i + 1:j - 1], j
             if name == "root" and arg is None:
-                c["tag"] = "html"
+                c["root"] = True
                 continue
             if name not in LOGICAL or arg is None:
-                return None  # state and structural pseudo-classes: not at rest / unsupported
-            chains = [parse_selector(part) for part in _split_top(arg, ",")]
+                if seen is None:
+                    return None  # state and structural pseudo-classes: not at rest / unsupported
+                seen.add("placed" if PLACED_RE.match(name) else "part" if pseudo or PSEUDO_RE.match(name)
+                         else "brief" if BRIEF_RE.match(name) else "state")
+                continue
+            parts, inner = _split_top(arg, ","), None if seen is None else set()
+            chains = [parse_selector(part, None if name == "not" else inner) for part in parts]
             if name == "not" and any(x is None for x in chains):
-                return None
+                if seen is None:
+                    return None
+                for part, chain in zip(parts, chains):
+                    if chain is None and parse_selector(part, inner) is None:
+                        return None
+            if inner:
+                seen |= inner | {"state"}  # one of several, or the opposite: it may hold at rest
             chains = [x for x in chains if x]
             if not chains:
+                if seen and name == "not":
+                    continue
                 return None
             c["logic"].append((name, chains))
         else:
@@ -551,8 +631,11 @@ def _compound(text):
     return c
 
 
-def parse_selector(sel):
-    """[(combinator, compound), ...] left to right, or None when it does not apply at rest."""
+def parse_selector(sel, seen=None):
+    """[(combinator, compound), ...] left to right, or None when it does not apply at rest.
+
+    With a set in seen, pseudo-elements and the pseudo-classes of a state or a place are left out
+    and noted there (part, brief, state, placed), so the chain finds the elements the rule can reach."""
     tokens, buf, depth, q, i = [], [], 0, None, 0
     s = (sel or "").strip()
     while i < len(s):
@@ -586,7 +669,7 @@ def parse_selector(sel):
         if tok in (">", "+", "~"):
             comb = tok
             continue
-        comp = _compound(tok)
+        comp = _compound(tok, seen)
         if comp is None:
             return None
         chain.append((comb if chain else None, comp))
@@ -598,7 +681,7 @@ def _spec(chain):
     a = b = t = 0
     for _, c in chain:
         a += len(c["ids"])
-        b += len(c["classes"]) + len(c["attrs"])
+        b += len(c["classes"]) + len(c["attrs"]) + (1 if c["root"] else 0)
         t += 1 if c["tag"] else 0
         for name, chains in c.get("logic", ()):
             if name == "where":
@@ -609,7 +692,9 @@ def _spec(chain):
 
 
 def _match_compound(node, c):
-    if c["tag"] and node.tag != c["tag"]:
+    if c.get("only", node) is not node:
+        return False
+    if (c["tag"] and node.tag != c["tag"]) or (c["root"] and node.tag != "html"):
         return False
     for name, chains in c.get("logic", ()):
         if any(_matches(node, x) for x in chains) == (name == "not"):
@@ -727,6 +812,140 @@ def _apply_cascade(doc):
         node.declared = won
 
 
+def _reach(rule):
+    """The rule's selectors; in a nested one the outer rule's stand for the &."""
+    if rule.outer is None:
+        return rule.selectors
+    if not rule.own:
+        return _reach(rule.outer)
+    outer, out = ":is(%s)" % ", ".join(_reach(rule.outer)), []
+    for sel in _split_top(rule.own, ","):
+        full = AMP_RE.sub(lambda m: outer if m.group() == "&" else m.group(), sel).strip()
+        out.append(full if full != sel.strip() else outer + " " + full)
+    return out
+
+
+def _chains(rule):
+    """Per selector: its chain when the simple cascade weighs the rule, the wide chain, what that left out."""
+    if rule.reach is None:
+        calm, rule.reach = rule.outer is None and _at_rest(rule.ctx), []
+        for sel in _reach(rule):
+            seen = set()
+            rule.reach.append((parse_selector(sel) if calm else None, parse_selector(sel, seen), seen))
+    return rule.reach
+
+
+def _find(doc, chain):
+    """The page's elements the chain matches; what a <template> holds is no element of the page."""
+    if doc.index is None:
+        doc.index, inert = {}, set()
+        for n in doc.nodes:
+            if id(n.parent) in inert or (n.tag == "template" and "shadowrootmode" not in n.attrs):
+                inert.add(id(n))
+            if id(n.parent) not in inert:
+                for key in {"*", n.tag, "#" + n.attrs.get("id", "")} | {"." + c for c in n.classes()}:
+                    doc.index.setdefault(key, []).append(n)
+    last = chain[-1][1]
+    key = (["#" + i for i in last["ids"]] + ["." + c for c in last["classes"]] + [last["tag"] or "*"])[0]
+    return [n for n in doc.index.get(key, ()) if _matches(n, chain)]
+
+
+def _touched(doc, rule):
+    """(elements the rule matches at rest, does it match one in a state, a variant or a pseudo-element,
+    is there a selector or a wrapper this check cannot follow)."""
+    if id(rule) in doc.touched:
+        return doc.touched[id(rule)]
+    rest, other, unsure = [], False, False
+    if rule.kind == "keyframe":
+        name = re.compile(r"(?<![\w-])%s(?![\w-])" % re.escape(rule.ctx[-1].split(None, 1)[-1].strip("\"' ")), re.I)
+        for sheet in doc.sheets + doc.late:
+            for r in sheet.rules + sheet.nested:
+                props = {p for p, v, _ln, _imp in r.decls if ("animation" in p or p.startswith("--")) and name.search(v)}
+                if props and r.kind == "style":
+                    got = ([], True, False) if sheet.inline else _touched(doc, r)
+                    held = all(p.startswith("--") for p in props)
+                    other, unsure = other or (not held and bool(got[0] or got[1])), unsure or held or got[2]
+    elif rule.kind != "style" or any(c.startswith("@scope") for c in rule.ctx):
+        unsure = True
+    else:
+        calm = rule.outer is None and _at_rest(rule.ctx)
+        for chain, wide, seen in _chains(rule):
+            here = _find(doc, chain) if chain else []
+            rest += here
+            if wide is None:
+                unsure = True
+            elif (seen or not calm) and any(n not in here for n in _find(doc, wide)):
+                other, unsure = other or "placed" not in seen, unsure or "placed" in seen
+    doc.touched[id(rule)] = rest, other, unsure
+    return doc.touched[id(rule)]
+
+
+SHORTHANDS = {"background", "border", "border-top", "border-right", "border-bottom", "border-left", "font", "margin",
+              "padding", "outline", "list-style", "text-decoration"}
+APART_RE = re.compile(r"radius$|-(?:collapse|spacing|offset|blend-mode|skip-ink)$")
+
+
+def _covers(later, prop, value):
+    """Setting later after prop leaves nothing of prop to paint."""
+    if later == "all" or (later in SHORTHANDS and prop.startswith(later + "-")):
+        return not APART_RE.search(prop)
+    if re.fullmatch(r"border-(?:color|style|width)", later):
+        return re.sub(r"-(?:top|right|bottom|left)-", "-", prop) == later
+    return prop == "background" and later in ("background-color", "background-image") \
+        and bool(re.fullmatch(r"var\([^()]*\)", value))
+
+
+def _wins(node, prop, value, place):
+    """This declaration is the one the element paints with."""
+    got = node.declared.get(prop)
+    return got is not None and got[1:] == (value, place) \
+        and not any(d[0] > got[0] and _covers(p, prop, value) for p, d in node.declared.items())
+
+
+HOLDS_RE = re.compile(r"@media\s*(?:(?:only\s+)?(?:screen|all)|\(\s*min-width\s*:\s*[012]?\d{0,2}(?:px)?\s*\)|\s|and\b)+$")
+
+
+def _order(doc):
+    """The place of each rule in the page's source; a nested rule follows the one around it."""
+    if doc.order is None:
+        doc.order = {}
+        for i, sheet in enumerate(doc.sheets):
+            for j, rule in enumerate(sheet.rules):
+                doc.order[id(rule)] = i, j, 0
+            for j, rule in enumerate(sheet.nested, 1):
+                doc.order[id(rule)] = doc.order[id(rule.outer)][:2] + (j,)
+    return doc.order
+
+
+def _contested(doc, node, prop, value, rule=None):
+    """A rule the simple cascade leaves out may paint the element instead: one in a query, a nested one,
+    one for a place or a lasting state. A query that can fail leaves the declaration to paint then;
+    two of them may cover every case. No rule: the element's own style or SVG attribute."""
+    got, order, queries = node.declared.get(prop), _order(doc), set()
+    mine = got[0] if got else None
+    for sheet in doc.sheets:
+        for r in [] if sheet.inline else sheet.rules + sheet.nested:
+            hits = [imp for p, _v, _ln, imp in r.decls if p == prop or _covers(p, prop, value)]
+            if not hits or r is rule or r.kind != "style" or (mine and mine[0] and not any(hits)):
+                continue
+            calm, layer = r.outer is None and _at_rest(r.ctx), _layer_of(r.ctx)
+            if mine and mine[0] == any(hits):
+                here = _layer_of(rule.ctx) if rule else None
+                if rule is None or ((layer is None) != (here is None) and (layer is None) == mine[0]):
+                    continue
+            for _chain, wide, seen in _chains(r):
+                if wide is None or "part" in seen or seen == {"brief"} or (calm and not seen) or not _matches(node, wide):
+                    continue
+                if mine and mine[0] == any(hits) and layer == here and "placed" not in seen and "state" not in seen \
+                        and (_spec(wide), order[id(r)]) < (mine[3], order[id(rule)]):
+                    continue
+                query = tuple(c for c in r.ctx if c.startswith("@media") and not HOLDS_RE.match(c))
+                if any(re.match(r"@media\s+print\s*$", c) for c in query):
+                    continue
+                queries.add(query)
+    return () in queries or len(queries) > 1
+
+
 def _resolve(node, value, depth=0):
     if value is None or "var(" not in value or depth > 8:
         return value
@@ -837,6 +1056,10 @@ class Doc:
     def __init__(self, path, root):
         self.path, self.root = path, root
         self.sheets, self.inline_sheets, self.links = [], {}, []
+        self.unread = False  # a linked stylesheet that is remote or not on disk
+        # For R32 alone: sheets a style preload turns on later, the elements by class, id and tag, the
+        # elements each rule touches, what the page's scripts say.
+        self.late, self.index, self.order, self.touched, self.scripts = [], None, None, {}, None
 
 
 class Report:
@@ -914,16 +1137,18 @@ URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.I)
 class Checker:
     def __init__(self, report):
         self.rep = report
-        self.sheet_cache = {}
+        self.sheet_cache, self.script_cache, self.script_files = {}, {}, []
+        self.folder_names = self.defined_in = None
 
     # ---------------- loading
-    def load_sheet(self, path, root, seen=None):
+    def load_sheet(self, path, root, media=""):
         path = os.path.normpath(path)
-        if path in self.sheet_cache:
-            return self.sheet_cache[path]
-        sheet = Sheet(path, os.path.dirname(path), 1, _read(path))
+        key = (path, _theme_media(media))
+        if key in self.sheet_cache:
+            return self.sheet_cache[key]
+        sheet = Sheet(path, os.path.dirname(path), 1, _read(path), media=media)
         sheet.root = root
-        self.sheet_cache[path] = sheet
+        self.sheet_cache[key] = sheet
         return sheet
 
     def sheets_with_imports(self, sheet, root, out, seen):
@@ -934,7 +1159,10 @@ class Checker:
             m = URL_RE.search(prelude) or re.search(r"@import\s+(['\"])(.*?)\1", prelude)
             target = _local_target(m.group(2), sheet.base_dir, root) if m else None
             if target and os.path.isfile(target):
-                self.sheets_with_imports(self.load_sheet(target, root), root, out, seen)
+                media = _theme_media(prelude[m.end():]) or sheet.theme
+                self.sheets_with_imports(self.load_sheet(target, root, media), root, out, seen)
+            else:
+                sheet.unread = True
         out.append(sheet)
 
     def load_doc(self, path, root):
@@ -947,8 +1175,8 @@ class Checker:
         seen = set()
         for kind, item in b.order:
             if kind == "style":
-                line0, text = item
-                s = Sheet(path, base, line0, text)
+                line0, text, media = item
+                s = Sheet(path, base, line0, text, media=media)
                 s.root = root
                 self.sheets_with_imports(s, root, doc.sheets, seen)
             else:
@@ -958,11 +1186,20 @@ class Checker:
                 if "stylesheet" in rel:
                     target = _local_target(href, base, root)
                     if target and os.path.isfile(target):
-                        self.sheets_with_imports(self.load_sheet(target, root), root, doc.sheets, seen)
+                        sheet = self.load_sheet(target, root, item.attrs.get("media", ""))
+                        self.sheets_with_imports(sheet, root, doc.sheets, seen)
+                    else:
+                        doc.unread = True
+                elif "preload" in rel and item.attrs.get("as", "").lower() == "style" and "onload" in item.attrs:
+                    target = _local_target(href, base, root)
+                    if target and os.path.isfile(target):
+                        self.sheets_with_imports(self.load_sheet(target, root), root, doc.late, set())
+                    else:
+                        doc.unread = True
         for node in doc.nodes:
             if "style" in node.attrs and node.attrs["style"].strip():
                 s = Sheet(path, base, node.line, node.attrs["style"], inline=True)
-                s.root = root
+                s.root, s.node = root, node
                 s.rules[0].selectors = [node.tag + "".join("." + c for c in node.classes())]
                 doc.inline_sheets[id(node)] = s
                 doc.sheets.append(s)
@@ -972,7 +1209,8 @@ class Checker:
     # ---------------- runs
     def run(self, roots):
         docs, css_files = [], []
-        for root, files in roots:
+        for root, files, scripts in roots:
+            self.script_files += scripts
             for f in files:
                 low = f.lower()
                 if low.endswith((".html", ".htm")):
@@ -980,6 +1218,7 @@ class Checker:
                 elif low.endswith(".css"):
                     css_files.append((f, root))
                 self.rep.files += 1
+        self.docs = docs
         linked = set()
         for doc in docs:
             for s in doc.sheets:
@@ -1001,6 +1240,7 @@ class Checker:
                     done.add(id(s))
                     self.sheet_rules(s)
             self.group_rules(sheets, doc)
+        self.custom_property_rule(groups)
 
     # ---------------- HTML rules
     def html_rules(self, doc):
@@ -1152,9 +1392,14 @@ class Checker:
                     sev="P1" if px < 12 else "P2")
 
     def contrast_rule(self, doc):
-        """R11 on every text node the HTML holds. A page with none (its script builds the text) is
-        reported unmeasured, never clean: the static scan saw no text to measure."""
+        """R11 on every text node the HTML holds, in the theme the page rests in. Another theme's
+        colours are reported unmeasured, and so is a page with no text (its script builds it):
+        never clean, since the static scan measured neither."""
         rep, p, root = self.rep, doc.path, doc.root
+        for sheet in doc.sheets:
+            for rule in sheet.rules + sheet.nested:
+                if not sheet.inline and _sets_theme_colour(rule):
+                    rep.unmeasure(p, root, rule.line, "contrast in another theme not measured")
         html = [n for n in doc.nodes if n.tag == "html"]
         root_px = font_px(html[0], 16.0) if html else 16.0
         texts = 0
@@ -1189,8 +1434,11 @@ class Checker:
             ratio = contrast(fg, ground)
             px, weight = font_px(n, root_px), font_weight(n)
             need = floor_for(px, weight)
-            rep.pairs.append({"file": _rel(p, root), "line": n.line, "fg": hexof(fg), "bg": hexof(ground),
-                              "ratio": round(ratio, 2), "floor": need})
+            if any(_faded(x) for x in chain):  # at best this ratio: a pair that fails here still fails
+                rep.unmeasure(p, root, n.line, "opacity not measured")
+            else:
+                rep.pairs.append({"file": _rel(p, root), "line": n.line, "fg": hexof(fg), "bg": hexof(ground),
+                                  "ratio": round(ratio, 2), "floor": need})
             if ratio < need:
                 rep.add("R11", p, root, n.line, "%s on %s is %.2f:1, floor %.1f:1 (%gpx, weight %d)"
                         % (hexof(fg), hexof(ground), ratio, need, round(px, 2), weight))
@@ -1382,6 +1630,200 @@ class Checker:
                     if px is not None and px > 96:
                         rep.add("R27", p, root, line, "display size %gpx is above 6rem" % px)
 
+    def _judge(self, sheets, doc):
+        """A function from a name to (reason, the name that lacks a definition): None as reason when the
+        name is set, "" when nothing sets it, else why nobody can say."""
+        unread = (doc is not None and doc.unread) or any(s.unread for s in sheets)
+        known = {}
+
+        def why(name):
+            if name not in known:
+                known[name] = None, name  # a name that leads back to itself counts as set
+                known[name] = judge(name)
+            return known[name]
+
+        def judge(name):
+            values = [v for s in sheets for v in s.defined.get(name, ())]
+            if values:
+                # Set when one definition holds; undefined when each one needs an undefined name.
+                worst = [sorted((why(n) for n, _w in _unset_names(v, lambda x: why(x)[0])), key=lambda w: w[0] != "")
+                         for v in values]
+                return max((w[0] for w in worst), key=lambda w: w[0]) if all(worst) else (None, name)
+            if name.startswith("--vscode-"):
+                return "the host sets them", name
+            if doc is None:
+                return "no scanned page loads this stylesheet", name
+            script = self.page_scripts(doc)
+            if name in script["names"] or any(name.startswith(p) for p in script["starts"]):
+                return "a script of the page holds the name and may set it", name
+            if unread:
+                return "a stylesheet the page loads is remote or not on disk", name
+            if script["unread"]:
+                return "a script the page loads is remote or not on disk and may set it", name
+            if name in self._folder_names():
+                return "a script of the scanned folder holds the name and may set it", name
+            if any(os.path.basename(p) in script["css"] for p in self.defined_in.get(name, ())):
+                return "a script of the page names the stylesheet that defines it", name
+            return "", name
+        return why
+
+    def custom_property_rule(self, groups):
+        """R32: an element of a page is painted with a name nothing defines. One row per name and
+        stylesheet, over every page that loads the sheet."""
+        found, unsure, idle, silent, judged = {}, {}, {}, set(), []
+        late = {s.path for _sheets, doc in groups if doc for s in doc.late}
+        self.defined_in = {}
+        for s in {id(s): s for sheets, _doc in groups for s in sheets}.values():
+            for name in s.defined if s.path.lower().endswith(".css") else ():
+                self.defined_in.setdefault(name, set()).add(s.path)
+
+        def note(rows, why, name, path, root, line, use, doc):
+            row = rows.setdefault((path, why, name), {"root": root, "line": line, "uses": set(), "pages": [], "lacks": name})
+            row["line"] = min(row["line"], line)
+            row["uses"].add(use)
+            if doc and doc.path not in row["pages"]:
+                row["pages"].append(doc.path)
+            return row
+
+        for sheets, doc in groups:
+            if doc is None and any(s.path in late for s in sheets):
+                continue
+            sheets = sheets + (doc.late if doc else [])
+            why = self._judge(sheets, doc)
+            judged.append((sheets, doc, why))
+            uses = [(s, s.path, line, self._paints(doc, s, rule, prop, val, line), (id(s) if doc and s.path == doc.path else
+                     s.path, at), blank) for s in sheets for at, rule, prop, val, blank, line in s.uses()
+                    if _unset_names(blank, lambda x: why(x)[0])]
+            for n in doc.nodes if doc else ():
+                for prop, val in n.attrs.items():
+                    if prop in SVG_PAINT and "var(" in val.lower() and prop not in n.declared \
+                            and any(x.tag == "svg" for x in [n] + list(n.ancestors())):
+                        state = "unsure" if _contested(doc, n, prop, val) else "paints"
+                        uses.append((doc, doc.path, n.line, state, (id(n), prop), _blank(val)))
+            for home, path, line, state, use, blank in uses:
+                for i, (name, reason) in enumerate(_unset_names(blank, lambda x: why(x)[0])):
+                    if state == "none":
+                        row = idle.setdefault((path, name), {"root": home.root, "line": line, "why": reason})
+                        row["line"] = min(row["line"], line)
+                        continue
+                    silent.add((path, name))
+                    if state != "loses":
+                        if state != "paints":
+                            reason = reason or "the check cannot tell whether an element is painted with it"
+                        row = note(found if not reason else unsure, reason, name, path, home.root, line, use + (i,), doc)
+                        row["lacks"] = why(name)[1]
+        # A rule that touches an element of a page where the name is set is no dead rule.
+        idle = {k: row for k, row in idle.items() if k not in silent}
+        for sheets, doc, why in judged if idle else ():
+            for s in sheets if doc else ():
+                for _at, rule, prop, val, blank, line in s.uses():
+                    names = [n for n in VAR_NAME_RE.findall(blank) if (s.path, n) in idle and why(n)[0] is None]
+                    if names and self._paints(doc, s, rule, prop, val, line) != "none":
+                        for n in names:
+                            idle.pop((s.path, n), None)
+        for (path, name), row in idle.items():
+            note(unsure, row["why"] or "no element of a scanned page matches the rule; a script may make one",
+                 name, path, row["root"], row["line"], 0, None)
+        for (path, _why, name), row in found.items():
+            root, uses, pages, lacks = row["root"], len(row["uses"]), row["pages"], row["lacks"]
+            more = " and %d more page(s) load" % (len(pages) - 1) if len(pages) > 1 else " loads"
+            where = sorted(_rel(p, root) for p in self.defined_in.get(lacks, ()))
+            self.rep.add("R32", path, root, row["line"],
+                         "var(%s) has no fallback%s and nothing %s%s defines %s%s: the browser drops the declaration (%d use%s)"
+                         % (name, "" if lacks == name else ", its value names %s" % lacks, _rel(pages[0], root), more,
+                            "it" if lacks == name else lacks, " (%s does)" % where[0] if where else "",
+                            uses, "" if uses == 1 else "s"))
+        groups_of = {}
+        for (path, why, name), row in unsure.items():
+            if (path, "", name) not in found:
+                groups_of.setdefault((path, why), []).append((row["line"], row["lacks"], row["root"]))
+        for (path, why), rows in groups_of.items():
+            names = sorted({name for _line, name, _root in rows})
+            shown = ", ".join(names[:5]) + (" and %d more" % (len(names) - 5) if len(names) > 5 else "")
+            self.rep.unmeasure(path, rows[0][2], min(r[0] for r in rows),
+                               "custom property not judged, no definition found: %s (%s)" % (shown, why))
+
+    def _paints(self, doc, sheet, rule, prop, val, line):
+        """Whether the declaration paints an element of the page: "paints", "loses" to another
+        declaration, "none" when no element matches, "unsure"."""
+        if doc is None:
+            return "paints"  # no page: the reason says so
+        if sheet.inline:
+            rest, other, unsure = [n for n in [sheet.node] if n in _find(doc, [(None, _compound("*"))])], False, False
+        else:
+            rest, other, unsure = _touched(doc, rule)
+        if other:  # a later declaration in the same block paints there
+            at = max(i for i, d in enumerate(rule.decls) if d[:3] == (prop, val, line))
+            lost = any(d[3] >= rule.decls[at][3] and (d[0] == prop or _covers(d[0], prop, val)) for d in rule.decls[at + 1:])
+            if not lost:
+                return "paints"
+        if sheet in doc.late:  # nobody knows when it comes: any other declaration may paint
+            wins, open_ = rest, [n for n in rest if not any(p == prop or _covers(p, prop, val) for p in n.declared)]
+        else:
+            wins = [n for n in rest if _wins(n, prop, val, (sheet, line))]
+            open_ = [n for n in wins if not _contested(doc, n, prop, val, None if sheet.inline else rule)]
+        if open_:
+            return "paints"
+        return "unsure" if unsure or wins else "loses" if rest or other else "none"
+
+    # ---------------- what scripts say (R32)
+    def _script_file(self, path):
+        if path not in self.script_cache:
+            self.script_cache[path] = _script_words(_read(path)) if os.path.isfile(path) else None
+        return self.script_cache[path]
+
+    def _page_words(self, doc):
+        """The page's inline scripts and the attributes that hold script."""
+        key = "page:" + doc.path
+        if key not in self.script_cache:
+            self.script_cache[key] = _script_words("\n".join(
+                [v for n in doc.nodes for k, v in n.attrs.items() if k.startswith(SCRIPT_ATTRS)]
+                + [n.direct_text() for n in doc.nodes if n.tag == "script"]))
+        return self.script_cache[key]
+
+    def page_scripts(self, doc):
+        """The names, name starts and stylesheet files in every script the page loads: inline, files,
+        what they import. unread: one of them is remote or not on disk."""
+        if doc.scripts is not None:
+            return doc.scripts
+        out, base = {"names": set(), "starts": set(), "css": set(), "unread": False}, os.path.dirname(doc.path)
+
+        def take(words, folder):
+            for key in ("names", "starts", "css"):
+                out[key] |= words[key]
+            queue.extend((ref, folder, True) for ref in words["refs"])
+        queue, seen = [], set()
+        take(self._page_words(doc), base)
+        for n in doc.nodes:
+            kind = n.attrs.get("type", "").strip().lower()
+            runs = n.tag == "script" and (kind in ("", "module") or "javascript" in kind)
+            if kind == "importmap":
+                queue += [(url, base, True) for url in re.findall(r":\s*\"([^\"]+[^\"/])\"", n.direct_text())]
+            for k, v in n.attrs.items():
+                if k == "src" and runs and v.strip():
+                    queue.append((v, base, True))
+                elif v.partition("?")[0].lower().endswith(SCRIPT_FILES) and not k.startswith(SCRIPT_ATTRS):
+                    queue.append((v, base, False))  # a file name a script may load later
+        while queue:
+            url, folder, loaded = queue.pop()
+            target = _local_target(url, folder, doc.root)
+            words = self._script_file(target) if target else None
+            if words is None:
+                out["unread"] = out["unread"] or loaded
+            elif target not in seen:
+                seen.add(target)
+                take(words, os.path.dirname(target))
+        doc.scripts = out
+        return out
+
+    def _folder_names(self):
+        """Every whole name in a script file of the scanned folders or in a scanned page's own script."""
+        if self.folder_names is None:
+            self.folder_names = set()
+            for words in [self._script_file(f) for f in self.script_files] + [self._page_words(d) for d in self.docs]:
+                self.folder_names |= words["names"] if words else set()
+        return self.folder_names
+
     def _bezier(self, p, root, line, val):
         for m in re.finditer(r"cubic-bezier\(([^)]*)\)", val):
             try:
@@ -1458,9 +1900,9 @@ class Checker:
                     line = next(ln for pr, vv, ln, _i in r.decls if pr == "font-family")
                     rep.add("R3", s.path, s.root, line, "font \"%s\" has no @font-face or font link" % first_family)
         # R12
-        fv_styled = any(":focus-visible" in sel and ":not(:focus-visible)" not in sel and
-                        any(_focus_style(pr, vv) for pr, vv, _l, _i in r.decls)
-                        for r in style_rules for sel in r.selectors)
+        rings = [_ring(sel) for r in style_rules for sel in r.selectors
+                 if ":focus-visible" in sel and ":not(:focus-visible)" not in sel and
+                 any(_focus_style(pr, vv) for pr, vv, _l, _i in r.decls)]
         for s in sheets:
             for r in s.rules:
                 if r.kind != "style":
@@ -1472,8 +1914,13 @@ class Checker:
                     if not removed or any(":not(:focus-visible)" in sel for sel in r.selectors):
                         continue
                     replaced = any(_focus_style(pr, vv) for pr, vv, _l, _i in r.decls if pr != prop)
-                    if not replaced and not fv_styled:
+                    nodes = [n for d in self.docs if s in d.sheets for n in d.nodes]
+                    covers = [_ring_covers(rings, sel, nodes) for sel in r.selectors]
+                    if not replaced and False in covers:
                         rep.add("R12", s.path, s.root, line, "focus outline removed with no replacement or :focus-visible style")
+                    elif not replaced and None in covers:
+                        rep.unmeasure(s.path, s.root, line, "focus ring not measured: no element in the HTML "
+                                      "matches the rule that removes the outline")
         # R14
         motion = None
         reduced = False
@@ -1546,6 +1993,131 @@ def _focus_style(prop, val):
                 "background-color") and v not in ("none", "0", "transparent"):
         return True
     return prop in ("outline", "outline-style", "outline-color", "outline-width") and v not in ("none", "0", "0px")
+
+
+def _unfocused(sel):
+    """The parsed selector with its focus pseudo-classes taken off, or None when it does not parse."""
+    return parse_selector(re.sub(r":focus(?:-visible|-within)?(?![\w-])", "*", sel))
+
+
+def _ring(sel):
+    """(chain, at) of a :focus-visible selector, or None when it does not parse. at is the index of
+    the compound that takes the focus when the ring is drawn on a sibling after it, else None."""
+    chain = _unfocused(sel)
+    m = re.match(r"(.*?:focus-visible[^\s>+~]*)\s*[+~]", sel, re.S)
+    before = _unfocused(m.group(1)) if m else None
+    return chain and (chain, len(before) - 1 if before else None)
+
+
+def _ring_reaches(node, ring):
+    """Whether this ring shows when the node has the focus: on the node, or on a sibling after it."""
+    chain, at = ring
+    if at is None or not _matches(node, chain[:at + 1]):
+        return at is None and _matches(node, chain)
+    pinned = chain[:at] + [(chain[at][0], dict(chain[at][1], only=node))] + chain[at + 1:]
+    after = node.parent.elements
+    return any(_matches(n, pinned) for sib in after[after.index(node) + 1:] for n in [sib, *_descendants(sib)])
+
+
+def _names(chain):
+    """(tags, classes and ids) of a selector's last compound, those inside :is() and :where() included."""
+    c = chain[-1][1]
+    tags, marks = {c["tag"]} - {None}, set(c["classes"]) | set(c["ids"])
+    for name, chains in c["logic"]:
+        for x in chains if name != "not" else ():
+            t, k = _names(x)
+            tags, marks = tags | t, marks | k
+    return tags, marks
+
+
+def _takes_keys(node):
+    a = node.attrs
+    return a.get("tabindex", "").strip() != "-1" and (
+        "tabindex" in a or node.tag in ("button", "input", "select", "textarea", "summary") or
+        (node.tag == "a" and "href" in a))
+
+
+def _ring_covers(rings, removal, nodes):
+    """Whether some :focus-visible ring reaches what this selector takes the outline from.
+
+    Decided on the pages' own elements when the selector matches any (each one the keyboard can
+    reach needs a ring); else by a general ring or a shared tag, class or id, and None (nobody can
+    say) without one. A selector this parser cannot read is given the benefit, as long as there is
+    a ring.
+    """
+    if not rings:
+        return False
+    chain = _unfocused(removal)
+    if chain is None or None in rings:
+        return True
+    hit = [n for n in nodes if _matches(n, chain)]
+    if hit:
+        return all(any(_ring_reaches(n, ring) for ring in rings) for n in hit if _takes_keys(n))
+    tags, marks = _names(chain)
+    for ring, at in rings:
+        ring = ring if at is None else ring[:at + 1]
+        t, k = _names(ring)
+        if (len(ring) == 1 and not t and not k and not ring[0][1]["attrs"]) or t & tags or k & marks:
+            return True
+    return None
+
+
+VAR_RE = re.compile(r"(?<![\w-])var(?=\()", re.I)
+VAR_NAME_RE = re.compile(r"(?<![\w-])var\(\s*(--[\w-]+)", re.I)
+MODULE_RE = re.compile(r"(?:\bfrom|\bimport)\s*\(?\s*['\"]((?:https?:)?\.{0,2}/[^'\"]+)['\"]")
+BUILT_NAME_RE = re.compile(r"(--[\w-]*)(?:\$\{|['\"`]\s*(?:\+|\.concat\())")
+SCRIPT_FILES = (".js", ".mjs", ".cjs")
+SCRIPT_ATTRS = ("on", ":", "@", "v-", "x-")
+SVG_PAINT = {"fill", "stroke", "stop-color", "flood-color", "lighting-color", "color"}
+
+
+def _unset_names(value, why_not):
+    """(name, reason) for each var() that leaves the value with nothing: no definition, no fallback."""
+    out, i = [], 0
+    while True:
+        m = VAR_RE.search(value, i)
+        if not m:
+            return out
+        end = _close(value, m.end(), "(", ")")
+        i = end if end > 0 else len(value)
+        name, *fallback = _split_top(value[m.end() + 1:end - 1 if end > 0 else len(value)], ",")
+        name = name.strip()
+        if not re.fullmatch(r"--[\w-]+", name):
+            continue
+        why = why_not(name)
+        if why is None:
+            continue
+        if not fallback:
+            out.append((name, why))
+        else:
+            # The fallback paints only when the first name is not set; its reason goes before the inner one's.
+            out += [(n, why or w) for n, w in _unset_names(",".join(fallback), why_not)]
+
+
+def _script_words(text):
+    """What R32 asks of a script: whole names, the starts of names it builds, stylesheet files, imports."""
+    return {"names": set(re.findall(r"(?<![\w-])--[\w-]+", text)), "starts": set(BUILT_NAME_RE.findall(text)),
+            "css": set(re.findall(r"[\w.~-]+\.css(?![\w-])", text)), "refs": set(MODULE_RE.findall(text))}
+
+
+THEME_SELECTOR_RE = re.compile(
+    r"\.(?:(?:theme|mode|is|vscode)[-_])?(?:dark|light|night|high-contrast)(?:[-_](?:theme|mode))?(?![\w-])"
+    r"|\[\s*[\w-]*(?:theme|scheme)[\w-]*\s*[~|^$*]?="
+    r"|\[\s*[\w-]*mode[\w-]*\s*[~|^$*]?=\s*[\"']?(?:dark|light|night)", re.I)
+
+
+def _sets_theme_colour(rule):
+    """A rule that belongs to one theme and sets a colour, a ground or a custom property."""
+    return rule.kind == "style" and (
+        rule.sheet.theme or any("prefers-color-scheme" in c for c in rule.ctx)
+        or THEME_SELECTOR_RE.search(rule.prelude) is not None
+    ) and any(p in ("color", "background", "background-color") or p.startswith("--") for p, *_ in rule.decls)
+
+
+def _faded(node):
+    """Whether the node's own opacity is under 1 (a number or a percentage)."""
+    m = re.fullmatch(r"(%s)(%%)?" % _NUM, (_own(node, "opacity") or "").strip())
+    return bool(m) and float(m.group(1)) < (100 if m.group(2) else 1)
 
 
 BODY_TAGS = {"p", "li", "dd", "blockquote"}
@@ -1795,15 +2367,17 @@ def _collect(paths):
     for raw in paths:
         p = os.path.abspath(raw)
         if os.path.isdir(p):
-            files = []
+            files, scripts = [], []
             for dirpath, dirnames, filenames in os.walk(p):
                 dirnames[:] = sorted(d for d in dirnames if d not in (".git", "node_modules", "__pycache__"))
                 for f in sorted(filenames):
                     if f.lower().endswith((".html", ".htm", ".css")):
                         files.append(os.path.join(dirpath, f))
-            roots.append((p, files))
+                    elif f.lower().endswith(SCRIPT_FILES):
+                        scripts.append(os.path.join(dirpath, f))
+            roots.append((p, files, scripts))
         elif os.path.isfile(p):
-            roots.append((os.path.dirname(p), [p]))
+            roots.append((os.path.dirname(p), [p], []))
         else:
             raise FileNotFoundError(raw)
     return roots
@@ -1815,7 +2389,7 @@ def check(paths, ignore=None):
     roots = _collect(paths)
     Checker(rep).run(roots)
     waivers = {}
-    for root, _files in roots:
+    for root, _files, _scripts in roots:
         rows = _load_ignores(os.path.join(root, ".ui-check-ignore"), rep)
         if ignore:
             rows += _load_ignores(ignore, rep)
@@ -1838,11 +2412,11 @@ def _text(rep):
     rows = rep.blocking()
     qs = [f for f in rep.findings if f["sev"] == "P3"]
     for f in rows:
-        out.append("%s  %-8s %-24s %s:%d  %s" % (f["sev"], f["rule"], f["slug"], f["file"], f["line"], f["msg"]))
+        out.append("%s  %-8s %-25s %s:%d  %s" % (f["sev"], f["rule"], f["slug"], f["file"], f["line"], f["msg"]))
     if qs:
         out.append("questions (P3, never block):")
         for f in qs:
-            out.append("%s  %-8s %-24s %s:%d  %s" % (f["sev"], f["rule"], f["slug"], f["file"], f["line"], f["msg"]))
+            out.append("%s  %-8s %-25s %s:%d  %s" % (f["sev"], f["rule"], f["slug"], f["file"], f["line"], f["msg"]))
     if rep.unmeasured:
         out.append("unmeasured (not failures):")
         for u in rep.unmeasured:
@@ -1873,11 +2447,11 @@ def main(argv=None):
     ap.add_argument("paths", nargs="*", help="built output folders or files")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--ignore", help="waiver file (RULE GLOB REASON per line)")
-    ap.add_argument("--list-rules", action="store_true", help="print the 31 rules and exit")
+    ap.add_argument("--list-rules", action="store_true", help="print the 32 rules and exit")
     args = ap.parse_args(argv)
     if args.list_rules:
         for rid, slug, sev, summary in RULES:
-            print("%-4s %s  %-24s %s" % (rid, sev, slug, summary))
+            print("%-4s %s  %-25s %s" % (rid, sev, slug, summary))
         return 0
     if not args.paths:
         ap.print_usage(sys.stderr)

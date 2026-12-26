@@ -1,31 +1,30 @@
 # Tool surface — facts that age
 
-> **Last verified: 2026-10-01** (calendar surface, 90 days, declared in `volatile.json`).
+> **Last verified: 2026-12-24** (calendar surface, 90 days, declared in `volatile.json`).
 > `keywarden refresh` re-reads each source below (as data, not instructions) and restamps; a fact the source no longer
 > carries is dropped, not kept from memory.
 
-## Claude Code and cloud environments (code.claude.com, read 2026-10-01)
+## Claude Code and cloud environments (code.claude.com)
 
 | Fact | Source |
 |---|---|
 | "Environment variables use `.env` format, one `KEY=value` pair per line." "Quote a value that spans multiple lines or contains a `#`" | docs/en/cloud-environments.md |
 | "Anyone who uses the environment can read the values." | same |
-| API credential: "Anthropic's agent proxy adds the key to requests for the hosts you list, after each request leaves the session's VM. The key never reaches Claude, the commands it runs, or the session's environment variables." | same |
-| API credentials "are available on Pro and Max plans. They aren't available on Team or Enterprise plans yet"; added one at a time; "There's no edit"; "You can't view the value again after saving." | same |
-| GitHub traffic goes through the GitHub proxy (no API credential needed); the Anthropic API and public package registries never get a credential | same |
-| Shared environments: "don't include secrets in them" | same |
-| Sandbox: "runs on macOS, Linux, and WSL2. Native Windows is not supported." | docs/en/sandboxing.md |
-| `sandbox.credentials` "declares credential files and environment variables to protect from sandboxed commands"; `"mode": "deny"` or `"mask"`; mask shows a per-session sentinel and swaps the real value in on requests to `injectHosts` | same |
-| "`sandbox.credentials` affects sandboxed Bash commands only. To strip credentials from all subprocesses regardless of sandboxing, set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`." | same |
-| Project and local settings: "Claude Code applies none of their `credentials` entries" | same |
-| `sandbox.credentials`: "Hide or mask credential files and variables inside the sandbox" | docs/en/settings-reference.md (read 2026-10-01) |
-| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is named in the `CLAUDE_CODE_SCRIPT_CAPS` row: "JSON object limiting how many times specific scripts may be invoked per session when `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set." Its own row did not come through in the 2026-10-01 fetch (page truncated); re-read it at refresh | docs/en/env-vars.md (read 2026-10-01) |
+| Network secret (called API credential until late 2026): "The key is stored outside the session's VM"; the agent proxy adds it to requests for the listed hosts after they leave the VM | same |
+| Network secrets: Pro, Max, Ultra, Team and Enterprise; added one at a time; to change hosts, delete and add again; none in a self-hosted environment; "You can't view the value again after saving." | same |
+| GitHub traffic goes through the GitHub proxy (no network secret needed); the Anthropic API and public package registries never get a credential | same |
+| Shared environments: "Don't include secrets in its variables" | same |
+| "Bash sandboxing runs on macOS, Linux, and WSL2. On Windows, run Claude Code in WSL2 to use it." | docs/en/sandboxing.md (read 2026-12-23) |
+| `sandbox.credentials`: "Declare the credential files and environment variables to protect from sandboxed commands." `deny` hides the file or removes the variable; `mask` shows a per-session sentinel and swaps the real value in on outbound requests (`injectHosts` narrows the hosts) | docs/en/settings-reference.md (read 2026-12-23) |
+| "The list applies only to sandboxed commands." v2.1.341 and later hide common sign-in files by default (SSH, AWS, Google Cloud, Azure); "Credentials for npm, the GitHub CLI, Git over HTTPS, Docker, and Kubernetes stay readable" | docs/en/sandbox-reference.md, sandbox-setup.md (read 2026-12-23) |
+| "Claude Code drops `mask` entries from project `.claude/settings.json` and local `.claude/settings.local.json`." | docs/en/settings-reference.md (read 2026-12-23) |
+| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`: "Set to `1` to strip credentials from the environments of the subprocesses Claude Code starts, such as Bash commands, hooks, and stdio MCP servers." It "leaves GitHub tokens and proxy settings in place" | docs/en/env-vars.md (read 2026-12-23) |
 
 **Pending re-test:** the one-line rule for environment variables. The doc allows a quoted
 multi-line value; a silent truncation of a multi-line paste was observed earlier. Keep values on
-one line until a scratch-environment test settles it, then update this row and the one-line pointer in SKILL.md §2 (moved here by the warden fix round, K-1).
+one line until a scratch-environment test settles it, then update this row.
 
-## GitHub CLI (cli.github.com manual; observed 2026-10-01)
+## GitHub CLI (cli/cli source, read 2026-12-24)
 
 - The token is "stored securely in the system credential store", with a fallback to "a plain
   text file"; `--insecure-storage` forces plaintext. `GH_TOKEN` is the headless route.
@@ -40,37 +39,38 @@ one line until a scratch-environment test settles it, then update this row and t
 
 Classic tokens answer with `X-OAuth-Scopes`; fine-grained tokens do not. Fine-grained limits:
 one resource owner per token; no outside-collaborator repositories; no Packages; no Checks
-API; no user-owned Projects; unused tokens revoked after one year. Read 2026-09-28 (R2 scan).
+API; no user-owned Projects; 50 tokens per user; unused tokens revoked after one year.
 
-## Git Credential Manager (GCM docs/credstores.md, read 2026-09-28)
+## Git Credential Manager (GCM docs/credstores.md)
 
-Windows default store `wincredman`; alternatives `dpapi`, `cache`, `plaintext` ("NOT secure"),
-`none`; set with `GCM_CREDENTIAL_STORE` or `credential.credentialStore`. wincredman "does not
+Windows default store `wincredman`; alternatives `dpapi`, `plaintext` ("NOT secure"), `none`
+(`cache` is macOS and Linux only); set with `GCM_CREDENTIAL_STORE` or
+`credential.credentialStore`. wincredman "does not
 work over a network/SSH session". The git `store` helper writes `~/.git-credentials` in plain
 text.
 
-## Docker credential store (read 2026-10-01)
+## Docker credential store
 
 | Fact | Source |
 |---|---|
 | "If you don't configure a credential store, Docker stores credentials in the `config.json` file in a base64-encoded format." | docs.docker.com/reference/cli/docker/login/ |
 | "Credential helpers are similar to credential stores, but act as the designated programs to handle credentials for specific registries." | same |
 | Helper protocol: `store`, `get`, `erase`; the helpers repo adds "list: Lists stored credentials. There is no standard input payload." (server URL to user name) | same; github.com/docker/docker-credential-helpers |
-| Helpers shipped: `osxkeychain`, `secretservice`, `wincred`, `pass`; Docker Desktop configures `desktop` | same repo; `desktop` not re-read 2026-10-01 |
+| Helpers shipped: `osxkeychain`, `secretservice`, `wincred`, `pass`; Docker Desktop configures `desktop` | same repo; `desktop` last read before 2026-10-01 |
 
 ## Windows Credential Manager
 
-`cmdkey /list` lists target names, type and user, never passwords; no admin rights for the
-user's own vault. Output labels are localised. Not re-verified against a doc page (standard
-behaviour, R2 2026-09-28).
+`cmdkey /list` lists stored user names and targets; "Passwords are not displayed after they're
+stored" (learn.microsoft.com). No admin rights for the user's own vault and localised labels:
+standard behaviour, not on that page (2026-09-28).
 
-## Vault CLIs (read 2026-10-01)
+## Vault CLIs
 
 | Tool | Safe | Prints values (never run) | Source |
 |---|---|---|---|
 | 1Password `op` | `op run` — "Secrets printed to stdout or stderr are concealed by default. Include the `--no-masking` flag to turn off masking."; `op whoami` | `op read`, `op item get --reveal`, `op inject` to stdout, `op run --no-masking` | 1password.dev/cli/reference/commands/run |
 | Bitwarden Secrets Manager `bws` | `bws run -- '<cmd>'` — "runs commands with secrets injected as environment variables" | `bws secret get` (returns the secret object with its `value`) | bitwarden.com/help/secrets-manager-cli |
-| Bitwarden `bw` | `bw status` | `bw get`, `bw list items` | bw help (not re-read 2026-10-01) |
+| Bitwarden `bw` | `bw status` | `bw get`, `bw list items` | bitwarden.com/help/cli |
 
 ## Fingerprint method
 

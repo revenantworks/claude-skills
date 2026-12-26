@@ -1,5 +1,247 @@
 # Changelog — revenantworks-foundation-dispatchwright
 
+## [1.2.57] — 2026-12-24
+
+- the process-tree test reads its child's line in pieces, so it also passes with PYTHONUNBUFFERED set
+
+## [1.2.56] — 2026-12-24
+
+- the sampled-bar rule reads neutrally; the log check says which time forms it catches and which harmless words it refuses
+
+## [1.2.55] — 2026-12-24
+
+- brief template: a sampled bar names whose experience it counts and is counted from there; a cheaper proxy is measured beside it and the gap reported (1029)
+
+## [1.2.54] — 2026-12-24
+
+- ledger_row.py log also refuses words that begin with a placeholder time such as 17:2xZ, a date with slashes or dots, a compact stamp, a time with UTC, and until or by before a time (1008); three rules: the word that the machine is free covers every unit that may still start a program (1023), a run that builds from notes reads them again before it closes them (1022), a list of known limits is tested last, on the final head (1024)
+
+## [1.2.53] — 2026-12-24
+
+- ledger_row.py log writes a line under the ledger's log heading with the clock's time, and --ended-min-ago dates a return back by the duration in its notice; the schema page names it as the writer of log and state lines (observation 1008); a message that says when something ends gives a duration and the clock's time, never a time of day that was worked out (observation 1013)
+
+## [1.2.52] — 2026-12-24
+
+- The quiet-machine check says which runners it counts, and the ledger column for the order says that an owner's step sheet comes last (observations 1017, 1018)
+
+## [1.2.51] — 2026-12-24
+
+- the line that closes a run names every branch it leaves, with its head and whether origin has it (1016); the quiet-machine check is the controller's, and a brief never sends a unit through the process list (1017); an owner step sheet is the last writer of its wave and carries three proofs, and a review runs a command it prescribes once first (1018)
+
+## [1.2.50] — 2026-12-24
+
+- close-out: a branch is proven landed only by exit code 0 after a fetch, and one that git branch -d refuses stays (1014); a reader's untried claim is an open question, never a ruling in the plan (0979)
+
+## [1.2.49] — 2026-12-24
+
+- the brief template says that turbo's launch gate counts a unit that builds as heavy, although one build beside a heavy run is light
+
+## [1.2.48] — 2026-12-24
+
+- a designated slot that is refused because the session is not in dispatch mode or the top tier reads closed: the controller asks once and never writes a mode entry; a refused budget-writer call is final for the session
+- the check for a quiet machine is named, and a process listing that fails or comes back empty is "not measured", never quiet; the brief template says which steps are heavy and which are light
+- a quality reviewer reads the diff and the source files its brief names; the brief names the source file for each kind of claim
+- a row whose brief names another row's report carries that row in `blocked_by`, and an optional plan row has both arms written before the go
+- the research variant gains a gather brief line and a capture brief line
+- worktree close-out proves a branch landed by ancestry, never by `git cherry` alone, and names who deletes untracked originals
+
+## [1.2.47] — 2026-12-24
+
+- a second run's unit costs stand beside the measured medians: a unit that reads a rules file, a brief and a few sources is planned at 135k tokens or more
+
+## [1.2.46] — 2026-12-24
+
+- a run folder behind a junction is named by one path in the rules file and in every brief
+
+## [1.2.45] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.2.44] — 2026-12-24
+
+- the rule on a done change names the rows that close with no commit
+
+## [1.2.43] — 2026-12-24
+
+- the preflight tries the run folder and reads the deny lists of the session that lands
+- a record says "done" for repo work only beside a merge commit on main; a brief for another repo copies its deny rows; a yes is saved with its carrier; "open" is looked up before it is said
+
+## [1.2.42] — 2026-12-24
+
+- a build brief names the command that runs one test file, not the flags
+
+## [1.2.41] — 2026-12-24
+
+- a unit that refutes a diagnosis runs the proposed repair itself on fresh inputs, before the build brief is written
+
+## [1.2.40] — 2026-12-24
+
+- the ceiling line says up to 12, the controller writes the undo cell, a read-only launch passes six writers only under a wider cap
+
+## [1.2.39] — 2026-12-24
+
+- the ledger page: in a linked worktree, a unit that is open in the worktree's own run and stands in the main checkout's run is refused, with the ways out; of a ledger that both checkouts have, the newer file is read; the brief template names the right look-up step
+
+## [1.2.38] — 2026-12-24
+
+- the ledger page: in a linked worktree the main checkout's pointer comes first; the controller never moves its shell into a unit's worktree
+
+## [1.2.37] — 2026-12-24
+
+- Two eval checks repaired. The tracker-intake case takes "needs you" and "your call" beside item B, not the word owner alone. The unfitted-meters judge takes the meters as a line or a table and counts the Claude tokens of the unit that drives a local model as right, as references/meters.md says.
+
+## [1.2.36] — 2026-12-24
+
+- unit brief: a review's sentence about the code, or a commit title, is a fact to check before it becomes a rule; the code wins on what the code does; a measuring brief names the rule by its symbol
+
+## [1.2.35] — 2026-12-24
+
+- unit brief: delete nothing, and no run beside the edit it depends on; the liveness page names the open call that is really a permission prompt
+
+## [1.2.34] — 2026-12-24
+
+- `suite_slot.py --full`: the ticket stands while the command it names runs; a command that does not start, or a check that is ended, leaves no ticket and no traceback
+- `ledger_row.py`: a ledger with both line ends in one file shows every row
+- the ledger page: a unit phrase binds with or without a row; the path part of the worktree cell is compared; which models of a script the guard sees; `# parallel: N` counts and an unread `parallel:` line warns
+
+## [1.2.33] — 2026-12-24
+
+- the brief template: a test file that CI runs only in part is run whole on the untouched base once, and every brief carries its red rows
+
+## [1.2.32] — 2026-12-23
+
+- the ledger page names ledger_row.py, the refused model texts and the rule for a worktree two writers name
+
+## [1.2.31] — 2026-12-23
+
+- one full check at a time on the machine through suite_slot.py --full, with an owner and an order
+- ledger_row.py adds and closes a ledger row against the table's own header, with times from the clock, and prints a stamped handover heading
+
+## [1.2.30] — 2026-12-23
+
+- the brief template: a brief is read alone and in one call; each question is a call of its own; a command is never shaped to miss a guard; a checked file brings the files its checks read; an absence names the places searched; house facts stand in the rules file
+- the ledger page: a row closes on the unit's hand-back message; the header may name the rules file and its commit, and `parallel: N`, the run's own lower limit; a heading or bold mark around `Unit <id>` is read
+- the tier page: measured medians per unit, and the floor of about 90k tokens
+- the rules file's commit is read again with the meters; the user's own `stop_max` file may lift the top of the stop band above 95%
+
+## [1.2.29] — 2026-12-23
+
+- trigger row 33 quotes the description as it stands
+
+## [1.2.28] — 2026-12-23
+
+- description: a run's tracker page is a trigger; the suite quotes today's description
+
+## [1.2.27] — 2026-12-23
+
+- the mods page names both things the mods refuse: a placeholder over a real secret, and a write of their own switch file
+
+## [1.2.26] — 2026-12-23
+
+- a unit named at the start of a line with a comma, a semicolon or a slash after its id binds its row; a count of agents arms the gate only as an order; the limit of two full stamps is in the command
+
+## [1.2.25] — 2026-12-23
+
+A brief names checks and commands that fit the change and are proven.
+
+- The CI check is sized to the change: a brief reads the workflow's `paths-ignore`, its job timeout and which check reads the changed file. A change the workflow ignores gets that one check, stamped `partial`. A step deadline is never below the workflow's job timeout.
+- A release or CI script is named with its tool and the exact line that was proven, and the unit runs that line as given.
+- Preflight tries one read the way a read-only unit makes it. The brief names the Read tool on the working tree, never `git show <ref>:<path>`.
+- The checks that walk a file count in the size of a unit that swaps it whole.
+- Reconcile also counts worktrees and branches left after a merge.
+
+## [1.2.24] — 2026-12-23
+
+Stalls, leftovers and downgrades are now caught by a rule.
+
+- A unit is stuck past twice its token or its wall estimate. A lane hung in one command spends no tokens, so the old rule never tripped. A long command gets a time limit and reports partial results.
+- Reconcile counts unpushed worktrees, unmerged branches and closed rows with no `harness_tokens`, by command.
+- A unit the owner placed on a tier and that runs on another is reported in the same reply.
+- Run folders pass the repo's whole-tree content checks before a commit. A review hold names paths and artifacts, never the branch tip.
+- Desktop lanes start a full check through `scripts/suite_slot.py`, not after a look at the process list.
+- A plan for another skill's job reads that skill's step list first.
+- The tracker-intake eval checks that item B goes to the owner; before, almost any reply passed.
+
+## [1.2.23] — 2026-12-23
+
+Rules in the unit brief that contradicted each other or the run.
+
+- A refusal is final, in every place. Two older lines let a unit try once more in another shape. The controller is bound too.
+- A unit no longer writes the ledger or runs `git pull`. It reports its shas, the controller writes the row, and the unit checks that its base is an ancestor of HEAD.
+- Preflight in references/brief-variants.md names what the controller checks by command before a launch: quoted facts, a trial write per path, repo gates, parked items, schedule watchers, wide deletes, whole-file swaps and tool limits.
+- After a compaction the run's rules file is read first. A privacy stop reports every other privacy check in the same go.
+- A red-first item is sized at 25 to 35 calls. The banned-tools line has a neutral example.
+
+## [1.2.22] — 2026-12-23
+
+The unit brief template is split by who reads it.
+
+- references/unit-brief-template.md keeps what binds every unit, with the field rules a unit follows in one section.
+- New references/brief-variants.md holds the variants, grouped by job, and the controller's own duties: before the launch, while units run, join and close-out.
+- No rule changed. Two-sided rules are split into a unit half and a controller half; repeated sentences and history notes are gone.
+
+## [1.2.21] — 2026-12-23
+
+Refresh of the dated pages, read live on 2026-12-23.
+
+- references/tier-routing.md: the tier table names Fable 5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5. The default efforts are Claude Code's, `medium` for all four; before, the line gave the API's.
+- Effort no longer binds "only" through an agent definition: an Agent call can carry an `effort` parameter from Claude Code 2.1.292. The section gives the order in which effort binds, and says when a session's level does not reach a unit.
+- references/ledger-schema.md: a workflow wave is resumed first in the session that started it, where finished agents keep their results. The inline relaunch is for a new session.
+- references/meters.md: the GitHub billing and rate-limit paths are confirmed again.
+- SOURCES.md: dynamic workflows and Projects join the parity register, orchestrate-skill is marked gone, and the superpowers, agent teams, deliver and claude-cost-control rows are corrected.
+- History notes ("Moved from SKILL.md ...") are gone from the references. The eval headers skipped 1.2.20 and are re-anchored here.
+
+## [1.2.20] — 2026-12-23
+
+The text now says what the launch guard does.
+
+- The wave cap is six open units of any kind, read-only ones included; the old line promised more read-only lanes than the guard lets through.
+- A launch with no ledger row is refused only in a session in dispatch mode. Outside it the guard refuses a launch that may run the top tier, any Workflow included.
+- A fan-out count is a plain `x<N>` at the end of the surface cell. The `×` sign and an `x20` before `· def:` both count as one unit.
+- references/meters.md says who holds a ceiling below six, and names the `owner-override` line.
+- The `compatibility` field names all four scripts, `worktree_remove.py` included.
+
+## [1.2.19] — 2026-12-23
+
+- `usage_windows.py` keeps the higher usage figure until the window resets. An idle session's old,
+  lower figure was believed again after two hours. After a provider gives usage back, delete the file.
+
+## [1.2.18] — 2026-12-23
+
+- Outside dispatch mode the launch guard accepts an effort of low, medium, high or xhigh only. The
+  1.2.14 change let `max` and unknown values through as well.
+
+## [1.2.17] — 2026-12-23
+
+- The dispatch gate arms on "fan this out", on a count of agents and on "across the 14 repos". It
+  no longer arms on "everything", "rebuild" or "all of this" in an everyday sentence: the word now
+  needs a wide object or a work verb beside it.
+
+## [1.2.16] — 2026-12-23
+
+The launch guard no longer reads plain words in a brief as commands (audit A6b-12).
+
+- `owner-override` passes the soft usage band only as a line of its own. A brief that bans or explains the phrase grants nothing.
+- A resume of a wave deferred to the next window is the line `resume: <id>`, alone. The word resume inside a sentence no longer skips the usage stop.
+- `Unit <id>` at the start of a line binds a row only when a colon, dash, bracket, full stop or the line end follows the id, so "Unit T2 conversion is out of scope" binds none.
+- Changed tests: `test_is_owner_override_reads_the_phrase` pinned the phrase inside a sentence as a grant; two more override tests and the selftest's resume call now use the line form.
+
+## [1.2.15] — 2026-12-23
+
+A v2 ledger may hold the rows of later waves (observation 0881).
+
+- `dispatch_ledger_guard.py` accepts the status `planned`, which references/ledger-schema.md already listed. Before, one planned row stopped every launch of the run. A planned unit still does not launch: its row turns `dispatched` first, and a brief that names no unit is refused when the ledger holds planned rows and no open one.
+- The header the guard prints for copying, and the worked example row in references/ledger-schema.md, carry `harness_tokens` and `done_ts`, the two columns a closed row must fill.
+- references/ledger-schema.md says when the check runs: every row, at every launch in dispatch mode.
+
+## [1.2.14] — 2026-12-23
+
+The launch guard, three faults (audit A6b-06, A6b-07, A6b-08).
+
+- `effort` is a known key of an Agent launch, so a launch that sets it is no longer refused outside dispatch mode. Any other unknown key still is, and an unknown key no longer hides a type that resolves to the top tier.
+- The owner's override passes one usage window at a time. The other window is still checked, so 99% on either one refuses the launch; the estimate warning and the reading on the row now happen under an override too.
+- In dispatch mode a Workflow whose script, script file or args name a fable model or agent as a string is a top-tier launch. An Agent launch with no model and an agent type the guard cannot resolve is refused until it names a model. references/ledger-schema.md lists what the script check does not see.
+
 ## [1.2.13] — 2026-12-18
 
 Security: three gaps from the closing review (red-team S8-01, S8-02, S8-10). Every change tightens.

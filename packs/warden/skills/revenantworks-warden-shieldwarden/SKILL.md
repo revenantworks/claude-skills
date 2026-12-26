@@ -1,10 +1,10 @@
 ---
 name: revenantworks-warden-shieldwarden
-description: Keeps the user's identity and secrets out of anything public. Trigger on what should not be published in a repo, branch, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions in skills, hooks or prompts; for artifacts Claude made; for files named like secrets; after a leak, to plan a history rewrite; or say /rw-shieldwarden (scan, plan, rewrite, land, after, policy, check, identity, signposts, refresh). Rules and hooks are gatewarden's; rotation and gh sign-in keywarden's; brand words brandscribe's; a skill's own posture skillwright's; schedules agentwright's.
+description: Keeps the user's identity and secrets out of anything public. Trigger on what should not be published in a repo, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions across your skills, hooks and prompts; for artifacts Claude made; for files named like secrets; after a leak, to plan a history rewrite; or say /rw-shieldwarden (scan, plan, rewrite, land, after, policy, check, identity, signposts, refresh). Rules and hooks are gatewarden's; rotation and gh sign-in keywarden's; brand words brandscribe's; one skill's posture skillwright's; schedules agentwright's.
 license: Apache-2.0
 compatibility: Requires git and Python 3 to run the stdlib scripts, never read - shield_scan.py, identity_check.py, signposts.py and warden_private.py (private lists in ~/.warden). Optional, declared - gitleaks (second secret pass, NOT-RUN when absent), git filter-repo (rewrite only), gh (read-only checks), PyYAML for a YAML policy (owner-installed). Cloud surfaces use the session's connected tools. Without a shell each script step is NOT-RUN and the cloud review still runs. No network from the scripts.
 metadata:
-  version: "1.0.8"
+  version: "1.0.23"
   profile: standard
   pack: warden
   brand: revenantworks
@@ -93,7 +93,9 @@ read into context. Optional mods: `references/mods.md`, only when their data is 
 3. **Scan the cloud part** per `cloud-surfaces.md`: export each in-scope item as text into a scratch
    folder outside every repo, then `scan <folder> --dir`. A surface with no connected tool is a
    NOT-RUN line, never skipped silently.
-4. **Raise.** Per target: hits by class and rule, where, fingerprint, length, domain; accepted
+4. **Read the rest, then raise.** Text going public: read the part with no hit for facts that
+   identify a person or client (large tree: changed files and docs only), or print a NOT-RUN line
+   saying it was not read. Per target: hits by class and rule, where, fingerprint, length, domain; accepted
    counts; NOT-RUN lines; every skipped file with its reason (a skipped binary or media file is
    unread, never clean). Order: secrets, secrets reaching logs or dumps (`exposure`), identities,
    personal data, injection and posture, control bytes. Name the owning gate for each hit.
@@ -121,10 +123,10 @@ read into context. Optional mods: `references/mods.md`, only when their data is 
    <no-reply address>"]` writes the replace-text, replace-message and mailmap files. Rewrite a fresh
    `git clone --no-local` copy in a scratch folder, never the working checkout
    (`rewrite-recipes.md`).
-9. **Gate 3 — verify.** `shield_scan.py verify <clone> --bundle <bundle>` must exit 0; the clone's
-   build and tests must pass; commit and ref counts must match the plan.
+9. **Gate 3 — verify.** `shield_scan.py verify <clone> --bundle <bundle>` must exit 0,
+   `not_scanned` empty; build and tests pass; commit and ref counts match the plan.
 10. **Gate 4 — the user's go.** Show the counts (never values), the mode, what the host keeps
-    (pull-request refs, cached views, forks), and the one command block. Nothing lands without an
+    (pull-request refs, pull request and issue edit history, cached views, forks), and the one command block. Nothing lands without an
     explicit go.
 11. **Hand over, then after.** Local mode: the ordinary push through the repo's gated path.
     Published mode: the user runs the force-push block (branches and tags by name,

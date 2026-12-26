@@ -1,5 +1,52 @@
 # Changelog — revenantworks-foundation-handoffwright
 
+## [1.1.10] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.1.9] — 2026-12-24
+
+- the starter-prompt case's judge takes every true reason why nothing was committed
+
+## [1.1.8] — 2026-12-24
+
+- The starter prompt ends the reply, with notes and questions above it. Without git each State now claim is marked unverified. The starter-prompt judge takes the save path when the session has no file tool.
+
+## [1.1.7] — 2026-12-24
+
+- SOURCES.md re-read: one rival repo is gone, another now commits at its close step, so the commit margin is narrower; session-handoff joins the register
+
+## [1.1.6] — 2026-12-23
+
+- description: landing on main is landwright's; one suite row for it
+
+## [1.1.5] — 2026-12-23
+
+- the mods page names both things the mods refuse: a placeholder over a real secret, and a write of their own switch file
+
+## [1.1.4] — 2026-12-23
+
+- two eval notes: the count reads 17, and row 17 cites step 3 only
+
+## [1.1.3] — 2026-12-23
+
+- Write and Resume run `git fetch origin` before they read origin, and say so when the fetch fails;
+  the compatibility field names that one network use.
+- The starter prompt says whether the handoff commit is local only or on origin, and may name the
+  one skill the first task needs.
+- Resume takes the handoff sha from the starter prompt (ancestry reads "not checked" without one),
+  says when the old session may still be live (observation 0863), and treats an old green test
+  result as not re-checked once the repo has moved.
+- Cases 2, 8, 9, 11 and 16 follow; none run.
+
+## [1.1.2] — 2026-12-23
+
+- SKILL.md: a handoff in a repo that is or may be public carries no person's name, email, home path
+  or client name, and quotes only the words the next session needs. Rules that Write step 3 already
+  holds are no longer repeated in the Never list.
+- `SOURCES.md`: the parity register's date and two rows corrected (Matt Pocock's `handoff` added).
+- `evals/test-cases.md` counts Case 17; `references/mods.md` names shroud's one refusal.
+
 ## [1.1.1] — 2026-12-04
 
 - SKILL.md names `references/pack.md` and when it opens; the load-budget sentence is shorter to pay

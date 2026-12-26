@@ -174,8 +174,8 @@ def has_window(record: dict) -> bool:
     return any(record.get(k) for k in WINDOW_KEYS)
 
 
-# How long a higher stored reading outranks a lower one. Usage only falls inside a window when the
-# provider gives some back; past this age the lower figure is believed.
+# How long a stored reading outranks one with an earlier reset. A lower percent for the same reset is
+# refused at any age; if the provider gives usage back, delete the file.
 HOLD_S = 2 * 3600
 
 
@@ -186,7 +186,7 @@ def is_stale(record: dict, path: Path) -> bool:
     try:
         stored = json.loads(path.read_text(encoding="utf-8"))
         age = record["written_at"] - stored["written_at"]
-        if not 0 <= age <= HOLD_S:
+        if age < 0:
             return False
         for key in WINDOW_KEYS:
             new, old = record.get(key), _window(stored.get(key))
@@ -195,7 +195,10 @@ def is_stale(record: dict, path: Path) -> bool:
             if old["resets_at"] <= record["written_at"]:
                 continue  # that window is over; any new reading is the later one
             gap = new["resets_at"] - old["resets_at"]
-            if gap < -60 or (gap <= 60 and new["used_percentage"] < old["used_percentage"]):
+            if gap < -60:
+                if age <= HOLD_S:
+                    return True
+            elif gap <= 60 and new["used_percentage"] < old["used_percentage"]:
                 return True
     except Exception:
         pass
@@ -364,7 +367,9 @@ def selftest() -> int:
             ("a higher figure for the same reset", (56, soon, 97, soon), 97),
             ("a figure from an earlier window", (3, soon + 604800, 97, soon), 3),
             ("the first figure after a reset", (97, now - 60, 1, now + 604740), 1),
-            ("a lower figure when the stored one is hours old", (97, soon, 56, soon, 3 * 3600), 56),
+            ("a lower figure when the stored one is hours old", (97, soon, 56, soon, 3 * 3600), 97),
+            ("a higher figure when the stored one is hours old", (56, soon, 97, soon, 3 * 3600), 97),
+            ("an earlier reset when the stored one is hours old", (97, soon + 604800, 56, soon, 3 * 3600), 56),
         ):
             got = kept(*args)
             if got != want:

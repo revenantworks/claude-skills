@@ -15,7 +15,7 @@ inside a routine leaves the commit to the routine. With no file tools the change
 
 ## 2. The change report
 
-Keep the eight section headings word for word, even in a plain-language reply: readers and the
+Keep the ten section headings word for word, even in a plain-language reply: readers and the
 next sweep find sections by them.
 
 ```markdown
@@ -35,7 +35,8 @@ Other changes with a file here, same columns.
 | Skill | File | Stamp | What is stale | Run |
 
 ## 4. Platform changes
-By area tag. Changes that touch no file here.
+By area tag. Changes that touch no file here. First line: how many were set aside as other-platform or
+turned off here.
 | Class | Tags | Change | Source | First seen |
 
 ## 5. Undocumented-change candidates

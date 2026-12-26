@@ -1,0 +1,12 @@
+revenantworks-shroud (a mod of Revenantworks claude-skills)
+Copyright 2026 Revenantworks
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes two pieces of third-party work:
+
+- The gitleaks rule set (https://github.com/gitleaks/gitleaks, Copyright (c) 2019 Zachary Rice,
+  MIT licence), ported as data into hooks/gitleaks-rules.ts, which carries the licence in full.
+- @noble/hashes 2.4.0 (https://github.com/paulmillr/noble-hashes, Copyright (c) 2022 Paul Miller,
+  MIT licence): five source files, each changed only by a first `// @ts-nocheck` line, in
+  hooks/vendor/noble-hashes/ with its LICENSE. SOURCES.md lists the pins.

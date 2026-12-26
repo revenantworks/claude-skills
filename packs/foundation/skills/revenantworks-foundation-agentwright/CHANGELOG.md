@@ -1,5 +1,65 @@
 # Changelog — revenantworks-foundation-agentwright
 
+## [1.0.20] — 2026-12-24
+
+- design checklist: a new stop condition is run once on today's real input before it goes live, with the count of what it stops and why (1025)
+
+## [1.0.19] — 2026-12-24
+
+- design checklist: the leftover-branch test fetches first, counts only exit code 0 (a missing ref printed nothing and read as landed), never trusts patch ids on a detached HEAD and never allows a branch delete (1014)
+
+## [1.0.18] — 2026-12-24
+
+- a leftover branch counts as landed by ancestry, or by patch only when it holds no merge commit (git cherry skips those)
+
+## [1.0.17] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.16] — 2026-12-24
+
+- the design checklist sends a new or changed runbook to the walk
+
+## [1.0.15] — 2026-12-24
+
+- an approval gate names its carrier; a new or changed procedure is walked, command by command, before it runs unattended
+
+## [1.0.14] — 2026-12-24
+
+- an audit compares each source's repo id with the last one seen and counts stale routine branches
+
+## [1.0.13] — 2026-12-24
+
+- Platform notes: network secrets come with Pro, Max, Ultra, Team and Enterprise.
+
+## [1.0.12] — 2026-12-24
+
+- SOURCES.md re-read: the governance toolkit rates its own OWASP coverage 7 full and 3 partial, and the loop and goal sources carry their real mechanics and licences
+
+## [1.0.11] — 2026-12-23
+
+- description: a leaked key is keywarden's; the suite routes a pasted key there
+
+## [1.0.10] — 2026-12-23
+
+- the kill-switch row uses the setting's new name, the scheduled tasks toggle; the mods page names both things the mods refuse: a placeholder over a real secret, and a write of their own switch file
+
+## [1.0.9] — 2026-12-23
+
+- SOURCES.md: the loop-ops and /schedule rows re-read; the restraint margin narrows to the surface-is-wrong verdict at emit. references/mods.md: shroud refuses one thing, a placeholder written over a real secret.
+
+## [1.0.8] — 2026-12-23
+
+- Refresh of references/platform-notes.md (2026-12-23). The Bash sandbox is not a security boundary: it counts as a hard limit only with unsandboxed retries off, and hostile input needs a container or VM (also in the checklist, area 2). Cloud routines, now called cloud scheduled tasks, start in auto mode, default to Limited network access, keep keys in network secrets and are held to a branch only by GitHub rules. An in-session recurring task ends after 30 days (7 before v2.1.330). SKILL.md: inventory mode reads the live task list before the folder, and hooks and skills go to gatewarden. Seen, not applied: none.
+
+## [1.0.7] — 2026-12-23
+
+- references/audit-questions.md and references/live-edits.md are new files split from the checklist: an audit reads the first, a change to a live task's stored prompt or config reads the second, and a design reads neither. The checklist drops its date and observation notes; those no earlier entry named are 0084, 0121, 0122, 0185, 0186, 0213, 0315, 0363, 0469, 0487, 0489, 0541, 0580, 0585, 0586, 0595, 0598, 0625 and 0628. SOURCES.md and Case 34 point at the right audit question numbers.
+
+## [1.0.6] — 2026-12-23
+
+- references/design-checklist.md: the rules for named and dated inputs, guards before the session, and a routine that reads its own CI moved from the audit-only section, which a design skips, into areas 2 and 6. New short rules: UTC times, a step hosted in another repo, a moved job folder, a commit-trailer read-back, result classes by damage, a first stage that only reports (also in Emit step 4), and the /goal done check. Observations 0835, 0860, 0865, 0907, 0935.
+
 ## [1.0.5] — 2026-12-14
 
 - references/design-checklist.md area 6: a published board has one source file; its sync reads the live page and refuses to overwrite a page newer than its own last publish that differs from the source, printing the rows; a session without repo access writes a proposal line, never a page edit. Observation 0822.

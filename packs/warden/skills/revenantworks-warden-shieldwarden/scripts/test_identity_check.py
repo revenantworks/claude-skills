@@ -112,6 +112,15 @@ class Base(unittest.TestCase):
         return [f["rule"] for f in data.get("findings", [])]
 
 
+class ParseDiff(unittest.TestCase):
+    def test_every_added_line_of_a_hunk(self):
+        diff = "\n".join(["diff --git a/x y.md b/x y.md", "--- a/x y.md\t", "+++ b/x y.md\t", "@@ -1 +1,3 @@",
+                          "--- old", "+++ plus", "+a\x0cb", "+last", "diff --git a/z b/z", "--- /dev/null",
+                          "+++ b/z", "@@ -0,0 +1 @@", "+z", ""])
+        self.assertEqual(list(ic.parse_diff(diff)),
+                         [("x y.md", 1, "++ plus"), ("x y.md", 2, "a\x0cb"), ("x y.md", 3, "last"), ("z", 1, "z")])
+
+
 class CheckMode(Base):
     def test_codename_required_and_value_absent(self):
         draft = self.root / "draft.md"
@@ -142,6 +151,85 @@ class CheckMode(Base):
         self.assertEqual(code, 1)
         self.assertIn("banned-value", self.rules(data))
         self.assertTrue(any(f["where"] == "notes.md:2" for f in data["findings"]))
+
+    def test_a_setting_that_joins_hunks_moves_no_line(self):
+        lines = [f"line {i}\n" for i in range(12)]
+        (self.repo / "a.md").write_text("".join(lines), encoding="utf-8")
+        self.git("add", "a.md")
+        self.commit("0.txt", "base")
+        self.git("config", "diff.interHunkContext", "10")
+        lines[1], lines[7] = "changed\n", "to " + CANARY_EMAIL + "\n"
+        (self.repo / "a.md").write_text("".join(lines), encoding="utf-8")
+        (self.repo / "b.md").write_text("to " + CANARY_EMAIL + "\n", encoding="utf-8")
+        self.git("add", "a.md", "b.md")
+        args = ("check", "--policy", str(self.policy), "--surface", "tracked-files", "--repo", str(self.repo))
+        self.assertEqual({f["where"] for f in self.run_main(*args, "--staged")[1]["findings"]}, {"a.md:8", "b.md:1"})
+        self.commit("1.txt", "change")
+        self.assertEqual({f["where"] for f in self.run_main(*args, "--range", "HEAD~1..HEAD")[1]["findings"]},
+                         {"a.md:8", "b.md:1"})
+
+    def places(self, *mode):
+        args = ("check", "--policy", str(self.policy), "--surface", "tracked-files", "--repo", str(self.repo))
+        return sorted((f["field"], f["where"]) for f in self.run_main(*args, *mode)[1]["findings"])
+
+    def test_a_setting_that_changes_the_diff_hides_no_line(self):
+        body = "".join(f"line {i}\n" for i in range(12))
+        (self.repo / ".gitattributes").write_text("*.md diff=quiet\n", encoding="utf-8")
+        (self.repo / "old.md").write_text(body + "to " + CANARY_EMAIL + "\n", encoding="utf-8")
+        self.git("add", ".gitattributes", "old.md")
+        self.commit("0.txt", "base")
+        for name in ("old.md", "copy.md"):
+            (self.repo / name).write_text(body + "to " + CANARY_EMAIL + "\nlast\n", encoding="utf-8")
+        self.git("add", "old.md", "copy.md")
+        for key, value in (("diff.renames", "copies"), ("diff.external", "echo"), ("diff.quiet.textconv", "echo")):
+            with self.subTest(key):
+                self.git("config", key, value)
+                self.assertEqual({where for _field, where in self.places("--staged")}, {"copy.md:13"})
+                self.git("config", "--unset", key)
+        self.git("config", "diff.renames", "copies")
+        self.git("config", "diff.quiet.textconv", "echo")
+        self.commit("1.txt", "copy")
+        self.assertEqual({where for _field, where in self.places("--range", "HEAD~1..HEAD")}, {"copy.md:13"})
+
+    def test_staged_paths_are_each_read_once(self):
+        named = CANARY_CLIENT + " "
+        for name in ("old.md", named + "edit.md", named + "gone.md"):
+            (self.repo / name).write_text("one\ntwo\nthree\n", encoding="utf-8")
+        self.git("add", "-A")
+        self.commit("0.txt", "base")
+        self.git("mv", "old.md", named + "moved.md")
+        (self.repo / (named + "empty.md")).write_text("", encoding="utf-8")
+        (self.repo / (named + "edit.md")).write_text("one\ntwo\nfour\n", encoding="utf-8")
+        (self.repo / (named + "new.md")).write_text("one\n", encoding="utf-8")
+        (self.repo / (named + "gone.md")).unlink()
+        (self.repo / "fine.md").write_text("one\n", encoding="utf-8")
+        self.git("add", "-A")
+        found = self.places("--staged")
+        self.assertEqual([field for field, _where in found], ["path"] * 4)
+
+    def test_range_reads_paths_and_what_a_merge_adds(self):
+        self.commit("0.txt", "base")
+        self.git("checkout", "-q", "-b", "side")
+        (self.repo / "side.md").write_text("to " + CANARY_EMAIL + "\n", encoding="utf-8")
+        self.git("add", "side.md")
+        self.commit("1.txt", "side")
+        self.git("checkout", "-q", "-")
+        self.commit("2.txt", "main")
+        self.git("-c", "user.name=Octo", "-c", "user.email=" + NOREPLY, "merge", "-q", "--no-ff", "--no-commit", "side")
+        (self.repo / "side.md").write_text("to " + CANARY_EMAIL + "\nby " + CANARY_EMAIL + "\n", encoding="utf-8")
+        (self.repo / (CANARY_CLIENT + ".md")).write_text("", encoding="utf-8")
+        self.git("add", "side.md", CANARY_CLIENT + ".md")
+        self.commit("3.txt", "merge")
+        self.assertEqual(len(self.git("log", "-1", "--format=%P").split()), 2)
+        found = self.places("--range", "HEAD~2..HEAD")
+        self.assertEqual([p for p in found if p[0] == "added"], [("added", "side.md:1"), ("added", "side.md:2")])
+        self.assertEqual(len([p for p in found if p[0] == "path"]), 1)
+
+    def test_a_message_is_read_past_a_control_byte(self):
+        self.commit("0.txt", "base")
+        self.commit("1.txt", "one\n\nbody\x1emore\x1fby " + CANARY_EMAIL)
+        self.commit("2.txt", "two\n\nbody\x1emore")
+        self.assertEqual([field for field, _where in self.places("--range", "HEAD")], ["message"])
 
     def test_exclude_suppresses(self):
         pol = dict(POLICY, exclude=[{"where": "page.md:*", "rule": "email-not-allowed"}])

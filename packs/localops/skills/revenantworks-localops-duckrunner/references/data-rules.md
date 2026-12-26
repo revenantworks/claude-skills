@@ -55,11 +55,11 @@ The views a `sql` line can use are the source file stems (`readers.md`, "Format 
 
 `cache` writes `<cache_dir>/<name>.stamp.json` beside each cache: the sources, the
 **source commit** (the last commit that touched any of them), whether the sources had
-uncommitted changes, the row count, the build time, the engine version and the reader used per
-source. A cache is:
+uncommitted changes, the manifest's sql and format, the row count, the build time, the engine
+version and the reader used per source. A cache is:
 
 - **fresh** when the stamp's source commit equals the sources' last commit now, the source list
-  is the same, and neither side is dirty;
+  and the manifest's sql and format are the same, and neither side is dirty;
 - **stale** when any of those differ;
 - **missing** when the cache or its stamp does not exist.
 

@@ -134,6 +134,17 @@ class Themes(unittest.TestCase):
         self.assertEqual(probe.detect_mechanisms("[data-mode=light] body {}")["attr"], "data-mode")
         self.assertEqual(probe.detect_mechanisms("html.dark .card { color: white }")["class"], "dark")
 
+    def test_bare_dark_class_rules_are_found_and_neighbours_are_not(self):
+        for css in (".dark { --bg: #111 }", ".dark body { color: #eee }", ":root{--a:1}.dark{--a:2}",
+                    ".x:is(.dark *) { color: #eee }"):
+            mech = probe.detect_mechanisms(css)
+            self.assertEqual((mech["class"], mech["bare"], mech["on"]), ("dark", True, "html"), css)
+            self.assertEqual(probe.themes_for(mech, None)[0], ["light", "dark"], css)
+        for css in (".btn.dark { color: #eee }", ".dark-mode { color: #eee }", ".darkness {}"):
+            self.assertIsNone(probe.detect_mechanisms(css)["class"], css)
+        mech = probe.detect_mechanisms(".dark .card { color: #eee } body.dark { color: #eee }")
+        self.assertEqual((mech["on"], mech["bare"]), ("body", False))
+
     def test_vscode_classes_give_three_themes(self):
         mech = probe.detect_mechanisms("body.vscode-high-contrast a { outline: 1px solid }")
         self.assertTrue(mech["vscode"])
@@ -470,6 +481,53 @@ class FakeBrowserRun(unittest.TestCase):
         self.assertEqual([r["status"] for r in dark], ["not-run", "not-run"])
         self.assertIn("did not take effect", dark[0]["reason"])
 
+    # A bare .dark rule may not be a theme (.swatch .dark): when no colour changes, a note says so.
+    def test_bare_dark_rule_that_changes_nothing_is_a_note_not_a_dark_row(self):
+        same = lambda ctx, applied: "same"  # noqa: E731
+        api, _ = self._api(".swatch .dark { color: #eee }", lambda w, s: measure(width=w), look=same)
+        code, text = self._run(["--widths", "320,768"], api)
+        self.assertEqual(code, 0, text)
+        self.assertIn("no dark theme seen", text)
+        self.assertNotIn("NOT-RUN", text)
+        for argv in (["--theme-class", "dark"], ["--themes", "light,dark"]):  # asked for: still strict
+            api, _ = self._api(".swatch .dark { color: #eee }", lambda w, s: measure(width=w), look=same)
+            code, text = self._run(["--widths", "320", *argv], api)
+            self.assertEqual(code, 1, text)
+            self.assertIn("did not take effect", text)
+
+    def test_bare_dark_rule_that_works_is_probed_in_dark(self):
+        def measures(w, scheme):
+            return measure(width=w, scroll=w + 40) if scheme == "dark" else measure(width=w)
+        api, calls = self._api(".dark { --bg: #111 }", measures)
+        code, text = self._run(["--widths", "320", "--json"], api)
+        self.assertEqual([(r["theme"], r["status"]) for r in json.loads(text)["rows"]],
+                         [("light", "pass"), ("dark", "finding")])
+        self.assertEqual((code, calls["theme"][-1][2]), (1, "dark"))
+
+    def test_a_theme_the_user_names_is_probed_though_the_source_shows_none(self):
+        for argv, at in ((["--theme-class", "night"], 2), (["--theme-attr", "data-look"], 1)):
+            api, calls = self._api("body { color: #222 }", lambda w, s: measure(width=w))
+            code, text = self._run(["--widths", "320", "--json", *argv], api)
+            self.assertEqual([r["theme"] for r in json.loads(text)["rows"]], ["light", "dark"], argv)
+            self.assertEqual(calls["theme"][-1][at], argv[1])
+
+    def test_elements_past_the_cap_are_counted_in_the_row(self):
+        wide = [el("p", right=400)] * 200
+        api, _ = self._api("", lambda w, s: {**measure(width=w, elements=wide), "dropped": 50})
+        code, text = self._run(["--widths", "375"], api)
+        self.assertEqual(code, 1)
+        self.assertIn("50 more not listed", text)
+
+    def test_an_element_past_the_cap_that_could_be_a_finding_never_passes(self):
+        cells = [el("td", has_text=True, ox="hidden", to="ellipsis", sw=180, cw=120)] * 200
+        for unjudged, code, cell in ((1, 1, "UNMEASURED (and 9 more not listed)"), (0, 0, "PASS (and 9 more not listed)")):
+            with self.subTest(unjudged=unjudged):
+                api, _ = self._api("", lambda w, s: {**measure(width=w, elements=cells),
+                                                     "dropped": 9, "unjudged": unjudged})
+                got, text = self._run(["--widths", "375"], api)
+                self.assertEqual(got, code)
+                self.assertIn(cell, text)
+
     # R3-05: a browser that cannot start is exit 2 with a plain line; a load exception gets its retry.
     def test_browser_that_cannot_start_exits_2_not_a_traceback(self):
         api, _ = self._api("", lambda w, s: measure(width=w))
@@ -794,6 +852,29 @@ class InPageMeasure(unittest.TestCase):
                                "sh": 20, "ch": 20, "cs": {"overflowX": "hidden"}}])
         self.assertEqual(probe.judge(m)["clipped"], [{"sel": "p", "px": 40}])
 
+    def test_elements_past_the_cap_are_counted(self):
+        m = run_measure(375, [{"tag": "p", "text": "x", "rect": [0, 0, 500, 20]} for _ in range(250)])
+        self.assertEqual((len(m["elements"]), m["dropped"]), (200, 50))
+        self.assertEqual(probe.judge(m)["not_listed"], 50)
+
+    def test_cells_in_a_sideways_scroller_do_not_use_up_the_list(self):
+        wide = [{"tag": "div", "cls": "scroll", "rect": [0, 0, 375, 400], "cs": {"overflowX": "auto"}}] + \
+            [{"tag": "td", "text": "x", "parent": 0, "rect": [400, 0, 80, 20], "sw": 80, "cw": 80} for _ in range(210)]
+        cut = {"tag": "p", "cls": "name", "text": "Long label", "rect": [0, 0, 100, 20], "sw": 140, "cw": 100,
+               "cs": {"overflowX": "hidden"}}
+        self.assertFalse(probe.judge(run_measure(375, wide))["finding"])
+        res = probe.judge(run_measure(375, wide + [cut]))
+        self.assertEqual((res["clipped"], res["finding"]), ([{"sel": "p.name", "px": 40}], True))
+
+    def test_a_cut_past_a_list_full_of_ellipses_is_unmeasured(self):
+        cut = {"tag": "p", "text": "Long label", "rect": [0, 0, 100, 20], "sw": 140, "cw": 100,
+               "cs": {"overflowX": "hidden"}}
+        cell = {**cut, "tag": "td", "cs": {"overflowX": "hidden", "textOverflow": "ellipsis"}}
+        res = probe.judge(run_measure(375, [cell] * 200 + [cut]))
+        self.assertEqual((res["finding"], res["not_listed"], res.get("unmeasured")), (False, 1, 1))
+        res = probe.judge(run_measure(375, [cell] * 250))
+        self.assertEqual((res["finding"], res["not_listed"], res.get("unmeasured")), (False, 50, None))
+
     def test_line_clamped_box_is_truncated_not_clipped(self):
         m = run_measure(375, [{"tag": "p", "cls": "blurb", "text": "Many lines", "rect": [0, 0, 300, 60],
                                "sw": 300, "cw": 300, "sh": 90, "ch": 60,
@@ -891,6 +972,17 @@ class RealBrowser(unittest.TestCase):
         self.assertEqual((code, row["status"]), (0, "pass"), row)
         self.assertEqual(row["result"]["sections_checked"], 2)
         self.assertNotIn("folds_open", row)
+
+    def test_a_plain_dark_class_rule_is_probed_in_dark(self):
+        page = ("<!doctype html><title>t</title><style>:root{--bg:#fff;--w:auto}.dark{--bg:#111;--w:600px}"
+                "body{background:var(--bg)}main{width:var(--w)}</style><main><p>Text</p></main>")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "page.html"
+            f.write_text(page, encoding="utf-8")
+            args = probe.build_parser().parse_args([str(f), "--widths", "375", "--json"])
+            code, text = probe.run(args, self.api, f.as_uri(), Path(d))
+        self.assertEqual([(r["theme"], r["status"]) for r in json.loads(text)["rows"]],
+                         [("light", "pass"), ("dark", "finding")])
 
     def test_a_nowrap_cell_painting_into_its_neighbour_is_a_spill(self):
         page = ("<!doctype html><title>t</title><main><table style='table-layout:fixed;width:300px'>"

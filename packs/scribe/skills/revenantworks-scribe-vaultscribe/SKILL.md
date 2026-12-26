@@ -1,10 +1,10 @@
 ---
 name: revenantworks-scribe-vaultscribe
-description: Sets up, runs and keeps honest an LLM-maintained knowledge vault — raw sources, a compiled wiki of cited pages and a rules file, viewed in Obsidian or any Markdown folder. Trigger to start a second brain, Obsidian vault, LLM wiki or knowledge base; to ingest a source or every new file in raw/; to ask the vault a question with cited pages; to lint it for broken links, orphans, uncited pages, emails, home paths or secrets; to re-snapshot living sources such as repo docs and update only pages whose sources changed; to lock down a vault that takes web clips against prompt injection; or say /rw-vaultscribe (setup, ingest, query, lint, refresh, harden). Fiction canon is lorescribe's; a researched report researchscribe's; message and doc wording commscribe's; a deep leak scan or history rewrite shieldwarden's; a permission audit gatewarden's; local-model summaries lmstudiorunner's; Obsidian Bases, Canvas and syntax are obsidian-skills'.
+description: Sets up, runs and checks an LLM-maintained knowledge vault (raw sources, a wiki of cited pages, a rules file) in Obsidian or any Markdown folder. Trigger to start a second brain, Obsidian vault, LLM wiki or knowledge base; to ingest a source or every new file in raw/; to ask the vault a question; to lint it for broken links, orphans, uncited pages, emails, home paths or secrets; to re-snapshot changed sources and update only stale pages; to harden it against injected web clips; or say /rw-vaultscribe (setup, ingest, query, lint, refresh, harden). Fiction canon is lorescribe's; a researched report researchscribe's; message wording commscribe's; a history rewrite shieldwarden's; a permission audit gatewarden's; local-model summaries lmstudiorunner's; Bases, Canvas and syntax obsidian-skills'.
 license: Apache-2.0
-compatibility: Works alone. Two declared scripts, scripts/vault_lint.py (read-only) and scripts/vault_snapshot.py (writes only new dated folders under raw/snapshots/), Python 3 standard library, no network; setup copies them into the vault's tools/. Without Python or a shell, lint and refresh run by hand from the checklists and report the script as NOT-RUN. Reads and writes Markdown with the surface's file tools; git optional. Siblings named are routing pointers, never required.
+compatibility: Works alone. Two declared scripts, scripts/vault_lint.py (read-only) and scripts/vault_snapshot.py (writes only new files under raw/snapshots/), Python 3 standard library, no network; setup copies them into the vault's tools/. Without Python or a shell, lint and refresh run by hand from the checklists and report the script as NOT-RUN. Reads and writes Markdown with the surface's file tools; git optional. Siblings named are routing pointers, never required.
 metadata:
-  version: "1.0.3"
+  version: "1.0.13"
   profile: standard
   pack: scribe
   brand: revenantworks
@@ -16,7 +16,7 @@ metadata:
 
 Keeps a knowledge vault in the LLM wiki pattern: `raw/` holds sources the user curates, `wiki/` holds concept pages Claude writes and keeps consistent, and a rules file (`CLAUDE.md`, or `AGENTS.md` for other agents) tells every session how. Obsidian, or any Markdown editor, is the viewer. Obsidian's own file formats (Bases, Canvas, its Markdown extensions, its CLI) are out of scope. Neutral: no brand voice.
 
-**Verdict:** PARITY + MARGIN (SOURCES.md, Parity register): a trust boundary for clipped content, a privacy and secret lint with an escalation path, living-source drift, and native Windows and git-safe operation.
+**Verdict:** PARITY + MARGIN (SOURCES.md, Parity register): a privacy and secret lint with an escalation path, living-source drift, deny rules and an active-HTML lint for clipped content, and native Windows and git-safe operation.
 
 ## Rules that hold in every entry
 
@@ -26,7 +26,7 @@ Keeps a knowledge vault in the LLM wiki pattern: `raw/` holds sources the user c
 4. **Every page cites.** Front matter lists `sources:` (paths under `raw/`) and `updated:`. Anything no source states is marked `(inferred)`.
 5. **Knowledge only.** Personal data or a secret in a source or request is not filed. Tell the user, and add one line to `wiki/privacy-signals.md`: the date and a category, never the value, a name or a quote.
 6. **Git-safe.** Commit only when the user asks. Never push, merge or open a pull request. A cloud session works on its own branch, never on the default branch.
-7. **Plan, validate, execute.** Before writing, show the plan: pages to create or change, index and log lines. After writing, run lint and report it. Never invent a page, link or source to clear a lint line.
+7. **Plan, validate, execute.** Before writing, show the plan: pages to create or change, index and log lines. Then wait for the user's yes. Model invocation stays on; this yes gates every write but rule 5's one line. After writing, run lint and report it. Never invent a page, link or source to clear a lint line.
 
 ## Load budget
 
@@ -51,7 +51,7 @@ Keeps a knowledge vault in the LLM wiki pattern: `raw/` holds sources the user c
 
 **lint** — run `vault_lint.py` and report its lines. Then read every `REVIEW:` page against its sources and report contradictions and stale claims. The script checks structure, never truth. Fix on the user's yes only. Three privacy signals in 30 days is the escalation line (`lint-review.md`).
 
-**refresh** — run `vault_snapshot.py --check` for living sources. On `CHANGED`, `NOT-IN-SNAPSHOT` or `NEW-REPO`, take a new dated snapshot, then update only the pages that cite a changed source, repoint their `sources:` at the new snapshot, and log one refresh entry. A page whose sources did not change is left alone.
+**refresh** — run `vault_snapshot.py --check` for living sources. On `CHANGED`, `NOT-IN-SNAPSHOT` or `NEW-REPO`, take a new dated snapshot, then update only the pages that cite a changed source, repoint their `sources:` at the new snapshot, and log one refresh entry. A page whose sources did not change is left alone, unless it repeats a rule the new copy lifts.
 
 **harden** — for a vault that ingests web clips: write the deny rules (`Edit(/raw/**)`, `WebFetch`, curl, wget and `Invoke-WebRequest`), a local-only settings file that turns off connectors and denies push and merge, and the trust-boundary lines in the rules file. Show each file before writing it. Auditing what those rules allow afterwards is gatewarden's.
 

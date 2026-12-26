@@ -1,8 +1,8 @@
 # Bench — the monthly skill and plugin benchmark
 
 `scoutwright bench` compares the user's own skill roster with public skill **and plugin** repos,
-popular and long-tail alike, and gives every find one verdict: **build**, **adopt** or **skip**.
-It reads and reports. It never installs, enables, runs or copies what it finds.
+popular and long-tail alike, and gives every find one verdict: **build**, **adopt** or **skip**
+(a platform built-in gets keep, delegate or drop, section 4). It reads and reports. It never installs, enables, runs or copies what it finds.
 
 ## Contents
 

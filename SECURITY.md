@@ -8,6 +8,8 @@ Only the latest release in a supported line gets security fixes. The dates match
 | Line | Covers | Security fixes until |
 |---|---|---|
 | 1.x | every pack and every featured plugin in `featured/` | 2027-11-23 |
+| 1.x | the mods `vigil` and `shroud`, and the VS Code extension in `mods/vscode` | 2027-11-23 |
+| 1.x | the Godot plugins `godot-mcp` and `gdscript-lsp` in `packs/gamedev/plugins/` | 2027-11-23 |
 | older | anything not in a row above | none (end-of-life) |
 
 ## What to report

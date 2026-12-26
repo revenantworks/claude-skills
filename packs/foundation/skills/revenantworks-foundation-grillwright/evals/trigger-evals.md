@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-foundation-grillwright
 
-- Provenance: derived from revenantworks-foundation-grillwright v1.0.0, 2026-10-08. **Re-anchored to v1.0.1, 2026-11-24:** Description neighbour list cut to the nearest siblings (SK1a trim list); no behaviour change. **Re-anchored to v1.0.2, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
+- Provenance: derived from revenantworks-foundation-grillwright v1.0.0, 2026-10-08. **Re-anchored to v1.0.1, 2026-11-24:** Description neighbour list cut to the nearest siblings (SK1a trim list); no behaviour change. **Re-anchored to v1.0.5, 2026-12-23:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.12, 2026-12-24:** a check, cost, deadline or rule that a question states as its reason was opened in this session, or the question says that it was not checked (1026).
 - Counts: 24 queries (12 should, 12 should-not, 5 pairs), judged cold against name + description only.
 - Owed: every row authored, not run. Rows 1-3 were carried from promptwright's trigger rows 35-37, now routed here.
 
@@ -35,7 +35,7 @@
 | 19 | "Review this pull request for bugs." | code review | Review, not pre-build |
 | 20 | "Design the kill switch and cadence for my scheduled scraper." | agentwright | Agent system design |
 | 21 | "Shorten this prompt without changing what it does." | promptwright (slim) | Pure trim |
-| 22 | "Fix the failing GUT test in combat_test.gd." | godotsmith | A test run to believe |
+| 22 | "Fix the failing GUT test in combat_test.gd." | slicesmith (godotsmith if the run is in doubt) | Fixing game code; no interview asked |
 | 24 | "Write the support-bot system prompt using the terms defined in our CONTEXT.md glossary." | promptwright | A build that reads a glossary; no interview asked |
 
 ## Edge notes

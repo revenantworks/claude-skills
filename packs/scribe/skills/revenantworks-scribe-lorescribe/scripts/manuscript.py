@@ -13,7 +13,7 @@ Subcommands
   evidence <story-skills continuity --json report>
   score    <grounded.jsonl> <truth.json>   truth: {"entities": [{"name", "aliases"}], "allowed_extras": [names]}
 
-Exit codes: 0 clean, 1 findings (ungrounded rows, contradictions, changed chapters, errors in
+Exit codes: 0 clean, 1 findings (ungrounded or skipped rows, contradictions, changed chapters, errors in
 evidence), 2 usage error. Reference: references/manuscript-mode.md.
 """
 import argparse
@@ -28,11 +28,19 @@ TEXT_SUFFIXES = {".md", ".markdown", ".txt"}
 SCENE_BREAK = re.compile(r"^\s*(\*\s*\*\s*\*|#|~{3,}|-{3,}|_{3,}|\*{3,})\s*$")
 ATX = re.compile(r"^\s{0,3}#{1,6}\s+\S")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
+NUMBER_WORD = (r"(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|"
+               r"sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)")
+ORDINAL = (r"((?:(?:twen|thir|for|fif|six|seven|eigh|nine)ty-)?"
+           r"(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|tenth|eleventh|twelfth|"
+           r"(?:thir|four|fif|six|seven|eigh|nine)teenth|(?:twen|thir|for|fif|six|seven|eigh|nine)tieth|last)")
 CHAPTER_LINE = re.compile(
-    r"^\s*(chapter|ch\.|part|book)\s+([0-9]+|[ivxlcdm]+|[a-z]+(-[a-z]+)?)\b.*$|"
+    r"^\s*(chapter|ch\.|part|book)\s+([0-9]+|[ivxlcdm]+|[a-z](?=\s*([:.–—-]|$))|" + NUMBER_WORD +
+    r"(-[a-z]+)?|the\s+" + ORDINAL + r"(?=\s*([:.,–—-]|$)))\b.*$|"
     r"^\s*(prologue|epilogue|interlude)\b.*$", re.IGNORECASE)
 WORD = re.compile(r"[^\W\d_][^\W\d_'’]*")
 STATE_FIELDS = {"state", "status", "location", "holder", "age"}
+ALIAS_FIELDS = {"alias", "aliases"}
+LIST_FIELDS = ALIAS_FIELDS | {"links", "visual"}  # several values are normal; `stance` is a list per faction
 
 
 class UsageError(Exception):
@@ -57,11 +65,20 @@ def fold(text):
 
 
 def slug(name):
-    return re.sub(r"[^a-z0-9]+", "-", fold(name)).strip("-")
+    """Letters, marks and digits of any script; everything else is a hyphen."""
+    kept = "".join(c if unicodedata.category(c)[0] in "LMN" else "-" for c in fold(name))
+    return re.sub(r"-+", "-", kept).strip("-")
+
+
+def read_text(path):
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise UsageError(f"{Path(path).name}: not UTF-8; save it as UTF-8 first")
 
 
 def read_lines(path):
-    return Path(path).read_text(encoding="utf-8").splitlines()
+    return read_text(path).splitlines()
 
 
 def read_jsonl(path):
@@ -69,7 +86,7 @@ def read_jsonl(path):
     if not p.is_file():
         raise UsageError(f"not a file: {path}")
     rows = []
-    for n, raw in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+    for n, raw in enumerate(read_lines(p), 1):
         if raw.strip():
             try:
                 rows.append(json.loads(raw))
@@ -312,22 +329,25 @@ def conflicts(x, y):
 
 def cmd_collate(a):
     rows = read_jsonl(a.ledger)
-    entities, aliases, names = {}, {}, {}
+    entities, aliases, names, skipped = {}, {}, {}, 0
     for r in rows:
-        key = slug(r.get("entity", ""))
+        key = slug(r.get("entity") or "")
         if not key:
+            skipped += 1
+            print(f"SKIPPED · {cite(r)} · no usable entity name")
             continue
         names.setdefault(key, (str(r.get("entity")), r))
         field = fold(r.get("field", ""))
-        if field == "alias":
-            aliases.setdefault(key, set()).add(slug(r.get("value", "")))
+        if field in ALIAS_FIELDS:
+            value = r.get("value", "")
+            aliases.setdefault(key, set()).update(slug(v) for v in (value if isinstance(value, list) else [value]))
         ent = entities.setdefault(key, {"name": str(r.get("entity")), "kind": r.get("kind"), "fields": {}})
         ent["fields"].setdefault(field, []).append(
             {k: r[k] for k in ("value", "at", "quote", "branch", "chunk") if k in r})
     findings, branch_cond = [], []
     for key, ent in sorted(entities.items()):
         for field, vals in sorted(ent["fields"].items()):
-            if field in STATE_FIELDS or field == "alias":
+            if field in STATE_FIELDS or field in LIST_FIELDS:
                 continue
             by_value = {}
             for v in vals:
@@ -336,6 +356,8 @@ def cmd_collate(a):
             pairs_seen = set()
             for i, va in enumerate(keys):
                 for vb in keys[i + 1:]:
+                    if field == "stance" and va.split(":")[0].strip() != vb.split(":")[0].strip():
+                        continue
                     hit = next(((x, y) for x in by_value[va] for y in by_value[vb] if conflicts(x, y)), None)
                     if hit:
                         x, y = hit
@@ -364,8 +386,8 @@ def cmd_collate(a):
     for f in findings:
         counts[f.split(" ")[0]] = counts.get(f.split(" ")[0], 0) + 1
     print(json.dumps({"entities": len(entities), "findings": counts,
-                      "branch_conditional": len(branch_cond)}))
-    return 1 if findings else 0
+                      "branch_conditional": len(branch_cond), "skipped": skipped}))
+    return 1 if findings or skipped else 0
 
 
 # ---------- rehash ----------
@@ -374,7 +396,7 @@ def cmd_rehash(a):
     plan_path = Path(a.plan)
     if not plan_path.is_file():
         raise UsageError(f"not a file: {a.plan}")
-    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    plan = json.loads(read_text(plan_path))
     root = Path(plan["root"])
     rows = read_jsonl(a.ledger)
     known = {c["file"]: c["sha256"] for c in plan["chapters"]}
@@ -458,7 +480,7 @@ def cmd_evidence(a):
     if not p.is_file():
         raise UsageError(f"not a file: {a.report}")
     try:
-        items = find_items(json.loads(p.read_text(encoding="utf-8")))
+        items = find_items(json.loads(read_text(p)))
     except json.JSONDecodeError as exc:
         raise UsageError(f"report is not JSON ({exc.msg})")
     errors = 0
@@ -479,7 +501,7 @@ def cmd_score(a):
     tp = Path(a.truth)
     if not tp.is_file():
         raise UsageError(f"not a file: {a.truth}")
-    data = json.loads(tp.read_text(encoding="utf-8"))
+    data = json.loads(read_text(tp))
     truth = data["entities"]
     # allowed_extras: real but unkeyed entities (a common-noun object, an unnamed role) that the
     # key accepts; they leave the extras count and the named-key precision denominator.
@@ -535,6 +557,9 @@ COMMANDS = {"chunk": cmd_chunk, "ground": cmd_ground, "collate": cmd_collate, "r
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = build_parser()
     try:
         a = parser.parse_args(argv)

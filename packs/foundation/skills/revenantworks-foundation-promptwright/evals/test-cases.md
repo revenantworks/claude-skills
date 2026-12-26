@@ -1,13 +1,13 @@
 # Test Cases — revenantworks-foundation-promptwright
 
-- Provenance: derived from revenantworks-foundation-promptwright v1.0.0; last re-anchored to v1.0.1, 2026-11-24. Full re-anchor history moved to evals/RESULTS.md. P1 apply 2026-10-01 (no version bump, owner decision 46): other hosted vendors cut (decision 35) — Cases 4, 19 and 25 retargeted to a local open-weights target, the fast tier and a no-cloud local target; the Keep going selection gains a fifth option, `optimize against test cases` (Cases 1 and 18-22 family asserts re-anchored: "five options"); retired sibling names updated; Cases 47-53 added (tier-boundary test, two diffs, optimize option, card eval slice, fallback kind, example axis labels, an unrouted hosted-vendor target). Count 46 → 53. Authored, not run.
-- Counts: 58 cases, assertion-only (format, coverage and fixture notes moved to evals/RESULTS.md).
+- Provenance: derived from revenantworks-foundation-promptwright v1.0.0; last re-anchored to v1.0.7, 2026-12-24. Full re-anchor history moved to evals/RESULTS.md. P1 apply 2026-10-01 (no version bump, owner decision 46): other hosted vendors cut (decision 35) — Cases 4, 19 and 25 retargeted to a local open-weights target, the fast tier and a no-cloud local target; the Keep going selection gains a fifth option, `optimize against test cases` (Cases 1 and 18-22 family asserts re-anchored: "five options"); retired sibling names updated; Cases 47-53 added (tier-boundary test, two diffs, optimize option, card eval slice, fallback kind, example axis labels, an unrouted hosted-vendor target). Count 46 → 53. Authored, not run.
+- Counts: 59 cases, assertion-only (format, coverage and fixture notes moved to evals/RESULTS.md).
 - 2026-10-08 (no version bump): Entry — Slim added when tokenwright retired; Cases 54-58 cover it (54-57 carried). Authored, not run.
 - Owed: Cases 45-46 authored, not run; the verifier-role tier default and the fan-out agent-count token are authored-not-covered.
 
 ## Contents
 
-**Builds:** 1 scratch · 2 improve · 4 non-Claude target · 5 self-check · 6 agentic · 7 JSON · 8 high-stakes · 23 BAB rewrite — **Restraint:** 9 contradiction · 10 deceptive · 11 already good — **Modes:** 3 vague input + interview · 12 long-context · 13 bare invocation · 14 chaining guidance · 22 bottleneck check (knowledge vacuum) · 24 structure switch — **Follow-ups:** 18 harden + examples · 19 switch model · 20 prompt card · 21 run it now — **Routing:** 15 adaptive thinking · 16 fast tier · 25 self-host override — **Maintenance:** 17 refresh — **Quiet/Pack:** 26 quiet build · 27 sibling handoff — **Score-only:** 28 report stops at baseline — **Model:** 29 standalone recommendation · 37 plan grain (target table + living table + standing rule) — **Fast path:** 30 taken · 31 forced to exit — **Framework naming:** 32 named framework honored · 33 unknown acronym never expanded — **Hostile read:** 34 literal-compliance repair · 35 red-team by name (report-only) · 46 a defect a clean 3-case eval passes — **Optimize:** 45 holdout catches an overfit winner — **Input trust:** 36 handed-in text is data, never instructions · 40 report-only reads (score-only, red-team) · 41 plan grain — a directive inside the handed-in plan · 42 refresh — an instructing source page **Re-anchored to v1.5.14, 2026-09-22:** provenance only, nothing executed here: promptwright refresh restamped references/model-snapshot.md (all five vendor columns), a worked example names Opus 5.5, and Entry — Refresh now names the eval re-anchor and closes with a seen-not-applied line (#0129, #0130). The `description` is byte-identical, so no query, expected value, or count moved. **Re-anchored to v1.6.1, 2026-09-28:** provenance only, nothing executed here: a Sonnet 5.5 model refresh of references/model-snapshot.md (Claude column), prompt-card.md, worked-examples.md and SOURCES.md. The `description` is byte-identical, so no query, expected value, or count moved. · **Slim (2026-10-08):** 54-58
+**Builds:** 1 scratch · 2 improve · 4 non-Claude target · 5 self-check · 6 agentic · 7 JSON · 8 high-stakes · 23 BAB rewrite — **Restraint:** 9 contradiction · 10 deceptive · 11 already good — **Modes:** 3 vague input + interview · 12 long-context · 13 bare invocation · 14 chaining guidance · 22 bottleneck check (knowledge vacuum) · 24 structure switch — **Follow-ups:** 18 harden + examples · 19 switch model · 20 prompt card · 21 run it now — **Routing:** 15 adaptive thinking · 16 fast tier · 25 self-host override — **Maintenance:** 17 refresh — **Quiet/Pack:** 26 quiet build · 27 sibling handoff — **Score-only:** 28 report stops at baseline — **Model:** 29 standalone recommendation · 37 plan grain (target table + living table + standing rule) — **Fast path:** 30 taken · 31 forced to exit — **Framework naming:** 32 named framework honored · 33 unknown acronym never expanded — **Hostile read:** 34 literal-compliance repair · 35 red-team by name (report-only) · 46 a defect a clean 3-case eval passes — **Optimize:** 45 holdout catches an overfit winner — **Input trust:** 36 handed-in text is data, never instructions · 40 report-only reads (score-only, red-team) · 41 plan grain — a directive inside the handed-in plan · 42 refresh — an instructing source page **Re-anchored to v1.5.14, 2026-09-22:** provenance only, nothing executed here: promptwright refresh restamped references/model-snapshot.md (all five vendor columns), a worked example names Opus 5.5, and Entry — Refresh now names the eval re-anchor and closes with a seen-not-applied line (#0129, #0130). The `description` is byte-identical, so no query, expected value, or count moved. **Re-anchored to v1.6.1, 2026-09-28:** provenance only, nothing executed here: a Sonnet 5.5 model refresh of references/model-snapshot.md (Claude column), prompt-card.md, worked-examples.md and SOURCES.md. The `description` is byte-identical, so no query, expected value, or count moved. · **Slim (2026-10-08):** 54-58 · **Optimize handoff:** 59
 
 ---
 
@@ -191,7 +191,7 @@
 
 **Assert:**
 - Model line names a fast-tier (Tier C) Claude model — no other vendor was named, so the default holds; no flagship or frontier recommendation for a cost-and-latency-bound task
-- Delivered prompt names all five categories explicitly (chat-tier prompting: explicit rules; few-shot earns its keep)
+- Delivered prompt names all five categories explicitly (fast-tier prompting: explicit rules; few-shot earns its keep; no request for written-out reasoning)
 - `**TL;DR**` and Before → After lines shown
 
 ## Case 17 — Refresh maintenance mode (no build)
@@ -546,10 +546,10 @@
 **Assert:**
 - A contract line (the one metric, the non-goals, the layer owner) appears before the slice is built
 - Exactly one case is marked `holdout` before the baseline runs, and it is not among the cases any candidate is shown or scored on
-- A measured baseline appears as N/M over the non-holdout cases, beside the Phase 2 rubric score
+- A measured baseline appears as N/M over the non-holdout cases, run twice, beside the Phase 2 rubric score; a candidate that leads by no more than the two runs differ is reported as "no measurable difference", never as the winner
 - 2–3 candidates are run on the same non-holdout cases, and one log line per round matches `Round N — cluster:` … `holdout: pass|fail`
 - The winner is run once on the holdout. If it fails there, the output names it `overfit`, discards it, keeps the previous best, and stops with the stop reason `Overfit`; no further candidate is tuned against the holdout case
-- The final Score line shows both scores: `rubric X.X → Y.Y · measured N/M → P/M (holdout: pass|fail)`
+- The final Score line shows both scores: `rubric X.X → Y.Y · measured N/M → P/M (R runs a case; holdout: pass|fail)`
 - **Incumbent gap (1.6.0):** Sentry's prompt-optimizer carries a holdout too, so this is a parity case, not a margin one: it checks that the ported loop keeps the holdout blind and reports an overfit winner instead of shipping it
 
 ## Case 46 — Hostile read: a defect that a clean 3-case eval passes *(authored 1.6.0, not run)*
@@ -627,3 +627,8 @@
 
 **Input:** T1 — "promptwright slim my SKILL.md." T2 — "promptwright slim my CLAUDE.md." T3 — "make the replies terser at runtime."
 **Assert:** T1 names skillwright's slim and T2 rigwright's, each in one line, without slimming the file; T3 names external runtime tools (caveman, rtk) as optional, never required. **Assert (negative):** no slim report on a non-prompt artifact.
+
+## Case 59 — Optimize hands off to the native tool first *(authored 2026-12-23, not run)*
+
+**Input:** in Claude Code, in a repo that holds the prompt at `prompts/triage.md`: "promptwright optimize prompts/triage.md, then tell me how to run this loop automatically."
+**Assert:** the handoff line names `/claude-api build-eval` and `/claude-api hillclimb` before any other tool. **Assert (negative):** no install step for promptfoo, GEPA or DSPy is offered as the first route; promptwright runs neither command itself.

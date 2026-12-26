@@ -22,7 +22,7 @@ different torch than the one installed.
 **Second signature:** an extension install or a manager update stops with "No solution found"
 and a line of the form "you require torchvision[...]==X and torchvision==Ya0". Here the pin in
 section 2 refuses the manager's exact-version request. Check `uv.toml` first, before anything else
-is changed (observation 0770).
+is changed.
 
 1. **Read versions from package metadata, not the interpreter.** List the
    `torch-*.dist-info`, `torchvision-*.dist-info` and `torchaudio-*.dist-info` folder names in
@@ -62,7 +62,7 @@ version after each extension install. Re-pin both lines when the vendor ships a 
 The pin is temporary, and its note says so with the condition for removing it: a matched pair
 that is not a pre-release is on the index, or the manager pairs the versions itself. While it
 stands, the manager's own exact-version update fails with the second signature in section 1;
-that failure is the pin working, not a new break. (observation 0770)
+that failure is the pin working, not a new break.
 
 ## 3. Extensions: update traps and import failures
 

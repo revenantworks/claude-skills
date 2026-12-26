@@ -131,7 +131,8 @@ def from_wiztree(csv_path: str, root: str, depth: int, top: int) -> dict:
         size = int(float(r.get("Size") or 0))
         alloc = int(float(r.get("Allocated") or size))
         p = norm(name)
-        rel = p[len(base):].strip("/") if p.casefold().startswith(base.casefold()) else None
+        inside = (p.rstrip("/") + "/").casefold().startswith(base.casefold() + "/")
+        rel = p[len(base):].strip("/") if inside else None
         if rel is None:
             continue
         if name.endswith(("\\", "/")):

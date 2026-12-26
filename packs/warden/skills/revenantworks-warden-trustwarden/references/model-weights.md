@@ -1,9 +1,8 @@
 # Model weights — the executable risk is in the file, the licence risk is in the card
 
-> **Last verified: 2026-10-13.** Calendar surface, 90 days (`volatile.json`). The Civitai and
-> Hugging Face API fields below were read live in the session behind observation 0428 (a ComfyUI
-> install: 11 pickle files, five custom-node folders, one LoRA whose two cards disagreed).
-> `trustwarden refresh` re-reads both APIs and the three weights readers' docs, then restamps.
+> **Last verified: 2026-12-24.** Calendar surface, 90 days (`volatile.json`). The Civitai and
+> Hugging Face API fields were read live that day. `trustwarden refresh` re-reads both APIs and
+> the three weights readers' docs, then restamps.
 
 Read when a candidate holds weight files: `.pkl`, `.pickle`, `.pt`, `.pth`, `.ckpt`, a `.bin`
 that is a torch zip, `.safetensors` or `.gguf`. That covers a model download, a ComfyUI or other
@@ -65,14 +64,13 @@ A pickle read by trust_vet alone caps the verdict at CONDITIONAL, whatever the k
 reader for weights is one of these, run by hand by the user, never installed by the skill, and
 recorded with `--reader NAME=clean` or `--reader NAME=hits:N`:
 
-| Reader | What it is |
-|---|---|
-| `fickling` (Trail of Bits) | Pickle decompiler and static analyser |
-| `modelscan` (Protect AI) | Scanner for serialized model formats, pickle-based ones included |
-| `picklescan` | Lists the globals a pickle imports, against its own dangerous list |
+| Reader | Command | Exit codes |
+|---|---|---|
+| `fickling` 0.1.13 (Trail of Bits) | `fickling --check-safety -p <file>` | 0 clean (no guarantee) · 1 unsafe · 2 error |
+| `modelscan` 0.8.8 (Protect AI) | `modelscan -p <path> --show-skipped` | 0 none · 1 found · 2 failed · 3 no supported file · 4 usage |
+| `picklescan` 1.0.5 | `picklescan -p <path>` (never `-u` or `-hf`, which download) | 0 none · 1 found · 2 failed |
 
-Their flags and exit codes were not read by the change that added them: read each tool's own
-docs before a run, and `refresh` pins them here. Vet the reader itself with trustwarden first.
+Only exit 0 is `clean`. Vet the reader itself with trustwarden first.
 
 ## Tracked versus generated
 
@@ -102,7 +100,7 @@ and nothing from the candidate. A failed read counts as an unknown source.
 |---|---|---|
 | Civitai | `allowCommercialUse` (a list, or one string on older models) | Empty or `None` = no commercial use. Any of `Image`, `RentCivit`, `Rent`, `Sell` = yes, and those rights are listed |
 | Civitai | `allowNoCredit`, `allowDerivatives`, `allowDifferentLicense` | `false` adds a credit term, a no-derivatives restriction, a keep-this-licence restriction |
-| Hugging Face | `cardData.license`, else a `license:` tag | An `nc` licence id or non-commercial wording = no. A known open licence = yes (`cc-by` adds credit). The OpenRAIL, Llama and Gemma families = yes under a use policy. `other` or an unknown id = unknown |
+| Hugging Face | `cardData.license`, else a `license:` tag | An `nc` licence id or non-commercial wording = no. A known open licence = yes (`cc-by` adds credit). The OpenRAIL, Llama and Gemma families = yes under a use policy. `other` or an unknown id = unknown: `license_name` and `license_link` are shown beside the verdict, and only their text can clear it |
 | Licence text | each line | Non-commercial wording = no. A revenue or user threshold (`licence-revenue-threshold`) or source-available terms (`licence-restricts`) are conditions, named by file and line |
 
 | Result | Verdict |

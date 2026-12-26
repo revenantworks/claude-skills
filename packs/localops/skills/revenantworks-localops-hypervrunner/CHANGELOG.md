@@ -1,5 +1,62 @@
 # Changelog — revenantworks-localops-hypervrunner
 
+## [1.0.8] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.7] — 2026-12-24
+
+- an unmeasured reading starts nothing, in the body too
+
+## [1.0.6] — 2026-12-24
+
+- Sources and admin split read again. PowerShell Direct's group rule now rests on Microsoft's own
+  page; the cmdlet pages still state no elevation rule, so those rows stay unverified.
+- Parity register: one small server builds Gen2 VMs with TPM and secure boot, and hypervm-mcp read
+  those settings back in its own tests. Merge dates and issue states corrected.
+
+## [1.0.5] — 2026-12-23
+
+- a GPU lease file that holds only `null` is stale; before, it read as no lease
+
+## [1.0.4] — 2026-12-23
+
+- a GPU lease file that is damaged or names no holder is stale; one that is not a JSON object no longer stops the audit
+
+## [1.0.3] — 2026-12-23
+
+- The sandbox steps say how to map one file: alone, in a new empty folder.
+- The gatewarden Hyper-V hook is described as optional, and an old checkpoint is removed in Hyper-V
+  Manager.
+- The parity register adds sandbox-mcp and rates the sandbox row behind it on evidence; a new test
+  case covers the network check after start.
+
+## [1.0.2] — 2026-12-23
+
+`cleanroom.py` changed: re-pin gatewarden's `hyperv_lock` if you use it
+(`references/install-walkthrough.md`, section 7).
+
+- A clean-room run that times out or returns nothing is turned off and reverted to golden, behind
+  the same locks; the receipt says so when that revert fails too.
+- `cleanroom.py run` and `sandbox_config.py --start` run the memory check first, with `--mode` and
+  `--owner-ok` as in `vmctl.py start`.
+- The sandbox network check also finds IPv6 and looks from inside. Without that answer it says
+  `unproven`, never a pass, and it reports a stop that failed.
+
+## [1.0.1] — 2026-12-23
+
+`vmctl.py` changed: re-pin gatewarden's `hyperv_lock` if you use it
+(`references/install-walkthrough.md`, section 7).
+
+- `create` marks the VM and records its GUID right after `New-VM`. A later step that fails prints
+  the VM, its GUID and the `teardown.py plan` line, so the half-made VM can be torn down.
+- `plan-create` and `create` refuse a name another VM already has; every later step acts on the VM
+  just made, never on its name.
+- `start --owner-ok` carries the user's yes to an interactive `ask` and clears no other verdict.
+  `start` exits 1 when nothing started.
+- A PowerShell call that times out is reported as an error instead of a traceback.
+- The walkthrough names the `ram_headroom_bytes` setting.
+
 ## [1.0.0] — 2026-10-01
 
 First public release. Runs Hyper-V virtual machines and Windows Sandbox on a Windows machine for

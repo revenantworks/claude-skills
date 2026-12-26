@@ -89,10 +89,12 @@ The read-only commands above are what report-only passes are allowed to run.)
   version is the plugin cache key, so a member-only bump never ships there.
 - **A contributor install loads the packs from a local clone**: `/plugin marketplace add
   <path-to-your-clone>`, then `/plugin install <pack>@revenantworks`. Claude Code reads those
-  plugins from the checkout, so edits are live next session with no `claude plugin update`
+  plugins from the checkout, so edits are live next session with no `claude plugin update` in
+  the terminal and VS Code; the desktop app runs the claude.ai copy when the account has the pack
   (RUNBOOK.md, "Contributor install from a local clone"). The junction or symlink route
   (`~/.claude/skills/<member>` pointing at `packs/<pack>/skills/<member>/`) is legacy.
-  claude.ai copies move by delete-and-re-upload; `release.py` prints which zips changed.
+  Packs added on claude.ai from the marketplace update themselves; only an uploaded zip is
+  replaced by hand. Never upload a skill whose pack is already there.
 - **Bumps follow the two-clock rule** (member clock vs. pack clock; see
   `packs/foundation/skills/revenantworks-foundation-skillwright/references/release-doctrine.md`).
 - **No `ask` rules** in any tracked `.claude/settings.json`; a committed `ask`
