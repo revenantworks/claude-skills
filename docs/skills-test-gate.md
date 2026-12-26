@@ -5,7 +5,7 @@ in at least two of three further tries, 9 need a tool that the run does not gran
 
 That sum joins three runs, two of 2026-12-24 and one of three skills on 2026-12-25 (see Third run). In the first one, 306 passed at
 the first try, 12 more on further tries, 9 needed a tool and 17 did not pass. 21 skills changed a little after it and ran once more
-(see Second run). The eight shell cases last ran on 2026-12-19: all passed, one on its retry.
+(see Second run). The hosted shell cases, eight then, last ran on 2026-12-19: all passed, one on its retry.
 
 From here on, a changed skill's own cases run at its next release (see Re-run). Record the date,
 skill version, full model id, cases run and cases passed here. Below the newest run stands the one
@@ -355,10 +355,13 @@ name is the folder under `pack-evals/` (`<skill>--<case>`), and for the 39 cases
 has a `name:`, that one. On a machine with a shell sandbox, add `--allow-tools Bash` to run the
 shell cases.
 
-The shell cases (eight since U37: the six above plus keywarden's `behaviour-curl-preflight` and
-`behaviour-scope-no-token`) run in CI on Linux: `.github/workflows/shell-evals.yml`, on a push to
-main that touches duckrunner, gatewarden, keywarden or shieldwarden. Windows grants no confinable
-shell, so the rig's own run reports them failed; read their result from that workflow.
+The shell cases run in CI on Linux: `.github/workflows/shell-evals.yml`, which lists them, on a
+push to main that touches duckrunner, gatewarden, keywarden, lorescribe, shieldwarden or
+vaultscribe. Windows grants no confinable shell, so on the rig a check that wants a shell call
+fails and a check that forbids one always passes; read their result from that workflow. Two are
+not on its list: keywarden's `behaviour-docker-store` would list the hosted runner's own Docker
+login, and the reports are public; gatewarden's `friction-behaviour-live-probe` still misses its
+judge check in most local runs, so it would keep main red.
 Each case runs one sample, so a case that fails there is run once more and counts as passed
 only if the second try passes; the log marks it "passed on retry". A broken shell sandbox is
 never retried.

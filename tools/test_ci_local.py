@@ -369,6 +369,28 @@ class PluginTests(unittest.TestCase):
         self.assertRegex(out.getvalue(), r"validate:mods/vigil: exit 1, 2 type errors, \d+\.\ds -> FAIL")
 
 
+class HostedSuites(unittest.TestCase):
+    """The real tree against pack-ci.yml: a suite the hosted run leaves out is named there."""
+
+    def lists(self):
+        text = (ci_local.ROOT / ".github" / "workflows" / "pack-ci.yml").read_text(encoding="utf-8")
+        hosted = set(re.findall(r"^ +((?:foundation|gamedev|localops|scribe)/(?:skills|plugins)/[\w-]+)(?: \\|; do)$",
+                                text, re.M))
+        rig = {w for line in re.findall(r"^ *# Rig-only: (.+)$", text, re.M) for w in line.split()}
+        return hosted, rig
+
+    def test_every_member_suite_is_hosted_or_named_rig_only(self):
+        hosted, rig = self.lists()
+        packs = ci_local.ROOT / "packs"
+        suites = {s.cwd.parent.relative_to(packs).as_posix() for s in ci_local.plan(which=lambda n: n)
+                  if s.suite and packs in s.cwd.parents}
+        self.assertTrue(hosted and rig and suites)
+        self.assertEqual({s for s in suites - hosted if s.rsplit("-", 1)[-1] not in rig}, set())
+        self.assertEqual(hosted - suites, set(), "hosted, but no such suite in the tree")
+        self.assertEqual({s for s in hosted if s.rsplit("-", 1)[-1] in rig}, set(), "in both lists")
+        self.assertEqual(rig - {s.rsplit("-", 1)[-1] for s in suites}, set(), "rig-only, but no such suite")
+
+
 class Drift(unittest.TestCase):
     """A validate failure under a Claude Code other than pack-ci's pin names the drift."""
 
