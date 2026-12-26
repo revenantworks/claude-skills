@@ -251,7 +251,7 @@ test('theme: VIGIL_THEME wins, then theme.json, then neutral', () => {
 
 test('theme: hex colours only; a person\'s file wins over the bundled theme', () => {
   assert.deepEqual(L.themeColors('neutral', null), { accent: null, ok: null, warn: null, bad: null, dim: null })
-  assert.equal(L.themeColors('revenantworks', null).accent, '#00E5FF')
+  assert.equal(L.themeColors('revenantworks', null).accent, '#56D7E3')
   const mine = JSON.stringify({ colors: { accent: '#112233', ok: 'success' } })
   assert.deepEqual(L.themeColors('revenantworks', mine), { accent: '#112233', ok: null, warn: null, bad: null, dim: null })
 })
@@ -270,8 +270,8 @@ test('theme: the bundled revenantworks colours match the vigil plugin\'s theme-l
 })
 
 test('theme: a light VS Code theme takes the light variant; a one-palette file keeps its colours', () => {
-  assert.equal(L.themeColors('revenantworks', null, 'light').accent, '#006A77')
-  assert.equal(L.themeColors('revenantworks', null, 'dark').accent, '#00E5FF')
+  assert.equal(L.themeColors('revenantworks', null, 'light').accent, '#0E636A')
+  assert.equal(L.themeColors('revenantworks', null, 'dark').accent, '#56D7E3')
   const two = JSON.stringify({ colors: { accent: '#111111' }, variants: { light: { colors: { accent: '#222222' } } } })
   assert.equal(L.themeColors('mine', two, 'light').accent, '#222222')
   assert.equal(L.themeColors('mine', two, 'dark').accent, '#111111')
