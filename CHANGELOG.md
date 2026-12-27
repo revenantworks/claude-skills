@@ -5,6 +5,13 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [mods: vigil, unreleased]
+
+### Changed
+
+- **vigil**: The opt-in `revenantworks` theme uses the brand's current colours on dark and light consoles,
+  and the VS Code status bar follows. The light border, `neutral`, `hc-light` and `off` are unchanged.
+
 ## [gamedev-v1.6.0] - 2026-12-27
 
 ### New

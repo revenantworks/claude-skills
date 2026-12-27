@@ -86,16 +86,16 @@ describe('current run', () => {
 describe('light and dark variants', () => {
   test('revenantworks carries a dark variant (base values) and a light one (the brand inks)', () => {
     expect(REVENANTWORKS.variants?.dark?.colors).toEqual(REVENANTWORKS.colors)
-    expect(REVENANTWORKS.variants?.light?.colors).toEqual({ accent: '#006A77', ok: '#0060BB', warn: '#944E00', bad: '#BB006F', dim: '#554B3F', rule: '#BDB6AD' })
+    expect(REVENANTWORKS.variants?.light?.colors).toEqual({ accent: '#0E636A', ok: '#0060BB', warn: '#944E00', bad: '#BB006F', dim: '#3D5459', rule: '#BDB6AD' })
     expect(NEUTRAL.variants).toBeUndefined()
   })
   test('the console picks the variant; a one-palette theme is itself on any console', () => {
     const l = resolveVariant(REVENANTWORKS, 'light')
     expect(l.variant).toBe('light')
-    expect(l.theme.colors.accent).toBe('#006A77')
+    expect(l.theme.colors.accent).toBe('#0E636A')
     expect(l.theme.background).toBe('light')
     expect(l.theme.header).toBe('block')
-    expect(resolveVariant(REVENANTWORKS, 'dark').theme.colors.accent).toBe('#00E5FF')
+    expect(resolveVariant(REVENANTWORKS, 'dark').theme.colors.accent).toBe('#56D7E3')
     const n = resolveVariant(NEUTRAL, 'light')
     expect(n.variant).toBeNull()
     expect(n.theme).toBe(NEUTRAL)

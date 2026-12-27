@@ -39,21 +39,20 @@ export const NEUTRAL: Theme = {
 }
 
 // The one brand theme in this repo (owner decision 2026-10-09): opt-in, never the default. The
-// dark variant is the brand's published dark-ground tokens: threshold-blue, ember-orange (warn /
-// live), glitch-magenta (error / broken), ash-grey (muted text) and the high-contrast border. The
-// light variant is the brand's base/ink rule: each accent's `ink` companion (solved to clear
-// 4.5:1 on warm bone, definition v2.25.0) and the light-role neutrals (muted text #554B3F, border
-// #BDB6AD). `ok` is the brand's `success`, azure (definition v2.28.0): #53A0FF dark, #0060BB light.
+// dark variant is the brand's dark-ground text roles: primary, ok, warn, error and muted text, each
+// 4.5:1 or more on a dark console, and the dark border. The light variant is the same roles on the
+// light ground: the primary, the ok, warn and error inks, muted text #3D5459 and a border, #BDB6AD.
+// `ok` is azure in both: #86BAFC dark, #0060BB light.
 export const REVENANTWORKS: Theme = {
   name: 'revenantworks',
   description: 'Brand colours, cursor-block headers',
   background: 'dark',
-  colors: { accent: '#00E5FF', ok: '#53A0FF', warn: '#FF8B00', bad: '#FF0099', dim: '#8D9FA2', rule: '#6C7678' },
+  colors: { accent: '#56D7E3', ok: '#86BAFC', warn: '#FCA258', bad: '#FC99C1', dim: '#A8BBBE', rule: '#354D52' },
   glyphs: GLYPHS.unicode,
   header: 'block',
   variants: {
-    dark: { background: 'dark', colors: { accent: '#00E5FF', ok: '#53A0FF', warn: '#FF8B00', bad: '#FF0099', dim: '#8D9FA2', rule: '#6C7678' } },
-    light: { background: 'light', colors: { accent: '#006A77', ok: '#0060BB', warn: '#944E00', bad: '#BB006F', dim: '#554B3F', rule: '#BDB6AD' } },
+    dark: { background: 'dark', colors: { accent: '#56D7E3', ok: '#86BAFC', warn: '#FCA258', bad: '#FC99C1', dim: '#A8BBBE', rule: '#354D52' } },
+    light: { background: 'light', colors: { accent: '#0E636A', ok: '#0060BB', warn: '#944E00', bad: '#BB006F', dim: '#3D5459', rule: '#BDB6AD' } },
   },
 }
 

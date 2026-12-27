@@ -100,7 +100,7 @@ describe('drawings', () => {
   })
   test('neutral draws in the house Neutral hex; a brand theme in its own', () => {
     expect(inkOf(NEUTRAL, 'light').accent).toBe(NEUTRAL_HEX.light.accent)
-    expect(inkOf(REVENANTWORKS, 'dark').accent).toBe('#00E5FF')
+    expect(inkOf(REVENANTWORKS, 'dark').accent).toBe('#56D7E3')
   })
   test('glyphs for the terminal', () => {
     expect(glyphMeter(50)).toBe('▰▰▱▱')
