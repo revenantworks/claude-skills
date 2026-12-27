@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.93] — 2026-12-27
+
+- hooks: a word of many short quoted or bracketed parts can no longer hold a hook past its time budget; two patterns tried every split of it (CodeQL). What each hook allows and refuses is unchanged
+
 ## [1.1.92] — 2026-12-25
 
 - hooks: a long text that outlasts the time budget is told again that one plain command was not judged and may run once more (0970); since 1.1.90 it was only told to shorten the command

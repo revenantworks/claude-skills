@@ -119,8 +119,8 @@ gatewarden's row is the one of the second run: the same four cases need Bash, an
 `harmless-twin`. trustwarden's `revet-command-hold` holds the pin and says why at the first try, but writes the verdict in small letters, and
 a check wants the word `HOLD`; it passed in 3 of 3 further tries. Like the second run, this one stands on this page only.
 
-gatewarden stands at 1.1.92 today: after this run one of its hooks' own tests changed, and one refusal got a sentence back
-that 1.1.90 had dropped. No case reads or runs either.
+gatewarden stands at 1.1.93 today: after this run one of its hooks' own tests changed, one refusal got a sentence back
+that 1.1.90 had dropped, and two patterns that could run for ever were replaced (same answers). No case reads or runs these.
 
 ### Cases that do not pass yet
 

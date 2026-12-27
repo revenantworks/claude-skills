@@ -673,8 +673,14 @@ _SQ = {False: "'", True: "'\u2018\u2019\u201a\u201b"}
 _MARKS = {False: re.compile(r"\[\[(?=\s)|\]\](?=[\s;|&)]|\Z)|[\\`'\"#$(){}<>\n]"),
           True: re.compile(f"--%|\\\\\r?\n|[`{_DQ[True]}{_SQ[True]}#$()@<]")}
 _BACKTICKS = re.compile(r"`(?:[^`\\]|\\.)*`", re.S)  # the first bare backtick ends it, inside quotes too
-_HERE_DOC = re.compile(r"""<<(-?)[ \t]*(?!\#)((?:\\.|\$?'(?:[^'\\\n]|\\.)*'|'[^'\n]*'|\$?"(?:[^"\\\n]|\\.)*\""""
-                       r"""|\$\([^()\n]*\)|`[^`\n]*`|[^\s;|&<>()'"\\`])+)(?=[\s;|&<>)]|\Z)""")
+# A heredoc's end word: these parts, tried in this order, then an end. As one pattern, `(?:...)+`, a word of many quoted
+# parts with no end behind it took for ever: `'a'` fits two parts and `$'a'` three, so it tried every split (CodeQL,
+# 2026-12-27), and the budget's thread cannot speak while a pattern runs. _here_doc tries each place once.
+_HERE_PARTS = tuple(re.compile(p) for p in (
+    r"\\.", r"\$?'(?:[^'\\\n]|\\.)*'", r"'[^'\n]*'", r'\$?"(?:[^"\\\n]|\\.)*"', r"\$\([^()\n]*\)", r"`[^`\n]*`",
+    r"""[^\s;|&<>()'"\\`]"""))
+_HERE_END = re.compile(r"[\s;|&<>)]|\Z")
+_BLANKS = re.compile(r"[ \t]*")
 _END_WORD = re.compile(r"""(?s)\\(.)|\$'((?:[^'\\]|\\.)*)'|'([^']*)'|\$?"((?:[^"\\]|\\.)*)\"""")
 _TO_SH = re.compile(r"(?i)(?<![\w-])(?:bash|sh|zsh|dash|ksh|wsl)(?:\.exe)?(?![\w.-])")  # it is handed the quoted text
 _SHIFT = re.compile(r"<<-?[ \t]*\d")  # arithmetic, no heredoc
@@ -685,6 +691,30 @@ _CASE_AT = re.compile(r"(?:^|[;&|({\n!]|(?<![\w-])(?:do|then|else|elif|if|while|
 _PAIRS = re.compile(r"'[^']*'|\"[^\"]*\"")
 _PAIRS_SH = re.compile(r"""\\.|'[^']*'|"(?:\\["\\$`]|\\(?!["\\$`])|[^"\\])*\"""", re.S)  # with bash's escapes
 _MARK = re.compile(r"<<<|<<")
+
+
+def _here_doc(t: str, i: int) -> tuple[bool, str, int] | None:
+    """The heredoc mark at `i`: whether it is `<<-`, its end word as written, and where that ends. None when it is none."""
+    if not t.startswith("<<", i):
+        return None
+    for dash in (True, False) if t.startswith("-", i + 2) else (False,):
+        start = _BLANKS.match(t, i + 2 + dash).end()  # type: ignore[union-attr]
+        if t.startswith("#", start):
+            continue
+        seen, walk = {start}, [(start, iter(_HERE_PARTS))]
+        while walk:
+            at, parts = walk[-1]
+            for part in parts:
+                m = part.match(t, at)
+                if m and m.end() not in seen:
+                    seen.add(m.end())
+                    walk.append((m.end(), iter(_HERE_PARTS)))
+                    break
+            else:
+                if at > start and _HERE_END.match(t, at):
+                    return dash, t[start:at], at
+                walk.pop()
+    return None
 
 
 # comments: the position of each `#` that starts one · joined: the text with its line continuations joined ·
@@ -1020,12 +1050,12 @@ def _read(text: str, ps: bool, depth: int) -> Reading:
         elif ch == "<" and t.startswith("<<<", i):
             i += 2
         elif ch == "<" and t.startswith("<<", i):
-            here = None if runs and _SHIFT.match(t, i) else _HERE_DOC.match(t, i)
-            if here:
-                name = _end_word(here[2])
-                heres.append((name, bool(here[1]), bool(re.search(r"['\"\\]", here[2]))))
-                sure = sure and bool(re.fullmatch(r"(['\"]?)[A-Za-z_]\w*\1", here[2]))  # the end HEREDOC_MARK reads
-                i = here.end() - 1
+            doc = None if runs and _SHIFT.match(t, i) else _here_doc(t, i)
+            if doc:
+                dash, word, end = doc
+                heres.append((_end_word(word), dash, bool(re.search(r"['\"\\]", word))))
+                sure = sure and bool(re.fullmatch(r"(['\"]?)[A-Za-z_]\w*\1", word))  # the end HEREDOC_MARK reads
+                i = end - 1
             elif _SHIFT.match(t, i):
                 i += 1
             else:  # an end line this reading cannot name
@@ -2822,7 +2852,7 @@ def _handed(script: str, line: Words, own: list[str], said: list[str]) -> list[s
 
 def script_name(tok: str, ps: bool = False) -> str:
     """A command word without the brackets around it: `(./x.sh)`, `./x.sh)`, PowerShell's `[void](.\\x.ps1)`."""
-    name = re.sub(r"^(?:\[[\w.,\[\]]+\])+(?=\()", "", tok) if ps else tok
+    name = re.sub(r"^\[[\w.,\[\]]+\](?=\()", "", tok) if ps else tok  # one block: it holds brackets, so `[a][b]` too
     name = name.lstrip("&({" if ps else "&(")
     return name if "(" in name else name.rstrip(")}" if ps else ")")
 

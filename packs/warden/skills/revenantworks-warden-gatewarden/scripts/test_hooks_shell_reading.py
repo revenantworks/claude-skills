@@ -225,6 +225,17 @@ class ShellReading(unittest.TestCase):
             with self.subTest(p=p, rest=rest):
                 self.assertEqual([text for _, _, text in hl.code_options(p, rest)], want)
 
+    def test_the_end_word_of_a_heredoc(self):
+        for line, want in [
+                ("<<EOF\nx", (False, "EOF", 5)), ("<<-  'E F'; ls", (True, "'E F'", 10)), ("<<a'b'\"c\"$'d'|x", (False, "a'b'\"c\"$'d'", 13)),
+                ("<<$(x)`y`\\z", (False, "$(x)`y`\\z", 11)), ("<<-\nx", (False, "-", 3)), ("<<'a\\'\n", (False, "'a\\'", 6)),
+                ("<< #x", None), ("<<'a", None), ("<<a(", None), ("<<", None), ("<a", None)]:
+            with self.subTest(line=line):
+                self.assertEqual(hl._here_doc(line, 0), want)
+        for tok, name in [("[void](./x.ps1)", "./x.ps1"), ("[a][b](./x.ps1)", "./x.ps1"), ("[a]x", "[a]x"), ("[](x)", "[](x)")]:
+            with self.subTest(tok=tok):
+                self.assertEqual(hl.script_name(tok, True), name)
+
     def test_every_python_is_python(self):
         for name in ("python", "python3", "python3.12", "python3.13t", "python2", "pypy3", "ipython", "C:" + "/Py/python3.12.exe"):
             with self.subTest(name=name):
@@ -294,6 +305,16 @@ class PushGateReadsTheLine(PushShapeBase):
     def test_refused_behind_an_odd_quote(self):
         for tool, before, behind in ODD:
             self.expect(2, [before + self.X + behind], tool)
+
+    def test_many_short_parts_are_read_in_time(self):
+        """A pattern that tries every split of such a word never ends, and the budget's thread cannot speak meanwhile
+        (CodeQL, 2026-12-27). A process of its own: a hook that hangs fails this test after its 60 s, not the run."""
+        for tool, word in [("Bash", "cat <<" + "'a'" * 400 + "("), ("Bash", "cat <<" + "$'a'" * 400 + "("), ("Bash", "cat <<" + '$"a"' * 400 + "("),
+                           (PS, "[a]" * 400), (PS, "[a" + ",][" * 400 + "a]!")]:
+            with self.subTest(tool=tool, word=word[:12]):
+                code, _, err = run_hook_process("push_gate.py", bash(f"{word}\n{self.X}", self.tmp, tool))
+                self.assertEqual(code, 2, err)
+                self.assertNotIn("time budget", err)
 
     def test_text_passes(self):
         for tool, before, behind in TEXT:
