@@ -66,8 +66,8 @@ changed. The install walkthrough shows how.
 - **brandscribe** 1.1.23: A whole design system folder can be checked before it is uploaded.
 - **brandscribe** 1.1.23: A copy between a saved folder and the live system stops when the target changed since
   the last copy, lists the files and asks.
-- **vaultscribe** 1.0.13: The lint can test a vault against your own list of questions and names the gaps.
-- **vaultscribe** 1.0.13: A snapshot can read each repo at a named commit instead of its working files.
+- **vaultscribe** 1.0.14: The lint can test a vault against your own list of questions and names the gaps.
+- **vaultscribe** 1.0.14: A snapshot can read each repo at a named commit instead of its working files.
 
 ### Improved
 
@@ -85,7 +85,7 @@ changed. The install walkthrough shows how.
 - **filmscribe** 1.5.10: The voice track has two channels, because the encoder can hang on a nearly silent single
   one.
 - **lorescribe** 1.0.8: Names in any script are checked. A name in a non-Latin script was dropped before.
-- **vaultscribe** 1.0.13: The lint finds more kinds of remote images and embedded pages. If your vault is already
+- **vaultscribe** 1.0.14: The lint finds more kinds of remote images and embedded pages. If your vault is already
   set up, copy the two scripts into its tools folder again.
 
 ## [foundation-v1.6.0] - 2026-12-27
