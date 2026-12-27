@@ -1,5 +1,9 @@
 # Changelog — revenantworks-warden-gatewarden
 
+## [1.1.94] — 2026-12-27
+
+- hooks: on Linux and macOS the go-live guard no longer refuses a search of a project's own obs-studio folder; it compared a path that starts with a slash with one that had lost it. Windows is unchanged
+
 ## [1.1.93] — 2026-12-27
 
 - hooks: a word of many short quoted or bracketed parts can no longer hold a hook past its time budget; two patterns tried every split of it (CodeQL). What each hook allows and refuses is unchanged

@@ -1754,21 +1754,21 @@ class LaunchRules(unittest.TestCase):
                 self.passes({"script": script + "\nawait agent('x', {model: 'opus'})"}, tool="Workflow")
 
     def test_0961_a_script_past_the_step_budget_is_refused_at_once(self):
-        big = 4 * 1024 * 1024
+        big = 4 * 1024 * 1024  # computing time, not the clock: beside the other suites the clock ran to 1.13 s for 0.4 s of work
         for piece in ("{model: (", "/[", "(/[", "/*", "\"\\", "`\\", "`${", "`${{", "{model:", "[", "o.model=", "'a' "):
             text = "x = {model: 'opus'}; " + piece * 4000
-            start = time.monotonic()
+            start = time.process_time()
             with self.subTest(piece=piece, size="small"):
                 try:
                     self.assertNotIn("best", self.g.script_model_literals(text))
                 except self.g.ScriptBudget:
                     pass
-                self.assertLess(time.monotonic() - start, 1.0)
-            start = time.monotonic()
+                self.assertLess(time.process_time() - start, 1.0)
+            start = time.process_time()
             with self.subTest(piece=piece, size="large"):
                 with self.assertRaises(self.g.ScriptBudget):
                     self.g.script_model_literals((text + piece * (big // len(piece)))[:big])
-                self.assertLess(time.monotonic() - start, 5.0)
+                self.assertLess(time.process_time() - start, 5.0)
         path = Path(self.tmp.name) / "big.js"
         path.write_text("x = {model: 'opus'}; " + "[" * big, encoding="utf-8")
         for mode in (True, False):

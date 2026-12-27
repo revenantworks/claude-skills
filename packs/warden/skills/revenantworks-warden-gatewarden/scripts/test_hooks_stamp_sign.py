@@ -95,7 +95,7 @@ class StampSignTests(unittest.TestCase):
         self.assertEqual(code, 2, err)
         self.assertIn("no live push intent", err)
         self.intend(3)
-        self.edit("ci-pass.json", seconds=0.5)  # any field, even one the gate does not judge
+        self.edit("ci-pass.json", seconds=-1)  # any field, even one the gate does not judge; no run takes -1 s
         code, _, err = self.push()
         self.assertEqual(code, 2, err)
         self.assertIn("no local CI pass", err)

@@ -945,15 +945,16 @@ class NoFalseAllowTests(Base):
 
     def test_four_times_the_text_takes_at_most_eight_times_as_long(self):
         code = ("import sys, time, perm_common as pc\n"
-                "def cost(tool, unit, n):\n"
+                "def cost(tool, unit, n, k):\n"
                 "    took = []\n"
-                "    for i in range(3):\n"
+                "    for i in range(k, k + 3):\n"
                 "        line = f'echo {i} ' + unit * n\n"
                 "        start = time.perf_counter(); pc.split_command(tool, line); took.append(time.perf_counter() - start)\n"
                 "    return min(took)\n"
                 "for tool, unit in (('Bash', '$(a b) '), ('Bash', '('), ('Bash', 'x y '), ('Bash', ';a'), ('PowerShell', '$(a b) '), ('PowerShell', 'x y ')):\n"
-                "    small, big = cost(tool, unit, 2000), cost(tool, unit, 8000)\n"
-                "    if big > 8 * small: print(tool, repr(unit), round(big / small, 1))\n")
+                "    pairs = [(cost(tool, unit, 2000, k), cost(tool, unit, 8000, k)) for k in (0, 3, 6)]\n"
+                "    if all(big > 8 * small for small, big in pairs):  # growth shows every time, a busy machine does not\n"
+                "        print(tool, repr(unit), [round(big / small, 1) for small, big in pairs])\n")
         p = subprocess.run([PY, "-c", code], cwd=HERE, capture_output=True, text=True, creationflags=NO_WINDOW,
                            stdin=subprocess.DEVNULL, timeout=300)
         self.assertEqual((p.stdout, p.stderr), ("", ""))
