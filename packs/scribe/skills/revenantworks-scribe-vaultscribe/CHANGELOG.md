@@ -2,6 +2,10 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.0.15] — 2026-12-27
+
+- evals: the Windows git case is judged by its judge alone, since the word check refused right answers; the judge takes the setup page's own wording, that the user makes the commits
+
 ## [1.0.14] — 2026-12-27
 
 - evals: the union-merge check of the Windows git case takes more right wordings, such as git keeps both sides

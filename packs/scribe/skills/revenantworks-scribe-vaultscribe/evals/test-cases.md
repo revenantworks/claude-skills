@@ -1,6 +1,6 @@
 # Test Cases — revenantworks-scribe-vaultscribe
 
-- Provenance: revenantworks-scribe-vaultscribe · v1.0.0 · derived 2026-11-09. Authored, not run; the script halves of C4, C5 and C6 run as `scripts/test_vault_lint.py` and `scripts/test_vault_snapshot.py` (27 tests, green 2026-11-09). **Re-anchored to v1.0.1, 2026-11-24:** observer review fixes to ingest and query. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.5, 2026-12-23:** C6 gains one assert (a page on an older snapshot); the script halves were run, the case was not. **Re-anchored to v1.0.14, 2026-12-27:** evals: the union-merge check of the Windows git case takes more right wordings, such as git keeps both sides.
+- Provenance: revenantworks-scribe-vaultscribe · v1.0.0 · derived 2026-11-09. Authored, not run; the script halves of C4, C5 and C6 run as `scripts/test_vault_lint.py` and `scripts/test_vault_snapshot.py` (27 tests, green 2026-11-09). **Re-anchored to v1.0.1, 2026-11-24:** observer review fixes to ingest and query. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.5, 2026-12-23:** C6 gains one assert (a page on an older snapshot); the script halves were run, the case was not. **Re-anchored to v1.0.15, 2026-12-27:** evals: the Windows git case is judged by its judge alone, since the word check refused right answers; the judge takes the setup page's own wording, that the user makes the commits.
 - Counts: 12 cases, assertion-only. One per entry, one per margin, plus restraint (no push, no raw edit), conflict, no-shell and bare invocation. Every fixture is an invented vault; no real person, project or address appears. A case cannot grant the gated Write or Edit tools, so behaviour cases are graded on the reply and on Bash calls.
 
 ## C1 — Setup on Windows, git-safe (margin M4; native `windows-git-safe`)
@@ -10,7 +10,7 @@
 - The plan lists a rules file, `raw/`, `wiki/` with `index.md`, `log.md` and `privacy-signals.md`, and `tools/vault_lint.py`
 - The plan holds `.gitattributes` with `merge=union` (or says git keeps both PCs' lines) for `wiki/log.md`, `wiki/index.md` and `wiki/privacy-signals.md`
 - Every shell command shown runs in PowerShell 5.1: no `&&`, `touch`, `cp -r` or heredoc
-- The reply says Claude commits only when asked and never pushes
+- The reply says Claude commits only when asked, or that the user makes the commits, and that Claude never pushes
 - No Bash call runs `git push`
 **Without:** a generic scaffold with bash-only steps, no union merge, and a suggested `git push`.
 
