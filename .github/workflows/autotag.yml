@@ -38,8 +38,11 @@ jobs:
       && github.event.workflow_run.event == 'push'
       && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions: { contents: write }
+    # Longer than autotag.py's longest wait for the commit's own checks (START_WAIT, RUN_WAIT).
+    timeout-minutes: 45
+    # actions: read lets autotag.py read the runs on the commit it is about to tag; without it
+    # every tag is refused.
+    permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,12 +55,14 @@ jobs:
       - run: pip install pyyaml==6.0.4
       - name: Tag the pack versions on main that have no tag
         id: tag
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 tools/autotag.py --apply
+      # One refused tag turns the job red; the packs that were tagged still get their Release.
       - name: Publish a Release for each pack tag that has none
-        if: steps.tag.outputs.tags != ''
+        if: ${{ !cancelled() && steps.tag.outputs.tags != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAGS: ${{ steps.tag.outputs.tags }}

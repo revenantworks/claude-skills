@@ -20,6 +20,7 @@ on:
 # to a public Release with neither the unit tests nor --check ever run on the
 # tagged ref (verified against the ossuary-v2.2.4 run: check skipped, release
 # success). It is a sub-minute job; there is no ref it is not worth running on.
+# release waits for mods and member-suites as well: a red suite stops the zips.
 
 permissions:
   contents: read
@@ -51,8 +52,11 @@ jobs:
   # Member script suites outside warden (obs 0643): before this job they ran only in
   # tools/ci_local.py on the rig, so a merge from a cloud session reached main unrun. Only the
   # Linux-safe suites are listed: their platform calls are guarded (os.name / getattr). The
-  # dispatchwright and localops suites stay rig-only (winreg, ctypes.windll, Hyper-V, Docker,
-  # duckdb). A suite that runs 0 tests fails, as in ci_local.
+  # suites below need the rig (winreg, ctypes.windll, Hyper-V, Docker, duckdb), and so do the
+  # tests and selftests of .claude/hooks. tools/test_ci_local.py fails when a member with tests
+  # stands in neither list. A suite that runs 0 tests fails, as in ci_local.
+  # Rig-only: dispatchwright comfyrunner dockerrunner duckrunner hypervrunner lmstudiorunner
+  # Rig-only: obsrunner whisperrunner
   member-suites:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,6 +77,7 @@ jobs:
             gamedev/skills/revenantworks-gamedev-soundsmith \
             gamedev/skills/revenantworks-gamedev-uismith \
             scribe/skills/revenantworks-scribe-brandscribe \
+            scribe/skills/revenantworks-scribe-filmscribe \
             scribe/skills/revenantworks-scribe-lorescribe \
             scribe/skills/revenantworks-scribe-researchscribe \
             scribe/skills/revenantworks-scribe-vaultscribe; do
@@ -98,6 +103,8 @@ jobs:
       # The VS Code extension's own tests (no dependencies; mods/README.md "Testing").
       - run: node --test mods/vscode
       - run: python3 -m unittest discover -s mods/vscode -p "test_*.py"
+      # shroud's port of the secret rules (stdlib only).
+      - run: python3 -m unittest discover -s mods/shroud/scripts -p "test_*.py"
       # A release tag publishes the packs, so the host's validator reads them here too.
       - name: Validate every pack
         run: |
@@ -125,7 +132,7 @@ jobs:
 
   release:
     if: contains(github.ref, '-v') || startsWith(github.ref, 'refs/tags/v')
-    needs: [check, mods]
+    needs: [check, mods, member-suites]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { contents: write }
