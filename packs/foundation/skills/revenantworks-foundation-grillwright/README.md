@@ -2,7 +2,7 @@
 
 grillwright interviews a request until nothing essential is left for the builder to guess, on
 any target — a code feature, a plan, a prompt, a skill, an agent or a document. Other grill
-skills each serve one target and hand off to their own next step. grillwright swaps a **lens**
+skills ask in the same way whatever the target. grillwright swaps a **lens**
 over one fixed spine of MUST, SHOULD and MAY areas, and hands one builder-neutral
 **settled-decisions record** to whichever skill builds next.
 
@@ -14,7 +14,8 @@ revenantworks-foundation-grillwright/
 ├── README.md · CHANGELOG.md · SOURCES.md · LICENSE · NOTICE
 ├── references/
 │   ├── grill.md     # every grill: spine, lenses, indicators, impact, question form, stop rule
-│   ├── record.md    # record, resume, questionnaire, hand-off: the record's shape and log
+│   ├── record.md    # every grill from its first answer, record, resume, questionnaire: the record's shape and log
+│   ├── docs.md      # docs: the glossary and decision-record check
 │   └── pack.md      # sibling boundaries, read on boundary doubt only
 └── evals/
     ├── trigger-evals.md · test-cases.md · RESULTS.md
@@ -23,7 +24,8 @@ revenantworks-foundation-grillwright/
 
 ## Install
 
-**claude.ai** — Settings → Capabilities → Skills, upload the zip.
+**claude.ai** — Plugins → Add → Upload plugin (on an older sidebar: Customize → Skills → + → Create
+skill), upload the zip.
 **Claude Code** — the foundation plugin carries it; or drop the folder in `~/.claude/skills/`.
 
 ## Commands and switches
@@ -34,6 +36,7 @@ revenantworks-foundation-grillwright/
 | `grillwright record` | Writes the record from what is already said, asking nothing |
 | `grillwright resume` | Re-asks only the record's open `[?]` items |
 | `grillwright questionnaire` | Questions for someone else to answer later |
+| `grillwright docs` | A grill checked against the repo's glossary and decision records |
 | `--until MUST\|SHOULD\|MAY` | Ends once every area at that severity is clear |
 | `--focus <area>` | Limits a round to the named areas |
 | `yes` · `1A` · `SKIP GRILLING` | Take the recommendation · pick an option · stop and keep what was answered |

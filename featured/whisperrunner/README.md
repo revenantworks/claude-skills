@@ -8,6 +8,8 @@ from the localops pack.
 /plugin install whisperrunner@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## What it does
 
 whisperrunner transcribes speech in local audio and video files to txt, srt, vtt and json with
@@ -31,6 +33,34 @@ orders.
 **Needs:** whisper-cli from whisper.cpp (a Vulkan build for GPU work), a GGML model, FFmpeg for most
 formats and Python 3. The skill installs nothing; `references/install-walkthrough.md` gives the
 owner-run steps.
+
+## What it runs, reads and sends
+
+- **Reads** the audio and video files you name, and its own small state files.
+- **Runs** the `whisper-cli` and FFmpeg you installed, and read-only checks of the graphics card. Its
+  own scripts use Python's built-in library only.
+- **Writes** the transcripts, beside the recording or in the folder you name, and never over an
+  existing transcript unless you say so. whisper-cli's own log lands next to them; it holds the spoken
+  words too. In the `localops` folder under `%LOCALAPPDATA%` it keeps its settings, the last test, the
+  last run (the recording's file name, and where the transcripts and the log are) and the lease that
+  stops two programs from using the graphics card at once.
+- **Connects** only to this machine: it asks LM Studio and ComfyUI, when they run, whether they hold
+  the graphics card. One exception: `refresh`, only when you run it, reads the whisper.cpp pages on
+  the web again.
+- **Sends** nothing and downloads nothing. The transcript stays on disk until you ask Claude to read
+  it; from then on it is part of the chat like any other text.
+
+## Support and security
+
+Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills/discussions) and
+[issues](https://github.com/revenantworks/claude-skills/issues/new/choose). Security problems: the
+[private form](https://github.com/revenantworks/claude-skills/security/advisories/new), never a
+public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
+[`SECURITY.md`](SECURITY.md).
+
+> **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache
+> License 2.0 (sections 7 and 8). You use it at your own risk. Nothing here promises support, updates or
+> fitness for any purpose.
 
 > [!IMPORTANT]
 > **Install this plugin or the localops pack, not both.** Both carry the same skill name; the listing

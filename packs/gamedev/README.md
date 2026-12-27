@@ -8,6 +8,8 @@ motif, standard profile. The current version is in `.claude-plugin/plugin.json`.
 /plugin install gamedev@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## Skills
 
 | Skill | What it does | Try it with |

@@ -24,7 +24,7 @@ revenantworks-foundation-skillwright/
 ├── CHANGELOG.md                  # version history
 ├── SOURCES.md                    # where the guidance comes from
 ├── references/                   # runtime — loaded per the SKILL.md load budget
-│   ├── rubrics.md                # Rubric A baseline (calendar-volatile, refresh target) + security S-1..S-4 + generator G-1..G-3 + naming-class coverage + policy profiles
+│   ├── rubrics.md                # Rubric A baseline (calendar-volatile, refresh target) + security S-1..S-5 + generator G-1..G-3 + naming-class coverage + policy profiles
 │   ├── build-templates.md        # skeletons, naming render, suites & composition, gold standard
 │   ├── pack-registry.md          # structural registry (event-driven) — roster, naming template, profiles; build.py derives manifests here
 │   ├── description-crafting.md   # trigger writing, boundary sentences, discoverability test
@@ -51,20 +51,20 @@ revenantworks-foundation-skillwright/
 
 ## Install
 
-Follows the [Agent Skills](https://agentskills.io/) open standard. Drop the folder into your platform's skills directory, or upload the archive in Claude settings. Trigger it by asking to build, audit, score, or package a skill, or by saying `skillwright` (subcommands: `skillwright evals`, `skillwright slim`, `skillwright diagnose`, `skillwright refresh`, `skillwright integrate`, `skillwright pack`, `skillwright port`, `skillwright upkeep`).
+Follows the [Agent Skills](https://agentskills.io/) open standard. Drop the folder into your platform's skills directory, or upload the archive in Claude settings. Trigger it by asking to build, audit, score, or package a skill, or by saying `skillwright` (subcommands: `skillwright evals`, `skillwright slim`, `skillwright diagnose`, `skillwright mcp`, `skillwright refresh`, `skillwright integrate`, `skillwright pack`, `skillwright port`, `skillwright upkeep`).
 
 ## Entry points
 
 | Entry | What it does |
 |---|---|
 | **build** | Intent → research → parity verdict (parity table, named margin, iterate proposals, retire condition) → one design catalog + gate → package → self-audit → handback |
-| **audit** | Point at any existing skill: dual scoring (best practices + its declared profile), a parity re-check against a fresh incumbent scan (recommending the incumbent and retiring the skill when it has been overtaken), one fix catalog + gate, one consolidated rewrite. Carries the **security pass** — four build-time classes of the skill package itself (injection surface in its instructions, secrets in the artifact, undeclared or ungated capability, unsafe defaults in what it generates), reported as class-tagged rows in the same catalog; what an agent may do at runtime is gatewarden's scan. Carries the **prose pass** — a register-only rewrite of a skill's or pack's own files (SKILL.md, README, CLAUDE.md, reference docs, spec files) with every statement frozen and diffed; text written to an audience through a channel, and docs prose outside a skill package, stay commscribe's. Carries the **currency pass** — models, features and layout scored against the live docs, with any model version outside the skill's one dated reference file filed as a row |
+| **audit** | Point at any existing skill: dual scoring (best practices + its declared profile), a run of the skill's own scripts, a parity re-check against the incumbent scan, re-run once a quarter (recommending the incumbent and retiring the skill when it has been overtaken), one fix catalog + gate, one consolidated rewrite. Carries the **security pass** — five build-time classes of the skill package itself (injection surface in its instructions, secrets in the artifact, undeclared or ungated capability, unsafe defaults in what it generates, personal data in the artifact or its history), reported as class-tagged rows in the same catalog; what an agent may do at runtime is gatewarden's scan. Carries the **prose pass** — a register-only rewrite of a skill's or pack's own files (SKILL.md, README, CLAUDE.md, reference docs, spec files) with every statement frozen and diffed; text written to an audience through a channel, and docs prose outside a skill package, stay commscribe's. Carries the **currency pass** — models, features and layout scored against the docs, read live when due, with any model version outside the skill's one dated reference file filed as a row |
 | **evals** | Generate, audit or refresh the trigger evals and assertion suite of a skill, prompt card or agent spec; the suite runs cold with no tooling. Prompt tuning cases stay in promptwright's `optimize` |
 | **slim** | Cut what a SKILL.md, its references or a pack costs with behavior held constant: lossless rungs apply, lossy cuts gate, every count names its method; `slim audit` scores only, `slim budget` plans a set. Prompts are promptwright's `slim`, standing config rigwright's; runtime output cutting is served by external tools (caveman, rtk), optional |
 | **diagnose** | Why a skill did not fire or a run cost too much: one cause with its citation and the owning fix, nothing applied |
 | **mcp** | Build, test or audit the MCP tools our plugin or mod ships: the output shape the host checks, error results, no cast at the boundary, one contract test per tool run by `claude plugin test`. Third-party servers are trustwarden's, MCP permission scope gatewarden's |
 | **refresh** | Re-verifies the best-practices baseline against canonical sources; regenerates only the stamped section |
-| **upkeep** | Pack-wide staleness sweep: reads every member's `volatile.json`, reports each calendar surface's status vs cadence (report-only default), runs the mapped refresh verb per overdue surface on approval — degrading by environment |
+| **upkeep** | Pack-wide staleness sweep: reads every member's `volatile.json`, reports each calendar surface's status vs cadence (report-only default), runs the mapped refresh route per overdue surface on approval — degrading by environment |
 | **port** | Point at an existing skill set + a target: identity-scrubbed, renamed, re-verified copy with a PORT-REPORT — source never modified |
 | **integrate** | Propagate a new or changed member across its pack: registry row, capstone roster line, `pack.md` restamp ×N, packages rebuilt per policy, repo-sync bundle + upload checklist. Offered as "keep going" after every pack build |
 | **pack** | Design and build a whole pack from a domain or role: capability map tiered by value, every incumbent-owned job built to parity-plus-margin and runtime infrastructure driven as a tool → one roster gate (trigger-partition table, session plan) → staged builds → set discoverability test → integrate → optional plugin/marketplace prep |
@@ -98,7 +98,7 @@ Named invocations — everything else routes on natural requests ("build me a sk
 
 ## Staying current
 
-Two volatile surfaces, declared in `volatile.json`. `references/rubrics.md` is **calendar** (60-day) — **"skillwright refresh"** re-verifies the best-practices baseline against its canonical sources, patch-bumps, and repackages. `references/pack-registry.md` is **event-driven** — restamped only when pack membership or structure changes (via `skillwright integrate`), never on a clock. Everything else is durable doctrine.
+Four volatile surfaces, declared in `volatile.json`. `references/rubrics.md` is **calendar** (60-day) — **"skillwright refresh"** re-verifies the best-practices baseline against its canonical sources, patch-bumps, and repackages. `SOURCES.md` (the parity register) and `references/mcp-tools.md` are **calendar** (90-day). `references/pack-registry.md` is **event-driven** — restamped only when pack membership or structure changes (via `skillwright integrate`), never on a clock. Everything else is durable doctrine.
 
 ## Changelog
 

@@ -52,11 +52,12 @@ Name the brand in the request ("for example-brand") when the roster has more tha
 
 ## Script
 
-The script is optional and uses the Python standard library only. They read files and print; they write nothing.
+The script is optional and uses the Python standard library only. It reads files and prints; it writes nothing.
 
 ```
 python scripts/tokens_check.py contrast "#1a1a1a" "#ffffff"
 python scripts/tokens_check.py check project/tokens.json
+python scripts/tokens_check.py folder example-system
 python scripts/tokens_check.py convert tokens.dtcg.json > tokens.json
 python -m unittest discover -s scripts -p "test_*.py"
 ```
@@ -70,5 +71,7 @@ comfyrunner (brand imagery from a brief), lmstudiorunner (offline name and tagli
 ## Staying current
 
 `references/design-system.md` holds a dated block for the Design System type (30-day cadence); the live type's own instructions always win. `references/repo-files.md` holds the DESIGN.md format facts (60 days; the format is alpha). `SOURCES.md` is the parity register (90 days).
+
+Trigger table: judged cold once, on the worker tier, on 2026-10-01 (`evals/trigger-evals.md`).
 
 See CHANGELOG.md for history.

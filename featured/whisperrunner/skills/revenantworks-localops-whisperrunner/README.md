@@ -36,18 +36,20 @@ other build. The default model and the pinned tag are in `references/engine.md`.
 ```
 revenantworks-localops-whisperrunner/
 ├── SKILL.md
-├── README.md · CHANGELOG.md · SOURCES.md · LICENSE
+├── README.md · CHANGELOG.md · SOURCES.md · LICENSE · NOTICE
 ├── references/
 │   ├── engine.md                # the dated file: engine, tag, flags, log lines, models
 │   ├── checks.md                # backend proof, transcript check, speed record, config, lease
 │   ├── install-walkthrough.md   # owner-run steps, each with a verify command and a rollback
 │   ├── gpu-seam.md              # pack-shared, byte-identical across the GPU runners
+│   ├── mods.md                  # what the optional mods show, pack-shared
 │   └── pack.md                  # the localops roster
 ├── scripts/
-│   ├── whisper_run.py           # backend · plan · run · check · audit · status
+│   ├── whisper_run.py           # backend · plan · run · check · audit · status · configure
 │   ├── transcript_check.py      # the transcript check, standalone
 │   ├── gpu_preflight.py         # pack-shared, byte-identical
-│   └── test_whisper_run.py      # 20 tests with a fake whisper-cli; no GPU needed
+│   ├── test_gpu_preflight.py    # its tests, pack-shared
+│   └── test_whisper_run.py      # tests with a fake whisper-cli; no GPU needed
 └── evals/                       # hand-run suites + claude plugin eval cases
 ```
 
@@ -66,10 +68,11 @@ plugin marketplace, or upload the folder as a skill on claude.ai.
 | `whisperrunner plan <folder>` | durations and a time estimate; runs nothing |
 | `whisperrunner run <file or folder>` | the full run, interactive or unattended |
 | `whisperrunner status` | lease holder, last audit, last run |
+| after the build | `whisper_run.py configure --root <whisper.cpp folder>` writes the config |
 | `whisperrunner refresh` | re-verify `engine.md` against the whisper.cpp sources |
 
 Switches on `run`: `--cpu`, `--mode unattended`, `--formats`, `--language`, `--vad-model`,
-`--no-vad`, `--flash-attn`, `--overwrite`, `--take-stale` (each one is the user's call). `run`
+`--no-vad`, `--no-context`, `--flash-attn`, `--overwrite`, `--take-stale` (each one is the user's call). `run`
 uses the configured `vad_model` by default and records `vad: on|off` in its JSON; a long file
 goes to `run`, never to `check`.
 

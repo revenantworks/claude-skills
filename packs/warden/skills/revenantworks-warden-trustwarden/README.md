@@ -48,7 +48,7 @@ revenantworks-warden-trustwarden/
 ├── scripts/
 │   ├── trust_vet.py            # stdlib; vet, revet and licence; JSON verdict
 │   ├── _scratch.py             # pack-shared: tests remove their temp folders, read-only git files too
-│   └── test_trust_vet.py  test_scratch.py
+│   └── test_trust_vet.py  test_install_ways.py  test_encoded_command.py  test_scratch.py
 └── evals/                      # hand-run suites + native claude plugin eval cases
 ```
 
@@ -59,7 +59,7 @@ revenantworks-warden-trustwarden/
 | `trustwarden vet <url, path or plugin@marketplace>` | Clone to scratch at one SHA, inventory, script and scanners, the vet list, verdict, terms, report |
 | `trustwarden revet <path> --from <SHA> --to <SHA>` | Drift since the pin: every changed file, which need a fresh vet, both tree hashes. Changes nothing |
 | `trustwarden terms` | The terms and the gatewarden rule list for a vet already done |
-| `trustwarden refresh` | Re-read the tool flags and Claude Code controls, then restamp the two dated references |
+| `trustwarden refresh` | Re-read the tool flags, the Claude Code controls and the model-weight facts, then restamp the three dated references |
 
 Plain requests work too: "is this skill safe to install", "vet this MCP server before I add it",
 "check this GitHub Action", "what does this installer write".
@@ -73,6 +73,12 @@ Plain requests work too: "is this skill safe to install", "vet this MCP server b
 | HOLD | Not decidable yet: unread executable content, no SHA, unread scanner hits, an installer that writes config, hidden text, a link inside the tree |
 | FAIL | Do not install: a hook or load-time command that reaches the network, a download piped into a shell, a shipped safety bypass |
 
+The script names these and holds, but does not judge them: hooks of type prompt, agent or mcp_tool, a language server
+(`lspServers`, `.lsp.json`), a server that an agent file starts, and a hook or server in a shape it does not know. An encoded
+PowerShell command fails, in a script, a hook, a server entry or an install script; you decode it to see what it holds. The
+script says nothing about what a workflow script tells its agents, or about an encoded command that a script puts together
+from parts or that stands in C# source. Read those by hand; no finding there is not a clean result.
+
 ## Requirements
 
 Python 3 (stdlib) and git. Optional scanners: skillspector, zizmor, pinact, OpenSSF Scorecard (Docker
@@ -82,13 +88,13 @@ PASS.
 
 ## Tests
 
-`python -m unittest discover -s scripts -p "test_*.py"` — 34 cases over invented fixtures; no scanner
+`python -m unittest discover -s scripts -p "test_*.py"` — 187 cases over invented fixtures; no scanner
 is installed or run by the tests.
 
 ## Staying current
 
-`references/scanner-matrix.md`, `references/install-terms.md` and `SOURCES.md` carry a
-`Last verified` stamp and a 90-day cadence. `trustwarden refresh` re-reads them; the pack's upkeep
+`references/scanner-matrix.md`, `references/install-terms.md`, `references/model-weights.md` and
+`SOURCES.md` carry a `Last verified` stamp and a 90-day cadence. `trustwarden refresh` re-reads them; the pack's upkeep
 sweep flags them when due. History is in `CHANGELOG.md`.
 
 ## Install one or the other

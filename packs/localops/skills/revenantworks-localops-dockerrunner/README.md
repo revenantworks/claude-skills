@@ -46,7 +46,7 @@ the reason.
 | `dockerrunner check` | Pass or fail for a job's RAM and disk needs against the WSL cap, the lease and the host |
 | `dockerrunner up <file>` | Shows the resolved compose plan and its risky lines, then starts the stack on your yes |
 | `dockerrunner down <file>` | Stops the stack; never deletes its volumes or images |
-| `dockerrunner prune` | A dry list and one command that removes exactly the listed IDs; reclaim advice for the VHDX |
+| `dockerrunner prune` | A dry list and one command that removes the listed items by ID and clears the unused build cache; reclaim advice for the VHDX |
 | `dockerrunner status` | Running containers, stacks, the lease, disk growth since the last recorded audit |
 | `dockerrunner refresh` | Re-verify the WSL and command references and restamp them |
 

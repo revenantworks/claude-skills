@@ -14,18 +14,19 @@ What separates it from a commit-push-PR command:
 - **The push intent is its own call.** The commit count and head sha are recorded before the push,
   never on the same line as a commit.
 - **Checks are read row by row, then merged in the next call.** Never chained, never a `--watch`
-  exit code.
-- **The run on main is read.** A red run is reported at once and stops for the owner; a fixer
+  exit code. A red main, a reviewer's open objection or a moved head stops the merge.
+- **Every run on main is read.** A red run is reported at once and stops for the owner; a fixer
   loop with a three-round limit runs only on the owner's standing go for that run.
 - **No PR checks is not a pass.** A repo whose CI runs only on push to main has none: the
   stamped local run is the pre-merge verdict and the run on main the hosted one.
 - **The owner decides what is irreversible or public.** Force pushes, CI changes, public repos
   (before the branch push), tags, releases and listings stop and ask.
 - **Addon ship checks.** Licence and NOTICE inside the addon folder, a SUPPORT and SECURITY policy
-  that promises no reply or fix time, `plugin.cfg` metadata and a zip that carries the folder alone.
+  that promises no reply or fix time, `plugin.cfg` metadata and a zip that carries the folder's tracked files alone.
+- **CI time audit (`ci`).** Every step measured, cuts ranked by seconds saved, no test dropped.
 
-**Workflow:** Sync in → Local CI (stamped) → Intent → Push branch → PR → Read checks → Merge →
-Read main
+**Workflow:** Sync in → Land branch → Local CI (stamped) → Intent → Push branch → PR → Read
+checks → Merge → Read main
 
 ## Package contents
 
@@ -37,6 +38,7 @@ revenantworks-foundation-landwright/
 ├── references/
 │   ├── land-procedure.md         # commands per step, CI step list, merge method, account switch, [skip ci], red run
 │   ├── addon-ship.md             # Godot addon release checks, tag and release with the owner's go
+│   ├── ci-speed.md               # the `ci` audit and the rules that cut CI time without moving a bar
 │   └── pack.md                   # generated pack manifest
 └── evals/                        # trigger-evals, test-cases, RESULTS, native case folders
 ```

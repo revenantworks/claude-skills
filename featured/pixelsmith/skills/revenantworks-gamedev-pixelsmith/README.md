@@ -50,7 +50,7 @@ Follows the [Agent Skills](https://agentskills.io/) open standard. Drop the fold
 | `pixelsmith brief` | Artist brief or generator prompt from the rule set |
 | `pixelsmith audit` | Score existing art or an art bible against the laws without rewriting |
 | `pixelsmith 3d` | Rules and scorecard for a band that renders in 3D or 2.5D, pixelated 3D only |
-| `python scripts/pixel_post.py <candidate.png> --spec <spec.txt> --factor <n> --out <out.png>` | Runs the diffusion post-process (steps 2-4 and 6 of the contract in `briefing.md`) on one candidate and prints one JSON record |
+| `python scripts/pixel_post.py <candidate.png> --spec <spec.txt> --factor <n> --out <out.png>` | Runs the diffusion post-process (steps 1b-4 and 6 of the contract in `briefing.md`) on one candidate and prints one JSON record |
 | `python scripts/pixel_post.py --selftest` | The script checks itself |
 | "apply all" / "just write it" | Skips the one gate |
 

@@ -1,6 +1,6 @@
 # revenantworks-scribe-commscribe
 
-Writes and cleans up messages and docs for their channel and reader: email, texts, Slack or Teams, release notes, social, Discord, YouTube, status updates, READMEs, memos, long docs in Claude Docs, and UI microcopy (buttons, errors, empty and loading states, confirms). The default is a plain human voice with no AI tells, and no fact moves while the text is reshaped. It never sends anything.
+Writes and cleans up messages and docs for their channel and reader: email, texts, Slack or Teams, release notes, store pages and launch posts, social, Discord, YouTube, status updates, READMEs, memos, long docs in Claude Docs, and UI microcopy (buttons, errors, empty and loading states, confirms). The default is a plain human voice with no AI tells, and no fact moves while the text is reshaped. It never sends anything.
 
 Part of the **scribe** pack (standard profile). It ships no scripts and needs no tools beyond the surface's own file tools; with none, everything comes back in chat.
 
@@ -16,7 +16,7 @@ Also: dash removal is a recast, never a comma splice; a score-only audit with a 
 
 ## Modes
 
-`draft` · `reshape` · `humanize` · `audit` · `formats` · `cadence` · `voice` (`learn`, `diff`) · `docs`. A bare `commscribe` answers in three sentences and asks what to write.
+`draft` · `reshape` · `humanize` · `audit` · `retell` · `formats` · `cadence` · `voice` (`learn`, `diff`) · `docs`. A bare `commscribe` answers in three sentences and asks what to write.
 
 ## Voices and defaults
 
@@ -45,7 +45,8 @@ revenantworks-scribe-commscribe/
   README.md  CHANGELOG.md  SOURCES.md  LICENSE
   references/
     channel-profiles.md  humanize.md  fact-integrity.md
-    voice-file.md  handoffs.md  pack.md
+    voice-file.md  retell.md  store-launch.md
+    handoffs.md  pack.md
   evals/
     trigger-evals.md  test-cases.md
     <case>/prompt.md  <case>/graders/*.md   (claude plugin eval suite)

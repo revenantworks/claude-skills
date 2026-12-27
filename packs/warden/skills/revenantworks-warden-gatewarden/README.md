@@ -3,7 +3,10 @@
 What Claude may do, and what it actually reaches. The first half is runtime permission policy for
 Claude Code: it audits the permission rules in every settings level, explains which rule decides a
 call, writes the fixed settings file beside the original, scans what an autonomous agent is allowed
-to do, and ships six PreToolUse hooks for the owner to install. The second half reads evidence: one
+to do, and ships nine PreToolUse hooks and a session-start digest for the owner to install. On Windows
+the digest also ends leftover `tail` and `grep` followers of Git for Windows at each session start: those
+older than 12 hours, or 30 minutes once the shell that started them is gone, whoever started them. The
+second half reads evidence: one
 read-only map of every settings level, rule and hook with a proposed home for each, a drive map, every
 path Claude reached against what settings grant, live config drifting from its tracked copy, and
 skills that load twice. It proposes; it never deletes, moves or re-permits.
@@ -21,9 +24,12 @@ that exist today generate allow lists or ship a template; none of them finds tho
   `grep -r` walks past (named margin 2).
 - **Flags an `ask` rule in a tracked settings file**: a routine or `claude -p` has nobody to answer it.
 - **Never prints an `env` value**: settings are parsed, and each value shows as a fingerprint.
-- **Starts light.** Every hook installs in watch: it logs what it would stop and the work runs.
-  Only irreversible or outward acts refuse from day one. A weekly line suggests which rules to turn
-  up, and the owner decides.
+- **Starts light where it can.** Five hooks install in watch: they log what they would stop and the
+  work runs, apart from their hard rules. Four refuse from day one: the Hyper-V lock, the OBS go-live
+  block, the names check on outbound text and the shared-checkout guard, which also refuses `sed -i`
+  and `git stash` in a checkout with several worktrees. `references/hooks.md` lists every hard rule;
+  no mode setting turns one off. A weekly line suggests which other rules to turn up, and the owner
+  decides.
 - **Maps the whole setup** (`layout`): every settings level, rule and hook — gatewarden's,
   dispatchwright's, the repo's own, and installed plugin hooks with Revenantworks mods marked — the
   overlaps (a rule in two files, an allow a deny shadows, a hook wired twice), the rules the event log
@@ -33,9 +39,13 @@ that exist today generate allow lists or ship a template; none of them finds tho
   Claude Code reached, read back from the transcripts it already keeps, against what settings grant
   (reached-not-granted, granted-never-reached, orphans); a live config against its tracked copy; and
   skills that load twice, with a complete `skillOverrides` block for the owner to paste.
-- **Enforces what rules cannot** with hooks: a push gate (show the range, refuse a larger one,
+- **Adds hooks for what rules cannot express**: a push gate (show the range, refuse a larger one,
   require a local-CI pass), a subagent call cap, a usage launch throttle, a Hyper-V restore and
-  delete lock, a heredoc guard, and an OBS go-live and stream-key block.
+  delete lock, a heredoc guard, an OBS go-live and stream-key block, a names check on outbound text, a
+  shared-checkout guard, and a re-read check after a context compaction. They bind Claude's tool calls,
+  never your own terminal. Three need setup first and let the call through until then: the names check
+  is off, with a "not checked" warning, until you have a names list; the launch throttle needs a fresh
+  usage reading; the call cap needs a cap in its file or in the launch message.
 
 ## What it will not do
 
@@ -58,10 +68,12 @@ revenantworks-warden-gatewarden/
 │   ├── rule-grammar.md            # dated doc facts: order, shapes, Windows notes (refresh target)
 │   ├── bypass-shapes.md           # every audit rule id, severity and fix
 │   ├── hook-review.md             # is this hook safe
-│   ├── hooks.md                   # the six shipped hooks
+│   ├── hooks.md                   # the shipped hooks
+│   ├── push-gate.md               # the push gate and the CI stamp
 │   ├── install-walkthrough.md     # owner-run install, verify, rollback
 │   ├── security-scan-doctrine.md  # the five runtime classes (moved from agentwright)
 │   ├── layout.md                  # the settings map: sources, overlaps, proposed homes
+│   ├── friction.md                # where prompts, denials and refusals come from
 │   ├── reach.md                   # map, footprint, drift, loads, status: steps and rules
 │   ├── evidence-sources.md        # where Claude Code leaves its footprint (dated, 60-day refresh)
 │   ├── least-privilege.md         # reached against granted: the four readings
@@ -70,15 +82,17 @@ revenantworks-warden-gatewarden/
 │   ├── loads.md                   # skills that load twice or sit on the wrong surface, listing cost
 │   ├── treemap.md                 # the page, WizTree and dust
 │   ├── scanner-install.md         # optional disk scanners, owner-run
+│   ├── mods.md                    # what the optional mods add
 │   └── pack.md                    # warden roster and seams (generated)
 ├── scripts/
-│   ├── perm_audit.py  perm_explain.py  perm_common.py  cap_review.py  settings_layout.py
+│   ├── perm_audit.py  perm_explain.py  perm_common.py  cap_review.py  settings_layout.py  perm_friction.py  perm_attack.py
 │   ├── scan_tree.py  footprint.py  drive_rules.py  treemap_page.py  drift.py  loads.py
 │   ├── warden_fs.py               # pack-shared redaction and link helpers (source: packs/warden/shared/)
 │   ├── _scratch.py                # pack-shared: tests remove their temp folders, read-only git files too
-│   ├── hooks/  hooklib.py push_gate.py ci_stamp.py hyperv_lock.py call_cap.py launch_throttle.py heredoc_guard.py golive_block.py warden_digest.py follow_sweep.py warden_review.py compact_gate.py
+│   ├── _inproc.py  _load.py       # test helpers: run a hook in process, retry under load
+│   ├── hooks/  hooklib.py push_gate.py ci_stamp.py hyperv_lock.py call_cap.py launch_throttle.py heredoc_guard.py golive_block.py outbound_text_guard.py work_guard.py compact_gate.py warden_digest.py follow_sweep.py warden_review.py
 │   ├── install_hooks.py           # owner-run: check or install the hook files from a clean main checkout
-│   └── test_perm_audit.py  test_hooks.py  test_cap_review.py  test_settings_layout.py  test_reach.py  test_warden_fs.py  test_install_hooks.py  test_scratch.py
+│   └── test_*.py                  # one suite per script or hook group
 └── evals/  trigger-evals.md  test-cases.md  <native cases>/
 ```
 
@@ -96,6 +110,8 @@ run git push when I denied it", "is this SessionStart hook safe", "what is eatin
 has Claude been". Needs Python 3.9+; WizTree and dust are optional (`references/scanner-install.md`)
 and never installed by the skill. Tests:
 `python -m unittest discover -s scripts -p "test_*.py"`.
+
+Checked on: Opus 5.6, the native suite, 2026-12-24. `evals/RESULTS.md` holds every run.
 
 Follows the [Agent Skills](https://agentskills.io/) open standard. Apache-2.0.
 

@@ -11,10 +11,10 @@ What separates it from a chat summary or a plain saved file:
 
 - **It commits in the same call.** Write and Commit are one step, never a file left in the
   working tree for "later." It stages the handoff and the paths it names, never `git add -A`.
-  Where the repo has no remote, it says commit-only. Where the repo's CLAUDE.md sets a batched or
-  local-first push policy, it reports the push as deferred.
+  It never pushes: the report says the push is left to the landing step.
 - **Every claim traces to `git`, never to a report.** State now lists a repo's landed shas only
-  once `git log --oneline origin/main -5` shows them. A unit's own "done" is not enough.
+  once `git fetch origin` and `git log origin/<default branch>` show them. A unit's own "done" is
+  not enough.
 - **Two shapes, one skill.** A resume states what already happened. A forward brief states what
   should happen next: dependencies landed or not, each step with a "done when" check and an undo
   for risky ones, portable commands, no session-scoped handle, and a `Model:` line from
@@ -33,13 +33,16 @@ starter prompt** for the next chat
 
 ```
 revenantworks-foundation-handoffwright/
-├── SKILL.md                      # entry points — bare invocation, Write, Resume; the Never list
+├── SKILL.md                      # entry points — bare invocation, Write, Now, Resume; the Never list
 ├── README.md · LICENSE · CHANGELOG.md · SOURCES.md (sources + dated parity register)
 ├── references/
-│   └── handoff-template.md       # both shapes, size note, starter prompt, resume checks, location
+│   ├── handoff-template.md       # both shapes, size note, starter prompt, resume checks, location
+│   ├── now.md                    # the Now entry: launch a fresh agent on the committed handoff
+│   ├── mods.md                   # what the optional mods show for this skill
+│   └── pack.md                   # the foundation pack's shared roster and seams (generated)
 └── evals/                        # in full folder-zips, excluded from .skill
-    ├── trigger-evals.md          # 17 queries: 8 should-fire, 7 should-not, 2 injection probes
-    ├── test-cases.md             # 16 assertion-suite cases
+    ├── trigger-evals.md          # 22 queries: 10 should-fire, 10 should-not, 2 injection probes
+    ├── test-cases.md             # 17 assertion-suite cases
     ├── RESULTS.md                # blind trigger judges and the traced assertion run
     └── <case>/                   # 3 native `claude plugin eval` cases (prompt.md + graders/)
 ```
@@ -51,7 +54,8 @@ skills directory, or upload the archive in Claude settings. Trigger it by saying
 `write the handoff`, `hand off`, `give me a prompt to hand off`, `pause here`, `holding
 position`, or `handoffwright resume`. Self-contained: no executable code ships. `git` turns State
 now into evidence and runs the commit; without it the handoff still writes, every claim it would
-have verified is marked unverified, and the commit is reported as skipped. promptwright and
+have verified is marked unverified, and the commit is reported as skipped. The network is used
+only for `git fetch`. promptwright and
 dispatchwright are optional siblings: without promptwright a brief's Model line reads
 "unassigned — tier with promptwright"; without dispatchwright there is no ledger to read.
 
@@ -61,6 +65,7 @@ dispatchwright are optional siblings: without promptwright a brief's Model line 
 |---|---|
 | **bare invocation** | States the job, both shapes and the dispatchwright boundary, then asks whether to write now |
 | **Write** (default) | Gather (verify against `git`, read an existing ledger) → Write the resume or brief shape → Commit in the same call → report the sha and emit the starter prompt |
+| **Now** | Write and commit, then launch a fresh background agent with the starter prompt |
 | **Resume** | Stash, reflog and ancestry checks, a direct read of the committed file, the four-line staleness report, then wait for a go |
 
 ## The boundaries
@@ -75,16 +80,16 @@ dispatchwright are optional siblings: without promptwright a brief's Model line 
 
 ## The commit rule, in one line
 
-Write and commit as one call, in the repo the file lives in, staging only named paths, pushing
-to `origin` only where a remote exists and the repo's policy allows. The one exception is a
-gitignored location: the file stays local, and the report quotes the ignore rule without calling
-it deliberate. Nothing is forced with `-f`.
+Write and commit as one call, in the repo the file lives in, staging only named paths, never
+pushing. The one exception is a gitignored location: the file stays local, and the report quotes
+the ignore rule without calling it deliberate. Nothing is forced with `-f`.
 
 ## Eval status
 
 - Trigger suite: blind cold judges scored 14/14, then 15/15 on a later pre-release build.
-- Assertion suite: traced once on a pre-release build (Opus tier, not blind), 15/16; Case 1 has an owed
-  wording decision. Haiku and Sonnet tier runs are owed. Details in `evals/RESULTS.md`.
+- Assertion suite: traced once on a pre-release build (Opus tier, not blind), 15/16, then Case 1
+  re-traced to a pass; Case 17 not run. Haiku and Sonnet runs of it are owed.
+- Native cases: run on Opus 5.6 on 2026-12-24. Details of every run in `evals/RESULTS.md`.
 
 ## Changelog
 

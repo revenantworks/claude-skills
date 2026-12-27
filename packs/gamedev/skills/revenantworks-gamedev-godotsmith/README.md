@@ -8,7 +8,8 @@ test `scripts/test_godot_check.py`: the headless import, gdtoolkit's lint when i
 when not), then GUT, with engine error markers read before the summary and the script, test and
 failure counts printed against the expected totals. Its `--parse-all` mode has Godot parse every
 `.gd` file in a repo, not only the folders CI lints, after a positive control proves it can see a
-parse error. With no shell, a check reads committed logs and says NOT-RUN.
+parse error. `--one <file>` runs a single GUT file with the project's hooks and fails when more than
+that file ran. With no shell, a check reads committed logs and says NOT-RUN.
 
 ## What it is for
 
@@ -27,16 +28,16 @@ It never writes gameplay code and it never makes a red build green.
 It is not a Godot reference. At least eight public Godot skill sets exist, two of them
 large, and they cover the engine and its API well. That material is also the half that goes
 stale at every version bump, and the Godot documentation carries it better than any skill
-can. The largest of those sets states in its own documentation that it has no coverage of
-testing conventions, CI guardrails, lint exclusions, or build-and-gate workflow.
+can. The largest of those sets now teaches GdUnit4 and a headless CI run. None of the sets read
+counts the scripts a run reported against the files on disk, or rules on a gate.
 
 That gap is what this skill is. For `CharacterBody2D` signatures or `AnimationTree` blend
-spaces, the default is the Godot documentation first, then `thedivergentai/GD-Agentic-Skills`
+spaces, the default is the Godot documentation first, then `thedivergentai/Game-Dev-Agentic-Skills`
 (the breadth leader, LGPL-3.0). No Godot skill set is adopted or bundled here. Both
 are named in the parity register in `SOURCES.md`.
 
-It does not rebuild a runner either. Where godot-skill's `run_tests.py` or godot-mcp is
-present, `check` drives it and still applies L1 to its JSON.
+It does not rebuild a runner either. Where godot-skill's `run_tests.py` is present, `check`
+drives it and still applies L1 to its JSON.
 
 ## Entry points
 
@@ -75,6 +76,8 @@ Five about proof, five about how the code gets written. All ten live in the body
 SKILL.md                          the ten laws and five entry points
 references/gut-traps.md           what a disagreement between two numbers means
 references/ci-guards.md           the assertion shapes, with worked bash
+references/test-tiers.md          build, join and land tiers, and sharded CI
+references/mods.md                what the optional vigil and shroud mods show here
 references/gate-doctrine.md       the two kinds of gate, the four verdicts, populations, attribution
 references/perf-figures.md        cold and warm calls, interleaved A/B, headroom, frame figures
 references/probes.md              headless probe conventions: reasons, counts, pinned inputs
@@ -86,8 +89,9 @@ references/project-hygiene.md        imports, uid files, naming, upgrades, CI, a
 references/systems-and-export.md     save files, state machines, event bus, C# signals, export
 references/design-and-balance.md     a sim or balance rule: units, claims, fallbacks, arms
 references/pack.md                the gamedev pack manifest
-evals/                            32 trigger queries (16 / 16), 42 assertion cases,
-                                  3 native `claude plugin eval` cases
+scripts/                          `godot_check.py` and its test
+evals/                            37 trigger queries (19 / 18), 61 assertion cases,
+                                  12 native `claude plugin eval` cases
 ```
 
 ## Provenance
@@ -103,6 +107,6 @@ Worked case (one project, 2026-09): the originated rules rest on that project's 
 
 ## Status
 
-Both eval suites were **traced on one model (Opus) on 2026-09-28**; the Haiku and Sonnet
-runs are owed. See `evals/RESULTS.md`, which says exactly what was run and what was not
+Both eval suites were **traced on one model (Opus) on 2026-09-28**, and the native cases ran on
+Opus 5.6 on 2026-12-24; the Haiku and Sonnet runs are owed. See `evals/RESULTS.md`, which says exactly what was run and what was not
 rather than letting a partial results file read like a clean sweep.

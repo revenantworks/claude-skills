@@ -34,7 +34,7 @@ caught it instantly. Nobody was reading.
 
 ## What it does that the others don't
 
-- **Reads the live model metadata** (data, not instructions) — `type`, `arch`, `quantization`, `state`,
+- **Reads the live model metadata** (data, not instructions) — `type`, `architecture`, `quantization`, loaded instances,
   real context lengths, advertised `capabilities` — from LM Studio's native
   API. It can never recommend a model you don't have, and it never carries a
   list that goes stale.
@@ -97,7 +97,8 @@ verifies, and reports.
 
 ## Honest economics
 
-This does not save tokens. Writing a good task card costs more than doing a
-small task yourself. What it converts is **idle hardware and idle hours** into
+On small tasks this does not save tokens. Writing a good task card costs more
+than doing a small task yourself. It saves them when a script sends a large file
+to the local model and Claude reads only the result. What it converts is **idle hardware and idle hours** into
 work, and it pays off on volume and on cards that get re-run — never on a
-single small unit. The skill says so rather than selling the saving.
+single small unit.

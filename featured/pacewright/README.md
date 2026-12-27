@@ -8,6 +8,8 @@ from the foundation pack.
 /plugin install pacewright@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## What it does
 
 pacewright paces a Claude subscription's usage across sessions, runs and projects. It reads the
@@ -36,8 +38,9 @@ in one small data file any fan-out can read.
 - **Runs** nothing: the plugin ships no code, hooks or servers.
 - **Reads** a usage reading you type in, or the statusline meter file `~/.claude/usage-windows.json`
   when your own statusline writes one, and its own calibration and mode files.
-- **Writes** three small local files: the budget decision file `~/.dispatch/budget-decision.json`,
-  a calibration file and a mode overlay. Nothing else, and never on a schedule of its own.
+- **Writes** four small local files: `budget-decision.json`, `usage-calibration.json` and, only on
+  your word, `ci-turbo.json` in `~/.dispatch/`, and the overlay `.dispatch/local.yaml`. Nothing else,
+  and never on a schedule of its own.
 - **`spend` mode reads local session transcripts, and only when you ask for it.** It reads the
   session logs Claude Code already keeps on your disk and reports token counts per skill, per
   subagent and per prompt. The report holds counts, ids, skill names and the first 60 characters
@@ -47,10 +50,9 @@ in one small data file any fan-out can read.
   Every other mode works without it.
 - **Fetches** hosted CI minutes from the GitHub billing API, and the rate limit through
   `gh api rate_limit`, using your own GitHub login on your machine. Both are read-only requests to
-  GitHub. It stores no credential of its own.
-- **Sends** nothing of its own to any other service. The one export is the opt-in `share` bundle:
-  it is built only when you ask, and you decide whether to pass it on. Beyond the three files
-  above it keeps no logs.
+  GitHub. It stores no credential of its own. `refresh`, only when you run it, also reads the
+  provider's plan and usage pages on the web.
+- **Sends** nothing of its own to any other service. Beyond the four files above it keeps no logs.
 
 ## Support and security
 

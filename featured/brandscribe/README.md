@@ -8,6 +8,8 @@
 /plugin install brandscribe@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## What it does
 
 brandscribe keeps your brand definitions in plain files, several side by side, and turns the one
@@ -23,7 +25,8 @@ guide. It ships with no brand: nothing exists until you build one or hand one in
   design made on claude.ai picks the brand up from there.
 - **Re-sync without losing edits.** When the brand changes, it compares the live system with the
   definition in four lists (matched, changed, live-only, definition-only) and changes only what the
-  definition changed. Edits made on the system's pages stay.
+  definition changed. Text, notes and pictures added on the system's pages stay; a token value changed
+  there gives way to the definition's.
 - **The voice travels with the look.** The brand book carries the voice profile, with before and
   after pairs and banned phrases, so slides and agents that read the system also get the voice.
 - **Two ways to check work against the brand.** `audit` scores a repo, docs set or site in seven

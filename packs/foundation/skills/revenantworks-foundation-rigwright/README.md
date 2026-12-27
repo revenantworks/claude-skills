@@ -20,9 +20,11 @@ revenantworks-foundation-rigwright/
 │   ├── artifact-templates.md   # emit shapes (Project, CLAUDE.md, .claude, hook entry, subagent, CI) + validation
 │   ├── audit-evidence.md       # audit-only: usage evidence, controls, fixtures, rule backtest
 │   ├── slim.md                 # slim-only: load graph, ladder, preservation contract, per-turn arithmetic
+│   ├── learn.md                # learn-only: a session's lessons, placed and gated
+│   ├── mods.md                 # optional mods, only when their data is present
 │   └── pack.md                 # sibling boundaries, read on boundary doubt only
 └── evals/
-    ├── trigger-evals.md        # 37 routing queries (1–20 judged cold 20/20 before 2026-10-08; the rest owed)
+    ├── trigger-evals.md        # 39 routing queries (1–20 judged cold 20/20 before 2026-10-08, 35 on 2026-11-24; the rest owed)
     ├── test-cases.md           # 39 assertion cases
     ├── RESULTS.md              # executed runs, newest last
     └── <case>/                 # 6 native `claude plugin eval` cases (prompt.md + graders/)
@@ -30,7 +32,8 @@ revenantworks-foundation-rigwright/
 
 ## Install
 
-**claude.ai** — Settings → Capabilities → Skills, upload the zip.
+**claude.ai** — Plugins → Add → Upload plugin (on an older sidebar: Customize → Skills → + → Create
+skill), upload the zip.
 **Claude Code** — the foundation plugin carries it; or drop the folder in `~/.claude/skills/`.
 
 ## Modes
@@ -40,12 +43,13 @@ revenantworks-foundation-rigwright/
 | `rigwright place` *(default; any bare placement question)* | "Where should this rule live?" — answered from the layer table, no build |
 | `rigwright build` | Builds the config from intent — Project instructions, knowledge-file plan, CLAUDE.md, `.claude` layout, `.mcp.json` |
 | `rigwright audit` | Runs `/doctor` and `/doctor prompt-audit` first, then scores placement, budget, enforceability, rot, coverage. Reports, never rewrites |
+| `rigwright learn` | Places each lesson of a session by the layer table and gates one diff per file |
 | `rigwright slim` | Cuts what standing config costs with every rule kept: resolves what loads, applies lossless rungs, gates any lossy cut, states the per-turn arithmetic. Runtime output cutting is left to external tools (caveman, rtk), optional |
 | `rigwright refresh` | Re-verifies `surface-notes.md` against current docs, restamps that file only |
 
 ## The layer table
 
-Eleven homes — four on claude.ai (profile preferences, Project instructions, knowledge files, project memory) and seven in Claude Code (`CLAUDE.md` or `AGENTS.md`, path-scoped `.claude/rules/`, nested `CLAUDE.md`, a skill, an output style, a hook or permission rule, auto memory) — and one question deciding between them: how often is it true, and can the model be trusted to follow it? The table lives in `SKILL.md` and loads with the body.
+Twelve homes — four on claude.ai (profile preferences, Project instructions, knowledge files, project memory) and eight in Claude Code (`CLAUDE.md` or `AGENTS.md`, path-scoped `.claude/rules/`, nested `CLAUDE.md`, a skill, a subagent, an output style, a hook or permission rule, auto memory) — and one question deciding between them: how often is it true, and can the model be trusted to follow it? The table lives in `SKILL.md` and loads with the body.
 
 ## Boundaries
 

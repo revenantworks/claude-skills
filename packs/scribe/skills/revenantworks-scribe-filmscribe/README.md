@@ -16,7 +16,8 @@ fonts and corner mark at the "Ask first" step. Part of the **scribe** pack (stan
 ## Declared scripts
 
 Python 3 and Node. Each runs in the episode folder; none reaches the network except the npm and
-pip installs and the voice model download that Pipeline names.
+pip installs, Chromium for Playwright and the voice model download that Pipeline names.
+Claude asks before it installs or downloads any of them.
 
 | Script | What it does |
 |---|---|
@@ -43,8 +44,8 @@ NOT-RUN, never as a pass.
 revenantworks-scribe-filmscribe/
 ├── SKILL.md
 ├── README.md · CHANGELOG.md · SOURCES.md · LICENSE · NOTICE · volatile.json
-├── references/  engine.md · three.md · voice.md · lessons.md · pack.md
-├── scripts/     prep.js · tts.py · mkvo.py · music.py · build.js · buildfilm.js · render.py · gen_files.py · stubtest3d.js
+├── references/  engine.md · three.md · voice.md · lessons.md · craft.md · pack.md
+├── scripts/     prep.js · tts.py · mkvo.py · music.py · build.js · buildfilm.js · render.py · make_engine.py · gen_files.py · stubtest3d.js · test_filmscribe.py · package.json
 ├── assets/      engine.js · film.html · src.html · scenes.js (a worked map episode)
 │   └── three/   film.js · page.html · build3d.py · tts_scenes.py · scenes.example.json
 └── evals/       trigger-evals.md · RESULTS.md · <case>/prompt.md + graders/

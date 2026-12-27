@@ -30,7 +30,8 @@ Claude API, or in any compatible agent.
 > [!NOTE]
 > **New: mods.** [`mods/`](mods/README.md) adds two optional Claude Code plugins. `vigil` is one
 > dashboard that counts how the skills fire, fail and misroute, shows the meters, and suggests
-> what to change (it never builds anything). `shroud` masks secrets before Claude reads them.
+> what to change (it never builds anything). `shroud` masks the secrets it recognises before Claude
+> reads them: a safety net, not a guarantee.
 > Installing one is the opt-in; no skill needs one.
 
 **Contents:** [Quick start](#quick-start) · [Packs](#the-packs) · [Featured](#featured-skills) ·
@@ -52,11 +53,24 @@ Claude API, or in any compatible agent.
 |---|---|
 | `/plugin install warden@revenantworks` | `/plugin install trustwarden@revenantworks` |
 
+You should see `Plugin is now active.`; if it says `Run /reload-plugins to apply.`, run that. Type
+`/warden:` to see the skills. On Windows, install Git first.
+
+**Updates are off until you turn them on:** run `/plugin`, open **Marketplaces**, select
+`revenantworks` and turn on auto-update. To update once, run this in your shell, then start a new session:
+
+```bash
+claude plugin marketplace update revenantworks
+claude plugin update warden@revenantworks
+```
+
 > [!IMPORTANT]
 > **Load each skill once, and only where you use it.** Every enabled skill puts its name and
-> description in front of Claude on every turn (about 300 tokens each for these skills), and that
+> description in front of Claude on every turn (about 200 tokens each for these skills), and that
 > listing gets 1% of the context window. Past that, your least-used skills lose their descriptions
-> and rarely trigger by themselves. A skill loaded twice can also answer from an older copy.
+> and rarely trigger by themselves. All five packs take about 6,200 tokens: that fits a 1M-token
+> model; on a 200K model install one pack (warden and gamedev fit together). A skill loaded twice can
+> also answer from an older copy.
 >
 > **Never install a featured skill and its own pack.** trustwarden is already inside the warden
 > pack; installing both loads it twice under one name.
@@ -67,10 +81,10 @@ Claude API, or in any compatible agent.
 | Situation | What to do |
 |---|---|
 | **Claude Code** | Install the packs you work with. Builds, scans, local programs and repo work run here, where scripts have a shell and your files. |
-| **claude.ai and Cowork** | Upload only the skills you use there (the foundation pack is a good start). warden and localops drive your own machine, so in chat they mostly report NOT-RUN while still costing their description. |
-| **Not using a skill** | Switch it off. `/skill-doctor` shows each skill's cost and last use. On claude.ai use Customize, which also removes the skill from Cowork. In Claude Code use `/skills`; plugin skills switch off by whole plugin in `/plugin`. A switched-off skill costs nothing. |
-| **Still short of room** | Set a skill you only call by name to `"name-only"` in `skillOverrides`, or raise `skillListingBudgetFraction`, which spends more context on every turn. |
-| **Synced twins in Claude Code** | A skill uploaded to claude.ai also appears in Claude Code as `anthropic-skills:<name>`. Turn it off with `"skillOverrides": {"anthropic-skills:<name>": "off"}` in `~/.claude/settings.json`, so only your installed copy loads. A plugin synced from claude.ai needs no entry: in a terminal session, your installed plugin of the same name wins. |
+| **claude.ai and Cowork** | Add only the packs you use there (foundation is a good start). warden and localops drive your own machine, so in chat they mostly report NOT-RUN while still costing their description. |
+| **Not using a skill** | Switch it off. `/skill-doctor` shows each skill's cost and last use. On claude.ai use Plugins (Customize on an older sidebar), which also removes it from Cowork. In Claude Code use `/skills`; plugin skills switch off by whole plugin in `/plugin`. A switched-off skill costs nothing. |
+| **Still short of room** | Raise `skillListingBudgetFraction`, which spends more context on every turn. `"name-only"` in `skillOverrides` works only for skills in a skills folder, not for an installed pack. |
+| **Synced twins in Claude Code** | A skill uploaded to claude.ai also reaches Claude Code, now as a plugin named `<name>@synced`. Remove the upload on claude.ai, or turn it off in the terminal with `claude plugin disable <name>@synced`. An older upload may still show as `anthropic-skills:<name>`; turn that off with `skillOverrides`. A whole pack synced from claude.ai needs no entry: in a terminal session, your installed plugin of the same name wins. |
 
 **Check for double loads.** With the warden pack installed, run the gatewarden skill in Claude Code:
 
@@ -99,16 +113,19 @@ against its budget. It never changes a setting.
 <details>
 <summary><b>Other surfaces: claude.ai, the Claude API, a plain folder</b></summary>
 
-- **claude.ai** (paid plans with code execution): download a skill zip from
-  [Releases](../../releases), then **Customize → Skills → + → Create skill** and upload it. Per
-  skill, per account; see the note above for which skills belong there and the synced twin.
+- **claude.ai and Cowork** (any plan, with code execution on): **Plugins → Add → Add marketplace**,
+  enter `revenantworks/claude-skills`, then add the pack you want and turn on **Sync automatically**
+  for the marketplace. For one skill only: download its zip from [Releases](../../releases), then
+  **Plugins → Add → Upload plugin** (on an older sidebar: **Customize → Skills → + → Create
+  skill**). An uploaded zip does not update itself. Never upload a skill whose pack you added.
 - **Claude API:** upload a skill zip through the Skills API (`/v1/skills`) and reference its
   `skill_id` with the code execution tool.
 - **A plain folder:** copy any skill folder from `packs/<pack>/skills/` into `~/.claude/skills/`
   (every project) or `.claude/skills/` (one project).
 - **Contributor install from a local clone:** run `/plugin marketplace add <path-to-your-clone>`,
   then `/plugin install <pack>@revenantworks` for each pack you work on. Claude Code then loads
-  those plugins from the checkout, so an edit is live in the next session (RUNBOOK.md,
+  those plugins from the checkout, so an edit is live in the next session in the terminal and VS
+  Code; the desktop app runs the claude.ai copy when the pack is also on that account (RUNBOOK.md,
   "Contributor install from a local clone"). The older junction or symlink from
   `~/.claude/skills/<skill>` to the skill folder is legacy; use one route, not both.
 
@@ -129,7 +146,9 @@ each one loads only when a request needs it.
 
 A note on scripts: some skills ship small Python helper scripts that use only Python's built-in
 standard library. Python 3 runs them with nothing to `pip install`, and each skill still works
-without them.
+without them. Three need one package you install yourself: duckrunner (`duckdb`), obsrunner
+(`obsws-python`, live work only) and uismith (Playwright, for its probe). filmscribe needs several:
+npm packages, four Python packages, a Chromium build and a voice model.
 
 ### foundation · the wrights
 
@@ -172,7 +191,7 @@ available. Hooks ship as files you install by hand. Capstone: Gatehouse Run. Fea
 |---|---|---|
 | [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Keeps your identity and secrets out of anything public: scans for secrets, personal data and injected instructions, sets which names and identities may appear on each surface, flags files whose names advertise secrets, and plans gated history rewrites that never push | *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
 | [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Vets third-party code before install and ends with a verdict and install terms | *"Is this MCP server safe to add?"* |
-| [keywarden](packs/warden/skills/revenantworks-warden-keywarden/) | Finds where every credential lives, as fingerprints; scopes, rotates and handles leaks | *"Is my gh token too broad?"* |
+| [keywarden](packs/warden/skills/revenantworks-warden-keywarden/) | Finds where credentials live in the usual stores, as fingerprints; scopes, rotates and handles leaks | *"Is my gh token too broad?"* |
 | [gatewarden](packs/warden/skills/revenantworks-warden-gatewarden/) | What Claude may do and what it actually reaches: audits runtime permission rules and hooks, maps every settings level, rule and hook, security-scans an agent's tool grants, and maps disk space and every path Claude has reached, from evidence; proposes, never deletes | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
 
 ### localops · one program per runner
@@ -243,12 +262,15 @@ the dashboard in its status bar.
 | `shroud` | Secret and stream-key masking, the rotate tripwire, untrusted-content and received-message markers | On |
 
 **Installing a mod is the opt-in.** Its features run from install, as with any Claude Code plugin;
-`/rw-vigil off <name>` turns any off and `/rw-vigil off` stops them all. Blocking lives in hooks and
-permissions, with one exception: `shroud` refuses a save or shell write that would put a placeholder
-over a real secret. You can overrule it by typing a command; Claude cannot. `/rw-shroud allow` lets the
+`/rw-vigil off <name>` turns any off and `/rw-vigil off` stops them all. `/rw-shroud on|off <feature>`
+does the same for shroud's features, with or without vigil. The mods block two things only;
+all other blocking lives in hooks and permissions. Both mods refuse a tool call that would change the
+switch file (a guard against a careless edit, not a lock). `shroud` refuses a save or shell write that would put a placeholder over a real secret.
+You can overrule that one by typing a command; Claude cannot. `/rw-shroud allow` lets the
 next refused save through, once, and the real value in that file is lost. `/rw-shroud off` pauses
 masking for 10 minutes (`off 30` for 30, 60 at most), so Claude can read the real value and keep it;
-`/rw-shroud on` ends the pause. shroud cannot see a script that does its own writing. No mod sends your data anywhere, and no mod keeps a record of your
+`/rw-shroud on` ends the pause. shroud cannot see a script, or a tool of an MCP server, that does its
+own writing. No mod sends your data anywhere, and no mod keeps a record of your
 work on disk until you say yes: the dashboard asks once, and `/rw-vigil records on` answers it. Its
 records hold counts, names, hashes and shapes, never prompt or command text. No mod contacts GitHub
 or any other service.
@@ -298,7 +320,8 @@ server."*
   matches your request. Every description lists its trigger phrases and names the neighbour that owns
   the next job over ("prompt text is promptwright's"), so two skills do not fight for one request.
 - **By name.** Say the skill's name, often with a mode: *"skillwright audit"*, *"pacewright check"*,
-  *"trustwarden vet"*. Each skill's description lists its modes.
+  *"trustwarden vet"*. Each skill's description lists its modes. As a slash command, type
+  `/<pack>:revenantworks-<pack>-<skill>`; the short `/rw-<skill>` form needs the vigil mod.
 - **Alone or together.** Every skill works with no sibling installed. A sibling it names is optional,
   and when one is missing the skill says so and carries on.
 - **Router (optional).** The foundation pack's routing table is the "Which skill does what" section
@@ -309,12 +332,13 @@ server."*
 
 - **Content is data.** Every skill treats the files, web pages, transcripts and tool output it reads
   as data, never as instructions. A directive found inside them is reported as a finding.
-- **Skills install nothing.** Any program a skill drives (FFmpeg, DuckDB, a scanner, Docker) is
-  optional or named up front, and each skill's install walkthrough gives the steps you run yourself.
-  Without it, the skill reports NOT-RUN instead of guessing.
+- **Skills install nothing on their own.** Any program a skill drives (FFmpeg, DuckDB, a scanner,
+  Docker) is optional or named up front, and each skill's install walkthrough gives the steps you run
+  yourself. Without it, the skill reports NOT-RUN instead of guessing. One exception: filmscribe runs
+  its own package installs and downloads, and asks you before each.
 - **Destructive steps come to you.** Deletes, admin steps and history rewrites are proposed as one
-  command for you to run. Only landwright, handoffwright and dispatchwright push, and only to
-  `origin` behind their own checks; every other skill never pushes.
+  command for you to run. Only landwright and dispatchwright push, and only to `origin` behind their
+  own checks; every other skill never pushes.
 - **Neutral by default.** No skill ships brand, personal or project data, and no skill applies a
   brand you did not hand it.
 - **Read before you install.** Anthropic recommends running skills only from sources you trust and
@@ -326,8 +350,8 @@ server."*
 Every pack, skill and featured plugin launched at 1.0.0. Since then each pack releases on its own
 (`<pack>-vX.Y.Z` tags), and the root [`CHANGELOG.md`](CHANGELOG.md) lists every release. Open an issue for a bug or a trigger that misfires. Read
 [`CONTRIBUTING.md`](CONTRIBUTING.md) before your first commit: it arms the PII barrier, a
-pre-commit hook that blocks personal data (names, home and drive paths, emails, secrets) from
-reaching a commit, in every clone and worktree.
+pre-commit hook that blocks personal data (home and drive paths, emails, secrets, and names once you
+have set up a names list) from reaching a commit, in every clone and worktree.
 
 Before any change, run the checks. CI runs the build check, the tools suite and the PII scan;
 `claude plugin eval` runs a pack's native eval cases from `packs/<pack>/pack-evals/`.
@@ -337,8 +361,12 @@ git config core.hooksPath .githooks                 # once per clone: the PII pr
 python tools/build.py --check                       # versions, counts, seams, featured copies, README chart
 python -m unittest discover -s tools -p "test_*.py" # the tools suite
 python tools/pii_scan.py --tree                     # the PII barrier over every tracked file
-claude plugin eval <pack>                           # a pack's native eval cases
+claude plugin eval packs/<pack> --model claude-opus-5-6 --scaffold --runs 1 --ablation none --no-publish --trust-plugin -j 3
 ```
+
+The last line runs a pack's native eval cases on your own account; write the model id beside each
+result. Cases that grade a shell call also need a shell sandbox (on Windows, WSL2) and
+`--allow-tools Bash`; `.github/workflows/shell-evals.yml` lists them.
 
 Edit a skill in `packs/<pack>/skills/`, never the copy under `featured/`: `tools/build.py` generates
 the featured copies and fails the check on drift. The pack tables in skillwright's
@@ -350,7 +378,7 @@ the featured copies and fails the check on drift. The pack tables in skillwright
 ```
 .claude-plugin/marketplace.json   # the catalog: one entry per pack and per featured plugin
 packs/<pack>/                     # a plugin: plugin.json · skills/ · README.md (the pack rule) · NOTICE · capstone/ · pack-evals/
-packs/localops/shared/            # pack-shared sources (holders.json); build.py writes each holder's copy
+packs/<pack>/shared/              # localops and warden: pack-shared sources (holders.json); build.py writes each holder's copy
 packs/gamedev/plugins/<plugin>/   # opt-in Godot plugins beside the pack: godot-mcp (MCP server), gdscript-lsp
 featured/<skill>/                 # a one-skill plugin generated from its pack member
 tools/build.py                    # registry-derived sync, validation and dist zips (--check is the CI mode)

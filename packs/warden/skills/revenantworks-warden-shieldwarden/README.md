@@ -43,8 +43,9 @@ with a policy file; it keeps no scanner of its own. The rules are described once
     python scripts/shield_scan.py emit <repo> --out <folder outside every repo>
     python scripts/shield_scan.py verify <clone> --bundle <backup bundle>
 
-Exit 0 clean, 1 hits, 3 NOT-RUN, 4 crashed. gitleaks runs as a second secret pass when it
-is installed and is reported NOT-RUN when it is not.
+Exit 0 no hits, 1 hits, 3 the scan was refused, 4 crashed. Exit 0 is no clean verdict by itself: it
+also comes back when a check is printed as NOT-RUN or a file as skipped, so read those lines too.
+gitleaks runs as a second secret pass when it is installed and is reported NOT-RUN when it is not.
 
 The names list is private to your machine and never ships in the package: `--names-file`,
 else `WARDEN_NAMES_FILE`, else `~/.warden/wordlist.txt`. Without one, the name check is
@@ -86,18 +87,21 @@ printed.
 | `shieldwarden check` | Text, a staged diff, a draft or PR text, a commit range or branch names against one surface |
 | `shieldwarden identity` | Which identity the next commit uses and why; `--range`, `--root`; a no-change score of a setup |
 | `shieldwarden signposts [path]` | Names that advertise secrets, who can open them, one proposal each |
+| `shieldwarden ready` | Before a repo goes public or a release is tagged: history, files that must not ship, licence, internal references and CI that strangers can reach; READY or NOT READY |
 | `shieldwarden refresh` | Re-check the tool flags, the git identity facts and the parity register |
 
 ## The rewrite gates
 
 1. A backup bundle, verified.
 2. A dry run on a fresh clone, never the working checkout.
-3. `verify` exits 0, and the build and tests pass.
+3. `verify` exits 0 with no file left unread, and the build and tests pass.
 4. The user's explicit go. The user runs the push.
 
 A secret is rotated before any of this (keywarden holds the runbook). A rewrite does not
 un-leak it. The rewrite keeps filter-repo's commit map, and `after` re-points old commit ids
-cited in tracked records at a gate.
+cited in tracked records at a gate. `rewrite_tools.py` does the counting for these steps:
+`repoint` (old commit ids) and `restore` (files that must stay on disk) list first and write only
+with `--apply`; `push-size` lists the blobs over the host's limit and never writes.
 
 ## Tests
 
