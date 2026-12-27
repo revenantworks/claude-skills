@@ -27,7 +27,8 @@ What separates it from ad hoc multi-agent orchestration:
   `git rev-parse origin/main`; a unit's own account of what it did is never the proof.
 - **Resume never redoes landed work.** The first action on picking up a dead or stalled run is
   reading origin and the ledger — before anything else.
-- **Waves are capped.** Six concurrent units, two nesting levels, a worktree for every writer, a
+- **Waves are capped.** Six open units, read-only ones included (twelve in turbo, six of them
+  writers), two nesting levels, a worktree for every writer, a
   stagger across launch, and a check of the remaining usage window before a top-tier wave.
 
 **Workflow:** Shape check → Decompose → Tier → Durability contract → Wave execution → Escalation
@@ -43,17 +44,22 @@ revenantworks-foundation-dispatchwright/
 ├── references/
 │   ├── ledger-schema.md          # the run ledger's fields, a worked row, and where it lives
 │   ├── unit-brief-template.md    # the copy-paste brief every dispatched unit carries
+│   ├── brief-variants.md         # the extra block per kind of unit, and the controller's duties
 │   ├── tier-routing.md           # the skill's own tier table, effort ladder and overrides
 │   ├── meters.md                 # every usage limit a run spends, how to read it, the fallback fit
-│   ├── anti-patterns.md          # the 13 failure modes, one line each, with the 2026-08-17 examples
+│   ├── anti-patterns.md          # the 13 failure modes, one line each, with examples from one large rebuild
 │   ├── doctrine-cases.md         # the incidents behind the rules
 │   ├── unit-review.md            # the two-stage review per unit and the multi-session decision map
+│   ├── tracker.md                # the run tracker page and intake batches from other sessions
+│   ├── desktop-lanes.md          # lanes that run as desktop sessions
+│   ├── mods.md                   # what an installed mod's data may and may not do
 │   └── pack.md                   # the foundation pack's generated roster and seams
+├── scripts/                      # five optional stdlib helpers and their tests
+├── assets/tracker.html           # the tracker page's template
 └── evals/                        # in full folder-zips, excluded from .skill
-    ├── trigger-evals.md          # 17 should-fire, 17 should-not, 2 injection probes
-    ├── test-cases.md             # 26 assertion cases
-    ├── <case>/prompt.md + graders/ # native `claude plugin eval` suite, 3 cases (one should-fire,
-    │                              # one near-miss, one behaviour); authored, not run
+    ├── trigger-evals.md          # should-fire, should-not and injection probes
+    ├── test-cases.md             # assertion cases
+    ├── <case>/prompt.md + graders/ # native `claude plugin eval` suite
     └── RESULTS.md                # the run ledger — what was judged, what is authored-not-run, what is owed
 ```
 
@@ -63,8 +69,13 @@ Follows the [Agent Skills](https://agentskills.io/) open standard. Drop the fold
 skills directory, or upload the archive in Claude settings. Trigger it by saying `dispatchwright`,
 by describing a request that spans many agents, repos, skills, or files at once, or by naming a
 stalled fan-out that needs to resume without redoing landed work. Self-contained: its core job runs
-without code. Two optional stdlib helpers ship: `scripts/suite_slot.py` (the machine-wide suite
-cap: waits for one of 4 suite slots, then runs the suite at low priority with no window), and
+without code. Five optional stdlib helpers ship: `scripts/suite_slot.py` (the machine-wide suite
+cap: waits for one of 4 suite slots, then runs the suite at low priority with no window; with
+`--full` it runs one full check at a time, in ticket order, and `who` shows the line),
+`scripts/ledger_row.py` (adds or closes a ledger row against the table's own header, or adds a log
+line, with every time from the clock),
+`scripts/tracker_sync.py` (fills the run tracker page from the ledger and checks it for drift), `scripts/worktree_remove.py`
+(removes a finished worktree and unlinks its junctions first; a dry run unless `--apply` is given), and
 `scripts/rig_gate.py` (the rig gate: may one more heavy unit launch now, read from busy engines,
 CPU, the check queue, the land state and verified unlanded branches; a run-tool signal it cannot
 read is reported "not measured", and a heavy launch with neither the process listing nor the CPU
@@ -86,6 +97,7 @@ rig that wants them. Nothing below depends on them.
 | **dispatch** | An approved plan → a ledger row per unit before launch, then the wave runs per the wave-execution caps, with no second ask; a unit added mid-run is announced and asks again only if it no longer fits the window |
 | **resume** | A dead, stalled, or usage-limited run → reads origin and the ledger first, re-dispatches only what is unfinished or unverified |
 | **audit** | Reconciles a running or finished run against `git rev-parse origin/main`; read-only, reports and never re-dispatches on its own |
+| **refresh** | Re-verifies the dated rows in `tier-routing.md` and `meters.md` against the live docs; no plan, no dispatch |
 
 ## The seams
 

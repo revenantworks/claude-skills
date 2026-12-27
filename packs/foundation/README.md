@@ -8,6 +8,8 @@ standalone profile. The current version is in `.claude-plugin/plugin.json`.
 /plugin install foundation@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## Skills
 
 | Skill | What it does | Try it with |
@@ -94,7 +96,7 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
   balanced / fast) and defers to `promptwright model` for specifics. A plan's target table is living:
   a subtask created mid-session gets a row through the same tier logic before it is dispatched.
 - **skillwright `upkeep` sweeps freshness.** It reads every member's `volatile.json`, flags
-  calendar surfaces past their 60-day window and refreshes the approved ones through each owner's
+  calendar surfaces past the cadence each one declares and refreshes the approved ones through each owner's
   refresh verb.
 - **Prose in a skill package's own files is skillwright's; docs prose and messages are
   commscribe's.** SKILL.md, its README, SOURCES, references and a pack's `CLAUDE.md` are artifacts
@@ -143,7 +145,7 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
 - **Audits report; they don't rewrite.** A finding catalog lands fixes only on approval.
 - **Declared dependencies.** Any tool or sibling a skill needs is named, with its absence behaviour
   stated: the pack degrades gracefully and never fails silently.
-- **Volatile surfaces are stamped and swept.** Calendar baselines carry a date and a 60-day cadence.
+- **Volatile surfaces are stamped and swept.** Calendar baselines carry a date and a cadence of 30, 60 or 90 days.
 - **No frozen members.** Bumps follow the two-clock rule like any other member.
 - **A local install can load members by junction from a clone** (`~/.claude/skills/<member>` to
   the member folder in a claude-skills working tree), so a repo edit is live next session; the

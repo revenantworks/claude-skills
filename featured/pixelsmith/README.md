@@ -8,6 +8,8 @@ from the gamedev pack.
 /plugin install pixelsmith@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## What it does
 
 pixelsmith directs pixel art for a game whose one camera shows the world at several zoom levels:
@@ -35,6 +37,27 @@ scene, and writes briefs for an artist or an image generator. It does not draw.
 
 **Needs:** nothing to work. An image tool lets the look test score the picture. One optional
 Python script for diffusion output uses only Python's built-in library.
+
+## What it runs, reads and sends
+
+- **Reads** the scene you describe, or a picture you give it.
+- **Runs** one optional script, `scripts/pixel_post.py`, with Python's built-in library only. It opens
+  one generated PNG and the brief's settings, and writes one new PNG.
+- **Writes** its rules, scorecards and briefs to the file you name, or into the chat. The script never
+  writes over its input, nor over any other file unless you say so.
+- **Sends** nothing: it opens no network connection and calls no image generator itself.
+
+## Support and security
+
+Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills/discussions) and
+[issues](https://github.com/revenantworks/claude-skills/issues/new/choose). Security problems: the
+[private form](https://github.com/revenantworks/claude-skills/security/advisories/new), never a
+public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
+[`SECURITY.md`](SECURITY.md).
+
+> **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache
+> License 2.0 (sections 7 and 8). You use it at your own risk. Nothing here promises support, updates or
+> fitness for any purpose.
 
 > [!IMPORTANT]
 > **Install this plugin or the gamedev pack, not both.** Both carry the same skill name; the

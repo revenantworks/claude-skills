@@ -8,6 +8,8 @@ credentials, and what Claude may do and actually reaches.** On the `-warden` mot
 /plugin install warden@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## Skills
 
 | Skill | What it does | Try it with |

@@ -6,8 +6,8 @@ sheets on your own machine. It cannot go live and never touches the stream key.
 
 ## Why it exists
 
-Several OBS MCP servers already expose the whole WebSocket protocol to an agent. None has a
-read-only mode or a confirm step, and one request in that protocol hands back the stream key in
+Several OBS MCP servers already expose the whole WebSocket protocol to an agent. None is
+read-only unless you switch that on, and one request in that protocol hands back the stream key in
 plain JSON. None knows that the same graphics card may be running a local language model, an
 image render or a Whisper transcription. And the clip pipelines that do exist lean on a paid
 cloud transcription key or an NVIDIA-only GPU.
@@ -17,7 +17,7 @@ cloud transcription key or an NVIDIA-only GPU.
 1. **Live-safe OBS.** Reads freely, writes one confirmed change at a time, and refuses every
    go-live, output, hotkey and stream-service request before it is sent. Responses are masked.
 2. **One GPU, shared.** OBS's hardware encoder, LM Studio, ComfyUI and Whisper meet at the
-   localops pack lease: no GPU render while OBS is live or recording, and `obsrunner hold` makes
+   localops pack lease: no GPU render while OBS is live, recording or running its replay buffer, and `obsrunner hold` makes
    the other runners wait while you stream.
 3. **Proved renders.** Preflight, a 5-second test render, the full render, a re-probe (yuv420p,
    H.264/HEVC, AAC, duration within a frame) and a receipt with hashes. A check that did not run
@@ -57,7 +57,7 @@ revenantworks-localops-obsrunner/
 │   ├── obs_audit.py             # offline profile audit against this GPU
 │   ├── obs_post.py              # cut, vertical, captions, loudness, frames, chapters, moments, sheet, hold, release
 │   ├── gpu_preflight.py         # pack-shared, byte-identical
-│   └── test_obsrunner.py        # 47 tests with a fake client and fake FFmpeg; no OBS or GPU needed
+│   └── test_obsrunner.py        # unit tests with a fake client and fake FFmpeg; no OBS or GPU needed
 └── evals/                       # hand-run suites + claude plugin eval cases
 ```
 
@@ -80,15 +80,15 @@ the localops pack from the plugin marketplace, or upload the folder as a skill o
 | `obsrunner playtest <recording>` | a recorded playtest (OBS or Game Bar) lined up with the game's play log by wall clock: the anchor, the voice to whisperrunner `run` with VAD, remarks from the mark key and cue words, frames at each remark, evidence rows; recorded findings append beside your checklist entries, never over them. The game repo's own ingest tool does the joining when it has one |
 | `obsrunner status` | OBS version and output state, record folder, the lease |
 | `obsrunner hold` / `release` | take or drop the GPU lease around a live or recorded session |
-| `obsrunner refresh` | re-verify the two dated reference files |
+| `obsrunner refresh` | re-verify the three dated reference files |
 
 Switches on `post`: `--encoder`, `--obs-state`, `--mode unattended`, `--take-stale`, `--start`,
 `--end`, `--crop`, `--srt`, `--lufs`, `--count` (each one is your call).
 
 ## Staying current
 
-`references/obs-settings.md`, `references/platform-notes.md` and `SOURCES.md` are calendar
-surfaces (90 days). `obsrunner refresh` re-reads the OBS releases, the encoder and settings
-sources and the platform rules, then restamps. Re-verify when OBS 33 ships as stable.
+`references/obs-settings.md`, `references/platform-notes.md`, `references/websocket-allowlist.md`
+and `SOURCES.md` are calendar surfaces (90 days). `obsrunner refresh` re-reads the OBS releases, the encoder and settings
+sources and the platform rules, then restamps.
 
 History: [CHANGELOG.md](CHANGELOG.md).

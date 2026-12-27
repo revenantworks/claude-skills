@@ -16,9 +16,8 @@ What separates it from a usage warning hook:
   never reasons a number into being.
 - **Spend has a mode, not only a stop.** Normal, pace, turbo, overnight, work day, owner-away and
   reset-eve share one base and differ only in their throttle (`references/modes.md`). Turbo starts only on
-  the user's word; its no-cap counts lanes, not machine load, so CPU-heavy local lanes (test
-  suites, builds, renders) keep a cap derived from the machine's threads, and the land run goes
-  first.
+  the user's word; it lifts the spend limit, never the machine's: at most 6 writers and 12 units,
+  each heavy run passes the rig gate, and the land run goes first.
 - **An unexplained meter jump is investigated.** The UBA (usage reconciliation) compares each
   reading with the known spend and brakes new launches when points go missing.
 - **Plan numbers are data.** Every token, unit and CI-minute figure lives in one plan profile, so
@@ -39,10 +38,12 @@ revenantworks-foundation-pacewright/
 ├── README.md · LICENSE · CHANGELOG.md · SOURCES.md
 ├── references/
 │   ├── window-fit.md             # calibration, the fit, the window column, the stop
-│   ├── modes.md                  # the shared base and each mode's full throttle
+│   ├── modes.md                  # the shared base and each mode's throttle
+│   ├── turbo.md                  # turbo's full rules and the rig gate's bounds
 │   ├── plan-profiles.md          # every plan-dependent number (volatile, 60-day cadence)
 │   ├── accounting.md             # UBA, CI minutes, model baselines, scoreboard, dashboard, overlay
 │   ├── context.md                # in-session context: compact, clear or neither; auto-compact
+│   ├── mods.md                   # what the optional mods write for this skill
 │   └── pack.md                   # the foundation pack's shared roster and seams (generated)
 └── evals/
     ├── trigger-evals.md          # should-fire, should-not-fire and injection probes
@@ -74,6 +75,7 @@ twice, and if one copy is updated and the other is not, two bodies answer to one
 | `pacewright fit` | Fits a list of planned units or sessions into the windows, shows the table and stops. |
 | `pacewright context` · "compact or clear?" | Says whether to `/compact`, `/clear` or neither from context used and what still runs, what to write first, and the user's own auto-compact line per use case. Writes nothing. |
 | `pacewright uba` · `baseline` · `dashboard` | The accounting jobs in `references/accounting.md`. |
+| `pacewright spend` | Says where tokens went, by skill, subagent and prompt: `/usage` first, then the local transcripts. |
 | `pacewright refresh` | Re-verifies `references/plan-profiles.md` against the provider's pages. |
 
 ## Seams

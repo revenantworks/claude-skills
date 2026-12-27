@@ -19,7 +19,19 @@
             "type": "command",
             "if": "Bash(git commit *)",
             "command": "python \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/bump-check.py\"",
-            "timeout": 30,
+            "timeout": 70,
+            "statusMessage": "Pack bump check"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "PowerShell(git commit *)",
+            "command": "python \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/bump-check.py\"",
+            "timeout": 70,
             "statusMessage": "Pack bump check"
           }
         ]

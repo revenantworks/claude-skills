@@ -20,9 +20,9 @@ Part of the **scribe** pack (standard profile). One declared script, `scripts/ma
 | Grounded manuscript provenance | Every extracted fact carries `<file>:<line>` and a quote the script re-finds; ungrounded rows are dropped | `test-cases.md` T22 · `scripts/test_manuscript.py` |
 | Two-sided contradictions | `SELF-CONTRA` cites both lines; the user picks, the loser can stay as rumour or retired | `test-cases.md` T23 · native `ms-self-contra` |
 | Incremental re-run | Only changed chapters are re-read; moved quotes re-anchor | `test-cases.md` T25 · `scripts/test_manuscript.py` |
-| Branch-conditional canon | Facts per story path, checks per path, `BRANCH-LEAK` | `test-cases.md` T26 · native `branch-leak` |
+| Branch-conditional world facts | Any canon fact can hold on one story path only; its use on another is `BRANCH-LEAK` | `test-cases.md` T26 · native `branch-leak` |
 
-Where another tool is stronger: promise, clock, route and prop-custody checks from chapter frontmatter. story-skills' deterministic engine does those; lorescribe reads its JSON report as evidence and can propose the per-chapter frontmatter that engine needs. Model recall at different chunk sizes is not yet measured (`references/manuscript-mode.md`).
+Where another tool is stronger: promise, clock, route and prop-custody checks from chapter frontmatter. story-skills' deterministic engine does those; lorescribe reads its JSON report as evidence and can propose the per-chapter frontmatter that engine needs. Model recall was measured once on an invented 12-chapter book: 40 of 40 entities at both chunk sizes, so it does not rank them (`SOURCES.md`).
 
 ## Package
 

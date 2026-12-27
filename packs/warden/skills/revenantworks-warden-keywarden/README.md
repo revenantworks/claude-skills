@@ -1,6 +1,6 @@
 # revenantworks-warden-keywarden
 
-Knows where every credential on a Windows dev machine lives, what each one may do, and how to
+Knows where credentials live in the usual stores of a Windows dev machine, what each one may do, and how to
 replace it, and it never shows a value. Reports carry a fingerprint: a salted hash, the length
 and a class name such as `github-fine-grained-pat`.
 
@@ -37,6 +37,7 @@ revenantworks-warden-keywarden/
 ├── README.md · CHANGELOG.md · SOURCES.md · LICENSE
 ├── references/
 │   ├── dangerous-shapes.md     # commands that print a credential, and the safe rewrite
+│   ├── failure-paths.md        # output only some runs print, and what the wrapper cannot mask
 │   ├── stores-windows.md       # every store, how it is read, when it is a plaintext risk
 │   ├── scope-recipes.md        # least grant per job; classic vs fine-grained; two accounts
 │   ├── rotation-runbooks.md    # PAT, OAuth, API key, SSH key, routine, Credential Manager
@@ -48,6 +49,7 @@ revenantworks-warden-keywarden/
 │   ├── cred_inventory.py       # stores → JSON rows, fingerprints only
 │   ├── preflight.py            # check a command; run one with masked output
 │   ├── scope_check.py          # GitHub token scopes from headers only
+│   ├── warden_keyed.py         # the pack's shared keyed hash behind each fingerprint (HMAC-SHA-256)
 │   └── test_keywarden.py
 └── evals/                      # hand-run suites + native claude plugin eval cases
 ```
@@ -56,7 +58,7 @@ revenantworks-warden-keywarden/
 
 | Say | Does |
 |---|---|
-| `keywarden inventory [roots]` | Fingerprint rows for every store, plaintext first, NOT-RUN stores named. Changes nothing |
+| `keywarden inventory [roots]` | Rows for each store it covers, plaintext first: a fingerprint where the value can be read, a name only for keyring and Credential Manager entries. NOT-RUN stores are named. Not covered: `.netrc`, npm and PyPI config, SSH keys and cloud CLI folders. Changes nothing |
 | `keywarden scope` | What the GitHub token may do, and the least grant to cut it to; which gh account is active |
 | `keywarden rotate <credential>` | Consumer checklist, new value, swap, verify, one revoke command for you, re-inventory |
 | `keywarden leak` | Rotation first; the history half goes to shieldwarden |
@@ -74,8 +76,8 @@ store list is walked by hand and every store is NOT-RUN.
 
 ## Tests
 
-`python -m unittest discover -s scripts -p "test_*.py"` — 36 cases. Canaries are built at run
-time; every case asserts that no canary byte reaches stdout, stderr or JSON, on the success
+`python -m unittest discover -s scripts -p "test_*.py"` — 78 cases. Canaries are built at run
+time; the leak cases assert that no canary byte reaches stdout, stderr or JSON, on the success
 path, on a failing command, on a traceback and on a crash.
 
 ## Staying current

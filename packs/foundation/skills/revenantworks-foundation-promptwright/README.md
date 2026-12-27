@@ -33,6 +33,7 @@ revenantworks-foundation-promptwright/
 │   ├── optimize.md               # Entry — Optimize: slice, holdout, candidates, stop rules
 │   ├── slim.md                   # Entry — Slim: ladder, preservation contract, measuring, cache floor
 │   ├── tool-handoff.md           # promptfoo and GEPA/DSPy configs, emitted as text
+│   ├── discernment.md            # optional where-to-check line when a person gets factual answers
 │   ├── evaluation.md             # rubrics and test inputs for high-stakes prompts
 │   ├── worked-examples.md        # full worked examples in the current output contract
 │   ├── prompt-card.md            # self-contained offline HTML prompt card template + fill rules (opt-in)
@@ -57,6 +58,7 @@ Follows the [Agent Skills](https://agentskills.io/) open standard. Drop the fold
 | **red-team** | "red-team this prompt", or an adversarial read asked for by name → skips the build and runs the Phase 6 hostile read as the deliverable — binding lines and findings reported, repairs only on request |
 | **model** | `promptwright model` → recommend a tier + model for a live task (no prompt built); tier taxonomy is durable, names from the snapshot |
 | **slim** | `promptwright slim` → cut a prompt's tokens with behavior held constant: lossless rungs apply, lossy cuts gate, every count names its method; a skill package's slim is skillwright's, standing config's rigwright's |
+| **optimize** | `promptwright optimize` → improve a prompt by measured runs on 3 to 8 cases with one holdout; a lead no larger than chance is reported as no measurable difference |
 | **refresh** | `promptwright refresh` → re-verify and regenerate `model-snapshot.md` only; patch bump + repackage |
 
 A **quiet build** ("quiet build" / "just the prompt") collapses Phases 1–6 into one trace line. The **Fast path** is the same collapse taken on the skill's own judgment, and only for a genuinely small prompt: one task, no ambiguous gaps, an RTF/APE shape, nothing production-bound or high-stakes. Its exit conditions are published — ambiguity, a knowledge vacuum, a restraint case, or reaching for a second reference file all restart the full build in the same turn — because a short route with no exit is how a build gets skipped rather than shortened. Either way the 15 self-checks and the hostile read run in full. The **HTML prompt card** is hard opt-in — produced only via the Keep going selection or an explicit request — and carries a mandatory **Run on** section so a saved card never strands its reader.
@@ -80,7 +82,7 @@ Named invocations — everything else routes on natural requests ("write me a pr
 | "interview me" | Opt-in requirement interview in short question batches for fuzzy specs; exit any time with "just build it" |
 | "use CO-STAR" / any named framework | Honored as named — its components become the prompt's sections; a poor fit costs one line of comment, never a substitution. An acronym the skill doesn't carry is asked about, never guessed at |
 | "try [structure] instead" | Switches the framework and rebuilds — no pushback, no re-asked intake |
-| Keep going options | `harden + examples` · `switch model` · `generate savable prompt card` · `run it now` — tappable after any delivered prompt (or typed any time) |
+| Keep going options | `harden + examples` · `switch model` · `generate savable prompt card` · `run it now` · `optimize against test cases` — tappable after any delivered prompt (or typed any time) |
 
 ## Staying current
 

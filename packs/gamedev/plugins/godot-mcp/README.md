@@ -3,7 +3,10 @@
 **A small, security-first Godot MCP server for Claude Code.** Claude runs your scenes, reads their
 output and errors, lists the open scene's nodes, and adds or edits nodes through the editor's own
 undo history. Eight tools, a token lock, nothing destructive. An opt-in plugin beside the gamedev
-pack, like `gdscript-lsp`. Version 1.0.1.
+pack, like `gdscript-lsp`. Version 1.0.2.
+
+**Upgrading from 1.0.0 or 1.0.1:** copy `addon/claude_mcp/` into each project again. It closes a
+hole in the `value_godot` filter (see the changelog).
 
 It has two halves:
 
@@ -20,7 +23,7 @@ Claude Code --stdio--> godot_mcp_server.py --127.0.0.1 + token--> claude_mcp plu
 
 | Tool | What it does | Changes the project? |
 |---|---|---|
-| `godot_status` | Godot version, project, main scene, open scene, playing or not, game log path, read-only flag | No |
+| `godot_status` | The addon copy's version, Godot version, project, main scene, open scene, playing or not, game log path, read-only flag | No |
 | `godot_run_scene` | Plays `main`, `current` or a `res://` scene outside `addons/` and `tests/`, silent unless `audio` is true, waits `capture_seconds` (default 3), returns the run's log and new editor errors | Runs the game; the editor saves open scenes first |
 | `godot_stop_scene` | Stops the playing scene | No |
 | `godot_read_output` | The game's log and the editor's messages; `errors_only` keeps errors and warnings with the lines under them | No |
@@ -30,8 +33,9 @@ Claude Code --stdio--> godot_mcp_server.py --127.0.0.1 + token--> claude_mcp plu
 | `godot_save_scene` | Saves the open scene to its own file (Ctrl+S) | Writes that one file |
 
 **Left out on purpose:** deleting or renaming nodes, writing or deleting files, running GDScript
-sent over the socket, setting `script` or `owner`, and adding editor classes. Many community
-servers ship a "run any GDScript" tool; this one never will.
+sent over the socket, setting `script` or `owner`, adding editor classes, and screenshots. Many
+community servers ship a "run any GDScript" tool; this one never will. A picture of the game would
+need our code running inside your game; a black screen or a broken layout is yours to look at.
 
 Every result comes back twice, as `structuredContent` and as text. A failed call says why with a
 stable code Claude can act on: `NO_PROJECT`, `NO_EDITOR`, `BAD_ARGS`, `BAD_TOKEN`, `REFUSED`,
@@ -52,8 +56,10 @@ stable code Claude can act on: `NO_PROJECT`, `NO_EDITOR`, `BAD_ARGS`, `BAD_TOKEN
 - **No objects from text.** `value_godot` may name only Godot's value types (`Vector2`, `Color`,
   `Transform2D`, packed arrays and the like), checked word by word before parsing, because
   `str_to_var` would otherwise build `Object(...)` and `Resource(...)` while it parses and run a
-  tool script's `_init`. Parsed values are walked for objects at any depth, and resource-typed
-  properties are refused.
+  tool script's `_init`. A `;` outside a string is refused, since Godot reads a comment there.
+  Parsed values are walked for objects at any depth, and resource-typed properties are refused.
+  Addon copies 1.0.0 and 1.0.1 could be got round; use 1.0.2.
+- **No silent defaults.** A value of the wrong kind is refused, not turned into a zero.
 - **The open scene only.** Node paths are relative to the scene root, with no leading `/`, no `..`
   and no `:`; a node inside an instanced sub-scene or the editor's own tree is refused. Classes are
   built-in Node subclasses only (`ClassDB`, no `Editor*`).
@@ -67,7 +73,9 @@ stable code Claude can act on: `NO_PROJECT`, `NO_EDITOR`, `BAD_ARGS`, `BAD_TOKEN
 - **Project text is untrusted data.** Node names, property values and log lines are text the
   project wrote, so every result's text comes in a per-call nonce envelope marked as data, not
   instructions, and `structuredContent` carries an `untrusted` note.
-- **No home paths.** Paths in replies name `~`, never the account's own folder.
+- **No home paths.** Replies name `~`, never the account's own folder: in a path, in a log line, in a
+  `file://` address and in an error message. One case is not covered: a home of a single folder under
+  the root (`/name`), because Godot's own node paths look the same.
 - **No stale or giant answers.** A game log written before the last run returns no lines, with a
   note; only the log's last 2 MB is read, and a line over 2,000 characters is cut.
 - **No floods.** Repeated lines come back once with a count, and known driver noise as one note
@@ -94,8 +102,8 @@ stable code Claude can act on: `NO_PROJECT`, `NO_EDITOR`, `BAD_ARGS`, `BAD_TOKEN
    claude mcp add --scope local godot -- python <path to this folder>/scripts/godot_mcp_server.py --project-dir <your project folder>
    ```
 
-   `--project-dir` repeats: list several projects and each call drives the first one open in
-   Godot. With none, the server searches upward from the folder Claude Code started in.
+   `--project-dir` repeats: list several projects and each call drives the first one whose editor
+   answers. With none, the server searches upward from the folder Claude Code started in.
 4. Ask Claude: *"run the main scene for 10 seconds, list any errors, then stop it"*.
 
 The plugin is not in the marketplace yet (the build registry has no table for a plugin that sits
@@ -145,6 +153,12 @@ display driver (no window) with their own audio driver, so the silent-run checks
 a @tool autoload prints the WASAPI pair and a repeated line in the editor and the game. Exit 3 is
 NOT-RUN (no Godot on PATH).
 
+**Trial, 2026-12-23, Godot 4.8 on Windows:** 48 unit tests and 78 of 78 end-to-end checks passed.
+Seven unit tests for the home folder rule came on 2026-12-24; all 55 pass, and the 78 end-to-end
+checks passed again that day.
+The 1.0.1 addon fails the new checks (the positive control): two texts that built an object, and
+values of the wrong kind that were set to a default.
+
 **Trial, 2026-11-16, Godot 4.7.2 on Linux:** 45 unit tests and 48 of 48 end-to-end checks
 passed, twice. The game's own command line (read from `/proc`) carried `--audio-driver Dummy` on
 a default run and did not with `audio: true`; project.godot was unchanged. Not yet run on Windows,
@@ -172,7 +186,7 @@ offer 20 to 300 tools, runtime input, screenshots and a "run any GDScript" tool.
 eight tools and adopts their safest practices instead: a read-only mode (as in
 satelliteoflove/godot-mcp and the Godot MCP Toolkit), a per-session token and a pre-auth size limit
 (as in godot-ai), and untrusted-output wrapping (as in the Godot MCP Toolkit). Not adopted:
-unauthenticated in-game TCP servers, code execution, dynamic tool loading, and one-line installers.
+unauthenticated in-game TCP servers and the screenshots that need one, code execution, dynamic tool loading, and one-line installers.
 
 ## Licence
 

@@ -51,6 +51,7 @@ reason.
 | `comfyrunner test <workflow>` | The pre-flight, one short test run, and the projection |
 | `comfyrunner run <workflow>` | The whole sequence, test first |
 | `comfyrunner status` | Queue, VRAM, who holds the GPU, the last result |
+| `comfyrunner doctor` | A server that will not start, or an extension that broke: the cause, the fix as a dry run, the pin |
 | `comfyrunner refresh` | Re-verify the API notes and restamp them |
 
 ## Pixel art with pixelsmith

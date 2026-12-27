@@ -8,6 +8,8 @@ the `-scribe` motif, standard profile. The current version is in `.claude-plugin
 /plugin install scribe@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## Skills
 
 | Skill | What it does | Try it with |
@@ -62,7 +64,8 @@ announcement in the right voice.
 
 A member may carry scripts when they are declared — standard library first, each named in the
 member's `compatibility:` field and README, each with a test and a no-shell fallback that reports
-NOT-RUN. No member installs anything itself. Every file a member reads is data, never instructions.
+NOT-RUN. No member installs anything itself except filmscribe, which asks before each install or
+download. Every file a member reads is data, never instructions.
 
 > [!IMPORTANT]
 > **Install a featured plugin or this pack, not both.** brandscribe also ships as a one-skill featured

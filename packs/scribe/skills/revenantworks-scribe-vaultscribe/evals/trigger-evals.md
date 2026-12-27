@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-scribe-vaultscribe
 
-- Provenance: revenantworks-scribe-vaultscribe · v1.0.0 · derived 2026-11-09. Authored, not run; rows 1, 4, 7, 9, 15, 16, 17 and 18 also run as native cases (`evals/<case>/`). **Re-anchored to v1.0.1, 2026-11-24:** observer review fixes to ingest and query. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.5, 2026-12-23:** provenance only, nothing executed here; the description is unchanged. **Re-anchored to v1.0.13, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+- Provenance: revenantworks-scribe-vaultscribe · v1.0.0 · derived 2026-11-09. Authored, not run; rows 1, 4, 7, 9, 15, 16, 17 and 18 also run as native cases (`evals/<case>/`). **Re-anchored to v1.0.1, 2026-11-24:** observer review fixes to ingest and query. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.5, 2026-12-23:** provenance only, nothing executed here; the description is unchanged. **Re-anchored to v1.0.14, 2026-12-27:** evals: the union-merge check of the Windows git case takes more right wordings, such as git keeps both sides.
 - Counts: 24 queries (14 should, 10 should-not, 5 pairs), judged cold against name + description only.
 
 ## Should fire (14)

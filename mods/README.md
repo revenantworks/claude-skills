@@ -3,30 +3,27 @@
 **Two optional Claude Code plugins around the skills: `vigil`, one dashboard that counts how the
 skills are used and suggests what to change, and `shroud`, which masks secrets before Claude
 reads them. No mod contacts a service. Until you say yes, the only thing kept on disk about a
-session is a small health file of counts and times. They refuse two things: a save that would put a
-placeholder over a real secret (you can overrule it), and a write by Claude to their switch file.**
+session is a small health file of counts and times.**
 
 A skill tells Claude how to do a job. A mod adds what only a plugin can: a meter on the status
 line, a pane, a read tool for Claude, or a secret masked before Claude reads it. Mods are
 function-hook plugins: each one registers TypeScript hooks on Claude Code events. They change no
 skill, and every skill works without them.
 
-**Mods block two things only** (owner decisions, 2026-10-06 and 2026-10-08). shroud refuses a save
-or shell write that would put a placeholder over a real secret (since 1.1.0, 2026-12-17; see
-"shroud" below). Both mods refuse a write by Claude to the switch file
-`~/.claude/revenantworks/switches.json`, so only you turn a feature on or off. All other blocking
-lives in hooks and permissions, never in skills or mods: your shell hooks (`heredoc_guard.py`,
-`push_gate.py`, `launch_throttle.py`, `hyperv_lock.py`) and gatewarden's hooks hold a command, a push
-or an edit.
+**Mods block two things only.** shroud refuses a save or shell write that would put a placeholder
+over a real secret, and you can overrule it (see "shroud" below). Both mods refuse a tool call that
+would change the switch file. All other blocking lives in hooks and permissions, never in skills
+or mods: gatewarden's hooks (such as `heredoc_guard.py`, `push_gate.py`, `launch_throttle.py` and
+`hyperv_lock.py`) hold a command, a push or an edit once you install them by hand.
 
 **The dashboard suggests; it never builds.** When the counts show a pattern (a permission prompt
 that keeps interrupting you, the same job run again and again, skills nobody fires), `vigil` shows
 it as one of at most five cards. **Do it** drafts the change in chat, **Not now** hides the card,
 **Never** keeps it away. Nothing is built, installed, allowed or written to a setting.
 
-**vigil does what the built-ins do not.** `/usage` and `/skill-doctor` now report token cost and
-unused skills by skill and plugin; vigil links to them and keeps what they lack: likely misroutes,
-PACE always in view, spend modes and the short list of what to do next.
+**vigil does what the built-ins do not.** `/usage` and `/skill-doctor` report token cost and unused
+skills, and `/usage` recommends changes. vigil keeps what they lack: likely misroutes, PACE always in
+view and spend modes. `mods/vigil/SOURCES.md` lists the rivals.
 
 [What ships](#what-ships) · [Install](#install) · [VS Code](#vs-code) · [Features](#features) ·
 [Commands](#commands) · [Themes](#themes) · [Suggestions](#suggestions) · [Records](#records) ·
@@ -71,9 +68,9 @@ export CLAUDE_CODE_PLUGIN_DIRS="<clone>/mods/vigil:<clone>/mods/shroud"
 
 ## VS Code
 
-VS Code comes first (owner 2026-10-08). Its chat panel draws no panes, so `mods/vscode` keeps the
-dashboard in view: a small local extension in plain JavaScript, with no build step, no
-dependencies and no marketplace. From a clone:
+The VS Code chat panel can draw mods from Claude Code extension 2.1.299 on, but vigil does not open
+its pane there yet. `mods/vscode` keeps the dashboard in view: a small local extension in plain
+JavaScript, with no build step, no dependencies and no marketplace. From a clone:
 
 ```bash
 python mods/vscode/install.py
@@ -84,7 +81,9 @@ It copies the extension into `~/.vscode/extensions/revenantworks.vigil-<version>
 `revenantworks.mods-statusbar-*` extension it replaced, and asks you to reload the window. The old
 extension is uninstalled with `code --uninstall-extension` when `code` is on PATH; any entry left in
 VS Code's `extensions.json` for a removed folder is dropped too, so VS Code never reports an invalid
-extension. `--dry-run` prints what it would do and writes nothing. Run it again after an update.
+extension. `--dry-run` prints what it would do and writes nothing. Run it again after an update. To
+remove it, uninstall Revenantworks Vigil in the Extensions view, or run
+`code --uninstall-extension revenantworks.vigil`.
 
 | Item | Shows | Reads |
 |---|---|---|
@@ -238,7 +237,7 @@ remove its tile.
 no second plugin and nothing private in this one. `/rw-vigil link <folder holding your clones> <your
 private folder>` saves the two paths in `~/.claude/revenantworks/link.json`. vigil then loads
 `<folder>/tiles/*.json` and `<folder>/themes/*.json` beside its own, and `@/` in a tile means that clones
-folder. `/rw-vigil link off` stops it.
+folder. Put a path with a space in quotes. `/rw-vigil link off` stops it.
 
 **Likely misroutes.** A different skill firing 30 seconds to 2 minutes after an automatic fire (skills loaded together sooner than that are a batch for one job) flags the
 first one. An edit that undoes an earlier edit, or a `git restore`, within 10 minutes of an
@@ -248,9 +247,9 @@ automatic fire flags that skill, once. A slash fire is you choosing, so it is ne
 
 | Name | ID | Type | Feature | Default | How to use it |
 |---|---|---|---|---|---|
-| secret-redact | W3 | privacy | Secret masking before Claude reads, and restore | on | Automatic; `/rw-vigil off secret-redact` stops it |
+| secret-redact | W3 | privacy | Secret masking before Claude reads, and restore | on | Automatic; `/rw-vigil off secret-redact` stops it, and `pii-mask` and `word-list` with it, since both run inside it |
 | rotate-alert | W3b | privacy | Rotate tripwire | on | Automatic, when keywarden lists fingerprints in `rotate.txt` and `SHIELD_SALT` is set (the salt keywarden used) |
-| pii-mask | W4 | privacy | Personal-data masking: email, phone, card number, US SSN | opt-in | `/rw-vigil on pii-mask`; a card number only when its checksum holds |
+| pii-mask | W4 | privacy | Personal-data masking: email, phone (North American form, written with separators), card number, US SSN | opt-in | `/rw-vigil on pii-mask`; a card number only when its checksum holds |
 | word-list | W5 | privacy | Your own words, masked like a secret | opt-in | `/rw-vigil on word-list`; one entry a line in `~/.claude/revenantworks/shroud/words.txt` |
 | stream-mask | L2b | privacy | Stream-secret masking | on | Automatic |
 | untrusted-marker | C12 | privacy | Untrusted-content marker | on | Automatic on web, MCP and mail results |
@@ -266,23 +265,43 @@ would put the placeholder over the real key, so shroud refuses it, and refuses a
 would write the placeholder into the file the key came from. Only you can overrule it, by typing a
 command; it lasts for the session you type it in:
 
-- `/rw-shroud allow` lets the next refused save through, once. It writes the placeholder, so the real
-  value in that file is lost.
+- `/rw-shroud allow` lets the next refused save through, once, within 10 minutes. It writes the
+  placeholder, so the real value in that file is lost.
 - `/rw-shroud off` pauses masking for 10 minutes (`/rw-shroud off 30` for 30, 60 at most). Claude can
   then read the file again with its real values and save it whole. Rotate alerts and outside-content
   markers stay on.
 - `/rw-shroud on` ends a pause early.
 
-shroud cannot see a script that does its own writing, so a script Claude runs can still write a
-placeholder over a key. The number counts secrets in the order they appeared, from a random
+shroud checks Write, notebook cells and common shell writes (`>`, `tee`, `sed -i`, `perl -pi`,
+`dd of=`, `sponge`, `Set-Content`). It cannot see a script, or a tool of an MCP server, that does its
+own writing. The number counts secrets in the order they appeared, from a random
 start: the same secret keeps its number until shroud reloads, and the number says nothing about the
 value. `/rw-shroud` shows what was masked or marked this session, as counts
 only.
 
 **Which secrets.** shroud's own shapes, plus the gitleaks rule set: 212 of its 217 rules, ported
-as data by `mods/shroud/scripts/port_gitleaks.py` (MIT; the five it skips need a file path). A
+as data by `mods/shroud/scripts/port_gitleaks.py` (MIT; the five it skips need a file path, or a
+pattern node cannot compile). A
 rule runs only near one of its keywords, so a long result costs its keyword hits, not its
-length. A placeholder or a low-entropy value is never masked.
+length. In a keyed field, a placeholder or a low-entropy value is not masked. A value in one of
+shroud's own shapes (such as Anthropic, OpenAI, GitHub, AWS, Slack, Google or Stripe) is always
+masked, a documented example key too; the ported gitleaks rules skip a placeholder and a
+low-entropy value.
+
+**What shroud does not catch.** It is a safety net, not a guarantee. These pass unmasked:
+
+- most passwords: one under 16 characters, one with a sign such as `!`, `$`, `@` or `#` in it, or one
+  made of plain words, unless it sits in a web or database address (there: one under 4 characters, or
+  with a bare `/` in it)
+- a private key read from its middle, with only its END line in view
+- a key split over two lines, or a base64 copy of one
+- a key with no known prefix and no telling name beside it
+- text in a picture or a PDF
+
+shroud masks what Claude reads. It does not clean Claude Code's own files on disk, so treat a session
+file or a saved long output as if it may hold the raw value. Tested on 2026-12-23 with a made-up key
+(Claude Code 2.1.353, a run without a window): read from a file, or typed in the prompt, it reached the
+session file only as a placeholder. Not tested: the input history and a long output saved on its own.
 
 **The rotate tripwire's fingerprint.** keywarden lists a key in `rotate.txt` by fingerprint, never
 by value. shroud computes the same one: HMAC-SHA-256 of the lower-cased value under `SHIELD_SALT`,
@@ -292,9 +311,11 @@ there it uses the HMAC from @noble/hashes 2.4.0, vendored with only a `// @ts-no
 Rows keywarden wrote before it moved to HMAC still match.
 
 **Personal data and your own words (opt-in).** `pii-mask` masks email addresses (not
-`noreply` or `example` ones), phone numbers, card numbers that pass the Luhn check and US SSNs.
-`word-list` masks each entry of `~/.claude/revenantworks/shroud/words.txt` (one a line, `#`
-comments, three characters or more) as a whole word in any case. `SHROUD_WORDS` can name more
+`noreply`, `example` or `name+tag@` ones), phone numbers written 3-3-4 with separators (most numbers
+from outside North America pass), card numbers that start with 3 to 6 and pass the Luhn check, and
+US SSNs. `word-list` masks each entry of `~/.claude/revenantworks/shroud/words.txt` (one a line, `#`
+comments, three characters or more, the first 500 entries; later ones are left out without a word)
+as a whole word in any case. `SHROUD_WORDS` can name more
 files, separated by `;`. The list is read on this machine, never shown and never written back.
 
 **After a mask.** `/rw-shroud rotate` drafts a keywarden rotation in chat for each masked key,
@@ -320,16 +341,18 @@ and times to `health/shroud.json`, never a value.
 | `/rw-vigil on\|off <name>` | Turns one or more features on or off, by name or id |
 | `/rw-vigil off` · `/rw-vigil on` | Kill switch: stops every mod at once, then back to your switches |
 | `/rw-vigil records on\|off` | Lets every feature that keeps a local record keep it, or none |
-| `/rw-vigil purge` | Deletes the `vigil/` records folder, your own tiles in it included, and the old `dash/` one; settings and `health/` stay |
+| `/rw-vigil purge` | Deletes the `vigil/` records folder, your own tiles in it included, and the old `dash/` one; `health/` and settings stay, with the layout, the hidden strip and the duplicates you accepted |
 | `/rw-vigil help` | Every command |
 | `/rw` · `/rw-<skill> [what you want]` | List the Revenantworks skills, or run one by its short name |
 | `/rw-shroud` | What shroud masked or marked this session (counts only) |
 | `/rw-shroud off [minutes]` · `on` · `allow` | Pause masking (10 minutes, 60 at most), end the pause, or let one refused save through |
+| `/rw-shroud on\|off <feature>` | Turns a shroud feature on or off, with or without vigil |
 
-Only you can change a switch or purge, by typing the command yourself. A tool call that would
-write the switch file is refused; any other edit goes through. A feature switch beats the shipped
-default, and the kill switch beats everything. A malformed switch file reads as the shipped
-defaults; retired fields are dropped.
+Only you can change a switch or purge, by typing the command yourself. Both mods refuse a tool call
+that names the switch file and would write it, and let one that only reads it through. That is a
+guard against a careless edit, not a lock: a command that hides the name gets past it. A feature
+switch beats the shipped default, and the kill switch beats everything. A malformed switch file
+reads as the shipped defaults; retired fields are dropped.
 
 ## Suggestions
 
@@ -358,11 +381,15 @@ and comes back only with fresh evidence; Never keeps it away. An open card with 
 window stays dismissed in the others. At most one note reaches you a session, and never the same card
 twice. Claude reads the same list through `vigil_read` (`view: "suggest"`).
 
+On a machine with managed settings, or a Team or Enterprise login, Claude Code's own guard keeps your
+mods from seeing permission prompts unless an admin installs the mod. The prompt card then never shows.
+
 ## Records
 
 **Records.** A record is anything a mod keeps on disk about your work. Until you say yes, the
-dashboard counts this session only and writes no record beyond its health file. Each record stays on this machine, and
-`/rw-vigil purge` deletes them all.
+dashboard counts this session only and writes no record beyond its health file. Each record stays on
+this machine. `/rw-vigil purge` deletes the ones in the `vigil/` folder; `actuals.jsonl` and the meter
+file stay.
 
 | Feature | Without a yes | With a yes, it keeps |
 |---|---|---|
@@ -370,8 +397,8 @@ dashboard counts this session only and writes no record beyond its health file. 
 | meter-writer | Off | The meter file, only when no other writer is fresh |
 | ledger-costs | Off | `actuals.jsonl` in the run folder |
 
-The first time you are at the screen, the dashboard asks once about records: **Turn on** or
-**Keep off**. Where nothing can be drawn, it asks once as text; `/rw-vigil records on|off` answers.
+The first time you are at the screen, the dashboard asks about records: **Turn on**, **Keep off** or
+**Ask me later**, which asks again in the next session. Where nothing can be drawn, it asks once as text; `/rw-vigil records on|off` answers.
 
 No mod ever contacts a service or sends your data anywhere.
 
@@ -381,7 +408,7 @@ No mod ever contacts a service or sends your data anywhere.
 |---|---|---|
 | Local terminal | Yes | Yes |
 | Desktop Code tab | Yes | Yes |
-| VS Code chat panel | Yes | Text only; the [VS Code extension](#vs-code) keeps the dashboard in view |
+| VS Code chat panel | Yes | Text only from vigil so far; the [VS Code extension](#vs-code) keeps the dashboard in view |
 | Remote Control (phone) | Yes | Text only |
 | Headless (`-p`, SDK) | Yes | Text only |
 | Cloud sessions | Only where the plugin is loaded | Text only |
@@ -396,7 +423,7 @@ its `vigil/` folder and the old `dash/` one. Event rows are pruned after 30 days
 
 | Path | Written by | Read by | Kind |
 |---|---|---|---|
-| `switches.json` | `/rw-vigil` | both mods, the VS Code extension | setting |
+| `switches.json` | `/rw-vigil`, `/rw-shroud on\|off <feature>` | both mods, the VS Code extension | setting |
 | `theme.json` · `themes/<name>.json` | `/rw-vigil theme` (or you) | `vigil`, the VS Code extension | setting |
 | `link.json` | `/rw-vigil link` | `vigil` | setting |
 | `health/<mod>.json` | each mod, every minute | `/rw-vigil health` (one file for every session: each live session's beat by hash) | heartbeat |
@@ -405,11 +432,14 @@ its `vigil/` folder and the old `dash/` one. Event rows are pruned after 30 days
 | `vigil/suggestions.json` | suggestions | `/rw-vigil suggest` | record |
 | `~/.claude/usage-windows.json` | meter-writer, only when no other writer is fresh | pacewright | record |
 | `<run folder>/actuals.jsonl` | ledger-costs | dispatchwright | record |
+| `~/.dispatch/spend-modes.json` | your press, or `/rw-vigil spend auto` | pacewright | setting |
+| The plugin's own store, kept by Claude Code | `vigil` | `vigil` | setting: layout, hidden strip, accepted duplicates, your answer about records; purge clears the rest |
 
-`actuals.jsonl` is the one record outside `~/.claude/revenantworks/`: it sits beside the dispatch
+`actuals.jsonl` sits outside `~/.claude/revenantworks/`, beside the dispatch
 ledger, which may be inside a repo (gitignore it there), and `/rw-vigil purge` leaves it. Each row is
 a timestamp, turn id, token count and 5-hour percent. The host has no append call, so each turn
-re-reads and rewrites the file (last 2,000 rows); two sessions on one run can drop a row.
+re-reads and rewrites the file (last 2,000 rows); two sessions on one run can drop a row. Two sessions
+that write `events.jsonl` at the same moment can drop one too.
 
 ## Testing
 

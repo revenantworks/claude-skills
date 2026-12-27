@@ -2,6 +2,10 @@
 
 All notable changes to this skill. Format: Keep a Changelog; versions follow SemVer.
 
+## [1.0.14] — 2026-12-27
+
+- evals: the union-merge check of the Windows git case takes more right wordings, such as git keeps both sides
+
 ## [1.0.13] — 2026-12-24
 
 - Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.

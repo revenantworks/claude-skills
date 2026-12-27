@@ -16,12 +16,13 @@ revenantworks-gamedev-soundsmith/
 │   ├── godot-import.md         # Godot 4 import options, the begin-only trap, loop arithmetic (90-day stamp)
 │   ├── loudness.md             # whole-mix targets, single-file rules, the per-file correction
 │   ├── measure.md              # audio_post.py commands, checks, thresholds, fix table
+│   ├── brand-music.md          # a theme for a brand, site or channel; trailer music; rights; levels by venue
 │   ├── listen-test.md          # the one-scene listen test
 │   ├── install-walkthrough.md  # owner-run steps for Python and the optional ffmpeg
 │   └── pack.md                 # gamedev advisory manifest (generated from the registry)
 ├── scripts/
 │   ├── audio_post.py           # run, not read: measure and mix (stdlib only, read-only)
-│   └── test_audio_post.py      # 30 tests; every fixture generated in code
+│   └── test_audio_post.py      # 32 tests; every fixture generated in code
 └── evals/                      # hand-run suites + native `claude plugin eval` cases
 ```
 
@@ -53,10 +54,10 @@ Follows the [Agent Skills](https://agentskills.io/) open standard. Install the `
 
 ## Staying current
 
-`references/model-briefs.md` (60 days) and `references/godot-import.md` (90 days) carry Last-verified stamps; `SOURCES.md` holds the dated parity register (90 days); `references/loudness.md` is event-driven (re-checked when a published loudness recommendation changes). `skillwright upkeep` reads them from `volatile.json`.
+`references/model-briefs.md` (60 days), `references/godot-import.md` and `references/brand-music.md` (90 days each) carry Last-verified stamps; `SOURCES.md` holds the dated parity register (90 days); `references/loudness.md` is event-driven (re-checked when a published loudness recommendation changes). `skillwright upkeep` reads them from `volatile.json`.
 
 ## Evals
 
-`evals/trigger-evals.md` (20 queries, 10 should / 10 should not), `evals/test-cases.md` (13 assertion cases, each with a `Without:` line), and five native `claude plugin eval` cases under `evals/<case>/`. Run records in `evals/RESULTS.md`: the trigger table was re-judged by hand on 2026-10-01; the native and tier runs are pending, so no pass rate is quoted. The script's own tests: `python -m unittest discover -s scripts -p "test_*.py"`.
+`evals/trigger-evals.md` (24 queries, 13 should / 11 should not), `evals/test-cases.md` (14 assertion cases, each with a `Without:` line), and five native `claude plugin eval` cases under `evals/<case>/`. Run records in `evals/RESULTS.md`: the trigger table was re-judged by hand on 2026-10-01, and the native cases ran on Opus 5.6 on 2026-12-24. Runs on smaller models are owed. The script's own tests: `python -m unittest discover -s scripts -p "test_*.py"`.
 
 History in [CHANGELOG.md](CHANGELOG.md).

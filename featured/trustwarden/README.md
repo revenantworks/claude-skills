@@ -8,6 +8,8 @@ pack.
 /plugin install trustwarden@revenantworks
 ```
 
+Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
 ## What it does
 
 trustwarden vets third-party skills, plugins, MCP servers, GitHub Actions and model weights before they are
@@ -22,6 +24,12 @@ never a bare score. It never installs or runs the candidate.
 - Its terms are tied to Claude Code's own controls: the commit SHA to pin, auto-update off, and the
   exact rules to add.
 
+**Known gap:** some parts the script names and holds, but does not judge: hooks of type prompt, agent or mcp_tool, a
+language server, a server that an agent file starts, and a hook or server in a shape it does not know. An encoded PowerShell
+command fails, and you decode it yourself. The script says nothing about what a workflow script tells its agents, or about
+an encoded command that a script puts together from parts or that stands in C# source. Read those by hand; no finding
+there is not a clean result.
+
 ## Try it
 
 - *"Is this skill safe to install?"*
@@ -30,6 +38,32 @@ never a bare score. It never installs or runs the candidate.
 
 **Needs:** Python 3 and git. It drives skillspector, zizmor, pinact and OpenSSF Scorecard when
 present; every scanner is optional and owner-installed.
+
+## What it runs, reads and sends
+
+- **Reads** the candidate you name: a folder you point at, read in place, or a repository it clones
+  into a scratch folder at one commit. Links inside the candidate are not followed, and weight files
+  are parsed by format, never loaded.
+- **Runs** one script, `scripts/trust_vet.py`, with git and Python's built-in library. When you have
+  skillspector, zizmor or pinact installed it runs those too, as programs with your own permissions.
+  It never installs or runs the candidate.
+- **Writes** its scratch clone and each scanner's raw output, in a scratch folder.
+- **Fetches** the repository you asked about and its public GitHub page, and for a model weight's
+  licence one public record from Civitai or Hugging Face, with no token.
+- **Sends** nothing from the candidate anywhere: the three scanners run in their offline modes. One
+  optional scanner, snyk agent-scan, does send data out; it runs only after a warning and your yes.
+
+## Support and security
+
+Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills/discussions) and
+[issues](https://github.com/revenantworks/claude-skills/issues/new/choose). Security problems: the
+[private form](https://github.com/revenantworks/claude-skills/security/advisories/new), never a
+public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
+[`SECURITY.md`](SECURITY.md).
+
+> **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache
+> License 2.0 (sections 7 and 8). You use it at your own risk. Nothing here promises support, updates or
+> fitness for any purpose.
 
 > [!IMPORTANT]
 > **Install this plugin or the warden pack, not both.** Both carry the same skill name; the listing
