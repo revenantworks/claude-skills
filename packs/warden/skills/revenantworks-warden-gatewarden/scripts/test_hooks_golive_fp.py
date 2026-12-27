@@ -465,6 +465,9 @@ class ProfileFolderReaders(GoliveBase):
         self.ask(0, ["rg --max-columns 200 @S docs", "rg -nM 200 @S docs", "rg --replace X @S docs",
                      "rg --max-filesize 1M @S", "rg --sortr path @S docs", "rg key docs/@S",
                      "grep -rn key vendor/@S/basic", "rg -A 3 @S tools", "git grep -n @S"])
+        work = self.work.replace("\\", "/")  # a full path is the project's below its folder only, not beside it
+        self.ask(0, [f"rg key {work}/docs/@S"])
+        self.ask(2, [f"rg key {work}2/docs/@S", "rg key /gw-nowhere/docs/@S", "rg key ../gw-nowhere/docs/@S"])
         self.ask(0, ["sls -Path docs/* @S", "sls @S docs/*.md"], tool="PowerShell")
 
     def test_powershell_blocks_and_variables(self):  # REV32-04

@@ -4,7 +4,7 @@ description: Audits what Claude may do (permission rules, hooks, MCP scope, an a
 license: Apache-2.0
 compatibility: Python 3.9+ (stdlib) runs the scripts, never read - perm_audit, perm_explain, cap_review, settings_layout, scan_tree, footprint, drive_rules, treemap_page, drift, loads, perm_friction, perm_attack and scripts/hooks/; git for the push gate. Optional, never installed - jsonschema, duckdb, WizTree, dust (references/scanner-install.md). The owner installs every hook. On claude.ai it works from pasted files. Scripts are local only; `refresh` reads public doc pages. Siblings are never required.
 metadata:
-  version: "1.1.93"
+  version: "1.1.94"
   profile: standard
   pack: warden
   brand: revenantworks

@@ -548,8 +548,8 @@ def reach(path: str, cur: str) -> list[tuple[bool, list[str], list[str]]]:
             elif os.path.isdir(os.path.dirname(real)):  # its parent is there and it is not
                 own = False
             else:  # not there: a relative name is a folder of the project, a full path is not known to be one
-                own = up == [NOWHERE] or not real.lower().startswith("/".join(full(".", cur)).lower().rstrip("/") + "/")
-                own = own and not (os.name != "nt" and real.startswith("/".join(full(".", cur))))
+                here = "/".join(full(".", cur)).lower() + "/"  # full() drops a path's first "/", so `real` loses it too
+                own = up == [NOWHERE] or not real.lower().lstrip("/").startswith(here)
             if own:
                 out.append((True, rest, parts[:at + 1] + target))
     return out
