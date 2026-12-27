@@ -24,15 +24,26 @@ stages. The order is fixed: quality is never judged on work that did not do what
    assert the brief did not name, the call cap respected.
 4. The test total matches the brief's expected total (§8); a short total fails the stage.
 
-A stage 1 failure sends the row back as one fix round with the failed item quoted. Stage 2
-does not run on it, and the row stays `unverified`.
+A stage 1 failure sends the row back as one fix round with the failed item quoted. Stage 2 does not
+run on it, and the row stays `unverified`. A hold names the paths and artifacts the verdict
+rests on, never the branch tip.
 
 **Stage 2 — quality.** Is the work good, now that it is the right work? A fresh-context
-reviewer (required; another model family preferred, `tier-routing.md`) reads the diff only:
-correctness, a test that proves the change, readability, no dead or duplicated code, nothing
-that weakens a check. It maps every hunk to a finding id and re-derives any headline figure
-with its own probe. It reports; it never fixes. A finding becomes a fix round, never a
-reviewer edit.
+reviewer (required; another model family preferred, `tier-routing.md`) reads the diff and the
+source files its brief names, nothing else: correctness, a test that proves the change,
+readability, no dead or duplicated code, nothing that weakens a check. The brief names, for each
+kind of claim, the source file to check it against (observation 1011): a report is a pointer to a
+fact, not the fact. The reviewer maps every hunk to a finding id and re-derives any headline figure
+with its own probe. A review that prescribes a command for the owner runs it once first, as a dry
+run or on a scratch copy, and quotes its exit code; a command that signs, sells, publishes or deletes
+is only read, and the report says so (observation 1018). The reviewer reports; it never fixes. A
+finding becomes a fix round, never a reviewer edit.
+
+**A unit that refutes a diagnosis runs the real repair.** Its brief says so in one line: run the
+proposed repair itself, on inputs the finder did not use, and look for what is still wrong with
+it in place. A stand-in that takes the symptom away proves only that the symptom passes through
+that point. The brief for the build row is written after this unit's return, never before it
+(observation 0984).
 
 **Sizing the review.** A mechanical row (a docs sync, a status table) may take stage 1 alone,
 run by the controller from the diff command above; the row says so. A build or judgment row

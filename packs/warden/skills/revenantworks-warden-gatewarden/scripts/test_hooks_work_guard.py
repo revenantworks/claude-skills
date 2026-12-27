@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -151,6 +152,45 @@ class BranchMovedTests(Base):  # observation 0671
         git(self.repo, "checkout", "-q", "main")
         self.assertIsNone(self.rule("git switch -c feat2 && git commit -m three"))  # same line moves it
 
+    def test_own_switch_from_another_folder_relearns(self):  # observation 0918, second instance
+        wt = os.path.join(self.tmp, "wt")
+        git(self.repo, "worktree", "add", "-q", "-b", "one", wt)
+        self.assertIsNone(self.rule("git commit -m x", cwd=wt))
+        self.assertIsNone(self.rule("git fetch origin && git -C ../wt switch --no-track -c two && git status"))
+        git(wt, "switch", "-q", "-c", "two")
+        self.assertIsNone(self.rule("git commit -m x", cwd=wt))
+
+    def test_a_worktree_made_again_at_the_same_path_relearns(self):  # observation 0918
+        wt = os.path.join(self.tmp, "wt")
+        for branch in ("one", "two"):
+            self.assertIsNone(self.rule(f"git worktree add -b {branch} ../wt"))
+            git(self.repo, "worktree", "add", "-q", "-b", branch, wt)
+            self.assertIsNone(self.rule("git commit -m x", cwd=wt))
+            if branch == "one":
+                self.assertIsNone(self.rule("git worktree remove ../wt"))
+                git(self.repo, "worktree", "remove", wt)
+
+    def test_a_worktree_removed_or_moved_by_hand_relearns(self):
+        wt, moved = os.path.join(self.tmp, "wt"), os.path.join(self.tmp, "moved")
+        git(self.repo, "worktree", "add", "-q", "-b", "one", wt)
+        self.assertIsNone(self.rule("git commit -m x", cwd=wt))
+        git(self.repo, "worktree", "remove", wt)  # not seen by the hook
+        self.assertIsNone(self.rule(f'git worktree add -b two "{wt}"'))
+        git(self.repo, "worktree", "add", "-q", "-b", "two", wt)
+        self.assertIsNone(self.rule("git commit -m x", cwd=wt))
+        self.assertIsNone(self.rule("git worktree move ../wt ../moved"))
+        git(self.repo, "worktree", "move", wt, moved)
+        git(self.repo, "worktree", "add", "-q", "-b", "three", wt)
+        self.assertIsNone(self.rule("git commit -m x", cwd=wt))
+
+    def test_another_worktree_call_keeps_the_record(self):
+        wt = os.path.join(self.tmp, "wt")
+        git(self.repo, "worktree", "add", "-q", "-b", "one", wt)
+        self.assertIsNone(self.rule("git commit -m x", cwd=wt))
+        self.assertIsNone(self.rule("git worktree add -b other ../other"))
+        git(wt, "checkout", "-q", "-b", "switched")
+        self.assertEqual(self.rule("git commit -m x", cwd=wt), "work_guard.branch_moved")
+
     def test_no_session_id_is_not_tracked(self):
         self.assertIsNone(self.rule("git commit -m one", session=""))
         git(self.repo, "checkout", "-q", "-b", "x")
@@ -192,13 +232,72 @@ class HookProcessTests(Base):
         self.assertEqual(self.hook({"tool_name": "Read", "tool_input": {"file_path": "x"}})[0], 0)
 
 
+class UnfinishedCheckTests(Base):  # audit REV13-01
+    """A crash, or a check past its budget, refuses a line that names what the hook guards."""
+    HARNESS = """import os, runpy, sys, time
+hook, how = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.dirname(hook))
+import hooklib
+def broken(*a, **k):
+    if how == "raise":
+        raise RecursionError("test crash")
+    time.sleep(1)
+    hooklib.check_budget()
+hooklib.tokens = broken
+sys.argv = [hook]
+runpy.run_path(hook, run_name="__main__")
+"""
+    NAMED = ["git reset --hard", "git -C . reset --har", "sed -i s/a/b/ a.txt", "sed -nEi.bak p a.txt",
+             "git commit -nm x", "git push --no-verify", "git -c core.hooksPath=/x commit -m y", "git stash",
+             "git checkout .", "git switch -f main", "git clean -fd", "git read-tree --reset -u HEAD",
+             "gh pr checks 1; gh pr merge 1", "schtasks /create /tn x", "git re'set' --hard"]
+    PLAIN = ["git status", "git commit -m x", "git checkout main", "git restore a.txt", "git reset HEAD a.txt",
+             "git clean -nd", "gh pr merge 1", "sed -n 1,5p a.txt", "schtasks /query", "ls -la", "npm run build",
+             "Get-ScheduledTask x"]
+
+    def broken(self, how, cmd, tool="Bash"):
+        path = Path(self.tmp, "harness.py")
+        path.write_text(self.HARNESS, encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GATEWARDEN_")}
+        env.update({"GATEWARDEN_STATE": self.state, "GATEWARDEN_MODE": "watch", "GATEWARDEN_BUDGET": "0.5"})
+        p = subprocess.run([PY, str(path), str(HOOKS / "work_guard.py"), how], input=json.dumps(
+            event(cmd, self.repo, tool=tool)), capture_output=True, text=True, encoding="utf-8", env=env,
+            timeout=60, creationflags=NO_WINDOW)
+        return p.returncode, p.stderr
+
+    def test_a_crash_refuses_a_line_that_names_a_guarded_command(self):
+        for cmd in self.NAMED:
+            with self.subTest(cmd=cmd):
+                code, err = self.broken("raise", cmd)
+                self.assertEqual(code, 2, err)
+                self.assertIn("did not finish", err)
+        self.assertEqual(self.broken("raise", "Set-ScheduledTask x", tool="PowerShell")[0], 2)
+
+    def test_a_crash_passes_a_harmless_line(self):
+        for cmd in self.PLAIN:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.broken("raise", cmd)[0], 0)
+
+    def test_a_check_past_its_budget_does_the_same(self):
+        code, err = self.broken("slow", "git reset --hard")
+        self.assertEqual(code, 2, err)
+        self.assertIn("time budget", err)
+        self.assertEqual(self.broken("slow", "git status")[0], 0)
+
+    def test_the_word_scan_is_one_pass(self):
+        t0 = time.monotonic()
+        for text in ("git reset " * 25_000, "sed -n p; " * 25_000, "a" * 250_000, "- " * 125_000):
+            wg.names_guarded(text)
+        self.assertLess(time.monotonic() - t0, 10)
+
+
 class ResetHardTests(Base):  # git's global options slipped the bare-text deny
     def test_every_spelling_is_refused(self):
         self.refused("work_guard.reset_hard", [
             "git reset --hard", "git reset --har", "git -C . reset --hard", "git -C. reset --hard",
             "git --git-dir=.git reset --hard", "git --work-tree . reset --hard HEAD~1",
             "git -c core.pager=cat -C . reset --hard", "git --no-pager -C . reset -q --hard",
-            "git status && git -C . reset --hard"])
+            "git status && git -C . reset --hard", "git reset --merge", "git reset --merge HEAD"])
         self.refused("work_guard.reset_hard", ["git -C . reset --hard"], tool="PowerShell")
 
     def test_other_resets_and_data_pass(self):
@@ -211,6 +310,67 @@ class ResetHardTests(Base):  # git's global options slipped the bare-text deny
         self.assertIn("a.txt", rows["uncommitted"])
         Path(self.repo, "a.txt").write_text("0\n")
         self.assertNotIn("uncommitted", dict(wg.check(event("git reset --hard", self.repo)).rows))
+
+
+class ManyClosersTests(Base):
+    """Closing change of the 2026-12 audit (REV13-01): the reading of a line called itself once for each
+    `)` with no opener before it. Past about a thousand it broke, the hook ended with an error, and the
+    hard reset behind the brackets passed. One loop now, whatever the count."""
+
+    hook = HookProcessTests.hook
+    DEEP = "false && " + "( " * 1200 + "true; " + ") " * 1200
+
+    def test_a_hard_reset_behind_many_brackets_is_refused(self):
+        for sep in ("; ", "\n"):
+            for tail in ("git reset --hard", "git reset --hard HEAD~1"):
+                code, err = self.hook(event(self.DEEP + sep + tail, self.repo))
+                self.assertEqual(code, 2, f"{sep!r} {tail}: {err[-300:]}")
+        Path(self.repo, "new.txt").write_text("1\n")
+        code, err = self.hook(event(self.DEEP + "; git clean -fdx", self.repo))
+        self.assertEqual(code, 2, err[-300:])
+
+    def test_five_thousand_lone_closers(self):
+        closers = ") " * 5000
+        self.assertEqual(self.hook(event(closers + "\ngit reset --hard", self.repo))[0], 2)
+        self.assertEqual(self.hook(event(closers + "git reset --hard", self.repo))[0], 2)
+        self.assertEqual(self.hook(event(closers, self.repo))[0], 0)
+
+    def test_harmless_lines_with_many_brackets_pass(self):
+        for cmd in (self.DEEP + "; git status", self.DEEP + "\ngit reset HEAD a.txt", self.DEEP + "; git clean -n",
+                    "echo " + "a ) " * 2500, "a ) " * 2500 + "; git log --oneline"):
+            code, err = self.hook(event(cmd, self.repo))
+            self.assertEqual((code, err), (0, ""), cmd[-60:])
+
+    def test_the_value_and_the_brackets_name_the_same_starts(self):
+        for toks, starts in ((["x=$(rm", "y)", "./run.sh"], [2]), (["b)", "./run.sh"], [1]),
+                             (["x=1", "./run.sh"], []), (["a", ")", "b", ")", "c"], [2, 4]),
+                             (["b)", "y=$(rm", "z)", "./run.sh"], [1, 3]), (["x=`rm", "y`", "./run.sh"], [2])):
+            self.assertEqual(sorted(wg.hl.after_values(toks)), starts, toks)
+        self.assertEqual(wg.hl.after_values([")"] * 5000), list(range(1, 5000)))
+        self.assertEqual(wg.hl.after_values(["b)", "./run.sh"], cut=False), [])
+
+
+class AssignmentTests(Base):  # audit REV12-06, REV13-05
+    def test_a_command_behind_an_assignment_is_seen(self):
+        self.refused("work_guard.reset_hard", ["z+=2 git reset --hard", "y=1 z+=2 git reset --hard",
+                                    'x="$(printf "%s" "a b")" git reset --hard'])
+
+    def test_harmless_neighbours_pass(self):
+        self.passes(["z+=2 git status", 'x="$(printf "%s" "a b")" git status', 'x="$(echo "a b" git reset --hard)"',
+                     "z+=2 echo git reset --hard"])
+
+
+class GroupTests(Base):  # audit REV13-01
+    def test_a_command_in_a_group_is_seen(self):
+        self.refused("work_guard.reset_hard", [
+            "{ git reset --hard; }", "( git reset --hard )", "f() { git reset --hard; }; f", "time -p git reset --hard",
+            "if true; then { git reset --hard; }; fi", "{ y=1 git reset --hard; }"])
+        self.refused("work_guard.reset_hard", ["if ($a) { git reset --hard }"], tool="PowerShell")
+        self.refused("work_guard.sed_inplace", ["{ sed -i s/a/b/ a.txt; }"])
+
+    def test_harmless_neighbours_pass(self):
+        self.passes(["{ git status; }", "{ echo git reset --hard; }", "f() { git log; }; f", "echo { a; echo b"])
+        self.passes(["if ($a) { git status } else { git log }"], tool="PowerShell")
 
 
 class DiscardTests(Base):  # whole-tree discards; the note names what would be lost
@@ -244,6 +404,60 @@ class DiscardTests(Base):  # whole-tree discards; the note names what would be l
 
     def test_nothing_to_lose_passes(self):
         self.passes(["git checkout -- .", "git restore .", "git clean -fd", "git clean -xdf"])
+
+
+    def test_forced_switches_are_refused(self):  # no path named, so the whole tree is overwritten
+        self.dirty()
+        lines = ["git checkout -f", "git checkout -f main", "git checkout --force HEAD", "git checkout -qf main",
+                 "git checkout -f -b other main", "git switch -f main", "git switch --discard-changes main",
+                 "git switch -fc other", "git read-tree -u --reset HEAD", "git read-tree --reset -u HEAD",
+                 "git restore ':(top)*'"]
+        self.refused("work_guard.discard", lines)
+        git(self.repo, "add", "a.txt")  # staged only: the same lines drop the index too
+        self.refused("work_guard.discard", lines[:-1] + ["git checkout HEAD -- ."])
+
+    def test_unforced_and_one_file_forms_pass(self):
+        self.dirty()
+        self.passes(["git switch main", "git switch -c feature", "git checkout -bfix", "git switch -cfix",
+                     "git checkout -f -- a.txt", "git checkout -f a.txt", "git checkout -f main -- a.txt",
+                     "git read-tree HEAD", "git read-tree -m -u HEAD"])
+
+    def test_forced_switch_on_a_clean_tree_passes(self):
+        self.passes(["git checkout -f", "git checkout -f main", "git switch -f main",
+                     "git read-tree -u --reset HEAD"])
+
+
+class NestedTextTests(Base):  # a substitution runs, and so does a heredoc piped on to a shell
+    def test_substitutions_are_read(self):
+        self.refused("work_guard.reset_hard", [
+            "$(git reset --hard)", "`git reset --hard`", "x=$(git reset --hard)", 'echo "$(git reset --hard)"',
+            'echo "it is `git reset --hard`"', "cat <(git reset --hard)", 'cd "$(git reset --hard)"',
+            'echo "$(echo "$(git reset --hard)")"', "x=$(git status; git reset --hard)"])
+        self.refused("work_guard.reset_hard", ['"$(git reset --hard)"'], tool="PowerShell")
+
+    def test_a_heredoc_a_shell_reads_is_read(self):
+        body = "\ngit reset --hard\nEOF"
+        self.refused("work_guard.reset_hard", [
+            "cat <<EOF | bash" + body, "cat <<'EOF' | sudo bash" + body, "cat <<EOF | tee x.sh | sh -s" + body,
+            "cat <<EOF |" + body + "\nbash", "bash 2>&1 <<EOF" + body, "sudo -u x bash <<EOF" + body,
+            "x=$(cat <<EOF | bash" + body + "\n)"])
+
+    def test_a_quoted_marker_is_no_heredoc(self):
+        self.refused("work_guard.reset_hard", [
+            "echo '<< EOF'\ngit reset --hard\nEOF", 'echo "<< EOF"\ngit reset --hard\nEOF',
+            "# << EOF\ngit reset --hard\nEOF"])
+
+    def test_text_that_names_them_passes(self):
+        self.passes(["echo '$(git reset --hard)'", "grep -n '`git reset --hard`' notes.md",
+                     'echo "\\$(git reset --hard)"', "git commit -m 'never $(git reset --hard)'",
+                     "git status # $(git reset --hard)",
+                     "git commit -m \"$(cat <<'EOF'\nnever `git reset --hard`\ngit reset --hard\nEOF\n)\"",
+                     "cat > x.md <<'EOF'\ngit reset --hard\nEOF",
+                     "# don't stop\ncat > x.md <<'EOF'\ngit reset --hard\nEOF",
+                     "cat <<'EOF' | grep bash\ngit reset --hard\nEOF",
+                     "cat <<'EOF' | tee x.md; bash --version\ngit reset --hard\nEOF"])
+        self.passes(["Write-Output '$(git reset --hard)'", 'Write-Output "`$(git reset --hard)"'],
+                    tool="PowerShell")
 
 
 class LiveTaskTests(Base):  # observation 0808: a unit's test re-registered three live Windows tasks

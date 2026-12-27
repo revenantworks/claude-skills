@@ -5,24 +5,25 @@
 ## The profile, built and then proved
 
 `vmctl.py plan-create` writes these steps (names and paths enter only as PowerShell
-single-quoted literals, after an allowlist check):
+single-quoted literals, after an allowlist check). A name another VM already has is refused, and
+every step after the first acts on the VM just made, never on its name:
 
 1. `New-VM -Generation 2 -MemoryStartupBytes … -NewVHDPath … -NewVHDSizeBytes …` (or `-VHDPath`
-   for an existing disk), with `-SwitchName` when one is named. A new disk goes in the host's
-   default virtual-disk folder.
-2. `Set-VMProcessor -Count`; `Set-VM -CheckpointType Production -AutomaticCheckpointsEnabled $false`
-   (production checkpoints apply cleanly; automatic ones pile up unseen).
-3. With an ISO: `Add-VMDvdDrive`, then `Set-VMFirmware -FirstBootDevice` to the DVD.
-4. `Set-VMFirmware -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows`
-   (`MicrosoftUEFICertificateAuthority` with `--linux`).
-5. `Set-VMKeyProtector -NewLocalKeyProtector`, then `Enable-VMTPM`. The first key protector on a
-   host needs the untrusted guardian (setup step `create-guardian`).
-6. `Set-VM -Notes 'hypervrunner:own'` on every VM (teardown's lock 2), with
+   for an existing disk), with `-SwitchName` when one is named.
+2. `Set-VM -Notes 'hypervrunner:own'` on every VM (teardown's lock 2), with
    `hypervrunner:cleanroom golden=golden` added under `--cleanroom`.
+3. `Set-VMProcessor -Count`; `Set-VM -CheckpointType Production -AutomaticCheckpointsEnabled $false`
+   (production checkpoints apply cleanly; automatic ones pile up unseen).
+4. With an ISO: `Add-VMDvdDrive`, then `Set-VMFirmware -FirstBootDevice` to the DVD.
+5. `Set-VMFirmware -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows`
+   (`MicrosoftUEFICertificateAuthority` with `--linux`).
+6. `Set-VMKeyProtector -NewLocalKeyProtector`, then `Enable-VMTPM`. The first key protector on a
+   host needs the untrusted guardian (setup step `create-guardian`).
 
 A new disk goes in the skill's own disk folder (the user's `disk_root` in `config.json`, else
 `<state>/hypervrunner/disks`), so a later teardown can move it. `create` records the VM's GUID
-(lock 1); `--ephemeral` adds a `run_id` to the plan and the record, and only that run may tear the
+(lock 1) right after step 2, so a later step that fails leaves a VM teardown accepts: the error
+prints the GUID and the `teardown.py plan` line. `--ephemeral` adds a `run_id` to the plan and the record, and only that run may tear the
 VM down without asking (`teardown.md`). A clean-room VM cannot be ephemeral.
 
 `create --plan` rebuilds the steps from the plan's parameters and refuses the plan if its steps
@@ -44,7 +45,7 @@ call a VM "created with TPM" on the strength of the commands having run.
 ## Start and stop
 
 - `start` reads the VM's startup memory, runs the RAM pre-flight (`ram-preflight.md`) and starts
-  only on `go`.
+  on `go`, or on `ask` with `--owner-ok` after the user's yes. Exit 1 means nothing started.
 - `stop` is `Stop-VM` with neither `-TurnOff` nor `-Force`: a guest shutdown through the
   integration services. If the guest refuses, report it; turning off is an owner command.
 

@@ -99,17 +99,29 @@ Sizes: XS (one function), S (one file plus test), M (a few files), L (split it).
 planned; split it until each slice fits one context. A checkpoint every two or three slices
 runs the full ladder and stops for the user.
 
+Before a slice names a test as its proof, read the test runner's own settings and check that this
+runner can run such a test: a render or widget test needs a page or scene environment, and where the
+runner has none, the proof is a test of a plain function the slice pulls out, or another tier
+(observation 1015).
+
+A slice that opens something earlier or makes a step reachable (an unlock, a feature flag, an
+import) names as its proof the state at the end of a run that goes on past the step, not only that
+the step was reached; for a simulation, use godotsmith `design-and-balance.md` section 2.
+
 A slice that rescales or regroups constants a save or migration depends on lists a migration
 test in its row: a save from before the change, loaded under the new rules, asserting a relative
 invariant (joints closed, distances from an anchor), not only that it loads. A migration that
 applied one factor to everything is wrong once a later change scales only part of the world.
 
-**Building a planned feature stales the asserts that pin it as planned** (observation 0515).
-Before sizing the slice, grep the tests for the feature's "planned", "not yet" and "still"
-asserts, and for literal lists that include or exclude it. List each in the slice with its plan:
-keep it as written under the feature's off switch beside a new assert of the built state (the
+**A changed behaviour stales every test that pins the old one** (observations 0515, 1015).
+Before the slice gets its size and proof, search the whole test tree, unit and end-to-end, for the
+strings, selectors, states and values it changes, for the feature's "planned", "not yet" and
+"still" asserts, and for literal lists that include or exclude it. Every test that pins one of them
+is updated by this slice in the same commit and counts in its size. List each in the slice with its
+plan: keep it as written under the feature's off switch beside a new assert of the built state (the
 planned-state assert is the off arm), or update the literal and say why. Delete none of them
-silently.
+silently. The pin moves because the spec asks for the changed behaviour; a test that fails for
+another reason is never edited to pass.
 
 **A design constant's reach is its readers plus every test that wrote its value down**
 (observation 0522). A computed getter means readers need no edit; it does not mean tests need

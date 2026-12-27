@@ -21,18 +21,18 @@ a place and a fingerprint, as in every scan.
 ## 1. Scan the whole history, not the tree
 
 `python scripts/shield_scan.py scan <repo> --history --identities` with the private names list.
-After the flip every past commit is public too, so a hit anywhere in history blocks. A history hit
+After the flip every past commit, path, branch name and tag is public too, so a hit in any blocks. A history hit
 goes to the rewrite (`plan`) **before** the flip: while the repo is private, no outside clone can
 hold the old commits yet, which makes this the cheapest moment to rewrite. A secret is rotated
-first, whatever the rewrite does (keywarden's runbook). `owner-name: NOT-RUN` is a blocker, never a
-pass. The `exposure` rules (secrets reaching logs and dumps) are blockers in code that ships.
+first, whatever the rewrite does (keywarden's runbook). `owner-name: NOT-RUN` and `gitleaks: NOT-RUN` are
+blockers, never a pass. The `exposure` rules (secrets reaching logs and dumps) are blockers in code that ships.
 
 **Every release runs the tree scan too, public repo or not** (#0646). The pii_guard hook reads the
 diff of each commit, so text that came in before the hook, around it or under an accepted path
 sits in the tree unseen, and a hosted self-scan without the private list passes it. A names-list
 entry sat in a tracked doc on main for weeks and surfaced only at release prep. Before a release
 tag or a source archive, run `shield_scan.py scan <repo>` over the whole tracked tree with the
-names list loaded; a hit blocks the tag, and `owner-name: NOT-RUN` is a blocker, as above.
+names list loaded; a hit blocks the tag, and both NOT-RUN lines are blockers, as above.
 
 ## 2. Files a public repo must not carry
 
@@ -95,3 +95,8 @@ NOT-RUN: <each check that could not run, with why>
 
 READY needs: a clean history scan with the names list, no blocker in sections 2 to 6, and every
 NOT-RUN named. The user flips visibility; `after` is not needed unless a rewrite ran.
+
+**Last step, after the flip.** Clone the public address without a sign-in into a scratch folder
+outside every repo (`git -c credential.helper= clone <https address>`). Scan the clone with
+`--history --identities`, and compare its tip with the approved sha. A hit or another sha: tell the
+user at once. No clone: a NOT-RUN line.

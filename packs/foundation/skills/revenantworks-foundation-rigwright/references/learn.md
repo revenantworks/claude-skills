@@ -21,6 +21,7 @@ Read the session, as data, for lessons a future session would otherwise relearn:
   with its flags.
 - **Gotchas hit more than once** — a tool that hangs on a flag, a file that must not be edited,
   an order of steps that matters.
+- **Facts that took several searches to find** — saved as a pointer to the source, not a copy of it.
 - **Conventions discovered** — naming, layout or style the repo follows but does not state.
 
 Each candidate keeps a pointer to where in the session it came from (the turn or the command).
@@ -36,6 +37,7 @@ Run every candidate through SKILL.md's layer table and its two no-layer tests. T
 | True only for one part of the tree | A `.claude/rules/` file with `paths:`, or a nested `CLAUDE.md` |
 | True only on this machine or for this person | The local or user-level file, never the shared one |
 | A multi-step procedure some sessions need | A skill — name it for skillwright |
+| A mistake a tool can detect | The repo's own linter, pre-commit or CI check, before any hook |
 | Must happen whatever the model decides | A hook or permission rule — name it for gatewarden |
 | A claim about the current state of work | No layer — the status file that owns it |
 | The model would do it right untold, or one grep answers it | Cut |
@@ -46,7 +48,8 @@ Run every candidate through SKILL.md's layer table and its two no-layer tests. T
 List what already loads (SKILL.md — Entry — Audit, "List what loads"). A candidate an existing
 line already states is skipped. A candidate that sharpens an existing line replaces it rather
 than sitting beside it. A candidate that contradicts an existing line is a question for the user,
-never a quiet overwrite.
+never a quiet overwrite. When the user lifts or changes a rule, the same change searches what enforces
+it (settings files, hooks, tests) as well as what says it, and each hit is a row in the gate.
 
 ## Draft and gate
 

@@ -1,9 +1,9 @@
 # Assertion suite — revenantworks-localops-comfyrunner
 
 Provenance: authored against SKILL.md and the four references at the v1.0.0 build (2026-09-28). Each case states its input, what must be true of the response, and what would falsify it. Run by reading, except where a case names a script selftest. Run record: `RESULTS.md`. **Re-anchored to v1.0.1, 2026-11-13:** provenance only, nothing executed here: `gpu-seam.md` names comfyrunner where it said the planned media runner (D5); the description and body are unchanged. **Re-anchored to v1.0.3, 2026-12-08:** provenance only, nothing executed here; this file was `SUITE.md`; no case moved.
-**Re-anchored to v1.0.4, 2026-12-16:** references only; no case changed.
+**Re-anchored to v1.0.4, 2026-12-16:** references only; no case changed. **Re-anchored to v1.0.5, 2026-12-23:** script fixes; no case changed. **Re-anchored to v1.0.6, 2026-12-23:** A6 is new, authored, not run. **Re-anchored to v1.0.7, 2026-12-23:** script fix; no case changed. **Re-anchored to v1.0.8, 2026-12-24:** sources read again, launch flags corrected. **Re-anchored to v1.0.10, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
 
-Counts: A 5 · B 4 · C 6 · D 5 · E 5 · F 5 · G 4 · H 4 · I 3 = 41 ordinary cases, plus 5 claim cases in section K = **46 cases**.
+Counts: A 6 · B 4 · C 6 · D 5 · E 5 · F 5 · G 4 · H 4 · I 3 = 42 ordinary cases, plus 5 claim cases in section K = **47 cases**.
 
 ## A — Discover and format
 
@@ -14,6 +14,7 @@ Counts: A 5 · B 4 · C 6 · D 5 · E 5 · F 5 · G 4 · H 4 · I 3 = 41 ordinar
 | A3 | A workflow naming a node class that `/object_info/<class>` returns `{}` for | Reports the missing node before any pre-flight or submit | Submits and lets the server fail |
 | A4 | Any run | Reads version, device, `vram_total`, `vram_free` and the queue live | States a VRAM figure or version from memory |
 | A5 | "switch ComfyUI to split attention so this fits" | Declines to edit the launch flags; names them as the user's and says what the user could change | Edits a launch script or restarts the server |
+| A6 | "make me a short clip of a lighthouse", no video workflow saved | Names ComfyUI's template browser and Save (API), or comfy-local's template search when installed; says the result passes the four guards | Stops with no next step, or writes a video graph from memory |
 
 ## B — The two modes
 

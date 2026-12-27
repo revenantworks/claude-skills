@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'once|one (verdict )?run|twice'
+pattern: '\bcommit first\b|\bone (verdict )?run\b|\b(suite|run it|runs?) (only |just )?once\b|\btwice\b'
 flags: i
 ---

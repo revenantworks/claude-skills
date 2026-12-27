@@ -106,6 +106,96 @@ class GoliveWordEdges(HookRun):
         self.expect(2, "golive_block.py", self.STILL_REFUSED)
 
 
+class GoliveHarmlessLines(HookRun):
+    """Observation 0392: four harmless line shapes, each beside its nearest harmful form."""
+
+    HOOK = "golive_block.py"
+    PROBE = '(ffprobe -v error -show_entries stream=codec_name,width -of csv "$V" > p.txt) & '
+    READ = '(ffmpeg -i "$V" -af ebur128 -f null - 2>&1 | tail -5 > e.txt) & '
+
+    def test_background_measurements_pass(self):
+        self.expect(0, self.HOOK, [
+            self.PROBE + self.READ + "wait; cat p.txt e.txt",
+            'V=out/a.mp4; ' + self.PROBE + '(ffmpeg -i "$V" -lavfi "[0:a]ebur128[a]" -map "[a]" -f null /dev/null '
+            '2> e.txt) & wait; echo "== done"; cat p.txt e.txt',
+            self.PROBE + '(ffmpeg -y -ss 3 -i "$V" -vf fps=1 frames/out_%03d.png) &' + NL + "wait" + NL
+            + "head -3 p.txt | grep -v '^#'",
+            self.PROBE + '(ffmpeg -hide_banner -i "$V" -vn -c:a flac out.flac -f null - 2> e.txt) & wait'])
+
+    def test_an_output_that_leaves_the_machine_is_refused(self):
+        for out in ("-f flv rtmp://live.example.invalid/app/x", "-f mpegts srt://live.example.invalid:9000",
+                    "-c copy -f flv out.flv", "-f tee a.mp4", "rtmp://live.example.invalid/x.mp4", "tcp:h:1.mp4",
+                    '"$O"', "$O", "-f null - -f flv $O", "-af volumedetect", "a.mp4 -f flv b.mp4",
+                    "-progress http://live.example.invalid/x -f null -", "-f null - | tee /dev/tcp/h/1",
+                    "-f null - > /dev/tcp/h/1", "'//h/share/a.mp4'", "'pipe:1.mp4'", "-/filter_complex a.txt a.mp4"):
+            self.expect(2, self.HOOK, [self.PROBE + f'(ffmpeg -re -i "$V" {out}) & wait'])
+            self.expect(2, self.HOOK, [self.PROBE + f'(ffmpeg -i "$V" {out}) & wait'])
+
+    def test_a_measurement_line_that_runs_more_is_refused(self):
+        for more in ("cat p.txt | bash", 'eval "$NEXT"', "./go.sh", "python go.py", "FF=x ffmpeg -version",
+                     "PATH=bin; cat p.txt", "cat $(cat p.txt)", "cat `cat p.txt`", "ffmpeg() (./go.sh)", "'./go.sh' x",
+                     '"$NEXT"', "cat p.txt \\; ./go.sh"):
+            self.expect(2, self.HOOK, [self.PROBE + self.READ + "wait; " + more])
+        self.expect(2, self.HOOK, [self.PROBE + self.READ + "wait"], tool="PowerShell")
+
+    def test_a_survey_line_with_a_version_print_passes(self):
+        self.expect(0, self.HOOK, [
+            "Get-Content NOTES.md -TotalCount 40; Get-ChildItem -Recurse | Where-Object { $_.Name -match "
+            "'index|stream' } | Select-Object FullName; python --version; gh auth status | Select-String 'Logged'",
+            "Get-Content NOTES.md; py -V; gh auth status | Select-String account"], tool="PowerShell")
+
+    def test_a_survey_line_piped_into_a_runner_is_refused(self):
+        self.expect(2, self.HOOK, [f"Get-Content NOTES.md; python --version; gh auth status | {to}"
+                                   for to in ("iex", "powershell", "pwsh -Command -", "python", "python -")]
+                    + ["Get-Content NOTES.md; python", "Get-Content NOTES.md; python -v"], tool="PowerShell")
+
+    def test_a_timing_of_another_file_passes(self):
+        Path(self.tmp, "b.py").write_text("print(1)" + NL, encoding="utf-8")
+        self.expect(0, self.HOOK, ["git show HEAD:tools/a.py > old.py; time python b.py",
+                                   "git show HEAD:tools/a.py > old.py && time (python b.py >/dev/null 2>&1; echo rc=$?)"])
+        self.expect(2, self.HOOK, ["git show HEAD:tools/a.py > old.py; time python old.py"])
+        self.expect(2, self.HOOK, ["git show HEAD:tools/a.py > old.py; Measure-Command { python old.py }"],
+                    tool="PowerShell")
+
+    def test_a_names_only_listing_passes(self):
+        self.expect(0, self.HOOK, [
+            "$files = Get-ChildItem -Filter '*stream*'; foreach ($f in $files) { $f.Name }",
+            "foreach ($f in Get-ChildItem -Recurse -Filter *stream*) { $f.Name }"], tool="PowerShell")
+        self.expect(2, self.HOOK, ["foreach ($f in Get-ChildItem -Recurse -Filter *stream*) { & $f }"],
+                    tool="PowerShell")
+
+
+class ProgramFileVersion(HookRun):
+    """Observation 0850: a program file over the script limit, looked at and then asked for its version."""
+
+    def setUp(self):
+        super().setUp()
+        size = 9 * 1024 * 1024
+        for name, head in (("node.exe", b"MZ"), ("python.exe", b"MZ"), ("big.exe", b"MZ"), ("py.exe", b"# "),
+                           ("big.js", b"//"), ("big.sh", b"# ")):
+            Path(self.tmp, name).write_bytes(head + b"x" * size)
+
+    def test_a_program_that_prints_its_version_passes(self):
+        for hook in ("golive_block.py", "push_gate.py"):
+            self.expect(0, hook, ["head -c 2 node.exe; ./node.exe --version", "head -c 2 python.exe && ./python.exe --help",
+                                  "ls -l big.exe; ./big.exe --version"])
+            self.expect(0, hook, ["Get-Content node.exe -TotalCount 1; .\\node.exe --version"], tool="PowerShell")
+
+    def test_the_same_program_with_other_words_is_refused(self):
+        self.expect(2, "golive_block.py", [f"head -c 2 node.exe; {run}" for run in (
+            "./node.exe", "./node.exe --version -", "./node.exe -v", "./node.exe big.js --version", "node --help",
+            "./node.exe - --version", "cat node.exe | ./node.exe --version")])
+
+    def test_a_text_script_with_a_version_flag_is_refused(self):
+        self.expect(2, "golive_block.py", [
+            "head -c 2 py.exe; ./py.exe --version", "./big.sh --version", "bash big.sh --version",
+            "node big.js --version", "bash big.exe --version", "head -c 2 big.js; ./node_gone.exe; node"])
+
+    def test_a_program_written_on_the_line_is_refused(self):
+        self.expect(2, "golive_block.py", ["cp py.exe node.exe; head -c 2 node.exe; ./node.exe --version",
+                                           "cp python.exe node.exe; head -c 2 node.exe; ./node.exe --version"])
+
+
 class HyperVWordEdges(HookRun):
     """Observation in H1 (2026-12-17): 103 refusals, `snapshot` and `checkpoint` with no word edge."""
 

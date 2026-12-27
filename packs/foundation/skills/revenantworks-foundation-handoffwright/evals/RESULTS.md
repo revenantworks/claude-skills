@@ -6,6 +6,17 @@ Case 11 at 1.1.0, Cases 12–16 at 1.2.0, Case 17 on 2026-10-01 (authored, not r
 Sonnet tier runs are owed and are named as an A6 blocker (pack-split P1c, P0 triage P1-13): an apply
 pass does not run suites across tiers.
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 3 of 3 | none |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 3 of 3 | none |
+| 2026-12-24 | 1.1.1 | 2.1.353, Windows | claude-opus-5-6 | 2 of 3 | `behaviour-starter-prompt` |
+| 2026-12-24 | 1.1.9 | 2.1.353, Windows | claude-opus-5-6 | 3 of 3 | none |
+
 ---
 
 ## 2026-09-28 — v1.3.0 — **CASE 1 RE-TRACED BY READING, PASS** — runner: the applying unit itself (Opus 5.5; not blind — it wrote the reply edit)

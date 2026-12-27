@@ -1,6 +1,6 @@
 # Worked Examples
 
-Three full worked examples in the current output contract, one per entry-point. Read the matching one in Phase 2 or Phase 5 when you're unsure what good output looks like. Each shows the finished footer order: **TL;DR → Model → Score → Structure → Changed/Variables/Assumed → test → Keep going selection**. The Model line is mandatory on every prompt-delivering output. On full builds these footers appear under the `── Phase 7 / 7 — Output ──` header. The examples show the Keep going selection in its **plain-text fallback form**; on a surface with native tappable selection those same four options render as a tappable single-select instead. Model names in these examples are illustrative snapshots from when they were written — a live build sources current names from `model-snapshot.md`, never from here.
+Three full worked examples in the current output contract, one per entry-point. Read the matching one in Phase 2 or Phase 5 when you're unsure what good output looks like. Each shows the finished footer order: **TL;DR → Model → (improvement runs: Changed) → Score → Structure → Variables/Assumed → test → Keep going selection**. The Model line is mandatory on every prompt-delivering output. On full builds these footers appear under the `── Phase 7 / 7 — Output ──` header. The examples show the Keep going selection in its **plain-text fallback form**; on a surface with native tappable selection the same options render as a tappable single-select instead. Model names in these examples are illustrative snapshots from when they were written — a live build sources current names from `model-snapshot.md`, never from here.
 
 ## Contents
 
@@ -88,15 +88,15 @@ our entire system is down" is critical — not low.
 
 **Model**  Tier C — Claude Haiku · effort low — single-label ticket classification is exactly the fast tier's job; the explicit rule table does the heavy lifting, so paying for a bigger model buys nothing
 
-**Score**  3.1 → 9.2  (+6.1)
-Clarity 9 · Specificity 9 · Context 9 · Completeness 10 · Structure 9
-
-**Structure**  TIDD-EC — the bug is a missing explicit rule; TIDD-EC's Do/Don't pairing is exactly the right fix for a binary correctness constraint the model was softening
-
 **Changed**
 - Vague "classify by urgency" → explicit four-level rule table with concrete examples per band
 - No schema spec → exact JSON schema with forbidden extras (no preamble, no code fences)
 - Silent on tone bias → explicit rule: "do not downgrade urgency based on polite tone"
+
+**Score**  3.1 → 9.2  (+6.1)
+Clarity 9 · Specificity 9 · Context 9 · Completeness 10 · Structure 9
+
+**Structure**  TIDD-EC — the bug is a missing explicit rule; TIDD-EC's Do/Don't pairing is exactly the right fix for a binary correctness constraint the model was softening
 
 **Variables**
 - `{{support_ticket}}` — the raw support ticket text, as submitted
@@ -143,7 +143,7 @@ Act on what you can read. Ask only if a file is essential and cannot be inferred
 
 **Model**  Tier A — Claude Opus · effort medium — a tool-driven agent making security judgments on real code is exactly where flagship reliability earns its cost; adaptive thinking handles the reasoning, so no CoT scaffolding in the prompt
 
-**Score**  3.4 → 9.0  (+5.6)
+**Score**  3.4 → 8.8  (+5.4)
 Clarity 9 · Specificity 9 · Context 8 · Completeness 9 · Structure 9
 
 **Structure**  Agent/System — tool-using agent with act-vs-ask logic, a hard stop condition, and an explicit output contract

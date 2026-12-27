@@ -3,12 +3,13 @@
 # lines starting with # are ignored. A prompt matching ANY line is treated as
 # a likely fan-out. This is a seed list, not a closed set -- extend it as
 # real phrasings show up that should have fired and didn't.
-rebuild
+rebuild (?:(?:the|my|our|this|these) )?(?:all|every|everything|whole|entire)\b
+rebuild .{0,40}\b(?:estate|repos|skills|packs|plugins|hooks|routines|projects)\b
 re-?architect
 overhaul
 consolidate
 simplify everything
-all of (this|these|my)
+all of (this(?! (?:file|page|doc|document|section|thread|message|text|log|output)\b)|these|my)
 every repo
 the whole estate
 sweep all
@@ -23,7 +24,11 @@ set up everything
 # (a completeness claim, a named surface enumerated with "every") rather than one
 # author's phrasing.
 complete (audit|review|sweep)
-every (skill|plugin|routine|task|hook|project|repo)
-everything
+(?<!does )(?<!did )every (skill|plugin|routine|task|hook|project|repo)
+\b(?:do|fix|build|audit|review|check|sweep|test|update|upgrade|finish|redo|rework|rewrite|refactor|document|port|ship|land) everything\b
 audit .{0,40} completely
 clean (everything|it all) up
+fan (this|it|these|them) out
+\b(?:run|use|launch|start|spawn|send|dispatch|deploy|split|spread|assign|need|want)\b[^.,;:!?\n]{0,40}\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:sub)?agents\b
+\b(?:over|across|among|with) (?:up to |about )?(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:sub)?agents\b
+across (?:the |all )?\d+ repos

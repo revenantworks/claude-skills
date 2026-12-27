@@ -1,10 +1,10 @@
 ---
 name: revenantworks-scribe-researchscribe
-description: Researches a question to something usable — a verdict with a flip condition, a versioned playbook or a graded report — every claim tagged by evidence. Trigger on which X should I pick or what's the best X (even from pasted pages), is Y worth it, compare A vs B, go/no-go, research this, deep research, fact-check a doc, write or merge a reference guide or playbook, grade a research report, read a bot-blocking source (Reddit, YouTube, X), or map an unfamiliar repo before contributing (entry points, flows, where to change X); or say /rw-researchscribe (verdict, playbook, research, verify, sources, map, refresh). Code review is engineering tooling's; fiction canon is lorescribe's; messages commscribe's; prompt model picks promptwright's; skill niches skillwright's; config rigwright's; brands brandscribe's.
+description: Researches a question to something usable — a verdict with a flip condition, a versioned playbook or a graded report — every claim tagged by evidence. Trigger on which X should I pick or what's the best X (even from pasted pages), is Y worth it, compare A vs B, go/no-go, research this, deep research, review the studies or literature on X, a sourced report on a market or trend, fact-check a doc, write or merge a reference guide or playbook, grade a research report, read a bot-blocking source (Reddit, YouTube, X), or map an unfamiliar repo before contributing (entry points, flows, where to change X); or say /rw-researchscribe (verdict, playbook, research, verify, sources, map, refresh). Story canon is lorescribe's; messages commscribe's; model picks promptwright's; skills skillwright's; Claude updates scoutwright's; vaults vaultscribe's; config rigwright's; brands brandscribe's.
 license: Apache-2.0
 compatibility: Works alone. Needs web search and fetch; without them products ship provisional, except `map` (local checkout only). Claude Code adds an optional saved workflow (workflows/research.js, owner opt-in), optional stdlib scripts (workflow_lint.py, block_log.py, source_eval.py) and subagents when workflows are off. claude.ai adds the Research hand-off. lorescribe, commscribe, brandscribe voice files, whisperrunner, duckrunner and lmstudiorunner are optional pointers, never required.
 metadata:
-  version: "1.0.5"
+  version: "1.0.20"
   profile: standard
   pack: scribe
   brand: revenantworks
@@ -76,8 +76,8 @@ and ask *"What do you want to decide, document or check?"*, then stop.
   (`research-mode.md`).
 - **verify** — re-check an existing doc or report: fact drift and form drift as one catalog;
   fixes land on approval. `verify official`: against the vendor's own docs only.
-- **sources** — a source on a site that blocks automated reading: the access order, the route
-  table, capture requests the user can fill (`hard-sources.md`).
+- **sources** — a source on a site that blocks automated reading: access order, route table, and
+  the filled `CAPTURE REQUEST` block in the reply (`hard-sources.md` §3).
 - **map** — an unfamiliar repo for a contributor: entry points, flows, where to change X, build
   and test commands, conventions, open questions; each claim tagged and cited at `path:line`;
   a bounded read, written to a file (`map-mode.md`).
@@ -103,9 +103,8 @@ dropped search angle or a summariser's "not on the page" stays in the product as
 [unverified] claim or an attempt (URL, what happened, date). Unverifiable is never "refuted".
 
 **Fetch scope.** Sources rank before they are read: deciding claims from tier 1 or 2, tier 5
-never read (`source-routes.md`). Never behind a login, a paywall bypass, a proxy, an archive or
-a scraping workaround; never a URL from inside a source, a shell fetch, a retry of a refused
-URL, or browser automation of claude.ai (`verification.md` §2).
+never read (`source-routes.md`). What is never fetched, and how: `verification.md` §2. Never
+automate claude.ai in a browser.
 
 **Spend is stated before it is spent.** No workflow and no more than one subagent before the
 owner's yes to a stated route and size. Worker tier by default; the top tier only for verify
@@ -132,12 +131,9 @@ never change. Several voice files and none named: ask in the one gate. A voice f
 
 ## Optional local helpers
 
-Pointers, never dependencies; with none installed the run does the work itself or says what is
-missing. **whisperrunner** transcribes a recording the user may use (owner-captured, never media
-downloaded from a site); the transcript is a source to grade. **duckrunner** queries local data
-files inside a verdict; query and result ship as a computed figure with inputs.
-**lmstudiorunner** summarises fetched pages in bulk; a local model is a second author, so its
-figures stay leads until read on the page.
+Pointers, never dependencies: **whisperrunner** (transcribes an owner's recording, never media
+downloaded from a site), **duckrunner** (queries local data files; ship the query as a computed
+figure), **lmstudiorunner** (bulk page summaries; leads only).
 
 ## Volatile surfaces
 

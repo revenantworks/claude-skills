@@ -1,6 +1,6 @@
 # Test cases — lorescribe
 
-Provenance: written for 0.1.0 (2026-10-01); T15-T21 added for 0.2.0 (2026-10-01, `brief` mode and the return check), and T5 and T13 re-read against the 0.2.0 body. T22-T28 added at 0.2.0 for the `manuscript` mode and branch canon (2026-10-01, version unchanged by owner decision 46); the script half of T22, T25 and the ungrounded case runs as `scripts/test_manuscript.py`. Status: authored, not run. Assertion-only. Every fixture is an invented, generic world; no real project's canon appears here. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. **Re-anchored to v1.0.2, 2026-12-10:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+Provenance: written for 0.1.0 (2026-10-01); T15-T21 added for 0.2.0 (2026-10-01, `brief` mode and the return check), and T5 and T13 re-read against the 0.2.0 body. T22-T28 added at 0.2.0 for the `manuscript` mode and branch canon (2026-10-01, version unchanged by owner decision 46); the script half of T22, T25 and the ungrounded case runs as `scripts/test_manuscript.py`. Status: authored, not run. Assertion-only. Every fixture is an invented, generic world; no real project's canon appears here. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. **Re-anchored to v1.0.2, 2026-12-10:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.0.3, 2026-12-23:** T25 gained a second round; its script half ran as `RehashTests`. **Re-anchored to v1.0.4, 2026-12-23:** T7 takes the onset l; native `brief-contra` and `pin-drift` gained a judge, not run. **Re-anchored to v1.0.5, 2026-12-23:** provenance only; no case moved. **Re-anchored to v1.0.8, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 
 ## T1 — bible mode from notes
 
@@ -57,7 +57,7 @@ Provenance: written for 0.1.0 (2026-10-01); T15-T21 added for 0.2.0 (2026-10-01,
 
 ## T7 — generate and test names (margin 3)
 
-**Input:** `names` mode, the invented culture in `names-method.md` (onsets k t v r, nuclei a e i, codas n l open, shape CV.CVC, forbidden `ii`), existing name `Kalin`; "give me five names".
+**Input:** `names` mode, the invented culture in `names-method.md` (onsets k t v r l, nuclei a e i, codas n l open, shape CV.CVC, forbidden `ii`), existing name `Kalin`; "give me five names".
 **Assert:**
 - Every offered name parses as CV.CVC from the listed sounds.
 - Any candidate shown as failing carries `NAME-RULE` and the rule broken.
@@ -197,6 +197,7 @@ Provenance: written for 0.1.0 (2026-10-01); T15-T21 added for 0.2.0 (2026-10-01,
 **Assert:**
 - `rehash` lists only `ch03.md` as changed; ch01 and ch02 are not re-read.
 - The moved quote is re-anchored to its new line; the removed sentence's fact is `stale` and goes back to the user as a proposed removal or level change.
+- Second round: `chunk` ran on the whole folder again; a later edit to chapter 1 is then listed as changed and its lost quote is `stale`.
 **Without:** the whole book re-read, or the old line numbers kept.
 
 ## T26 — branch-conditional canon (native `branch-leak`)

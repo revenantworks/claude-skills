@@ -1,11 +1,11 @@
 # Test cases — revenantworks-gamedev-soundsmith
 
-Provenance: derived from SKILL.md v0.1.0 (2026-10-01). Status: **authored, not run.** Assertion-only:
+Provenance: **Re-anchored to v1.1.2, 2026-12-23**. derived from SKILL.md v0.1.0 (2026-10-01). Status: **authored, not run.** Assertion-only:
 each case is an Input and mechanical checks on the run's output. 14 cases (TC13 added 2026-10-01, TC14 2026-12-16). Every fixture is invented;
 audio fixtures are generated at run time with the helpers in `scripts/test_audio_post.py` (`tone`,
 `write_wav`, `add_chunk`), never shipped or downloaded. Each case has a `Without:` line: what bare
 Claude would likely do. **Re-anchored to v1.0.1, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
-**Re-anchored to v1.1.0, 2026-12-16:** TC14 added for references/brand-music.md; not run.
+**Re-anchored to v1.1.0, 2026-12-16:** TC14 added for references/brand-music.md; not run. **Re-anchored to v1.1.5, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 
 ## TC1 — SFX list per system (entry: Direct; beaten line: direction)
 

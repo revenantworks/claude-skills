@@ -2,6 +2,9 @@
 """suite_slot: run one test suite under a machine-wide suite cap, at low priority.
 
     python scripts/suite_slot.py [--cap N] [--cwd DIR] -- <command> [args...]
+    python scripts/suite_slot.py --full --label WHO [--land] [--cwd DIR] -- <command> [args...]
+    python scripts/suite_slot.py who
+    python scripts/suite_slot.py clear N
     python scripts/suite_slot.py report [--log FILE]
 
 Optional helper for dispatchwright's suite cap (owner ruling 2026-10-16, observation 0446):
@@ -26,6 +29,20 @@ each count, so a plain runner that fans out N headless Godots uses N slots. Coun
 processes needs no lock file and cannot leak a slot when a run dies. The count is best effort:
 two runners that check in the same instant can both start.
 
+A full check (a repo's whole local CI) goes through `--full`: one at a time on the machine, in
+ticket order, and the suite cap is not asked. The call takes a ticket in `~/.dispatch/full-check/`
+(label, command head, process id and its start time, time asked), waits until that ticket is
+first, runs the command, and removes the ticket on every exit. `--land` goes ahead of waiting
+tickets that are no land, never ahead of the running one. A running ticket also names the command's own
+process and stays while that one lives, whatever happened to the call; any other ticket whose
+process is gone, or whose process id now belongs to another process, is dropped. A caught exit
+ends the command with every process it started. While it waits it prints its place, who
+holds the machine and since when; `who` prints the queue; `clear N` removes one ticket by hand.
+The label is read by other sessions: name the run or the lane, never a person. It is cut to 60
+characters on one line. The command finds its ticket named in SUITE_SLOT_FULL, so a `--full`
+inside a `--full` runs at once on its parent's ticket while that ticket lives. The queue only
+orders runs: it stamps nothing, and a full check started without it is not held.
+
 Each run appends one row to `~/.dispatch/suite-perf.jsonl`: start (UTC), repo folder name,
 command head (paths cut to their last part), cap, suites running at start, CPU at start and
 the CPU target, other runs queued, logical CPUs, wait and run seconds, exit code, tests ran
@@ -33,18 +50,22 @@ the CPU target, other runs queued, logical CPUs, wait and run seconds, exit code
 peak, sampled every 5 s), and through one windowless typeperf process (Windows only; null
 elsewhere) disk busy, queue, read and write MB/s, memory committed and pages/s, processor
 queue (each average and peak) and available memory (minimum). No path or later argument is
-logged. `report` summarises that log per cap and CPU target (runs, median wait_s, run_s,
+logged. A full check is logged under cap 1. `report` summarises that log per cap and CPU target (runs, median wait_s, run_s,
 cpu_avg, disk_busy_avg, mem_avail_mb_min and seconds per test) so both can be dialled in.
 
-Stdlib only. Exit code: the command's, or 2 on a usage error (report: 0, or 2 on no log).
+Stdlib only. Exit code: the command's, or 2 when it did not run: a usage error, a ticket cleared
+while it waited, a queue folder that cannot be used, a command that does not start (report: 0,
+or 2 on no log).
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import os
 import re
+import signal
 import statistics
 import subprocess
 import sys
@@ -64,6 +85,12 @@ CPU_WINDOW = 3.0
 DISPATCH = Path.home() / ".dispatch"
 CAP_FILE = DISPATCH / "suite-cap.json"
 PERF_LOG = DISPATCH / "suite-perf.jsonl"
+FULL_DIR = DISPATCH / "full-check"
+FULL_POLL = 5
+FULL_REMIND = 300      # seconds between two wait lines when nothing moved
+FULL_LOCK_WAIT = 30    # seconds to wait for another call that reads or writes the queue
+FULL_MARK = "SUITE_SLOT_FULL"
+LABEL_MAX = 60
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -76,6 +103,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--cap", type=int, default=None,
                     help=f"suite processes allowed at once (default: the cap file, else {DEFAULT_CAP})")
     ap.add_argument("--cwd", default=None, help="folder to run the command in")
+    ap.add_argument("--full", action="store_true",
+                    help="a full check: one at a time on the machine, in ticket order")
+    ap.add_argument("--label", default=None,
+                    help="with --full: the run or lane that asks, never a person's name")
+    ap.add_argument("--land", action="store_true",
+                    help="with --full: go ahead of waiting checks that are no land")
     if "--" in argv:
         i = argv.index("--")
         a = ap.parse_args(argv[:i])
@@ -88,10 +121,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         ap.error("no command (put it after --)")
     if a.cap is not None and a.cap < 1:
         ap.error("--cap must be 1 or more")
+    a.label = clean_label(a.label or "")
+    if a.full and not a.label:
+        ap.error("--full needs --label <the run or lane that asks>")
+    if a.full and a.cap is not None:
+        ap.error("--full runs one check at a time; --cap does not go with it")
+    if not a.full and (a.label or a.land):
+        ap.error("--label and --land go with --full")
     a.cmd = cmd
     a.cap_override = a.cap
     a.cap = DEFAULT_CAP if a.cap is None else a.cap
     return a
+
+
+def clean_label(text: str) -> str:
+    """One printable line of at most LABEL_MAX characters."""
+    line = "".join(c if c.isprintable() else " " for c in text)
+    return " ".join(line.split())[:LABEL_MAX].strip()
 
 
 def current_cap(override: Optional[int] = None, path: Path = CAP_FILE,
@@ -395,6 +441,10 @@ def _leaf(token: str) -> str:
     return re.split(r"[\\/]", token.rstrip("\\/"))[-1] if re.search(r"[\\/]", token) else token
 
 
+def cmd_head(cmd: list[str]) -> str:
+    return " ".join(_leaf(c) for c in cmd[:3])[:80]
+
+
 def perf_row(cmd: list[str], cwd: Optional[str], cap: int, suites_at_start: int, t_ask: float,
              t_start: float, t_end: float, rc: int, samples: list[float],
              cpu_at_start: Optional[float] = None, target: int = DEFAULT_CPU_TARGET,
@@ -403,7 +453,7 @@ def perf_row(cmd: list[str], cwd: Optional[str], cap: int, suites_at_start: int,
     """One suite-perf.jsonl row. Paths are cut to their last part; nothing past cmd[:3].
 
     `rig` is summarise_rig's output; without it every rig counter is null."""
-    head = " ".join(_leaf(c) for c in cmd[:3])[:80]
+    head = cmd_head(cmd)
     rig = rig if rig is not None else summarise_rig([])
     return {"start": dt.datetime.fromtimestamp(t_start, dt.timezone.utc).isoformat(timespec="seconds"),
             "repo": _leaf(cwd) if cwd else Path.cwd().name, "cmd": head, "cap": cap,
@@ -485,20 +535,385 @@ def report(argv: list[str]) -> int:
     return 0
 
 
+# ---- the full-check queue -----------------------------------------------------------------
+
+UNREADABLE = "?"  # a live process whose start time the system does not show
+
+
+def process_start(pid: int) -> Optional[str]:
+    """When a live process started, as the system tells it; None when no such process runs."""
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return UNREADABLE if ctypes.get_last_error() == 5 else None  # 5: access denied
+        h = wintypes.HANDLE(h)
+        try:
+            code, times = wintypes.DWORD(), [wintypes.FILETIME() for _ in range(4)]
+            if not (k32.GetExitCodeProcess(h, ctypes.byref(code))
+                    and k32.GetProcessTimes(h, *(ctypes.byref(t) for t in times))):
+                return UNREADABLE
+            if code.value != 259:  # STILL_ACTIVE; an ended process can keep its id a while
+                return None
+            return str((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime)
+        finally:
+            k32.CloseHandle(h)
+    if os.path.exists("/proc/self/stat"):
+        try:
+            fields = Path(f"/proc/{pid}/stat").read_bytes().rpartition(b")")[2].split()
+            return None if fields[0] in (b"Z", b"X") else fields[19].decode()
+        except (OSError, IndexError):
+            return None
+    out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True)
+    return " ".join(out.stdout.split()) or None
+
+
+def same_process(pid: int, start: str) -> bool:
+    now = process_start(pid)
+    return now is not None and (now == start or UNREADABLE in (now, start))
+
+
+@contextlib.contextmanager
+def queue_lock():
+    """Hold the ticket folder for one read or change. The system frees it when a holder dies."""
+    FULL_DIR.mkdir(parents=True, exist_ok=True)
+    with (FULL_DIR / "lock").open("a+b") as fh:
+        if WINDOWS:
+            import msvcrt
+
+            def hold(on: bool) -> None:
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK if on else msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            def hold(on: bool) -> None:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB if on else fcntl.LOCK_UN)
+        end = time.monotonic() + FULL_LOCK_WAIT
+        while True:
+            try:
+                hold(True)
+                break
+            except OSError:
+                if time.monotonic() >= end:
+                    raise TimeoutError(f"another call held {FULL_DIR.name}/lock "
+                                       f"for {FULL_LOCK_WAIT} s") from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            hold(False)
+
+
+def ticket_path(number: int) -> Path:
+    return FULL_DIR / f"{number}.json"
+
+
+def write_ticket(t: dict) -> None:
+    ticket_path(t["number"]).write_text(json.dumps(t), encoding="utf-8")
+
+
+def ticket_process(t: dict) -> Optional[int]:
+    """The live process that holds a ticket: the call, else the command it started, else None."""
+    if same_process(t["pid"], t["start"]):
+        return t["pid"]
+    held = t.get("cmd_pid")
+    return held if isinstance(held, int) and same_process(held, t.get("cmd_start")) else None
+
+
+def note_command(mine: dict, pid: int) -> None:
+    """Write the running command's process into its ticket, so the ticket outlives this call."""
+    held = {"cmd_pid": pid, "cmd_start": process_start(pid)}
+    if held["cmd_start"] is None:
+        return  # it has ended already
+    try:
+        with queue_lock():
+            t = next((t for t in full_queue() if is_ticket(t, mine)), None)
+            if t:
+                write_ticket({**t, **held})
+    except OSError as e:
+        print(f"suite_slot: the ticket does not name the command's process ({e})", file=sys.stderr)
+
+
+def full_queue() -> list[dict]:
+    """The live tickets in the order they run: the running one, the lands, the rest. Call it
+    under queue_lock: it removes a ticket whose process is gone and one it cannot read (nobody
+    writes while the lock is held, so that one is broken, not half written)."""
+    live = []
+    for path in FULL_DIR.glob("*.json"):
+        try:
+            t = json.loads(path.read_text(encoding="utf-8"))
+            ok = (ticket_path(t["number"]) == path and isinstance(t["pid"], int)
+                  and ticket_process(t) is not None)
+        except FileNotFoundError:
+            continue
+        except (ValueError, KeyError, TypeError):
+            ok = False
+        if ok:
+            live.append(t)
+        else:
+            path.unlink(missing_ok=True)
+    return sorted(live, key=lambda t: (not t.get("running"), not t.get("land"), t["number"]))
+
+
+def is_ticket(t: dict, mine: dict) -> bool:
+    return all(t[k] == mine[k] for k in ("number", "pid", "start"))
+
+
+def utc_now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def take_ticket(label: str, land: bool, cmd: list[str]) -> dict:
+    with queue_lock():
+        last = FULL_DIR / "last-number"  # a number is never used twice, so `clear N` stays exact
+        try:
+            used = int(last.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            used = 0
+        number = max([used, *(t["number"] for t in full_queue())]) + 1
+        last.write_text(str(number), encoding="utf-8")
+        t = {"number": number, "label": label, "cmd": cmd_head(cmd), "pid": os.getpid(),
+             "start": process_start(os.getpid()) or UNREADABLE, "asked": utc_now(),
+             "land": land, "running": None}
+        write_ticket(t)
+    return t
+
+
+def leave_queue(mine: dict) -> None:
+    """Remove this call's own ticket. When that fails, the ticket falls with this process."""
+    with contextlib.suppress(OSError), queue_lock():
+        if any(is_ticket(t, mine) for t in full_queue()):
+            ticket_path(mine["number"]).unlink(missing_ok=True)
+
+
+def describe(t: dict) -> str:
+    """One ticket for a reader: number, state, since when (and for how long), label, command."""
+    since = dt.datetime.fromisoformat(t.get("running") or t["asked"])
+    minutes = int((dt.datetime.now(dt.timezone.utc) - since).total_seconds() // 60)
+    return (f"ticket {t['number']} {t.get('label', '')!r}{' (land)' if t.get('land') else ''} "
+            f"{'running' if t.get('running') else 'waiting'} since {since:%Y-%m-%d %H:%MZ} "
+            f"({minutes} min), process {ticket_process(t) or t['pid']}: {t.get('cmd', '')}")
+
+
+def say(text: str) -> None:
+    enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+    print("suite_slot: " + text.encode(enc, "replace").decode(enc), flush=True)
+
+
+def wait_turn(mine: dict) -> bool:
+    """Wait until this ticket is first and mark it running; False when it was cleared by hand."""
+    shown, shown_at, misses = None, 0.0, 0
+    while True:
+        try:
+            with queue_lock():
+                queue = full_queue()
+                place = next((i for i, t in enumerate(queue) if is_ticket(t, mine)), None)
+                if place == 0:
+                    write_ticket({**mine, "running": utc_now()})
+            misses = 0
+        except OSError:  # a scanner can hold a file for a moment
+            misses += 1
+            if misses >= 5:
+                raise
+            time.sleep(FULL_POLL)
+            continue
+        if place is None:
+            return False
+        if place == 0:
+            return True
+        now = (queue[0]["number"], bool(queue[0].get("running")), place)
+        if now != shown or time.monotonic() - shown_at >= FULL_REMIND:
+            say(f"full check ticket {mine['number']} waits, place {place + 1} of {len(queue)}; first is "
+                f"{describe(queue[0])}. To drop a ticket that hangs: {SELF} clear {queue[0]['number']}")
+            shown, shown_at = now, time.monotonic()
+        time.sleep(FULL_POLL)
+
+
+def on_parents_ticket() -> bool:
+    """True inside a full check: the marker names a ticket that is running now."""
+    number, _, owner = os.environ.get(FULL_MARK, "").partition(":")
+    pid, _, start = owner.partition(":")
+    if not (number.isdigit() and pid.isdigit() and start and FULL_DIR.is_dir()):
+        return False
+    want = {"number": int(number), "pid": int(pid), "start": start}
+    with queue_lock():
+        return any(t.get("running") and is_ticket(t, want) for t in full_queue())
+
+
+def run_full(a: argparse.Namespace) -> int:
+    def ended(signum, _frame):
+        sys.exit(128 + signum)
+
+    t_ask = time.time()
+    try:
+        if on_parents_ticket():
+            say("a full check inside a full check: runs on its parent's ticket")
+            return run_command(a, 1, running_suites(), None, cpu_target(), t_ask)
+        for name in ("SIGTERM", "SIGBREAK", "SIGHUP"):  # so the ticket goes on these exits too
+            if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:
+                signal.signal(getattr(signal, name), ended)
+        mine = take_ticket(a.label, a.land, a.cmd)
+    except OSError as e:
+        print(f"suite_slot: the full-check queue cannot be used ({e}); nothing ran", file=sys.stderr)
+        return 2
+    try:
+        try:
+            if not wait_turn(mine):
+                say(f"ticket {mine['number']} was cleared by hand; the command did not run")
+                return 2
+        except OSError as e:
+            print(f"suite_slot: the full-check queue cannot be used ({e}); nothing ran", file=sys.stderr)
+            return 2
+        say(f"full check ticket {mine['number']} starts")
+        mark = f"{mine['number']}:{mine['pid']}:{mine['start']}"
+        return run_command(a, 1, running_suites(), None, cpu_target(), t_ask,
+                           env={**os.environ, FULL_MARK: mark}, ticket=mine)
+    finally:
+        leave_queue(mine)
+
+
+def who() -> int:
+    queue = []
+    if FULL_DIR.is_dir():
+        with queue_lock():
+            queue = full_queue()
+    for t in queue:
+        say(describe(t))
+    if not queue:
+        say("no full check runs or waits")
+    return 0
+
+
+def clear(argv: list[str]) -> int:
+    """Remove one full-check ticket by hand."""
+    if len(argv) != 1 or not argv[0].isdigit():
+        print(f"usage: {SELF} clear <the ticket number `who` prints>", file=sys.stderr)
+        return 2
+    n, found = int(argv[0]), None
+    if FULL_DIR.is_dir():
+        with queue_lock():
+            found = next((t for t in full_queue() if t["number"] == n), None)
+            if found:
+                ticket_path(n).unlink(missing_ok=True)
+    if not found:
+        print(f"suite_slot: no live ticket {n}", file=sys.stderr)
+        return 2
+    say(f"cleared ticket {n} {found.get('label', '')!r}" + (
+        f"; its process {ticket_process(found) or found['pid']} still runs: stop it, "
+        "or two full checks run at once"
+        if found.get("running") else "; its command will not run"))
+    return 0
+
+
 # ---- run ----------------------------------------------------------------------------------
 
-def child_options() -> dict:
+def child_options(full: bool = False) -> dict:
     if WINDOWS:
         # CREATE_NO_WINDOW gives the child its own hidden console, so its output is relayed.
         return {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW}
-    return {"preexec_fn": lambda: os.nice(10)}
+    return {"preexec_fn": lambda: os.nice(10), "start_new_session": full}
+
+
+class Tree:
+    """A full check's command with every process it starts: a session of its own, or a job object
+    on Windows. `end` stops them all; closing the job's handle stops nothing."""
+
+    def __init__(self, p: subprocess.Popen):
+        self.p, self.job = p, None
+        if not WINDOWS:
+            return
+        import ctypes
+        from ctypes import wintypes
+
+        class Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+            _fields_ = [("times", ctypes.c_int64 * 2), ("flags", wintypes.DWORD),
+                        ("sizes", ctypes.c_size_t * 2), ("active", wintypes.DWORD),
+                        ("affinity", ctypes.c_size_t), ("classes", wintypes.DWORD * 2),
+                        ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+
+        k32 = self.k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+        k32.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+        k32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                wintypes.DWORD)
+        k32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+        k32.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
+        job = k32.CreateJobObjectW(None, None)
+        # 0x800, JOB_OBJECT_LIMIT_BREAKAWAY_OK: a command that starts a free process still can.
+        limits = Limits(flags=0x800)
+        if job and k32.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)) \
+                and k32.AssignProcessToJobObject(job, int(p._handle)):
+            self.job = job
+
+    def end(self) -> None:
+        if self.job:
+            self.k32.TerminateJobObject(self.job, 1)
+        elif not WINDOWS:
+            with contextlib.suppress(OSError):
+                os.killpg(self.p.pid, signal.SIGKILL)
+        self.p.kill()
+        self.p.wait()
+
+
+def run_command(a: argparse.Namespace, cap: int, n: int, cpu: Optional[float], target: int,
+                t_ask: float, env: Optional[dict] = None, ticket: Optional[dict] = None) -> int:
+    """Run the command at low priority, relay its output, log one perf row, return its code.
+
+    `env` marks a full check: a caught exit ends its whole process tree. `ticket` is the queue
+    ticket that then names the command's process."""
+    t_start = time.time()
+    counter, tree, sampler, rig = TestCounter(), None, CpuSampler(), None
+    try:
+        p = subprocess.Popen(a.cmd, cwd=a.cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, env=env, **child_options(env is not None))
+    except OSError as e:
+        print(f"suite_slot: the command did not start ({e})", file=sys.stderr)
+        return 2
+    try:
+        if env is not None:
+            tree = Tree(p)
+        if ticket:
+            note_command(ticket, p.pid)
+        rig = RigSampler()
+        sampler.start()
+        rig.start()
+        queued = waiting_runs()
+        for chunk in iter(lambda: p.stdout.read1(65536), b""):
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.flush()
+            counter.feed(chunk)
+        rc = p.wait()
+        t_end = time.time()
+    except BaseException:
+        if env is not None:  # a full check never outlives its ticket
+            tree.end() if tree else p.kill()
+        raise
+    finally:
+        sampler.stop.set()
+        if rig:
+            rig.close()
+    rig.join(timeout=2)
+    append_row(perf_row(a.cmd, a.cwd, cap, n, t_ask, t_start, t_end, rc, sampler.samples,
+                        cpu, target, rig.summary(), queued, counter.done()))
+    return rc
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["report"]:
         return report(argv[1:])
+    if argv == ["who"]:
+        return who()
+    if argv[:1] == ["clear"]:
+        return clear(argv[1:])
     a = parse_args(argv)
+    if a.full:
+        return run_full(a)
     t_ask = time.time()
     waited = 0
     while True:
@@ -512,26 +927,7 @@ def main(argv: list[str] | None = None) -> int:
                   flush=True)
         time.sleep(POLL_SECONDS)
         waited += POLL_SECONDS
-    t_start = time.time()
-    sampler, rig = CpuSampler(), RigSampler()
-    sampler.start()
-    rig.start()
-    queued = waiting_runs()
-    counter = TestCounter()
-    p = subprocess.Popen(a.cmd, cwd=a.cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, **child_options())
-    for chunk in iter(lambda: p.stdout.read1(65536), b""):
-        sys.stdout.buffer.write(chunk)
-        sys.stdout.flush()
-        counter.feed(chunk)
-    rc = p.wait()
-    t_end = time.time()
-    sampler.stop.set()
-    rig.close()
-    rig.join(timeout=2)
-    append_row(perf_row(a.cmd, a.cwd, cap, n, t_ask, t_start, t_end, rc, sampler.samples,
-                        cpu, target, rig.summary(), queued, counter.done()))
-    return rc
+    return run_command(a, cap, n, cpu, target, t_ask)
 
 
 if __name__ == "__main__":

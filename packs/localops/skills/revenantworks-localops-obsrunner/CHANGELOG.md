@@ -1,5 +1,62 @@
 # Changelog — revenantworks-localops-obsrunner
 
+## [1.0.13] — 2026-12-24
+
+- the tests leave no file named - behind; no script changes
+
+## [1.0.12] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.11] — 2026-12-24
+
+- the loudness first pass and the peak scan have the same time limit as a render, and a scan that ended early says why
+
+## [1.0.10] — 2026-12-24
+
+- the AV1 case's judge says what a right answer is
+
+## [1.0.9] — 2026-12-24
+
+- platform and WebSocket notes read again: uploads from an unaudited API project are no longer forced private, thumbnails go up to 50 MB, Safe Mode blocks the WebSocket server since OBS 33.0.0
+
+## [1.0.8] — 2026-12-23
+
+- three test limits rise from 60 s to 180 s, so a busy machine does not fail them
+
+## [1.0.7] — 2026-12-23
+
+- suite: a row for saving the replay buffer; the description is unchanged
+
+## [1.0.6] — 2026-12-23
+
+- a lease file that is there but names no holder is stale, in the render gate and in `status`; before, a render took the card
+  and overwrote the file. Both now use the pack's shared lease reader
+
+## [1.0.5] — 2026-12-23
+
+- a lease is this session's only when holder and started both match: hold prints started, and a render beside it, a renewal and release take --lease-started; a second obsrunner session no longer renders over, extends or frees the first one's lease
+
+## [1.0.4] — 2026-12-23
+
+- OBS facts re-read for 33.0.3: versions, plugin folders, profile keys and AMF encoder ids.
+- The parity register adds obs-mcp and updates kinocut to 2.4.0.
+- The allow-list page says where the WebSocket password comes from, and `refresh` names all three
+  dated reference files.
+- The AV1 audit eval has a judge, so a reply that repeats the question no longer passes.
+
+## [1.0.3] — 2026-12-23
+
+- `post` writes sound in two channels: FFmpeg's AAC encoder can hang on a nearly silent one-channel
+  track. The test render has 120 s and the full render 20 times the clip's length (at least 10
+  minutes); a timeout is a FAIL with the next step, not a traceback.
+- A GPU render keeps the user's own `hold`, and extends it when it would end during the render.
+- A vertical clip with `--start` and no `--end` is checked against the right length.
+- Masking hides the path of an RTMP, RTSP, SRT, RIST or WHIP URL, and a key-like part of an http(s)
+  path.
+- A running replay buffer counts as recording, so a GPU encode waits for it.
+- `audit` ends in PARTIAL when no row failed but one did not run.
+
 ## [1.0.2] — 2026-12-14
 
 - references/gpu-seam.md: the Contents list names every section, the new Release verbs section included (shared source, observation 0636). No behaviour change.

@@ -1,5 +1,5 @@
 ---
-description: Behaviour - the final head is looked at at real sizes and scaling (R18, test case 32).
+description: Behaviour - the final head is looked at at real sizes and scaling (L18, test case 32).
 tags: [behaviour, critique]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

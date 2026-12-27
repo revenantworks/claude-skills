@@ -12,10 +12,10 @@ agreement, string-only `metadata` (the Agent Skills spec), and each member's
 an existing file, and a dated header stamp.
 
 The routing-seam table rides the same registry pipeline as the roster (1.2.0 item ①):
-authored once under `**<pack> seams**`, generated into every member's pack.md, and
-boundary-pair checked — both members in the roster, no self-pairs, no empty ownership
-or signal cell, no pair declared twice with conflicting ownership, and the table present
-and complete in all N manifests.
+authored once under `**<pack> seams**`, and boundary-pair checked — both members in the
+roster, no self-pairs, no empty ownership or signal cell, no pair declared twice with
+conflicting ownership. Each member's pack.md gets the rows that name it, and only those;
+the seam notes and the capstone line stay in the registry.
 
 Usage:
   python3 tools/build.py            sync pack.md -> all members in all packs, validate, build dist/ zips
@@ -39,7 +39,7 @@ Usage:
                                     stub, registry row and block; idempotent; --check passes with zero members
 
 Added 2026-10-01 (five-pack layout): the `**cross-pack seams**` table and `**planned:**` line render
-into both packs' pack.md; the `**featured:**` line generates `featured/<skill>/` one-skill plugins
+into the pack.md of each member they name; the `**featured:**` line generates `featured/<skill>/` one-skill plugins
 (the build writes them, --check fails on drift); --check validates native `claude plugin eval` case
 folders (evals/<case>/prompt.md + graders/*.md) and warns per pack while members have none; every
 write keeps the file's own line ending (observation 0220).
@@ -179,6 +179,7 @@ def apply_args(ns) -> None:
 problems: list[str] = []
 warnings: list[str] = []
 FOOTPRINTS: dict[str, tuple[int, int | None, list[tuple[str, int]]]] = {}  # member -> (body, budget, every-run refs)
+VOLATILE_LATE: list[bool] = []  # one per dated calendar file: is it past its re-check cadence
 COUNTS_FORM_MISSING: list[str] = []  # members whose trigger suite lacks the fixed Counts line (unit OBA)
 
 
@@ -311,17 +312,6 @@ def pack_seams(text: str, pack: str) -> list[tuple[str, str, str, str, str, str]
     return rows
 
 
-def pack_seam_note(text: str, pack: str) -> str:
-    """The note under the seam table (verb overloads, recorded-open seams).
-
-    May run one line or many (a dated list of closures) — captured up to
-    the next top-level `**<pack> <word>:**` annotation (capstone, canonical
-    repo) or end of text, whichever comes first.
-    """
-    m = re.search(rf"(\*\*{pack} seam notes:\*\*.+?)(?=\n\n\*\*{pack} \w|\Z)", text, re.DOTALL)
-    return m.group(1).strip() if m else ""
-
-
 def registry_planned(text: str) -> dict[str, str | None]:
     """{name: pack or None} from the registry's `**planned:**` line — members named for a
     boundary before their folder exists. An item may carry its future pack: `commscribe (scribe)`.
@@ -428,25 +418,37 @@ def cross_rows_for(pack: str, resolved) -> list[tuple[str, str, str]]:
 DEFAULT_CHECKS = ("2026-07-13", "C-1 drift-audit verb · C-2 neutral default")
 
 
-def pack_lines(text: str, pack: str, pack_notes: str) -> tuple[str, str, tuple[str, str]]:
-    """Capstone, repo, and conformance lines for one pack (graceful when absent).
+def pack_lines(text: str, pack: str, pack_notes: str) -> tuple[str, tuple[str, str]]:
+    """Repo and conformance lines for one pack (graceful when absent).
 
     `pack_notes` is this pack's OWN Notes cell (see registry_pack_notes). The former
     whole-document fallback is gone: it made a missing per-pack line resolve to some
     other pack's, which is worse than a stated default.
     """
-    cap_m = re.search(rf"\*\*{pack} capstone:\*\*(.+)", text)
-    cap = cap_m.group(1).strip() if cap_m else "—"
     repo_m = re.search(rf"\*\*{pack} canonical repo:\*\*\s*(`[^`]+`)", text)
     repo = repo_m.group(1) if repo_m else "the registered canonical repo"
     conf = re.search(r"Conformance checks \(([\d-]+)\): ([^|.]+)", pack_notes)
     checks = conf.group(2).strip() if conf else DEFAULT_CHECKS[1]
     adopted = conf.group(1) if conf else DEFAULT_CHECKS[0]
-    return cap, repo, (adopted, checks)
+    return repo, (adopted, checks)
 
 
-def render_pack_md(pack: str, profile: str, members, cap, repo, conf, seams=(), seam_note="", cross=(),
-                   planned=None) -> str:
+def _names(short: str, member: str) -> bool:
+    return member == short or member.endswith(f"-{short}")
+
+
+def member_seams(member: str, seams) -> list:
+    """The pack's seam rows that name `member` on either side."""
+    return [s for s in seams if _names(s[0], member) or _names(s[1], member)]
+
+
+def render_pack_md(pack: str, profile: str, members, repo, conf, seams=(), cross=(), planned=None,
+                   member: str | None = None) -> str:
+    """One member's pack.md: the whole roster, and the seam rows that name that member
+    (every row when `member` is None)."""
+    if member:
+        seams = member_seams(member, seams)
+        cross = [row for row in cross if _names(row[0], member)]
     adopted, checks = conf
     n_word = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven",
               8: "eight", 9: "nine", 10: "ten"}.get(len(members), str(len(members)))
@@ -454,26 +456,25 @@ def render_pack_md(pack: str, profile: str, members, cap, repo, conf, seams=(), 
     roster = [m for m, _, _ in members]
 
     def side(short: str) -> str:  # a planned member with no folder yet renders as planned (M2 gap)
-        registered = any(m == short or m.endswith(f"-{short}") for m in roster)
+        registered = any(_names(short, m) for m in roster)
         return f"{short} (planned)" if not registered and short in (planned or {}) else short
     seam_block = ""
     if seams:
         seam_rows = "\n".join(f"| {side(l)} ↔ {side(r)} | {lo} | {ro} | {sig} | {cold} |"
                               for l, r, lo, ro, sig, cold in seams)
         seam_block = (
-            "\n**Routing seams** — one row per boundary pair: what each side owns, and the signal that "
+            "\n**Routing seams** — one row per boundary this member has: what each side owns, and the signal that "
             "decides. Same advisory standing as the roster; a row reading *none — table only* is a seam "
             "the cold listing cannot decide, recorded here rather than claimed.\n\n"
             "| Seam | Left owns | Right owns | Router keys on | Cold-listing signal |\n"
             "|---|---|---|---|---|\n"
             f"{seam_rows}\n"
-            + (f"\n{seam_note}\n" if seam_note else "")
         )
     if cross:
         cross_rows = "\n".join(f"| {t} | {o} | {ln} |" for t, o, ln in cross)
         seam_block += (
-            "\n**Cross-pack seams** — boundaries with members of other packs, authored once in the "
-            "registry's cross-pack table and rendered into both packs. A *planned* member is named for "
+            "\n**Cross-pack seams** — this member's boundaries with members of other packs, from the "
+            "registry's cross-pack table. A *planned* member is named for "
             "the boundary it will have; it is not built yet.\n\n"
             "| Member | Other side (pack) | Line |\n"
             "|---|---|---|\n"
@@ -490,8 +491,6 @@ def render_pack_md(pack: str, profile: str, members, cap, repo, conf, seams=(), 
 **Pack conformance checks** (adopted {adopted}, scored on every member audit): **{checks.replace(' · ', '** · **')}**.
 
 **Canonical repo:** {repo} — pack source of truth for drift audits (registered in skillwright's `pack-registry.md`; subject to relocation — the registry row is authoritative).
-
-**Capstone:** {cap}
 
 **Absence rule:** recommend an uninstalled sibling by name — never fail the task over it. When the job leaves the pack for material no member carries (engine or API reference, a third-party set), name one default — the official docs first, then a named set — and say plainly whether that set is installed; never imply an unadopted tool is present.
 """
@@ -695,22 +694,24 @@ def validate_script_declarations(pack: str, notes: str, folder: Path) -> None:
 
 
 def validate_seam_manifest(folder: Path, n_seams: int) -> None:
-    """Item ①'s single-home half: the seam table is authored once in the registry and
-    generated into every member, so every member's pack.md must carry all of it."""
-    if not n_seams:
-        return
+    """Item ①'s single-home half: the seam table is authored once in the registry, and a
+    member's pack.md must carry the `n_seams` rows that name it, all of them and no other."""
     target = folder / "references" / "pack.md"
+    if not n_seams and not target.is_file():
+        return
     if not target.is_file():
         fail(f"{folder.name}: no references/pack.md to carry the routing-seam table")
         return
     text = target.read_text(encoding="utf-8")
-    if "**Routing seams**" not in text:
+    if n_seams and "**Routing seams**" not in text:
         fail(f"{folder.name}: references/pack.md carries no routing-seam table (regenerate from the registry)")
         return
-    rows = sum(1 for ln in text.splitlines()
-               if re.match(r"\|\s*[\w.-]+(?: \(planned\))?\s*↔\s*[\w.-]+(?: \(planned\))?\s*\|", ln))
-    if rows != n_seams:
-        fail(f"{folder.name}: references/pack.md carries {rows} seam row(s), registry declares {n_seams}")
+    rows = re.findall(r"^\|\s*([\w.-]+)(?: \(planned\))?\s*↔\s*([\w.-]+)(?: \(planned\))?\s*\|", text, re.M)
+    strays = [f"{l} ↔ {r}" for l, r in rows if not (_names(l, folder.name) or _names(r, folder.name))]
+    if len(rows) != n_seams:
+        fail(f"{folder.name}: references/pack.md carries {len(rows)} seam row(s), registry declares {n_seams} for it")
+    elif strays:
+        fail(f"{folder.name}: references/pack.md carries seam rows that do not name it: {', '.join(strays)}")
 
 
 def _slug(heading: str) -> str:
@@ -748,7 +749,8 @@ def validate_volatile(folder: Path) -> None:
     with `file` + `class` (calendar | event-driven) and no other key but `cadence_days`;
     the referenced file must exist. Calendar entries additionally need an integer
     cadence_days (7-365) and a dated header stamp (Last verified: YYYY-MM-DD) in the
-    file's first lines; event-driven entries must not carry cadence_days.
+    file's first lines; event-driven entries must not carry cadence_days. A stamp older than
+    its cadence is a warning, and main() prints the total.
     """
     vf = folder / VOLATILE_FILE
     if not vf.is_file():
@@ -816,6 +818,16 @@ def validate_volatile(folder: Path) -> None:
                 d = date.fromisoformat(stamp.group(1))
                 if d > date.today():
                     fail(f"{folder.name}: volatile {ref}: stamp {stamp.group(1)} is in the future")
+                # Past the cadence is advice, not drift: a date must not turn a build red. A named
+                # section is judged by its own stamp when it has one.
+                if section_at is not None:
+                    own = re.search(r"Last verified:\s*(\d{4}-\d{2}-\d{2})", "\n".join(flines[section_at:section_at + 40]))
+                    d = date.fromisoformat(own.group(1)) if own else d
+                if type(cad) is int:
+                    late = (date.today() - d).days - cad
+                    VOLATILE_LATE.append(late > 0)
+                    if late > 0:
+                        warn(f"{folder.name}: volatile {ref} is {late} day(s) past its {cad}-day cadence")
             except ValueError:
                 fail(f"{folder.name}: volatile {ref}: stamp {stamp.group(1)!r} is not a valid date")
 
@@ -1121,7 +1133,26 @@ def _provenance_paragraphs(lines: list[str]) -> list[tuple[int, int]]:
     return out
 
 
-CASE_ID = re.compile(r"^(?:#{2,4}\s+|\*\*)Case\s+(\d+)\b")
+def release_date(folder: Path, ver: str) -> str:
+    """The date on the newest CHANGELOG heading of `ver`, or "" when there is none."""
+    log = folder / "CHANGELOG.md"
+    m = re.search(rf"^##\s*\[{re.escape(ver)}\](.*)$", log.read_text(encoding="utf-8"), re.M) if log.is_file() else None
+    d = re.search(r"\d{4}-\d{2}-\d{2}", m.group(1)) if m else None
+    return d.group(0) if d else ""
+
+
+def names_version(text: str, ver: str, released: str, before: str = "") -> bool:
+    """True when `text` names v<ver> (after the pattern `before`) with no date, or with one on or
+    after `released`. Observation 0966: numbering can start again, and an older v1.1.2 with its own
+    date is not the current one. No known release date: the version alone decides."""
+    dated = r"(?:[\s>,(*]*(?:on\s+)?(\d{4}-\d{2}-\d{2}))?"
+    return any(not m.group(1) or m.group(1) >= released
+               for m in re.finditer(rf"(?i){before}\bv{re.escape(ver)}(?![\d.]*\d){dated}", text))
+
+
+# A case head: `Case N`, or the short `CN` before a space, dash or colon (observation 0966). A range
+# (`**C20-C22 added`) is a remark about cases, not a case.
+CASE_ID = re.compile(r"^(?:#{2,4}\s+|\*\*)(?:Case\s+|C(?=\d+[\s:–—-])(?!\d+(?:\s*[–—-]\s*C|[–—-])\d))(\d+)\b")
 ROW_ID = re.compile(r"^\|\s*(\d+)\s*\|")
 # The head of an eval file — everything above its first `## ` heading, table or case — is where
 # provenance and count lines live, and re-anchor notes accrete there. History belongs in
@@ -1135,9 +1166,9 @@ COUNTS_FIXED = re.compile(r"\s*(?:[-*]\s*)?Counts:\s*(\d+)\s+queries\s*\(\s*(\d+
 def validate_eval_counts(label: str, name: str, lines: list[str]) -> None:
     """Observation 0225: an eval file's stated totals, checked against what it holds.
 
-    Cases are `## Case N` / `### Case N` headings or `**Case N` lines (distinct N); queries are
-    numbered table rows `| N |`. Checked when stated: a `Counts: N cases|queries` line in the
-    head, the title's `— N [assertion] cases|queries`, the title's `(A should / B shouldn't
+    Cases are `## Case N` / `## CN —` headings or `**Case N` / `**CN —` lines (distinct N); queries
+    are numbered table rows `| N |`. Checked when stated: a `Counts: N cases|queries` line in the
+    head, the title's `— N [assertion] cases|queries` or `(N cases, ...)`, the title's `(A should / B shouldn't
     [/ C injection probes])` split, and a `## Section (N)` heading against the rows under it.
     A layout with nothing recognisable to count is skipped, never guessed at. Also fails a
     head longer than EVAL_HEAD_MAX lines.
@@ -1177,7 +1208,8 @@ def validate_eval_counts(label: str, name: str, lines: list[str]) -> None:
     if name == "trigger-evals.md" and not fixed and label not in COUNTS_FORM_MISSING:
         COUNTS_FORM_MISSING.append(label)
     title = lines[0] if lines and lines[0].startswith("# ") else ""
-    tm = re.search(r"[—–-]\s*(\d+)\s+(?:assertion\s+)?(cases|queries)\b", title, re.I)
+    tm = (re.search(r"[—–-]\s*(\d+)\s+(?:assertion\s+)?(cases|queries)\b", title, re.I)
+          or re.search(r"\((\d+)\s+(?:assertion\s+)?(cases|queries)\s*[,;:)]", title, re.I))
     if tm:
         n, what = held(tm.group(2))
         if n and int(tm.group(1)) != n:
@@ -1246,6 +1278,7 @@ def validate_evals(folder: Path, fm_ver: str) -> None:
     evdir = folder / "evals"
     if not evdir.is_dir():
         return
+    released = release_date(folder, fm_ver)
     for f in sorted(evdir.glob("*.md")):
         # RESULTS.md is an execution ledger — frozen records re-confirmed on their own
         # cadence, so old version stamps there are history, not provenance drift.
@@ -1264,20 +1297,24 @@ def validate_evals(folder: Path, fm_ver: str) -> None:
         # lines. Membership, not last-token: provenance lines legitimately end with
         # other artifacts' versions (a suite may name its fixture's v1.0.0 last),
         # and predecessor-era designations can read HIGHER than current after the
-        # 2026-07-31 re-baseline, so ordering comparisons are meaningless. Known
-        # accepted gap: a reused designation could satisfy membership from a
-        # predecessor-era mention — a heuristic gate, strictly tighter than before.
+        # 2026-07-31 re-baseline, so ordering comparisons are meaningless. A reused
+        # designation is told apart by its date (names_version, observation 0966);
+        # an undated predecessor-era mention still satisfies membership.
         # The pre-0233 window (any provenance-word line in the first 16, headings included) is
         # still read as a fallback: the old bump_member wrote notes there — onto a case's
         # Assert line past the head — so a note in it is MISPLACED (warn), not missing (fail).
-        legacy = re.findall(r"\bv(\d+\.\d+\.\d+)\b", "\n".join(
-            ln for ln in all_lines[:PROV_WINDOW] if PROV_WORDS.search(ln)))
-        if fm_ver in prov_versions:
+        legacy_text = "\n".join(ln for ln in all_lines[:PROV_WINDOW] if PROV_WORDS.search(ln))
+        legacy = re.findall(r"\bv(\d+\.\d+\.\d+)\b", legacy_text)
+        if names_version(prov_text, fm_ver, released):
             pass
-        elif fm_ver in legacy:
+        elif fm_ver not in prov_versions and names_version(legacy_text, fm_ver, released):
             warn(f"{folder.name}: evals/{f.name}: the v{fm_ver} re-anchor sits past the provenance head "
                  f"(after the first ## heading or outside the provenance paragraph) — move it into the "
                  f"provenance paragraph (observation 0233)")
+        elif fm_ver in prov_versions or fm_ver in legacy:
+            fail(f"{folder.name}: evals/{f.name} names v{fm_ver} only with a date before its release "
+                 f"({released}), so an older v{fm_ver} is meant — check the suite again and re-anchor it "
+                 f"(observation 0966)")
         elif prov_versions or legacy:
             names = sorted(set(prov_versions) | set(legacy))
             fail(f"{folder.name}: evals/{f.name} provenance names {names} "
@@ -1344,12 +1381,41 @@ def _md_frontmatter(text: str) -> tuple[dict[str, str] | None, str]:
     return fm, text[end + 4:].split("\n", 1)[1] if "\n" in text[end + 4:] else ""
 
 
+def _case_header(text: str) -> str:
+    """The text between the `---` lines of a case file as written; "" for a file without them."""
+    text = text.replace("\r\n", "\n").lstrip("\ufeff")
+    return text[4:text.find("\n---", 3)] if text.startswith("---\n") else ""
+
+
+def regex_grader_error(header: str) -> str | None:
+    """Why a `type: regex` grader cannot work, or None (audit finding E1-10). The pattern is read as YAML
+    reads it, so a quote doubled inside single quotes counts once; without PyYAML only that quoting is
+    undone. The runner compiles it as JavaScript, so its named groups, `\\u{...}` and `\\p{...}` are put in
+    words Python's `re` knows first."""
+    try:
+        import yaml
+        pattern = (yaml.safe_load(header) or {}).get("pattern")
+    except ModuleNotFoundError:
+        m = re.search(r"^pattern:[ \t]+(.*?)[ \t]*$", header, re.M)
+        raw = m.group(1) if m else ""
+        pattern = raw[1:-1].replace("''", "'") if raw[:1] == raw[-1:] == "'" else raw
+    if not isinstance(pattern, str) or not pattern:
+        return "a regex grader needs a pattern"
+    try:
+        pattern = re.sub(r"\\u\{([0-9A-Fa-f]{1,8})\}", lambda m: "\\U" + m.group(1).zfill(8), pattern)
+        re.compile(re.sub(r"\\[pP]\{[^{}]*\}", r"\\w", re.sub(r"\(\?<(?![=!])", "(?P<", pattern)))
+    except re.error as e:
+        return f"the pattern does not compile: {e}"
+    return None
+
+
 def validate_native_evals(evdir: Path, label: str) -> int:
     """Native `claude plugin eval` layout check; returns the number of native cases found.
 
     A suite is a set of case folders under `evals/`: each holds `prompt.md` (frontmatter =
     run limits and tools) and `graders/*.md` whose frontmatter `type:` is one of
-    GRADER_TYPES (optional numeric `weight`, optional `arm`); `case.yaml` is optional and
+    GRADER_TYPES (optional numeric `weight`, optional `arm`), each header valid YAML and each
+    regex pattern one that compiles; `case.yaml` is optional and
     `evals/results/` is run output. A malformed case fails — a suite the runner cannot load
     audits nothing. A missing suite is the caller's advisory warning (tightened later), and
     the hand-run `evals/*.md` files stay valid beside it.
@@ -1370,16 +1436,20 @@ def validate_native_evals(evdir: Path, label: str) -> int:
         if not prompt.is_file():
             fail(f"{where}: native eval case has no prompt.md")
         else:
-            fm, body = _md_frontmatter(prompt.read_text(encoding="utf-8"))
+            text = prompt.read_text(encoding="utf-8")
+            fm, body = _md_frontmatter(text)
             if fm is None:
                 fail(f"{where}prompt.md: frontmatter opened with --- and never closed")
             elif not body.strip():
                 fail(f"{where}prompt.md: no prompt text after the frontmatter")
+            elif fm and (bad := frontmatter_yaml_error(_case_header(text))):
+                fail(f"{where}prompt.md: the header is not valid YAML: {bad}")
         graders = sorted((d / "graders").glob("*.md")) if (d / "graders").is_dir() else []
         if not graders:
             fail(f"{where}: native eval case has no graders/*.md — a case that grades nothing cannot fail")
         for g in graders:
-            fm, _ = _md_frontmatter(g.read_text(encoding="utf-8"))
+            text = g.read_text(encoding="utf-8")
+            fm, _ = _md_frontmatter(text)
             gl = f"{where}graders/{g.name}"
             if fm is None:
                 fail(f"{gl}: frontmatter opened with --- and never closed")
@@ -1388,6 +1458,10 @@ def validate_native_evals(evdir: Path, label: str) -> int:
                 fail(f"{gl}: grader type {fm.get('type')!r} is not one of {', '.join(GRADER_TYPES)}")
             if "weight" in fm and not re.fullmatch(r"\d+(\.\d+)?", fm["weight"]):
                 fail(f"{gl}: weight {fm['weight']!r} is not a number")
+            if fm and (bad := frontmatter_yaml_error(_case_header(text))):
+                fail(f"{gl}: the header is not valid YAML: {bad}")
+            elif fm.get("type") == "regex" and (bad := regex_grader_error(_case_header(text))):
+                fail(f"{gl}: {bad}")
     return cases
 
 
@@ -1724,7 +1798,7 @@ def tool_result_casts(text: str) -> list[int]:
 
 def check_mods(root: Path | None = None) -> int:
     """Mod-only plugins under `mods/` (owner 2026-10-06): each is listed in the marketplace at
-    its own version, carries the empty `"hooks": {}` key older Claude Code needs to keep loading,
+    its own version and with its own description, carries the empty `"hooks": {}` key older Claude Code needs to keep loading,
     and holds no skills. Hook-module code never ships inside a skill: no .ts, .tsx or .jsx file
     and no hooks.json naming `modules` under a pack member or a featured plugin, so it cannot
     reach a claude.ai zip (a skill's own shell hooks, gatewarden's, are not modules and stay).
@@ -1750,6 +1824,9 @@ def check_mods(root: Path | None = None) -> int:
                 fail(f"marketplace.json: {name!r} source {entry.get('source')!r} != './mods/{d.name}'")
             if entry.get("version") != pj.get("version"):
                 fail(f"mods/{d.name}: plugin.json version {pj.get('version')!r} != marketplace entry {entry.get('version')!r}")
+            if entry.get("description") != pj.get("description"):
+                fail(f"mods/{d.name}: plugin.json description differs from its marketplace entry — copy "
+                     f"plugin.json's text into .claude-plugin/marketplace.json")
         hj = d / "hooks" / "hooks.json"
         deps = pj.get("dependencies")
         if deps is not None and not hj.is_file():
@@ -2326,12 +2403,14 @@ def bump_member(folder: Path, ver: str, reason: str, today: str | None = None) -
     """One-stroke member version write (observation #0129) — every file a member bump's gate
     forces to move: the SKILL.md frontmatter version; the CHANGELOG head (a staged
     `## [Unreleased]` or `## Unreleased` heading becomes `## [ver] — date`, otherwise a heading plus `reason`
-    is scaffolded); and a dated re-anchor on each evals/*.md provenance head (RESULTS.md is
-    an execution ledger and is left alone). Idempotent. Run --check afterwards."""
+    is scaffolded); a `VERSION = "x.y.z"` line in scripts/*.py that stands at the member's old
+    version (a script with a version of its own keeps it); and a dated re-anchor on each
+    evals/*.md provenance head (RESULTS.md is an execution ledger and is left alone). Idempotent. Run --check afterwards."""
     if not re.fullmatch(r"\d+\.\d+\.\d+", ver):
         print(f"✗ {ver!r} is not X.Y.Z"); return 1
     today = today or date.today().isoformat()
     changed: list[str] = []
+    before = re.search(r'\n\s*version:\s*"?([\d.]+)"?', _read(folder / "SKILL.md"))
 
     def version(text: str) -> str:
         new, n = re.subn(r'(\n\s*version:\s*)"?[\d.]+"?', rf'\g<1>"{ver}"', text, count=1)
@@ -2340,6 +2419,10 @@ def bump_member(folder: Path, ver: str, reason: str, today: str | None = None) -
         return new
     if _rewrite(folder / "SKILL.md", version):
         changed.append("SKILL.md")
+        line = re.compile(rf'^(VERSION\s*=\s*"){re.escape(before.group(1))}(?=")', re.M)
+        for f in sorted((folder / "scripts").glob("*.py")):
+            if _rewrite(f, lambda text: line.sub(rf"\g<1>{ver}", text)):
+                changed.append(f"scripts/{f.name}")
 
     def changelog(text: str) -> str:
         if re.search(rf"^##\s*\[{re.escape(ver)}\]", text, re.M):
@@ -2356,8 +2439,10 @@ def bump_member(folder: Path, ver: str, reason: str, today: str | None = None) -
     # Observation 0211: "current" means the exact token this function writes — "re-anchored to
     # v<ver>" — on a provenance line. Bare membership of "v<ver>" was satisfied by history: a
     # predecessor-era designation equal to the new version made the bump skip the file, and
-    # --check (which tests membership) then read clean on a stale suite.
-    token = re.compile(rf"(?i)re-?anchored to v{re.escape(ver)}(?![\d.]*\d)")
+    # --check (which tests membership) then read clean on a stale suite. Both now ask
+    # names_version, so an anchor dated before this version's CHANGELOG entry is not current either.
+    released = release_date(folder, ver)
+    history = (folder / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     for f in sorted((folder / "evals").glob("*.md")) if (folder / "evals").is_dir() else []:
         if f.name == "RESULTS.md":
             continue
@@ -2366,19 +2451,35 @@ def bump_member(folder: Path, ver: str, reason: str, today: str | None = None) -
             lines = text.split("\n")
             paras = _provenance_paragraphs(lines)  # observation 0233: found by the head, not a line number
             block = [i for s, e in paras for i in range(s, e + 1)]
-            if not block or any(token.search(lines[i]) for i in block):
+            if not block or names_version("\n".join(lines[i] for i in block), ver, released,
+                                          before="re-?anchored to "):
                 return text
             # Observation 0239: the provenance line names ONE current anchor, so an existing
             # "re-anchored to vX.Y.Z[, date]" phrase is rewritten in place (history lives in
             # RESULTS.md and the CHANGELOG). Only a line with no such phrase gets a clause
             # appended — and then both sentences are closed, never left as a run-on.
+            # A phrase with a reason behind it is different: the reason was written for the older
+            # version, and a new number in front of it is a false statement ("v1.0.5: launch
+            # version", 2026-12-23). That sentence stays as it is and a new clause follows; a clause
+            # this function wrote itself (its reason is a line of the CHANGELOG) is replaced whole.
             phrase = re.compile(r"(?i)(re-?anchored to )v\d+\.\d+\.\d+(?:,\s*\d{4}-\d{2}-\d{2})?")
+            why = reason.strip()
+            if why and not why.endswith((".", "!", "?")):
+                why += "."
             for i in reversed(block):
                 found = list(phrase.finditer(lines[i]))
-                if found:
-                    m = found[-1]
-                    lines[i] = lines[i][:m.start()] + f"{m.group(1)}v{ver}, {today}" + lines[i][m.end():]
+                if not found:
+                    continue
+                m = found[-1]
+                rest = lines[i][m.end():]
+                if re.match(r"[.;,)]|\s*$", rest):
+                    lines[i] = lines[i][:m.start()] + f"{m.group(1)}v{ver}, {today}" + rest
                     return "\n".join(lines)
+                written = rest[len(":** "):].strip().rstrip(".") if rest.startswith(":** ") else ""
+                if written and any(ln.strip().rstrip(".") == f"- {written}" for ln in history):
+                    lines[i] = lines[i][:m.start()] + f"{m.group(1)}v{ver}, {today}:** {why}".rstrip()
+                    return "\n".join(lines)
+                break
             # Append at the END of the paragraph that names provenance (else the last one), so a
             # wrapped paragraph is never split mid-sentence.
             labelled = [p for p in paras if any(re.search(r"(?i)provenance", lines[i]) for i in range(p[0], p[1] + 1))]
@@ -2386,9 +2487,6 @@ def bump_member(folder: Path, ver: str, reason: str, today: str | None = None) -
             line = lines[at].rstrip()
             if not re.search(r"[.!?:][*_)\]]*$", line):
                 line += "."
-            why = reason.strip()
-            if why and not why.endswith((".", "!", "?")):
-                why += "."
             lines[at] = f"{line} **Re-anchored to v{ver}, {today}:** {why}".rstrip()
             return "\n".join(lines)
         if _rewrite(f, anchor):
@@ -2704,6 +2802,7 @@ def main() -> int:
     # validators directly, so clear before any early return. problems/warnings are left alone:
     # callers slice them around a call (test_build_split.capture).
     COUNTS_FORM_MISSING.clear()
+    VOLATILE_LATE.clear()
     FOOTPRINTS.clear()
     text = registry_text()
     packs = registry_packs(text)
@@ -2740,14 +2839,13 @@ def main() -> int:
         members = pack_members(text, pack)
         seams = pack_seams(text, pack)
         budgets = pack_budgets(text, pack)
-        cap, repo, conf = pack_lines(text, pack, registry_pack_notes(text, pack))
+        repo, conf = pack_lines(text, pack, registry_pack_notes(text, pack))
         print(f"registry[{pack}]: {len(members)} members · {len(seams)} seams")
         validate_seams(pack, [m for m, _, _ in members], seams, planned)
         for left, right, _, _, _, cold in seams:
             validate_cold_listing(pack, left, right, cold, descs)
         validate_registry_counts(text, pack, rosters)
-        pack_md = render_pack_md(pack, profile, members, cap, repo, conf, seams, pack_seam_note(text, pack),
-                                 cross_rows_for(pack, cross), planned)
+        cross_rows = cross_rows_for(pack, cross)
         skills_dir = PACKS / pack / "skills"
         folders = [skills_dir / m for m, _, _ in members]
         missing = [f.name for f in folders if not f.is_dir()]
@@ -2780,6 +2878,7 @@ def main() -> int:
         for folder in folders:
             if not folder.is_dir():
                 continue
+            pack_md = render_pack_md(pack, profile, members, repo, conf, seams, cross_rows, planned, folder.name)
             target = folder / "references" / "pack.md"
             current = target.read_text(encoding="utf-8") if target.exists() else ""
             strip = lambda s: re.sub(r"Last stamped: [\d-]+", "Last stamped: X", s)
@@ -2794,7 +2893,7 @@ def main() -> int:
                     _write_text(target, pack_md)  # bytes, own line ending (observation 0220)
                     synced += 1
                     print(f"  ✎ synced {folder.name}/references/pack.md")
-            validate_seam_manifest(folder, len(seams))
+            validate_seam_manifest(folder, len(member_seams(folder.name, seams)))
             validate_script_declarations(pack, registry_pack_notes(text, pack), folder)
             total_manifests += 1
             versions[folder.name] = (skills_dir, validate_skill(folder, budgets.get(folder.name)))
@@ -2825,6 +2924,8 @@ def main() -> int:
         warn(f"{len(COUNTS_FORM_MISSING)} trigger suite(s) lack the fixed count line `Counts: N queries "
              f"(S should, T should-not, P pairs[, Q injection probes])`: {', '.join(m.rsplit('-', 1)[-1] for m in COUNTS_FORM_MISSING)}")
 
+    if VOLATILE_LATE and not FOOTPRINT:
+        print(f"volatile: {sum(VOLATILE_LATE)} of {len(VOLATILE_LATE)} calendar file(s) past the re-check cadence")
     if not FOOTPRINT:
         n_rw = sync_launcher(rosters, descs, ROOT, write=not CHECK)
         print(f"launcher: {n_rw} /rw- command(s) in mods/{LAUNCHER_MOD}/{LAUNCHER_FILE.as_posix()}")

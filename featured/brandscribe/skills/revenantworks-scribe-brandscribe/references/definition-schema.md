@@ -102,7 +102,8 @@ A rename, a retired tagline, a dropped colour or a changed handle adds one dated
 `## History`: `date · version · what changed · old value · new value · hunt: yes/no`. Rows with
 `hunt: yes` are the stale-string targets `audit` searches for. A dated row is frozen: a later change
 adds a row, never edits an old one. The old value appears in History and nowhere else in the brand
-folder.
+folder, unless the list of kept values under that row names the place and the reason (`design-system.md`
+section 6).
 
 ## 6. The prefs block
 
@@ -127,7 +128,7 @@ Missing block → the defaults apply and `setup` asks once before the first buil
 3. **Ask** only the groups ingestion left open, in one batch, in group order, with a recommended
    answer where one is defensible.
 4. **Check** the draft: every value has a source; tokens pass the shape and contrast checks
-   (`measurement.md`); the voice has example pairs.
+   (`measurement.md`; brands that must be told apart, its section 8); the voice has example pairs.
 5. **Gate**: show the complete `brand.md` (and `voice.md`), the "extracted, unconfirmed" block for one
    pass of confirmation, and the version bump.
 6. **Write** on the yes; add History rows; name every Application recorded for this brand as stale

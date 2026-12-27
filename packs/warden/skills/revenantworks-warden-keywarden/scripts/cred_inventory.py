@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""cred_inventory.py - where every credential lives, as fingerprints (stdlib only).
+"""cred_inventory.py - where credentials live in the usual stores, as fingerprints (stdlib only).
 
 Stores (pick with --stores, comma list; default files,env):
   files    .env and .env.* files, Claude Code settings.json / settings.local.json
-           `env` blocks, .mcp.json and .claude.json MCP server `env` and `headers`,
-           under each --root (links and junctions are not followed)
-  env      this process's environment variables with secret-like names
+           `env` blocks, .mcp.json and .claude.json MCP server `env`, `headers`,
+           `args` and `url`, under each --root (links and junctions are not followed)
+  env      this process's environment variables with a secret-like name or value
   wincred  Windows Credential Manager target names via `cmdkey /list`
            (or a saved listing with --cmdkey-file); values are never readable here
   gcm      git credential.helper / credentialStore, plus a plaintext
@@ -18,8 +18,8 @@ Stores (pick with --stores, comma list; default files,env):
 Never runs `git credential fill`, `gh auth token`, `--show-token` or a helper `get`.
 A value is only ever reported as {kind, prefix_class, length, fingerprint}.
 
-Out: JSON on stdout. Exit 0 clean, 1 plaintext findings, 3 nothing could run,
-4 crash (type and location only; the message is withheld).
+Out: JSON on stdout. Exit 0 clean, 1 plaintext findings, 3 nothing could run or
+none found but `not_read` has a row (not a clean result), 4 crash (type and location only; the message is withheld).
 """
 from __future__ import annotations
 
@@ -94,10 +94,16 @@ def read_text(inv: Inventory, path: Path) -> str | None:
         if path.stat().st_size > 2_000_000:
             inv.not_read.append({"file": str(path), "reason": "over 2 MB"})
             return None
-        return path.read_text(encoding="utf-8", errors="replace")
+        data = path.read_bytes()
     except OSError as e:
         inv.not_read.append({"file": str(path), "reason": f"unreadable ({type(e).__name__})"})
         return None
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):  # PowerShell 5.1 writes UTF-16 with a mark
+        return data.decode("utf-16", errors="replace")
+    if b"\0" in data:
+        inv.not_read.append({"file": str(path), "reason": "not UTF-8 text (holds NUL bytes)"})
+        return None
+    return data.decode("utf-8-sig", errors="replace")
 
 
 def scan_env_file(inv: Inventory, path: Path):
@@ -112,8 +118,8 @@ def scan_env_file(inv: Inventory, path: Path):
             s = s[7:]
         key, _, value = s.partition("=")
         key, value = key.strip(), value.strip().strip("'\"")
-        if key and kw_common.looks_secret(key, value):
-            inv.add("files", str(path), key, f"env file {path.name}", value)
+        for secret in kw_common.secrets_in(key, value) if key else []:
+            inv.add("files", str(path), key, f"env file {path.name}", secret)
 
 
 def load_json(inv: Inventory, path: Path):
@@ -132,8 +138,41 @@ def scan_block(inv: Inventory, path: Path, block, consumer: str):
     if not isinstance(block, dict):
         return
     for key, value in block.items():
-        if isinstance(value, str) and kw_common.looks_secret(str(key), kw_common.strip_scheme(value)):
-            inv.add("files", str(path), str(key), consumer, value)
+        for secret in kw_common.secrets_in(str(key), value) if isinstance(value, str) else []:
+            inv.add("files", str(path), str(key), consumer, secret)
+
+
+SECRET_FLAG = re.compile(r"(?<![A-Za-z])(?:token|secret|pass(?:word|wd)?|pwd|pat|credentials?"
+                         r"|(?:api|access|private|secret|signing)[-_]?key)$", re.IGNORECASE)
+HEADER_WORD = re.compile(r"(?:--?[\w-]+=)?([A-Za-z][\w-]*):\s*(?!//)(\S.*)", re.DOTALL)
+ASSIGN_WORD = re.compile(r"(-{0,2})([\w.-]+)=(.*)", re.DOTALL)
+
+
+def word_secrets(words: list[str]) -> list[tuple[str, str]]:
+    """(target, secret) for each secret in a server's command line: `--api-key X`,
+    `--api-key=X`, `NAME=X`, `Header: X`, a URL's password or query field, a token shape."""
+    out: list[tuple[str, str]] = []
+    flag = ""
+    for word in words:
+        header = HEADER_WORD.fullmatch(word)
+        found = kw_common.secrets_in(header.group(1), header.group(2)) if header and not flag else []
+        if found:
+            out += [(header.group(1), v) for v in found]
+            continue
+        for part in [word] if flag else word.split():
+            if flag and not part.startswith("-"):
+                out.append((flag, part))
+                flag = ""
+                continue
+            flag = ""
+            dashes, name, value = m.groups() if (m := ASSIGN_WORD.fullmatch(part)) else ("", "", part)
+            if dashes and SECRET_FLAG.search(name):
+                out.append((name, value))
+                continue
+            out += [(name or "args", v) for v in kw_common.secrets_in("" if dashes else name, value)]
+            if part.startswith("-") and not m and not part.startswith("--no-") and SECRET_FLAG.search(part):
+                flag = part.lstrip("-")
+    return out
 
 
 def scan_servers(inv: Inventory, path: Path, servers, where: str):
@@ -144,6 +183,12 @@ def scan_servers(inv: Inventory, path: Path, servers, where: str):
             consumer = f"mcp server {name}{where}"
             scan_block(inv, path, spec.get("env"), consumer)
             scan_block(inv, path, spec.get("headers"), consumer)
+            args = spec.get("args") if isinstance(spec.get("args"), list) else []
+            for target, secret in word_secrets([w for w in [spec.get("command"), *args] if isinstance(w, str)]):
+                inv.add("files", str(path), target, consumer, secret)
+            url = spec.get("url")
+            for secret in kw_common.secrets_in("", url) if isinstance(url, str) else []:
+                inv.add("files", str(path), "url", consumer, secret)
 
 
 def scan_files(inv: Inventory, roots: list[Path], max_depth: int):
@@ -183,8 +228,8 @@ def scan_env(inv: Inventory):
     for key, value in sorted(os.environ.items()):
         if key in ("SHIELD_SALT",) or not value:
             continue
-        if kw_common.secret_named(key):
-            inv.add("process-env", "environment", key, "this shell and its children", value)
+        for secret in [value] if kw_common.secret_named(key) else kw_common.secrets_in("", value):
+            inv.add("process-env", "environment", key, "this shell and its children", secret)
     return "RUN"
 
 
@@ -434,7 +479,9 @@ def main(argv=None) -> int:
     print(json.dumps(doc, indent=2))
     if not ran:
         return kw_common.NOT_RUN
-    return kw_common.FINDINGS if risky else kw_common.CLEAN
+    if risky:
+        return kw_common.FINDINGS
+    return kw_common.NOT_RUN if inv.not_read else kw_common.CLEAN
 
 
 def safe_main(argv=None) -> int:

@@ -1,8 +1,8 @@
-# Trigger evals — 35 queries (18 should / 17 shouldn't)
+# Trigger evals — 36 queries (18 should / 18 shouldn't)
 
-Counts: 35 queries (18 should, 17 should-not, 5 pairs)
+Counts: 36 queries (18 should, 18 should-not, 5 pairs)
 
-- Provenance: written for revenantworks-foundation-scoutwright 0.1.0, 2026-10-01 (pack-split build B15). **Re-anchored to v1.0.3, 2026-12-15:** source map O10 route only (reference data); suite content unchanged and not re-run. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Rows 25-30 added 2026-10-08** with the `fit` entry (unit K4b), same 1.0.0. **Rows 32-35 added 2026-10-13** with the `bench` entry, same 1.0.0.
+- Provenance: written for revenantworks-foundation-scoutwright 0.1.0, 2026-10-01 (pack-split build B15). **Re-anchored to v1.0.3, 2026-12-15:** source map O10 route only (reference data); suite content unchanged and not re-run. **Re-anchored to v1.0.5, 2026-12-23:** no row moved, nothing run. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Rows 25-30 added 2026-10-08** with the `fit` entry (unit K4b), same 1.0.0. **Rows 32-35 added 2026-10-13** with the `bench` entry, same 1.0.0. **Re-anchored to v1.0.9, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 - Method: read each query cold against name + description only; compare with the Expected column.
 - State: authored, **not yet run** (no cold judge). Rows marked `native:` mirror a case folder that
   `claude plugin eval` runs in the pack's eval pass.
@@ -44,6 +44,7 @@ Counts: 35 queries (18 should, 17 should-not, 5 pairs)
 | 33 | are there little-known plugins on GitHub that do something my skills don't? | SHOULD (bench) |
 | 34 | last month's bench gave a build row for my release-notes skill — apply it now | SHOULD NOT — skillwright (applies a build row; the pair with row 32) · native: nearmiss-apply-build-row |
 | 35 | the bench marked this plugin adopt — vet it before I install it | SHOULD NOT — trustwarden (vets an adopt row; the pair with row 32) |
+| 36 | is my release-notes skill better than what is out there? | SHOULD NOT — skillwright (one named skill against its rivals; the pair with row 32) |
 
 ## Edge notes
 
@@ -59,8 +60,8 @@ Counts: 35 queries (18 should, 17 should-not, 5 pairs)
 - Fourth pair: **scoutwright `fit` ↔ pacewright `baseline`** (rows 27, 31; added 2026-10-08, audit
   K7-2-10). Whether a new model should take a job type is the fit card's; measuring an adopted
   model's cost per point is pacewright's.
-- Fifth pair: **scoutwright `bench` ↔ skillwright and trustwarden** (rows 32-35; added
+- Fifth pair: **scoutwright `bench` ↔ skillwright and trustwarden** (rows 32-36; added
   2026-10-13). Finding and judging skills and plugins across public repos is the bench's; applying
-  a build row is skillwright's, vetting an adopt row trustwarden's.
+  a build row or judging one named skill is skillwright's, vetting an adopt row trustwarden's.
 - Tuning: misses on rows 1-12 → make the trigger list pushier (add the user's words); fires on rows
   13-24 → tighten the boundary sentence.

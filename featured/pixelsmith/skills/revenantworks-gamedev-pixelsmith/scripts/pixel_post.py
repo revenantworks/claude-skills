@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pixel-art post-process: pixelsmith's diffusion contract, steps 2-4 and 6.
+"""Pixel-art post-process: pixelsmith's diffusion contract, steps 1b-4 and 6.
 
 Doctrine: references/briefing.md, "Diffusion generator". The contract is pixelsmith's,
 and so is this check: it measures any generator's candidate, whatever made it (a ComfyUI
@@ -10,7 +10,8 @@ Given one generated candidate PNG, the brief's spec block, and the model's integ
 downscale factor, it:
   1b. flattens the background: a flood fill from the four corners, over pixels within
      --flatten-tol of each corner's colour, to the exact key colour (observation 0415: a
-     generator's ground is near-flat, never the exact key, so step 4 keyed out nothing),
+     generator's ground is near-flat, never the exact key, so step 4 keyed out nothing).
+     A corner unlike most of the others is the subject, not ground: it is left and reported,
   2. downscales nearest-neighbour by that integer factor (the centre pixel of each cell),
   3. snaps every pixel to the spec palette (the key colour is a snap target too),
   4. keys out the key colour to full transparency, after the snap,
@@ -112,7 +113,7 @@ def parse_spec(text: str) -> dict:
     body = m.group(1) if m else text
     spec = {}
     for line in body.splitlines():
-        line = line.split("#", 1)[0] if not re.match(r"\s*(palette|key_colour)", line) else line
+        line = line.split("#", 1)[0] if not re.match(r"\s*(palette|key_colour)\s*:", line) else line
         if ":" not in line:
             continue
         k, v = line.split(":", 1)
@@ -124,6 +125,7 @@ def parse_spec(text: str) -> dict:
     out["count"] = int(cnt.group()) if cnt else len(out["palette"])
     nat = re.match(r"(\d+)\s*x\s*(\d+)", spec.get("native", ""))
     out["native"] = (int(nat.group(1)), int(nat.group(2))) if nat else None
+    out["palette_source"] = spec.get("palette_source", "")
     out["terrains"] = {k.strip(): float(v) for k, v in re.findall(r"([\w -]+):\s*([\d.]+)", spec.get("terrains", ""))}
     return out
 
@@ -139,20 +141,31 @@ def nearest(c, targets):
     return min(targets, key=lambda t: (c[0] - t[0]) ** 2 + (c[1] - t[1]) ** 2 + (c[2] - t[2]) ** 2)
 
 
+CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 FLATTEN_TOL = 8   # per channel; a generator's flat ground drifts by a few levels
 
 
 def flatten(w, h, px, key, tol: int = FLATTEN_TOL):
-    """Step 1b: flood-fill from each corner, 4-connected, over pixels within `tol` (largest
-    channel difference) of that corner's colour, setting them to the exact key colour.
-    Returns (pixels, count changed). tol < 0 or no key leaves the image as it is."""
+    """Step 1b: flood-fill from each background corner, 4-connected, over pixels within `tol`
+    (largest channel difference) of that corner's colour, setting them to the exact key colour.
+    The background is the key when any corner is within `tol` of it, else the colour most corners share.
+    Returns (pixels, count changed, corners skipped). tol < 0 or no key leaves the image as it is."""
     if not key or tol < 0 or not w or not h:
-        return list(px), 0
+        return list(px), 0, []
+    corners = (0, w - 1, (h - 1) * w, h * w - 1)
+
+    def alike(c, d):
+        return max(abs(a - b) for a, b in zip(c, d)) <= tol
+    if any(alike(key, px[i]) for i in corners):
+        ground = key
+    else:
+        ground = max((px[i] for i in corners), key=lambda c: sum(alike(c, px[j]) for j in corners))
+    skipped = [name for name, i in zip(CORNERS, corners) if not alike(ground, px[i])]
     out = list(px)
     seen = bytearray(w * h)
     changed = 0
-    for start in (0, w - 1, (h - 1) * w, h * w - 1):
-        if seen[start]:
+    for name, start in zip(CORNERS, corners):
+        if seen[start] or name in skipped:
             continue
         seed = px[start][:3]
         stack = [start]
@@ -170,13 +183,13 @@ def flatten(w, h, px, key, tol: int = FLATTEN_TOL):
                 if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx]:
                     seen[ny * w + nx] = 1
                     stack.append(ny * w + nx)
-    return out, changed
+    return out, changed, skipped
 
 
 def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
     if factor < 1:
         raise ValueError("factor must be a positive integer")
-    px, flattened = flatten(w, h, px, spec["key"], flatten_tol)
+    px, flattened, skipped = flatten(w, h, px, spec["key"], flatten_tol)
     cw, ch = w // factor, h // factor
     ox, oy = (w - cw * factor) // 2, (h - ch * factor) // 2
     small = [px[(oy + y * factor + factor // 2) * w + ox + x * factor + factor // 2] for y in range(ch) for x in range(cw)]
@@ -203,6 +216,9 @@ def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
         "size": [cw, ch], "native": list(spec["native"]) if spec["native"] else None,
         "size_matches_native": (spec["native"] == (cw, ch)) if spec["native"] else None,
         "flattened_pixels": flattened, "flatten_tol": flatten_tol,
+        "corners_not_background": skipped,
+        "corners_note": "kept as art: the subject touches these corners, or the ground drifts past the "
+                        "tolerance; look, and for a drifting ground raise --flatten-tol" if skipped else None,
         "off_palette_before_snap": off, "opaque_before_key": len(opaque),
         "opaque_pixels": sum(1 for p in snapped if p[3] == 255),
         "off_palette_share": round(off / len(opaque), 3) if opaque else None,
@@ -214,7 +230,8 @@ def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
                          "shows as a high off-palette share and in pixelsmith's look test",
     }
     fails = [k for k, ok in (("size", screen["size_matches_native"] is not False), ("count", screen["count_ok"]),
-                             ("gap", all(g["result"] != "fail" for g in gaps.values())), ("dominant", dom is not None)) if not ok]
+                             ("gap", all(g["result"] != "fail" for g in gaps.values())), ("dominant", dom is not None),
+                             ("corners", not skipped)) if not ok]
     screen["survives"] = not fails
     screen["failed_on"] = fails
     return cw, ch, snapped, screen
@@ -280,6 +297,9 @@ def main() -> int:
     spec = parse_spec(Path(a.spec).read_text(encoding="utf-8"))
     if not spec["palette"] or not spec["key"]:
         print(json.dumps({"error": "the spec block needs a palette and a key_colour; ask pixelsmith for the brief"}))
+        return 1
+    if not spec["palette_source"]:
+        print(json.dumps({"error": "the spec block needs a palette_source line naming the record its hexes were read from"}))
         return 1
     w, h, px = read_png(Path(a.candidate).read_bytes())
     cw, ch, out, screen = process(w, h, px, spec, a.factor, a.flatten_tol)

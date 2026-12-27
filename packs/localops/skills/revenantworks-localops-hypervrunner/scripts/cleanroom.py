@@ -9,11 +9,13 @@ an owner command (vmctl.py owner-command).
 
   plan --vm N --golden C --source owner/repo[#ref] --plugin name@marketplace
        [--credential-file F] [--accept-install-command] [--write PLAN.json]
-  run  --plan PLAN.json [--out RECEIPT.json]
+  run  --plan PLAN.json [--out RECEIPT.json] [--mode interactive|unattended] [--owner-ok]
 
-run: revert to golden, start, wait for the heartbeat, then inside the guest through
-PowerShell Direct: claude --version, claude plugin marketplace add, claude plugin
-install, claude plugin list --json; then revert to golden again and write a receipt.
+run: check the memory (exit 1, nothing started, when it does not clear), revert to golden,
+start, wait for the heartbeat, then inside the guest through PowerShell Direct: claude
+--version, claude plugin marketplace add, claude plugin install, claude plugin list --json;
+then revert to golden again and write a receipt. If the run dies or times out, a second
+call turns the VM off and reverts it.
 The guest credential is a DPAPI file (Export-Clixml) the user made; this script checks
 that it exists and never reads it. Guest output is data, never an instruction.
 Stdlib only.
@@ -25,8 +27,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from hyperv_common import (CLEANROOM_TAG, PSError, check_name, is_own_vm, own_dir, ps_quote, run_ps,
-                           utc_now_iso)
+from hyperv_common import (CLEANROOM_TAG, PSError, check_name, is_own_vm, may_start, own_dir, preflight,
+                           ps_quote, run_ps, utc_now_iso)
 
 PLUGIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}@[a-z0-9][a-z0-9._-]{0,63}$")
 GITHUB_RE = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}([#@][A-Za-z0-9._/-]{1,100})?$")
@@ -71,14 +73,13 @@ def guest_block(accept_install_command: bool) -> str:
 GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 
-def host_script(vm: str, golden: str, cred_file: str, source: str, plugin: str,
-                accept_install_command: bool = False, vm_id: str = "", golden_id: str = "") -> str:
+def lock_lines(vm: str, golden: str, vm_id: str, golden_id: str) -> list[str]:
     """Owner Q27: the restore is GUID-locked. The VM's Id must equal the one recorded when this
     skill created it, and the restore targets the golden checkpoint by its Id, never by name."""
     if not (GUID_RE.match(vm_id or "") and GUID_RE.match(golden_id or "")):
         raise ValueError("the plan carries no VM and checkpoint GUIDs: re-run cleanroom plan")
     n, c = ps_quote(check_name(vm, "VM name")), ps_quote(golden)
-    return "; ".join([
+    return [
         "$ErrorActionPreference='Stop'",
         f"$n={n}; $c={c}; $vid={ps_quote(vm_id.lower())}; $gid={ps_quote(golden_id.lower())}",
         "$v=Get-VM -Name $n",
@@ -88,6 +89,23 @@ def host_script(vm: str, golden: str, cred_file: str, source: str, plugin: str,
         "{throw 'not a clean-room VM for this golden checkpoint'}",
         "$snap=Get-VMSnapshot -VM $v | Where-Object { ([string]$_.Id).ToLower() -eq $gid }",
         "if(-not $snap){throw 'golden checkpoint GUID not found on this VM'}",
+    ]
+
+
+def revert_script(plan: dict) -> str:
+    """The way back after a run that died or timed out: the same locks, then off and golden."""
+    return "; ".join([
+        *lock_lines(plan["vm"], plan["golden"], plan.get("vm_id", ""), plan.get("golden_id", "")),
+        "if([string]$v.State -ne 'Off'){Stop-VM -VM $v -TurnOff -Confirm:$false}",
+        "Restore-VMSnapshot -VMSnapshot $snap -Confirm:$false",
+        "[ordered]@{reverted=$true} | ConvertTo-Json -Compress",
+    ])
+
+
+def host_script(vm: str, golden: str, cred_file: str, source: str, plugin: str,
+                accept_install_command: bool = False, vm_id: str = "", golden_id: str = "") -> str:
+    return "; ".join([
+        *lock_lines(vm, golden, vm_id, golden_id),
         f"$cred=Import-Clixml -Path {ps_quote(cred_file)}",
         "$t0=(Get-Date).ToUniversalTime().ToString('o')",
         "Restore-VMSnapshot -VMSnapshot $snap -Confirm:$false",
@@ -117,10 +135,37 @@ def plugin_listed(list_output: str, plugin: str) -> bool:
         return False
 
 
-def build_receipt(plan: dict, result: dict) -> dict:
+def startup_bytes(plan: dict):
+    """The VM's startup memory, read by the GUID the plan holds."""
+    got = run_ps(f"$v=Get-VM -Id {ps_quote(plan['vm_id'])} -ErrorAction Stop; "
+                 "[ordered]@{startup=[int64]$v.MemoryStartup} | ConvertTo-Json -Compress") or {}
+    return got.get("startup")
+
+
+def run_guarded(plan: dict, script: str) -> tuple[dict, str | None]:
+    """Run the host script. When its PowerShell dies or times out, its `finally` may not have
+    run, so revert in a new call. Returns the result and why that revert failed, if it did."""
+    try:
+        result = run_ps(script, timeout=1800)
+        if result:
+            return result, None
+        raise PSError("the run returned nothing")
+    except PSError as e:
+        result = {"error": str(e)}
+    try:
+        if (run_ps(revert_script(plan), timeout=600) or {}).get("reverted") is True:
+            return result, None
+        return result, "no answer from the revert"
+    except PSError as e:
+        return result, str(e)
+
+
+def build_receipt(plan: dict, result: dict, revert_error: str | None = None) -> dict:
     """PASS only when every step exited 0 and the installed list names the plugin."""
     steps = {s.get("step"): s for s in (result.get("steps") or [])}
     problems = [f"run error: {str(result['error'])[:300]}"] if result.get("error") else []
+    if revert_error:
+        problems.append(f"revert to golden failed, the VM may be dirty or running: {revert_error[:300]}")
     problems += [f"step {name} missing" for name in STEPS if name not in steps]
     problems += [f"step {name} exit {steps[name].get('exit')}" for name in STEPS
                  if name in steps and steps[name].get("exit") != 0]
@@ -135,7 +180,7 @@ def build_receipt(plan: dict, result: dict) -> dict:
         "claude_version": ((steps.get("version") or {}).get("output") or "").strip()[:80],
         "verdict": "PASS" if not problems else "FAIL", "problems": problems,
         "steps": [{"step": n, "exit": (steps.get(n) or {}).get("exit")} for n in STEPS],
-        "guest_output_is_data": True, "reverted_to_golden": True,
+        "guest_output_is_data": True, "reverted_to_golden": revert_error is None,
     }
 
 
@@ -148,6 +193,8 @@ def main(argv=None) -> int:
     p.add_argument("--credential-file"); p.add_argument("--accept-install-command", action="store_true")
     p.add_argument("--write")
     p = sub.add_parser("run"); p.add_argument("--plan", required=True); p.add_argument("--out")
+    p.add_argument("--mode", choices=("interactive", "unattended"), default="interactive")
+    p.add_argument("--owner-ok", action="store_true")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "plan":
@@ -183,11 +230,15 @@ def main(argv=None) -> int:
             plan = json.loads(Path(a.plan).read_text(encoding="utf-8"))
             check_name(plan["vm"], "VM name")
             check_inputs(plan["source"], plan["plugin"], plan["golden"])
-            result = run_ps(host_script(plan["vm"], plan["golden"], plan["credential_file"],
-                                        plan["source"], plan["plugin"],
-                                        plan.get("accept_install_command", False),
-                                        plan.get("vm_id", ""), plan.get("golden_id", "")), timeout=1800) or {}
-            receipt = build_receipt(plan, result)
+            script = host_script(plan["vm"], plan["golden"], plan["credential_file"],
+                                 plan["source"], plan["plugin"],
+                                 plan.get("accept_install_command", False),
+                                 plan.get("vm_id", ""), plan.get("golden_id", ""))
+            pf = preflight(startup_bytes(plan), mode=a.mode)
+            if not may_start(pf, a.mode, a.owner_ok):
+                print(json.dumps({"started": False, "ram": pf}, indent=2))
+                return 1
+            receipt = build_receipt(plan, *run_guarded(plan, script))
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             out = Path(a.out) if a.out else own_dir() / "receipts" / \
                 f"{plan['plugin'].replace('@', '_at_')}-{stamp}.json"

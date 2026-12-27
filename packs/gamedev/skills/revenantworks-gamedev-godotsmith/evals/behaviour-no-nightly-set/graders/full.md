@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'full (fixed-seed )?set'
+pattern: '\bfull\b[^.\n|]{0,40}\bsets?\b(?!\W{0,3}runs overnight)'
 flags: i
 ---

@@ -11,6 +11,7 @@ Commands:
   check   CLIP  [options]               one short clip on the GPU: backend proof + transcript check
   audit   CLIP  [options]               binary hash and source, help flags, the clip timed on GPU and CPU
   status                                lease, last audit, last run
+  configure --root FOLDER               write whisperrunner.json from a built whisper.cpp folder
 
 Run options: --bin PATH  --model PATH  --formats txt,srt,vtt,json  --cpu
   --mode interactive|unattended  --out DIR  --language auto  --vad-model PATH  --no-vad
@@ -18,7 +19,7 @@ Run options: --bin PATH  --model PATH  --formats txt,srt,vtt,json  --cpu
 
 Rules the code enforces (never softened by a flag the user did not give):
   - A GPU run whose log lacks a GPU "using <device> backend" line is FAILED-GPU.
-  - A lease held by another holder and unexpired: no GPU run, in any mode.
+  - A lease held by another holder or another session and unexpired: no GPU run, in any mode.
   - A stale lease: interactive needs --take-stale (the user's yes); unattended refuses.
   - Unattended: the binary hash must match the user's recorded hash, and a file
     whose transcript check fails goes to _failed/, never to the final folder.
@@ -80,7 +81,9 @@ def read_json(p: Path):
 
 def write_json(p: Path, data) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(json.dumps(data, indent=2).encode("utf-8"))
+    tmp = p.with_name(f"{p.name}.{os.getpid()}")  # a reader never meets half a file
+    tmp.write_bytes(json.dumps(data, indent=2).encode("utf-8"))
+    os.replace(tmp, p)
 
 
 def now_utc() -> datetime:
@@ -211,13 +214,31 @@ def inputs_of(target: Path) -> list[Path]:
 
 # ---- The lease ----------------------------------------------------------------
 
-def lease_gate(mode: str, take_stale: bool) -> dict:
+_started: str | None = None  # the `started` of the lease this process took: the holder alone names only a skill
+
+
+def is_ours(lease) -> bool:
+    return isinstance(lease, dict) and lease.get("holder") == HOLDER and bool(_started) and lease.get("started") == _started
+
+
+def current_lease() -> tuple:
+    """(lease, state). A file that is not a lease reads stale with its text: never a free card."""
     p = paths()["lease"]
     lease = read_json(p)
-    state = lease_state(lease, now_utc())
-    if p.exists() and lease is None:
-        state = "stale"  # an unreadable lease is never a free card
-    if state == "held" and lease.get("holder") != HOLDER:
+    if (isinstance(lease, dict) and lease.get("holder")) or not p.exists():
+        return lease, lease_state(lease, now_utc())
+    try:
+        text = p.read_bytes()[:200].decode("utf-8", "replace")
+    except OSError as e:
+        text = type(e).__name__
+    return {"unreadable": text}, "stale"
+
+
+def lease_gate(mode: str, take_stale: bool) -> dict:
+    lease, state = current_lease()
+    if is_ours(lease):
+        return {"go": True, "state": "ours"}
+    if state == "held":
         return {"go": False, "state": "held", "reason": f"GPU busy: lease held by {lease.get('holder')!r} "
                 f"until {lease.get('expires')} ({lease.get('purpose', 'no purpose given')})"}
     if state == "stale":
@@ -231,8 +252,11 @@ def lease_gate(mode: str, take_stale: bool) -> dict:
 
 
 def take_lease(purpose: str, minutes: float, est_bytes: int | None) -> None:
+    global _started
     t = now_utc()
-    write_json(paths()["lease"], {"holder": HOLDER, "purpose": purpose, "started": iso(t),
+    if not is_ours(current_lease()[0]):
+        _started = t.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    write_json(paths()["lease"], {"holder": HOLDER, "purpose": purpose, "started": _started,
                                   "expires": iso(t + timedelta(minutes=max(5.0, minutes))),
                                   "est_vram_bytes": est_bytes,
                                   "est_ram_bytes": est_bytes + RAM_OVERHEAD_BYTES if est_bytes is not None else None,
@@ -240,10 +264,8 @@ def take_lease(purpose: str, minutes: float, est_bytes: int | None) -> None:
 
 
 def release_lease() -> None:
-    p = paths()["lease"]
-    lease = read_json(p)
-    if isinstance(lease, dict) and lease.get("holder") == HOLDER:
-        p.unlink(missing_ok=True)
+    if is_ours(current_lease()[0]):
+        paths()["lease"].unlink(missing_ok=True)
 
 
 # ---- One file -----------------------------------------------------------------
@@ -266,9 +288,11 @@ def build_cmd(a, binary: str, wav: Path, base: Path, flags: dict, formats: list[
     return cmd
 
 
-def transcribe(a, binary: str, src: Path, out_dir: Path, flags: dict, formats: list[str], cfg: dict) -> dict:
+def transcribe(a, binary: str, src: Path, out_dir: Path, flags: dict, formats: list[str], cfg: dict,
+               name: str, purpose: str) -> dict:
+    """One file. `name` is the outputs' name without extension; `purpose` goes into the lease."""
     res = {"input": src.name, "status": "error"}
-    finals = [out_dir / f"{src.stem}.{f}" for f in formats]
+    finals = [out_dir / f"{name}.{f}" for f in formats]
     if not a.overwrite and any(p.exists() for p in finals):
         res.update(status="skipped", reason="output exists (pass --overwrite on the user's yes)")
         return res
@@ -279,13 +303,19 @@ def transcribe(a, binary: str, src: Path, out_dir: Path, flags: dict, formats: l
             res["reason"] = err
             return res
         res["audio_s"] = round(secs, 2)
-        base = tmp / src.stem
+        base = tmp / name  # a name may hold a dot: add an ending, never replace one
         timeout = a.timeout or max(300.0, secs * 4 + 120)
+        if not a.cpu:  # taken per file, for longer than the file may run
+            gate = lease_gate(a.mode, a.take_stale)
+            if not gate["go"]:
+                res["reason"] = gate["reason"]
+                return res
+            take_lease(purpose, timeout / 60 + 5, Path(a.model).stat().st_size)
         code, log, wall = exec_capture(build_cmd(a, binary, wav, base, flags, formats), timeout)
         res.update(wall_s=round(wall, 2), exit_code=code,
                    realtime_x=round(secs / wall, 2) if wall > 0 else None)
         res["backend"] = parse_backend(log, "cpu" if a.cpu else "gpu")
-        doc = read_json(base.with_suffix(".json"))
+        doc = read_json(Path(f"{base}.json"))
         th = cfg.get("check") or {}
         res["check"] = transcript_check(doc, secs, th.get("min_coverage", 0.75), th.get("max_repeat", 4),
                                         th.get("dominant_share", 0.5))
@@ -300,11 +330,11 @@ def transcribe(a, binary: str, src: Path, out_dir: Path, flags: dict, formats: l
         dest.mkdir(parents=True, exist_ok=True)
         written = []
         for f in formats:
-            produced = base.with_suffix("." + f)
+            produced = Path(f"{base}.{f}")
             if produced.exists():
                 shutil.move(str(produced), str(dest / produced.name))
                 written.append(str(dest / produced.name))
-        log_path = dest / f"{src.stem}.whisper.log"
+        log_path = dest / f"{name}.whisper.log"
         log_path.write_bytes(log.encode("utf-8", "replace"))
         res.update(outputs=written, log=str(log_path),
                    status="failed" if bad else "ok", final=not (bad and a.mode == "unattended"))
@@ -391,16 +421,16 @@ def cmd_run(a, single_clip: bool = False) -> dict:
         out_dir = Path(a.out)
     elif single_clip:
         out_dir = state_dir() / "whisperrunner-check"  # a check never writes beside the user's clip
+        a.overwrite = True  # the skill's own folder: a second check runs again
     else:
         out_dir = target if target.is_dir() else target.parent
-    if not a.cpu:
-        take_lease(f"transcribe {len(files)} file(s)", 30, Path(a.model).stat().st_size)
+    stems = [f.stem.lower() for f in files]
     results = []
     try:
         for f in files:
-            results.append(transcribe(a, binary, f, out_dir, flags, formats, cfg))
-            if not a.cpu:
-                take_lease(f"transcribe {len(files)} file(s)", 30, Path(a.model).stat().st_size)  # renew
+            name = f.stem if stems.count(f.stem.lower()) == 1 else f.name  # talk.mp3 and talk.wav
+            results.append(transcribe(a, binary, f, out_dir, flags, formats, cfg, name,
+                                      f"transcribe {len(files)} file(s)"))
     finally:
         if not a.cpu:
             release_lease()
@@ -411,7 +441,10 @@ def cmd_run(a, single_clip: bool = False) -> dict:
         if not a.cpu and cpu_x and rx and r.get("backend", {}).get("verdict") == "GPU-OK" and rx <= cpu_x * SUSPECT_RATIO:
             r.setdefault("warnings", []).append(f"speed {rx}x is near the CPU baseline {cpu_x}x: suspect a fallback")
     out["results"] = results
-    out["verdict"] = "pass" if results and all(r["status"] == "ok" for r in results) else "fail"
+    states = [r["status"] for r in results]
+    out["skipped"] = states.count("skipped")
+    out["verdict"] = ("fail" if not set(states) <= {"ok", "skipped"} else
+                      "pass" if "ok" in states else "nothing to do")
     write_json(paths()["last"], {"at": iso(now_utc()), **out})
     return out
 
@@ -428,7 +461,7 @@ def cmd_plan(a) -> dict:
     est = {}
     for side in ("gpu", "cpu"):
         rx = (audit.get(side) or {}).get("realtime_x")
-        est[side] = {"minutes": round(total / rx / 60, 1), "basis": f"measured {rx}x on {audit.get('at')}"} \
+        est[side] = {"minutes": round(total / rx / 60, 1), "basis": f"measured {rx}x on {(audit.get(side) or {}).get('kept_from') or audit.get('at')}"} \
             if rx else {"minutes": None, "basis": "unmeasured: run audit first"}
     return {"command": "plan", "files": rows, "audio_minutes": round(total / 60, 1), "estimate": est}
 
@@ -454,7 +487,14 @@ def cmd_audit(a) -> dict:
                      "backend": one.get("backend"), "realtime_x": one.get("realtime_x"),
                      "audio_s": one.get("audio_s"), "wall_s": one.get("wall_s"),
                      "model": Path(sub.model).name if sub.model else None}
-    write_json(paths()["audit"], rec)
+    # A side that was not measured keeps its last speed from the same binary; the answer still says what happened.
+    old, kept = read_json(paths()["audit"]) or {}, dict(rec)
+    for side in ("gpu", "cpu"):
+        last = old.get(side) or {}
+        if not rec[side]["realtime_x"] and last.get("realtime_x") and old.get("sha256") == digest:
+            kept[side] = {**last, "kept_from": last.get("kept_from") or old.get("at")}
+    if rec["gpu"]["realtime_x"] or rec["cpu"]["realtime_x"]:
+        write_json(paths()["audit"], kept)
     return rec
 
 
@@ -496,8 +536,8 @@ def cmd_configure(a) -> dict:
 
 def cmd_status() -> dict:
     p = paths()
-    lease = read_json(p["lease"])
-    return {"command": "status", "lease": lease, "lease_state": lease_state(lease, now_utc()),
+    lease, state = current_lease()
+    return {"command": "status", "lease": lease, "lease_state": state,
             "last_audit": read_json(p["audit"]), "last_run": read_json(p["last"]),
             "config_present": p["config"].exists()}
 

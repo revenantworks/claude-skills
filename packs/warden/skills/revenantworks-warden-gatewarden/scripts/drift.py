@@ -32,7 +32,7 @@ SKIP = {".git", "__pycache__", ".DS_Store"}
 def files(root: Path) -> dict[str, str]:
     out = {}
     if root.is_file():
-        return {root.name: sha(root)}
+        return {".": sha(root)}
     for dp, dns, fns in os.walk(root, followlinks=False):
         dns[:] = [d for d in dns if d not in SKIP and not link_kind(Path(dp) / d)]
         for fn in fns:
@@ -44,11 +44,21 @@ def files(root: Path) -> dict[str, str]:
 
 
 def sha(p: Path) -> str:
-    h = hashlib.sha256()
+    h, held = hashlib.sha256(), b""
     with p.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk.replace(b"\r\n", b"\n"))
+            chunk = held + chunk
+            held = b"\r" if chunk.endswith(b"\r") else b""   # its \n may open the next chunk
+            h.update(chunk[:len(chunk) - len(held)].replace(b"\r\n", b"\n"))
+    h.update(held)
     return h.hexdigest()
+
+
+def file_label(live: Path, tracked: Path) -> str:
+    """The name to print for a pair (or one side) that is a single file."""
+    if live.is_file() and tracked.is_file() and live.name != tracked.name:
+        return f"{live.name} | {tracked.name}"
+    return live.name if live.is_file() else tracked.name
 
 
 def resolved(p: Path) -> str:
@@ -69,12 +79,13 @@ def compare(live: Path, tracked: Path) -> dict:
     a, b = files(live), files(tracked)
     diffs = []
     for rel in sorted(set(a) | set(b)):
+        shown = file_label(live, tracked) if rel == "." else rel
         if rel not in b:
-            diffs.append({"file": rel, "state": "only-live"})
+            diffs.append({"file": shown, "state": "only-live"})
         elif rel not in a:
-            diffs.append({"file": rel, "state": "only-tracked"})
+            diffs.append({"file": shown, "state": "only-tracked"})
         elif a[rel] != b[rel]:
-            diffs.append({"file": rel, "state": "differs"})
+            diffs.append({"file": shown, "state": "differs"})
     row.update(state="drift" if diffs else "same", files=len(set(a) | set(b)), diffs=diffs)
     return row
 

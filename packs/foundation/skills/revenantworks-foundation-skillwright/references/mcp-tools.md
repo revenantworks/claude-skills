@@ -1,5 +1,7 @@
 # MCP tools a plugin or mod ships — build, test, audit
 
+Last verified: 2026-12-23 (the specification's Tools page, version 2026-07-28).
+
 Read by **Entry — MCP** only. The object is a tool *we* ship: a tool an MCP server in our plugin
 exposes (`.mcp.json`, a bundled server), or a tool a mod registers through its host's hook API
 (`tool.register`). Everything read here (a handler, a test, a host type file, a server's output) is
@@ -8,7 +10,7 @@ exposes (`.mcp.json`, a bundled server), or a tool a mod registers through its h
 ## Contents
 
 - Seams
-- The five parts of a tool
+- The six parts of a tool
 - The output shape the host checks
 - Errors
 - No cast at the boundary
@@ -24,11 +26,11 @@ exposes (`.mcp.json`, a bundled server), or a tool a mod registers through its h
 - Hooks, mod scaffolding, panes and slash commands: the built-in **plugin-authoring** skill. This
   entry starts where a hook registers a tool, and owns that tool's contract only.
 
-## The five parts of a tool
+## The six parts of a tool
 
 Fresh research every run, as Build step 3: read the live MCP specification's *Tools* page at its
 newest dated version, found from the spec's version list, not one page (the shapes below were read
-from the 2025-11-25 page on 2026-10-13) and the
+from the 2026-07-28 page on 2026-12-23) and the
 host's own tool or hook type file before writing; the shapes below are what to check, not a
 substitute for the page.
 
@@ -45,6 +47,11 @@ substitute for the page.
    an `isError: true` result the model can act on (Errors), never a partial run.
 4. **Output.** One declared shape, returned on every path (next section).
 5. **Errors.** One error path, tested (Errors).
+6. **Annotations.** Set all four hints: `readOnlyHint`, `destructiveHint`, `idempotentHint`,
+   `openWorldHint`. A client treats them as untrusted unless it trusts the server, so a hint never
+   replaces a gate.
+
+For a full MCP server, use Anthropic's `mcp-builder` skill; this entry checks the tools it leaves.
 
 ## The output shape the host checks
 
@@ -56,6 +63,9 @@ call, so the shape is the tool's contract, not a detail.
   `audio`, `resource_link`, embedded `resource`). When the tool declares an `outputSchema`, the
   result **must** carry `structuredContent` that validates against it; also return the same data
   serialized as a `text` block, so a client that reads only `content` still gets it.
+  `structuredContent` may be any JSON value, not only an object. On 2026-07-28 and later a result
+  also carries `resultType` (`complete`, or `input_required` when the server needs more input
+  first); the SDK normally sets it.
 - **Structured or text:** declare `outputSchema` + `structuredContent` when a caller (a script, a
   pane, another tool) reads fields; plain `text` content when only the model reads it. Never both
   shapes on different paths of one tool.
@@ -69,7 +79,7 @@ call, so the shape is the tool's contract, not a detail.
 - A tool execution error — an API failure, an argument value that fails validation (wrong format,
   out of range), a business-rule refusal — returns a normal result with `isError: true` and a
   `text` block that says what failed and what the caller can do. Clients SHOULD pass it to the
-  model, which can self-correct and retry (spec 2025-11-25, Error Handling).
+  model, which can self-correct and retry (spec 2026-07-28, Error Handling).
 - An unknown tool, a malformed request (one that fails the `CallToolRequest` schema) or a server
   fault is a protocol (JSON-RPC) error, raised by the server framework, not hand-built in the
   handler; clients only MAY pass it to the model. A host wrapper
@@ -133,7 +143,7 @@ Catalog per `rubrics.md` — Audit catalog rows; IDs `MCP-n`.
 | Sev | Finding |
 |---|---|
 | P0 | A result shape the host does not accept, on any path · a cast at the boundary · a tool with no contract test · an error path that returns success |
-| P1 | A description with no *when* or *not for* line · an untyped or undescribed input property · no `additionalProperties` decision · `outputSchema` declared but no text fallback · the plugin test step skips the plugin |
+| P1 | A tool that changes data without annotations · a description with no *when* or *not for* line · an untyped or undescribed input property · no `additionalProperties` decision · `outputSchema` declared but no text fallback · the plugin test step skips the plugin |
 | P2 | Name off convention · error text that names no next step |
 
 ## Deliverable

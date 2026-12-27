@@ -119,8 +119,8 @@ The sixth audit check, scored when the target has a parity register:
 
 - Every beaten or margin row in the register has a claim case.
 - Every claim case names its Incumbent arm with a citation and a Discriminates line.
-- **P0** when a register claim has no case, or its case does not discriminate. **P1** when the
-  Incumbent arm is uncited or the case is authored-only.
+- **P1** when a register claim has no case, its case does not discriminate, or the Incumbent arm
+  is uncited. **P2** when the case is authored-only.
 
 With no register, the check is **N/A** with that reason, and the overall averages the rest.
 

@@ -34,14 +34,15 @@ anything else.
 
 ## Validate, start, prove
 
-1. `sandbox_config.py --input DIR --output EMPTY_DIR --write F.wsb` builds the XML and runs
+1. For one file, copy it alone into a new empty folder and map that; never map Downloads or a
+   profile folder. `sandbox_config.py --input DIR --output EMPTY_DIR --write F.wsb` builds the XML and runs
    `validate()`: every off key is `Disable`, no `LogonCommand`, exactly one writable mapped folder.
    A problem stops here.
-2. `--start` (wsb CLI present): `wsb start --config <xml> --raw`, read the sandbox id, then
-   `wsb ip --id <id> --raw`. **No address is the pass.** An address means networking is on: the
-   script runs `wsb stop --id <id>` at once and reports FAIL. This live check is the proof the
-   config took effect; it has not yet been observed on a live machine (SOURCES.md), so report
-   its raw output the first time.
+2. `--start` (wsb CLI present): the RAM pre-flight for `MemoryInMB`, `wsb start`, then two checks:
+   `wsb ip`, and an address check inside through `wsb exec`. An IPv4 or IPv6 address in either
+   means networking is on: the script stops the sandbox at once and reports FAIL. **Only "no
+   address" from inside is a pass.** Anything else is `unproven`: the sandbox stays open and the
+   user checks as in step 3. Neither has been seen live yet (SOURCES.md): report the raw output.
 3. Without the CLI (before 24H2): the user opens the `.wsb` file. Networking is then unproven:
    say so, and tell the user to check inside the sandbox (for example `ipconfig` shows no
    address) before opening the file.

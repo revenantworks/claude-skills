@@ -67,6 +67,23 @@ class CheckMods(unittest.TestCase):
         _, problems = self.run_check(mod_root(entry_version="1.0.1"))
         self.assertTrue(any("version" in p for p in problems))
 
+    def described(self, shipped, listed):
+        root = mod_root()
+        pj, mk = root / "mods/demo-mods/.claude-plugin/plugin.json", root / ".claude-plugin/marketplace.json"
+        own, cat = json.loads(pj.read_text(encoding="utf-8")), json.loads(mk.read_text(encoding="utf-8"))
+        own["description"], cat["plugins"][0]["description"] = shipped, listed
+        pj.write_text(json.dumps(own), encoding="utf-8")
+        mk.write_text(json.dumps(cat), encoding="utf-8")
+        return self.run_check(root)[1]
+
+    def test_description_drift(self):
+        problems = self.described("Masks secrets and personal data.", "Masks secrets.")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("mods/demo-mods: plugin.json description differs from its marketplace entry", problems[0])
+
+    def test_equal_descriptions_pass(self):
+        self.assertEqual(self.described("Masks secrets.", "Masks secrets."), [])
+
     def test_hooks_key_required(self):
         _, problems = self.run_check(mod_root(hooks={"modules": ["./register.tsx"]}))
         self.assertTrue(any("older Claude Code" in p for p in problems))

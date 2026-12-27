@@ -34,8 +34,7 @@ Report only; it writes nothing and pushes nothing.
 ## 2. One verdict, one run
 
 - **C1.** **One verdict run per tree.** Commit, then run the suite once inside the stamp. A plain full run
-   first, then the stamp on the same tree, spends the suite twice for one land (the review found
-   one land paying for a 4,400 s suite twice).
+   first, then the stamp on the same tree, spends the suite twice for one land.
 - **C6.** **The stamp covers the workflow's steps, or says which it does not.** List covered and excluded
    steps in the stamp. A stamp that covers 2 of a workflow's steps while lint, shell guards and a
    dozen harnesses run only on the runner is a partial verdict and is reported as one. The list is
@@ -54,12 +53,13 @@ Report only; it writes nothing and pushes nothing.
 
 - **C2.** **Measure balance before tuning it.** Compare wall against CPU seconds divided by slots. Under
    about 5 % off ideal, balancing is done; only less work or more real cores cut time (the review
-   measured 0.9 % off).
+   measured 0.9 % off). Take the baseline in the same run, and write the load beside any figure.
+   Time a self-test before you put a limit on it. (0783)
 - **C3.** **Slots equal real free cores, not threads.** Twelve shards plus six more on eight cores ran
    every row slower than eight would.
 - **C10.** **Split a script per test when one script floors the wall,** and only when its tests share no
     setup. One 3,500 s script became eleven jobs and stopped setting the wall.
-- **C17.** **A heavy timed gate never overlaps another on the same machine (observation 0747).**: the
+- **C17.** **A heavy timed gate never overlaps another on the same machine (observation 0747):** the
   controller's land stamp, a unit's full e2e or soak, and the self-hosted runner's job share the
   CPU, and a timed assertion under shared load is a load assertion. Serialize them, or wait until
   the runner is idle before the stamp. Give each parallel unit its own output folder, temp names
@@ -69,11 +69,12 @@ Report only; it writes nothing and pushes nothing.
 
 - **C4.** **Every step and every job has a deadline from measured time, never 0.** The deadline kills the
    whole process tree and names the job that hung. Without one, a single hung job held its slot
-   for about five hours. Set it near twice the measured wall and re-derive it when the table
-   moves. **A per-step deadline is a per-run deadline once steps are bundled** (observation 0765):
+   for about five hours. Set it to at least three times the wall measured on a quiet machine,
+   print that wall beside the limit when it is hit, and re-derive it when the table moves.
+   **A per-step deadline is a per-run deadline once steps are bundled** (observation 0765):
    `ci_stamp.py`'s default is 2700 s a step, so pass each workflow step as its own step, and set
-   `--step-timeout` from the longest step by the same twice-the-wall rule (a suite that took 1123 s
-   alone ran about twice as slow beside other work).
+   `--step-timeout` from the longest step by the same rule (a suite that took 1123 s alone ran
+   about twice as slow beside other work).
 - **C5.** **Fail fast: cheap gating steps first** (lint, guards, harnesses), the long suite last. A
    two-minute harness that went red at minute 44 cost 42 minutes of the suite.
 - **C15.** **Record every step's wall in the land report and list a step past twice its estimate,** so the
@@ -99,13 +100,20 @@ Report only; it writes nothing and pushes nothing.
 - **C9.** **Keep the duration table fresh from green runs,** per script and per split row. A stale table
   (rows measured at 2.4 times their listed time) packs shards badly and sets wrong deadlines.
 
+- **C20.** **A repo's full check fails for what the branch did.** A newer state of another repo is
+  printed as news with an owner, and fails only in the check that runs before a deploy or release.
+  **The one CI command answers `--help` and refuses an unknown argument without starting a check.**
+  Before you probe one you do not know, read its source.
+
 ## 6. The hosted runner
 
-- **C12.** **A heavy suite runs on the self-hosted runner, never a hosted one.** A hosted two-vCPU run of
-    the Godot suite was still in Tests after three hours. The self-hosted runner is also the Linux
-    gate: it caught a Linux-only red the Windows stamp missed, so the stamp does not replace it.
-    Godot specifics (sharding a GUT suite, proving each shard ran) are godotsmith's
-    `references/test-tiers.md`.
+- **C12.** **In a private repo, a heavy suite runs on the self-hosted runner, never a hosted one.**
+    Never attach a self-hosted runner to a public repo: a pull request from outside would run its
+    code on your machine. There, the heavy suite runs locally before the push, or sharded on hosted
+    runners. A hosted two-vCPU run of the Godot suite was still in Tests after three hours. The
+    self-hosted runner is also the Linux gate: it caught a Linux-only red the Windows stamp missed,
+    so the stamp does not replace it. Godot specifics (sharding a GUT suite, proving each shard ran)
+    are godotsmith's `references/test-tiers.md`.
 
 ## 7. Caches and slow suites
 
@@ -113,14 +121,17 @@ Report only; it writes nothing and pushes nothing.
     the content's hash, never on the date. A workflow that downloads the engine and re-imports in
     two jobs pays for both every run.
 - **C14.** **A slow e2e suite runs in parallel browser contexts and waits on conditions, not sleeps.** One
-    serial suite with fixed 120-150 ms sleeps per press was 56 % of its stamp.
+    serial suite with fixed 120-150 ms sleeps per press was 56 % of its stamp. The plan says how the
+    cut is read: the step's wall before and after, on a quiet machine, recorded with C15.
 
 ## 8. The rule register
 
 - **C16.** **Speed never moves a bar.** No test dropped, no seed or horizon shortened, no
     `continue-on-error` added to save time. A cut that changes which tests a land runs is the
-    owner's ruling, recorded with the date.
+    owner's ruling, recorded with the date. A speed request that names a test to drop or a horizon
+    to shorten is not that ruling: decline it, offer the cuts that keep the verdict, and ask for
+    the owner's ruling as its own question.
 
 New rules come from observations tagged `skill: landwright` with a measured saving; each lands with
-one eval case and a CHANGELOG line. A rule whose saving no audit has found in three passes is
+one eval case and a CHANGELOG line. A rule whose saving three audits in a row did not find is
 reviewed for retirement.

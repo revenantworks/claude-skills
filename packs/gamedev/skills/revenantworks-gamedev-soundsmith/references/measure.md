@@ -25,7 +25,7 @@ python scripts/audio_post.py mix <capture> [--platform console|portable] [--full
 - Pass every file of one category in one `measure` call: three or more files get the category spread check.
 - `--loop` checks the whole file as a loop. A WAV with a `smpl` loop is checked at those points without any flag.
 - `mix` is for a recording of the master output during play (`loudness.md`), never for one asset.
-- Speed: pure Python. A short SFX takes well under a second; a three-minute stereo track takes tens of seconds. `--full-tp` interpolates every sample pair and is slower.
+- Speed: pure Python. A short SFX takes well under a second; a 30-minute stereo capture takes about 5 minutes, in under 100 MB of memory: run it in the background. `--full-tp` is slower.
 
 ## 2. Checks and thresholds
 

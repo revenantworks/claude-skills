@@ -81,8 +81,6 @@ def iso_to_epoch(s: str) -> float:
 
 def main() -> None:
     ev, _ = hl.read_event()
-    if hl.stood_down("F3B"):
-        sys.exit(0)
     try:
         if not ev or ev.get("tool_name") not in LAUNCH_TOOLS:
             hl.allow()
@@ -125,12 +123,24 @@ def main() -> None:
             why = "no meter reading" if u is None else f"meter reading {int(age // 60)} min old"
             note = f"launch throttle not enforced: {why}. Read the meters before launching more work."
             hl.allow(context=note, message=note)
-        readings = {}
+        readings, unread = {}, []
         for key in ("five_hour", "seven_day"):
             w = u.get(key) or {}
-            if isinstance(w, dict) and w.get("used_percentage") is not None:
-                readings[key] = float(w["used_percentage"])
-        text = ", ".join(f"{k} {v:g}%" for k, v in readings.items())
+            if not isinstance(w, dict) or w.get("used_percentage") is None:
+                continue
+            try:
+                if float(w["resets_at"]) <= time.time():
+                    continue  # the window has reset since: its old figure says nothing
+            except (KeyError, TypeError, ValueError):
+                pass  # no readable reset time: the figure still counts
+            try:
+                v = float(w["used_percentage"])
+                if v != v:
+                    raise ValueError("not a number")
+                readings[key] = v
+            except (TypeError, ValueError):
+                unread.append(f"could not read {key}")
+        text = ", ".join([f"{k} {v:g}%" for k, v in readings.items()] + unread)
         if any(v >= stop for v in readings.values()):
             hl.block(f"launch throttle: stop band ({stop:g}%) reached ({text}). Nothing new launches; "
                      "running writers commit and stop.", rule="launch_throttle.stop")
@@ -143,6 +153,9 @@ def main() -> None:
                                  f"stop band ({stop:g}%): launch to its lane count, not past it.")
             hl.allow(context=f"launch throttle: slow band ({slow:g}%) reached ({text}). "
                              "Launch one unit at a time, on a cheaper tier.")
+        if unread:
+            note = f"launch throttle: {text}. Read that meter before launching more work."
+            hl.allow(context=note, message=note)
         hl.allow()
     except SystemExit:
         raise

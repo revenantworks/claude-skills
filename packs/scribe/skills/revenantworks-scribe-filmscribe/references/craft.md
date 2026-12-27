@@ -12,14 +12,14 @@ Claude's Explore page.
 - A date that moves: a year counter or ribbon so the viewer knows when they are.
 - Orientation when zoomed: a locator inset.
 - Sound design: narration first, a score under it, effects at the moments that matter.
-- Captions on by default, and a script the viewer can read.
+- A captions toggle on every film (off at the start on map films), and a script the viewer can read.
 - A cover that moves, and a thumbnail made from it.
 
 ## Where this kit goes past the field (the niche)
 
 - One source, two outputs: the same engine renders the MP4 and runs the interactive page.
-- Interactive stops: the film pauses at chosen moments; viewers tap markers and territories for
-  cards, then drag and zoom the map before continuing.
+- Interactive stops: at chosen moments viewers tap markers and territories for cards, then drag and
+  zoom the map. A question shows as a side card; pausing at each one is a viewer toggle, off by default.
 - Remixable: an episode is one data file (`scenes.js`), so a new episode is new data, not new
   code. That fits Explore's "Make your own" copy-and-change model.
 - Offline and owned: local voice, a score composed in code, public map data, no stock footage.

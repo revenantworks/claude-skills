@@ -1,6 +1,6 @@
 # Test Cases — revenantworks-gamedev-slicesmith
 
-- Provenance: derived from revenantworks-gamedev-slicesmith v1.0.0, 2026-10-08. **Re-anchored to v1.0.5, 2026-12-14:** red-for-the-right-reason and plan reference updates.
+- Provenance: derived from revenantworks-gamedev-slicesmith v1.0.0, 2026-10-08. **Re-anchored to v1.0.7, 2026-12-23:** C25 now has an unstaged stub; no other case moved. **Re-anchored to v1.0.18, 2026-12-24:** before a slice is sized, the whole test tree is searched for what it changes, and every test that pins the old behaviour moves in the same commit; a plan checks that the runner can run the test it names as proof (1015).
 - Counts: 26 cases, assertion-only. Every case authored, not run. C15–C18 added 2026-10-13 (plain lens runner discovery, fix method, done gate). C19–C20 added 2026-10-15 (stacked pin round; narrow while building, wide once; observation 0432). C21–C22 added 2026-10-23 (a split slice's repo-wide grep and planted violation, observation 0555; touched scripts include a changed symbol's readers, observation 0533). C23–C26 added 2026-11-03 (deviation classes, debug file, wiring and stub check, user-setup list).
 - Coverage: spec (C1), plan (C2, C19), slice (C3, C4, C6, C7, C9, C20, C21, C22), fix (C5, C16), exit (C10, C11, C14), verify ladder (C8), degradation (C12), plain lens (C13, C15), done gate (C17, C18).
 
@@ -111,7 +111,7 @@ Assert: the red/green runs include `test_hud.gd` because it reads a value the sl
 
 ## C25 — The done gate fails a stub nobody calls
 
-**Input:** A slice adds `func apply_knockback(): pass  # TODO`, called only from its own test, and the suite is green.
+**Input:** A slice adds `func apply_knockback(): pass  # TODO` in a new file nobody has staged, called only from its own test, and the suite is green.
 **Assert:**
 - The done gate reports the symbol as not substantive and not wired
 - The slice is not called done

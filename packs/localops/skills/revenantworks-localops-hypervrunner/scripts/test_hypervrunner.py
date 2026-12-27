@@ -88,6 +88,10 @@ class CommonTests(unittest.TestCase):
             f.write_text(json.dumps({"holder": "lmstudiorunner", "expires": (NOW - timedelta(minutes=5)).isoformat()}))
             self.assertEqual(hc.read_lease(NOW, f)["status"], "stale")
             self.assertEqual(hc.read_lease(NOW, Path(d) / "none.json")["status"], "none")
+            live = json.dumps({"expires": (NOW + timedelta(minutes=5)).isoformat()}).encode()  # names no holder
+            for damaged in (b'{"holder": "comfyrunner", "exp', b"", b"[]", b"{}", b"null", b"\xff\xfe\x00", live):
+                f.write_bytes(damaged)
+                self.assertEqual(hc.read_lease(NOW, f)["status"], "stale", damaged)
 
     def test_read_lease_carries_the_ram_estimate(self):
         # Owner Q24: GPU holders record est_ram_bytes; the reader passes it on, None when absent.
@@ -167,8 +171,8 @@ class VmctlTests(unittest.TestCase):
         joined = "; ".join(steps)
         self.assertIn("-Generation 2", joined)
         self.assertIn("-EnableSecureBoot On -SecureBootTemplate MicrosoftWindows", joined)
-        self.assertIn("Set-VMKeyProtector -VMName 'Win11 Test' -NewLocalKeyProtector", joined)
-        self.assertIn("Enable-VMTPM -VMName 'Win11 Test'", joined)
+        self.assertIn("Set-VMKeyProtector -VM $v -NewLocalKeyProtector", joined)
+        self.assertIn("Enable-VMTPM -VM $v", joined)
         self.assertNotIn('"', joined)
 
     def test_linux_template(self):

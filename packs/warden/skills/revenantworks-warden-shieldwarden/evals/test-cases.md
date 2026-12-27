@@ -1,6 +1,6 @@
 # Assertion suite — revenantworks-warden-shieldwarden
 
-Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28); re-anchored to v1.0.8, 2026-12-09 (names hits carry a column and a place hint; script-level, no case moved); re-anchored to v1.0.7, 2026-12-08 (2026-10-01: renamed from shieldrunner, case A10 added for the skipped-file listing).
+Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28); re-anchored to v1.0.11, 2026-12-23 (a reading step, a signed-out clone check, one native case; no case moved); re-anchored to v1.0.10, 2026-12-23 (paths, refs and merges scanned; script-level, no case moved); re-anchored to v1.0.9, 2026-12-23 (more secret and path shapes; script-level, no case moved); re-anchored to v1.0.8, 2026-12-09 (names hits carry a column and a place hint; script-level, no case moved); re-anchored to v1.0.7, 2026-12-08 (2026-10-01: renamed from shieldrunner, case A10 added for the skipped-file listing).
 Each case states its input, what must be true of the response, and what would falsify it.
 Cases in sections A to C are **script** cases: each maps to a named test in
 `scripts/test_shield_scan.py`, which builds its fixtures at runtime from obviously fake
@@ -8,7 +8,7 @@ values and asserts no fixture value reaches the output. Section D is run by read
 Sections E and F were carried in on 2026-10-08, when the identity and naming policy (identitywarden's
 TC1-TC11 and its policy-format case, now E1-E12) and the signposts scan (filewarden's T16-T17, now F1-F2)
 merged into this member; their script halves are `scripts/test_identity_check.py` and
-`scripts/test_signposts.py`. 44 cases (22 script, 22 by reading); the run record is `RESULTS.md`.
+`scripts/test_signposts.py`. 44 cases (22 script, 22 by reading); the run record is `RESULTS.md`. **Re-anchored to v1.0.20, 2026-12-24:** dated pages read again, the worktree rule corrected. **Re-anchored to v1.0.21, 2026-12-24:** revoke first, rewrite for what cannot be revoked. **Re-anchored to v1.0.23, 2026-12-24:** Fixed: a names list that holds comments only (the template that setup names writes) let the scan end clean without a word. It is now an owner-name NOT-RUN line, as SKILL.md says.
 
 Native `claude plugin eval` cases (FX3, 2026-10-01; warden audit S-1): five folders beside this file,
 each `prompt.md` + `graders/*.md` — `trigger-home-path` (`trigger-evals.md` row 1), `trigger-made-docs` (row 9),
@@ -18,7 +18,7 @@ the A6 eval unit runs them. Cold routing re-judge (J1, 2026-10-01): 28 rows judg
 collision (C1, identity history) settled by E8. Carried native cases (2026-10-08): `identity-codename-never-echoes` (E3),
 `identity-trigger-unpushed-email` (`trigger-evals.md` row 4's sibling, should fire), `identity-nearmiss-brand-voice`
 (brandscribe), `trigger-key-scan-public` (flipped: the identity member's near-miss is this member's own job)
-and `signposts-behaviour-propose` (F1-F2).
+and `signposts-behaviour-propose` (F1-F2). `behaviour-older-commit` (2026-12-23, first run 2026-12-24): a key only an older commit holds.
 
 ## A — Local scan (script)
 

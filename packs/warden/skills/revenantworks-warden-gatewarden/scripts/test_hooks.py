@@ -22,7 +22,7 @@ import time
 import unittest
 from pathlib import Path
 from _scratch import force_rmtree
-from _load import budget_env, run_git
+from _load import budget_env, copy_template, make_template, run_git, sed_sandbox_works
 import _inproc
 
 HERE = Path(__file__).resolve().parent
@@ -46,12 +46,12 @@ def run_hook(name: str, event: dict, env: dict | None = None, raw: str | None = 
     # The block tests below assert guard behaviour; mode tests pass their own GATEWARDEN_*.
     full_env.update({"GATEWARDEN_MODE": "guard", "GATEWARDEN_STATE": _STATE})
     full_env.update(env or {})
-    budget_env(full_env)  # load tolerance: the gate's own budget is tested where a case sets it (_load.py)
     for k in [k for k, v in full_env.items() if k.startswith("GATEWARDEN_") and v is None]:
         del full_env[k]
     data = raw if raw is not None else json.dumps(event)
     if _in_process(env):
         return _inproc.run_hook(name, data, full_env)
+    budget_env(full_env)  # load tolerance: the gate's own budget is tested where a case sets it (_load.py)
     p = subprocess.run([PY, str(HOOKS / name)], input=data, capture_output=True, text=True,
                        encoding="utf-8", env=full_env, timeout=timeout, creationflags=NO_WINDOW)
     return p.returncode, p.stdout, p.stderr
@@ -134,20 +134,28 @@ def git(cwd, *args):
 # ---------------------------------------------------------------- push gate
 
 class PushGateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        make_template(cls, cls.build)
+
+    @staticmethod
+    def build(tmp):
+        remote, work = os.path.join(tmp, "remote.git"), os.path.join(tmp, "work")
+        git(tmp, "init", "--bare", "-b", "main", remote)
+        git(tmp, "clone", remote, work)
+        git(work, "checkout", "-b", "main")
+        Path(work, "a.txt").write_text("0\n")
+        git(work, "add", "a.txt")
+        git(work, "commit", "-m", "base")
+        git(work, "push", "-u", "origin", "main")
+        for i in range(1, 4):
+            Path(work, "a.txt").write_text(f"{i}\n")
+            git(work, "commit", "-am", f"change number {i}")
+
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="gw-push-")
+        self.tmp = copy_template(self.template, "gw-push-")
         self.remote = os.path.join(self.tmp, "remote.git")
         self.work = os.path.join(self.tmp, "work")
-        git(self.tmp, "init", "--bare", "-b", "main", self.remote)
-        git(self.tmp, "clone", self.remote, self.work)
-        git(self.work, "checkout", "-b", "main")
-        Path(self.work, "a.txt").write_text("0\n")
-        git(self.work, "add", "a.txt")
-        git(self.work, "commit", "-m", "base")
-        git(self.work, "push", "-u", "origin", "main")
-        for i in range(1, 4):
-            Path(self.work, "a.txt").write_text(f"{i}\n")
-            git(self.work, "commit", "-am", f"change number {i}")
 
     def tearDown(self):
         force_rmtree(self.tmp)
@@ -274,9 +282,10 @@ class PushGateTests(unittest.TestCase):
         self.stamp()
         for line in ("git push origin main 2>&1", "git push origin main > push.log",
                      "git push origin main 2> err.txt"):
-            code, out, err = run_hook("push_gate.py", bash(line, self.work))
-            self.assertEqual(code, 0, f"{line}: {err}")
-            self.assertIn("commits  3", out)
+            with self.subTest(line=line):
+                code, out, err = run_hook("push_gate.py", bash(line, self.work))
+                self.assertEqual(code, 0, f"{line}: {err}")
+                self.assertIn("commits  3", out)
 
     def test_stamp_for_older_head_is_refused(self):
         self.intend(4)
@@ -292,17 +301,19 @@ class PushGateTests(unittest.TestCase):
         self.stamp()
         for cmd in ("git push --force", "git push -f origin main", "git push origin +main",
                     "git push --force-with-lease"):
-            code, _, err = run_hook("push_gate.py", bash(cmd, self.work))
-            self.assertEqual(code, 2, cmd)
-            self.assertIn("force", err.lower())
+            with self.subTest(line=cmd):
+                code, _, err = run_hook("push_gate.py", bash(cmd, self.work))
+                self.assertEqual(code, 2, cmd)
+                self.assertIn("force", err.lower())
 
     def test_delete_and_mirror_pushes_are_refused(self):
         self.intend(3)
         self.stamp()
         for cmd in ("git push origin :main", "git push --delete origin main", "git push --mirror",
                     "git push --all"):
-            code, _, _ = run_hook("push_gate.py", bash(cmd, self.work))
-            self.assertEqual(code, 2, cmd)
+            with self.subTest(line=cmd):
+                code, _, _ = run_hook("push_gate.py", bash(cmd, self.work))
+                self.assertEqual(code, 2, cmd)
 
     def test_git_dash_c_from_another_folder_is_gated(self):
         cmd = f'git -C "{self.work}" push origin main'
@@ -330,9 +341,10 @@ class PushGateTests(unittest.TestCase):
                      "git am < fix.patch; git push origin main",
                      "git rebase main && git push origin main",
                      "git reset --hard HEAD~1 && git push origin main"):
-            code, out, err = run_hook("push_gate.py", bash(line, self.work))
-            self.assertEqual(code, 2, f"{line}: {out}")
-            self.assertIn("split", err.lower(), line)
+            with self.subTest(line=line):
+                code, out, err = run_hook("push_gate.py", bash(line, self.work))
+                self.assertEqual(code, 2, f"{line}: {out}")
+                self.assertIn("split", err.lower(), line)
 
     def test_commit_then_push_is_refused_even_inside_intent_and_stamp(self):
         # 0407: three commits ahead, intent and stamp for HEAD; the commit on the line adds a fourth.
@@ -348,8 +360,9 @@ class PushGateTests(unittest.TestCase):
         for line in ("git commit -am x && git push --force origin main",
                      "git commit -am x; git push origin :main",
                      "git commit -am x; git -c alias.p=push p origin main"):
-            code, _, err = run_hook("push_gate.py", bash(line, self.work), env={"GATEWARDEN_MODE": "watch"})
-            self.assertEqual(code, 2, line)
+            with self.subTest(line=line):
+                code, _, err = run_hook("push_gate.py", bash(line, self.work), env={"GATEWARDEN_MODE": "watch"})
+                self.assertEqual(code, 2, line)
 
     def test_push_before_a_commit_or_beside_a_read_still_clears(self):
         # Negative control for 0407: only a HEAD-moving command BEFORE the push changes its range.
@@ -358,9 +371,10 @@ class PushGateTests(unittest.TestCase):
         for line in ("git push origin main && git commit -am x", "git status -sb && git push origin main",
                      "git log -1 && git push origin main", "git fetch && git push origin main",
                      "git diff --stat; git push origin main", "git checkout -- a.txt; git push origin main"):
-            code, out, err = run_hook("push_gate.py", bash(line, self.work))
-            self.assertEqual(code, 0, f"{line}: {err}")
-            self.assertIn("commits  3", out, line)
+            with self.subTest(line=line):
+                code, out, err = run_hook("push_gate.py", bash(line, self.work))
+                self.assertEqual(code, 0, f"{line}: {err}")
+                self.assertIn("commits  3", out, line)
 
     def post(self, cmd: str, stderr: str = "Everything up-to-date\n") -> dict:
         ev = bash(cmd, self.work, hook_event_name="PostToolUse")
@@ -371,24 +385,26 @@ class PushGateTests(unittest.TestCase):
         # Observation 0399: git printed "Everything up-to-date" with commits still ahead. After the push
         # the gate asks the remote; a remote that lacks the pushed head is a failed push, said loudly.
         for line in ("git push origin main", "git push", "git push -q origin main && git status -sb"):
-            code, out, err = run_hook("push_gate.py", self.post(line))
-            self.assertEqual(code, 0, f"{line}: {err}")
-            data = json.loads(out)
-            self.assertEqual(data.get("decision"), "block", line)
-            self.assertIn("did not move", data["reason"], line)
-            self.assertIn("3 commits", data["reason"], line)
-            self.assertIn("did not move", data["systemMessage"], line)
+            with self.subTest(line=line):
+                code, out, err = run_hook("push_gate.py", self.post(line))
+                self.assertEqual(code, 0, f"{line}: {err}")
+                data = json.loads(out)
+                self.assertEqual(data.get("decision"), "block", line)
+                self.assertIn("did not move", data["reason"], line)
+                self.assertIn("3 commits", data["reason"], line)
+                self.assertIn("did not move", data["systemMessage"], line)
 
     def test_post_push_is_silent_when_the_remote_holds_the_head(self):
         # 0399 negative controls: a push that landed, a line with no push, a line that moves HEAD after it.
         git(self.work, "push", "origin", "main")
         for line in ("git push origin main", "git status", "echo push it later",
                      "git push origin main && git commit -qam y"):
-            if "commit" in line:
-                Path(self.work, "a.txt").write_text("5\n")
-                git(self.work, "commit", "-am", "after the push")
-            code, out, err = run_hook("push_gate.py", self.post(line, stderr=""))
-            self.assertEqual((code, out.strip()), (0, ""), f"{line}: {err}")
+            with self.subTest(line=line):
+                if "commit" in line:
+                    Path(self.work, "a.txt").write_text("5\n")
+                    git(self.work, "commit", "-am", "after the push")
+                code, out, err = run_hook("push_gate.py", self.post(line, stderr=""))
+                self.assertEqual((code, out.strip()), (0, ""), f"{line}: {err}")
 
     def test_post_event_never_runs_the_pre_push_checks(self):
         # 0399: the PostToolUse pass only reads; no intent or stamp is asked for after the fact.
@@ -407,9 +423,10 @@ class PushGateTests(unittest.TestCase):
         self.stamp()
         for line in ("git push -q origin main && git status -sb", "git push origin main; git log -1",
                      "git push origin main || echo failed"):
-            code, out, err = run_hook("push_gate.py", bash(line, self.work))
-            self.assertEqual(code, 0, f"{line}: {err}")
-            self.assertIn("commits  3", out)
+            with self.subTest(line=line):
+                code, out, err = run_hook("push_gate.py", bash(line, self.work))
+                self.assertEqual(code, 0, f"{line}: {err}")
+                self.assertIn("commits  3", out)
 
     def test_message_heredoc_naming_push_is_not_a_push(self):
         cmd = "git commit -F - <<'EOF'\nfix: read a chained git push as a ref\nEOF"
@@ -420,8 +437,9 @@ class PushGateTests(unittest.TestCase):
         # Negative control: a heredoc a shell runs is a command, not prose.
         for cmd in ("bash <<'EOF'\ngit push --force origin main\nEOF",
                     "git log -1 <<'EOF' | sh\ngit push --force origin main\nEOF"):
-            code, _, err = run_hook("push_gate.py", bash(cmd, self.work))
-            self.assertEqual(code, 2, cmd)
+            with self.subTest(line=cmd):
+                code, _, err = run_hook("push_gate.py", bash(cmd, self.work))
+                self.assertEqual(code, 2, cmd)
 
     def test_commit_message_heredoc_after_cd_is_not_a_push(self):
         # Observation 0381: a cd segment before `git commit -F - <<'EOF'` kept the message body as a script.
@@ -442,9 +460,10 @@ class PushGateTests(unittest.TestCase):
                          (f"{cd} && bash <<'EOF'\ngit push --force origin main\nEOF", "force"),
                          (f"{cd} && git commit -F - <<'EOF' | sh\ngit push --force origin main\nEOF", "force"),
                          (f"{cd} && git log -1 <<'EOF'\ngit push --force origin main\nEOF", "force")):
-            code, _, err = run_hook("push_gate.py", bash(cmd, self.work))
-            self.assertEqual(code, 2, cmd)
-            self.assertIn(why, err, cmd)
+            with self.subTest(line=cmd):
+                code, _, err = run_hook("push_gate.py", bash(cmd, self.work))
+                self.assertEqual(code, 2, cmd)
+                self.assertIn(why, err, cmd)
 
     def test_recreated_empty_remote_counts_the_whole_branch(self):
         # Observation 0356: origin/main still names the old tip; the new remote is empty.
@@ -1178,6 +1197,25 @@ class CallCapTests(unittest.TestCase):
         self.assertEqual(self.call(agent_id="a9")[0], 0)
         self.assertEqual(self.call(agent_id="a9")[0], 2)
 
+    def test_calls_made_at_once_are_all_counted(self):
+        # Ten hooks started together once read the same count and wrote it back as one.
+        from concurrent.futures import ThreadPoolExecutor
+        Path(self.state, "call-caps.json").write_text(json.dumps({"by_agent_type": {"worker": 10}, "grace": 0}))
+        self.env["GATEWARDEN_BUDGET"] = "60"  # a case with a budget runs the hook as its own process
+        for agent in ("p1", "p2", "p3"):
+            with ThreadPoolExecutor(10) as pool:
+                codes = list(pool.map(lambda _: self.call(agent_id=agent)[0], range(10)))
+            self.assertEqual(codes, [0] * 10)
+            code, _, err = self.call(agent_id=agent)
+            self.assertEqual(code, 2, agent)
+            self.assertIn("10 calls made", err)
+
+    def test_a_count_from_before_the_byte_file_is_carried_over(self):
+        Path(self.state, "count-s1-a1.json").write_text(json.dumps({"count": 5, "agent_type": "worker"}))
+        code, _, err = self.call()
+        self.assertEqual(code, 2)
+        self.assertIn("5 calls made", err)
+
     def test_unreadable_caps_file_fails_open(self):
         Path(self.state, "call-caps.json").write_text("{broken")
         code, _, err = self.call()
@@ -1215,6 +1253,30 @@ class ThrottleTests(unittest.TestCase):
     def test_five_hour_stop_band_blocks_launch(self):
         self.reading(40, five=97)
         self.assertEqual(self.launch()[0], 2)
+
+    def windows(self, **kw):
+        soon = time.time() + 3600
+        base = {k: {"used_percentage": 10, "resets_at": soon} for k in ("five_hour", "seven_day")}
+        Path(self.usage).write_text(json.dumps({"written_at": time.time(), **base, **kw}))
+
+    def test_one_unreadable_window_does_not_hide_the_other(self):
+        self.windows(five_hour={"used_percentage": "n/a"},
+                     seven_day={"used_percentage": 97, "resets_at": time.time() + 3600})
+        self.assertEqual(self.launch()[0], 2)
+        self.windows(five_hour={"used_percentage": "n/a"})
+        code, out, _ = self.launch()
+        self.assertEqual(code, 0)
+        self.assertIn("could not read five_hour", out)
+        self.windows(five_hour={"used_percentage": float("nan")})
+        self.assertIn("could not read five_hour", self.launch()[1])
+
+    def test_a_window_past_its_reset_is_not_enforced(self):
+        self.windows(five_hour={"used_percentage": 99, "resets_at": time.time() - 60})
+        code, out, err = self.launch()
+        self.assertEqual(code, 0, err)
+        for still in (time.time() + 60, None, "soon"):  # a live window, and a reset time nobody can read
+            self.windows(five_hour={"used_percentage": 99, "resets_at": still})
+            self.assertEqual(self.launch()[0], 2, still)
 
     def test_normal_reading_allows(self):
         self.reading(50)
@@ -1547,20 +1609,28 @@ class PushGateBypassTests(unittest.TestCase):
         'bash -c "git status"', "git lfs ls-files", "Get-Content notes.md",
     ]
 
+    @classmethod
+    def setUpClass(cls):
+        make_template(cls, cls.build)
+
+    @staticmethod
+    def build(tmp):
+        remote, work = os.path.join(tmp, "remote.git"), os.path.join(tmp, "work")
+        git(tmp, "init", "--bare", "-b", "main", remote)
+        git(tmp, "clone", remote, work)
+        git(work, "checkout", "-b", "main")
+        Path(work, "a.txt").write_text("0\n")
+        git(work, "add", "a.txt")
+        git(work, "commit", "-m", "base")
+        git(work, "push", "-u", "origin", "main")
+        Path(work, "a.txt").write_text("1\n")
+        git(work, "commit", "-am", "change number 1")
+
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="gw-bypass-")
+        self.tmp = copy_template(self.template, "gw-bypass-")
         self.addCleanup(force_rmtree, self.tmp)
         self.remote = os.path.join(self.tmp, "remote.git")
         self.work = os.path.join(self.tmp, "work")
-        git(self.tmp, "init", "--bare", "-b", "main", self.remote)
-        git(self.tmp, "clone", self.remote, self.work)
-        git(self.work, "checkout", "-b", "main")
-        Path(self.work, "a.txt").write_text("0\n")
-        git(self.work, "add", "a.txt")
-        git(self.work, "commit", "-m", "base")
-        git(self.work, "push", "-u", "origin", "main")
-        Path(self.work, "a.txt").write_text("1\n")
-        git(self.work, "commit", "-am", "change number 1")
 
     def test_an_apostrophe_in_a_comment_does_not_merge_lines(self):
         # Observation 0327: "this machine's" in a comment opened a quote that
@@ -1585,9 +1655,10 @@ class PushGateBypassTests(unittest.TestCase):
 
     def gated(self, cmds, tool="Bash", cwd=None):
         for cmd in cmds:
-            code, _, err = run_hook("push_gate.py", bash(cmd, cwd or self.work, tool=tool))
-            self.assertEqual(code, 2, f"{tool}: {cmd} passed the gate ({err.strip()})")
-            self.assertIn("push gate", err)
+            with self.subTest(line=cmd):
+                code, _, err = run_hook("push_gate.py", bash(cmd, cwd or self.work, tool=tool))
+                self.assertEqual(code, 2, f"{tool}: {cmd} passed the gate ({err.strip()})")
+                self.assertIn("push gate", err)
 
     def clear(self):
         subprocess.run([PY, str(HOOKS / "push_gate.py"), "intend", "--repo", self.work, "--max", "1"],
@@ -1605,10 +1676,11 @@ class PushGateBypassTests(unittest.TestCase):
         # the same crash happen on every machine, and the crash path must refuse what the budget would.
         env = {"PATH": os.path.dirname(PY)}
         for cmd in ("git pu`sh origin main", 'git p"us"h origin main', "git pu^sh origin main"):
-            for tool in ("Bash", "PowerShell"):
-                code, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool=tool), env)
-                self.assertEqual(code, 2, f"{tool}: {cmd} passed a crashed check ({err.strip()})")
-                self.assertIn("push gate", err)
+            with self.subTest(line=cmd):
+                for tool in ("Bash", "PowerShell"):
+                    code, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool=tool), env)
+                    self.assertEqual(code, 2, f"{tool}: {cmd} passed a crashed check ({err.strip()})")
+                    self.assertIn("push gate", err)
         code, _, _ = run_hook("push_gate.py", bash("git status", self.work), env)
         self.assertEqual(code, 0)
 
@@ -1679,7 +1751,7 @@ class PushGateBypassTests(unittest.TestCase):
                     "python -X utf8 -c \"import os; os.system('git push origin main')\""])
 
     def test_stated_limit_source_file_push_is_not_read(self):
-        # Stated limit (references/hooks.md): an interpreter's source file is not read for a
+        # Stated limit (references/push-gate.md): an interpreter's source file is not read for a
         # push, so release tooling that pushes by design still runs with --no-push.
         Path(self.work, "p.py").write_text("import subprocess\nsubprocess.run(['git', 'push'])\n")
         code, _, err = run_hook("push_gate.py", bash("python p.py --no-push", self.work))
@@ -1705,15 +1777,17 @@ class PushGateBypassTests(unittest.TestCase):
     def test_controls_still_pass(self):
         for tool in ("Bash", "PowerShell"):
             for cmd in self.CONTROLS + [f"pwsh -enc {enc('git status')}"]:
-                code, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool=tool))
-                self.assertEqual(code, 0, f"{tool}: {cmd}: {err}")
+                with self.subTest(line=cmd):
+                    code, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool=tool))
+                    self.assertEqual(code, 0, f"{tool}: {cmd}: {err}")
 
     def test_wrapped_push_with_intent_and_stamp_passes(self):
         self.clear()
         for cmd in ('sh -c "git push origin main"', f"pwsh -enc {enc(self.PUSH)}", "env git push origin main"):
-            code, out, err = run_hook("push_gate.py", bash(cmd, self.work))
-            self.assertEqual(code, 0, f"{cmd}: {err}")
-            self.assertIn("commits  1", out)
+            with self.subTest(line=cmd):
+                code, out, err = run_hook("push_gate.py", bash(cmd, self.work))
+                self.assertEqual(code, 0, f"{cmd}: {err}")
+                self.assertIn("commits  1", out)
 
 
 class HyperVBypassTests(unittest.TestCase):
@@ -1949,8 +2023,9 @@ class HardRulesAtInstallDefaultTests(InstallDefaultBase):
     def test_disguised_force_pushes_are_refused(self):  # K7-4-01: push_gate.shape is hard
         for cmd in ("git -c alias.p='push --force' p origin main", "git send-pack --force origin main",
                     "git $(echo push) --force origin main", "GIT_DIR=.git git push --force origin main"):
-            code, _, err = self.hook("push_gate.py", cmd)
-            self.assertEqual(code, 2, f"{cmd}: {err}")
+            with self.subTest(line=cmd):
+                code, _, err = self.hook("push_gate.py", cmd)
+                self.assertEqual(code, 2, f"{cmd}: {err}")
 
     def test_plain_force_push_is_refused(self):
         self.assertEqual(self.hook("push_gate.py", "git push --force origin main")[0], 2)
@@ -2021,9 +2096,10 @@ class PushConfigAtInstallDefaultTests(InstallDefaultBase):
     def test_mirror_remote_in_config_is_refused(self):
         git(self.work, "config", "remote.origin.mirror", "true")
         for cmd in ("git push", "git push origin"):
-            code, _, err = self.hook("push_gate.py", cmd, cwd=self.work)
-            self.assertEqual(code, 2, f"{cmd}: {err}")
-            self.assertIn("mirror", err)
+            with self.subTest(line=cmd):
+                code, _, err = self.hook("push_gate.py", cmd, cwd=self.work)
+                self.assertEqual(code, 2, f"{cmd}: {err}")
+                self.assertIn("mirror", err)
 
     def test_forcing_refspec_in_config_is_refused(self):
         git(self.work, "config", "remote.origin.push", "+refs/heads/*:refs/heads/*")
@@ -2112,8 +2188,9 @@ class VerifierPushTests(InstallDefaultBase):
 
     def expect(self, code, cmds, tool="Bash", hook="push_gate.py", cwd=None):
         for cmd in cmds:
-            got, _, err = self.hook(hook, cmd, cwd=cwd or self.work, tool=tool)
-            self.assertEqual(got, code, f"{tool}: {cmd!r}: {err.strip()}")
+            with self.subTest(line=cmd):
+                got, _, err = self.hook(hook, cmd, cwd=cwd or self.work, tool=tool)
+                self.assertEqual(got, code, f"{tool}: {cmd!r}: {err.strip()}")
 
     def test_line_continuations_are_joined(self):  # F1
         self.expect(2, [f"{G} {U} \\\n --force-with-lease origin main", f"{G} \\\n {U} --force",
@@ -2160,6 +2237,8 @@ class VerifierPushTests(InstallDefaultBase):
                                  cwd=self.work)
         self.assertEqual(code, 2, err)
         self.assertIn("time budget", err)
+        # A plain push has nothing to split (0970): the refusal says that it was not judged and may run again.
+        self.assertIn("not judged: run the same line once more", err)
         self.expect(0, ["cat > notes.md <<'EOF'\n" + body + "EOF\necho done"])
 
     def test_alias_chain_past_the_resolver_is_refused(self):  # F10
@@ -2954,6 +3033,102 @@ class HookBacklogStampTests(unittest.TestCase):
         self.assertFalse(Path(gd, "gatewarden", "push-intent.json").exists())
         self.assertEqual(self.push()[0], 2)
 
+    # Observation 0955: what needs no stamp is read before the long CI run starts.
+    def topic(self):
+        """A branch off main in a repo whose remote reads as a public GitHub repo, with a pre-push hook."""
+        url = "https://github.com/acme/widgets.git"
+        git(self.work, "push", "origin", "main")
+        git(self.work, "config", "remote.origin.url", url)
+        git(self.work, "config", f"url.{Path(self.remote).as_posix()}.insteadOf", url)
+        hooks = Path(self.tmp, "githooks")
+        hooks.mkdir()
+        (hooks / "pre-push").write_text("#!/bin/sh\nexit 0\n", newline="\n")
+        os.chmod(hooks / "pre-push", 0o755)
+        git(self.work, "config", "core.hooksPath", hooks.as_posix())
+        self.state = os.path.join(self.tmp, "state")
+        os.makedirs(self.state)
+        Path(self.state, "repo-visibility.json").write_text(
+            json.dumps({"github.com/acme/widgets": {"private": False, "checked_at": time.time()}}))
+        git(self.work, "checkout", "-b", "topic", "origin/main")  # tracks origin/main, as a new worktree does
+
+    def add(self, name, text):
+        Path(self.work, name).write_text(text)
+        git(self.work, "add", name)
+        git(self.work, "commit", "-m", f"add {name}")
+
+    def early(self, *args, most="5", ci=True):
+        """Preflight with a CI stub that leaves a file: (exit, stdout, stderr, whether the stub ran)."""
+        ran = Path(self.tmp, "ci-ran")
+        env = dict(os.environ, GATEWARDEN_MODE="guard", GATEWARDEN_STATE=getattr(self, "state", _STATE))
+        stub = ["--", PY, "-c", f"open({str(ran)!r}, 'w').close()"] if ci else []
+        p = subprocess.run([PY, str(HOOKS / "push_gate.py"), "preflight", "--repo", self.work, "--max", most,
+                            *args, *stub], capture_output=True, text=True, encoding="utf-8", env=env,
+                           creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        return p.returncode, p.stdout, p.stderr, ran.exists()
+
+    def hook_refuses(self, words):
+        """The gate's own verdict on the same push, with no preflight behind it."""
+        code, _, err = run_hook("push_gate.py", bash("git push origin topic", self.work),
+                                env={"GATEWARDEN_STATE": self.state})
+        self.assertEqual(code, 2, err)
+        self.assertIn(words, err)
+
+    def test_preflight_refuses_a_merge_commit_before_ci(self):
+        self.topic()
+        git(self.work, "checkout", "-b", "side")
+        self.add("side.txt", "side\n")
+        git(self.work, "checkout", "topic")
+        self.add("top.txt", "top\n")
+        git(self.work, "merge", "--no-ff", "-m", "merge side", "side")
+        code, _, err, ran = self.early()
+        self.assertNotEqual(code, 0)
+        self.assertFalse(ran, "the CI ran before the refusal")
+        self.assertIn("preflight: refused before CI:", err)
+        self.assertIn("merge commit", err)
+        self.hook_refuses("merge commit")
+
+    def test_preflight_refuses_a_secret_shape_in_an_early_commit_before_ci(self):
+        self.topic()
+        token = "ghp_" + "Ab3" * 12
+        self.add("cfg.txt", f"token = {token}\n")
+        self.add("cfg.txt", "token = none\n")
+        code, out, err, ran = self.early()
+        self.assertNotEqual(code, 0)
+        self.assertFalse(ran, "the CI ran before the refusal")
+        self.assertIn("preflight: refused before CI:", err)
+        self.assertIn("secret-shaped", err)
+        self.assertNotIn(token, out + err)
+        self.hook_refuses("secret-shaped")
+
+    def test_preflight_refuses_a_push_over_max_before_ci(self):
+        code, _, err, ran = self.early(most="1")
+        self.assertNotEqual(code, 0)
+        self.assertFalse(ran, "the CI ran before the refusal")
+        self.assertIn("preflight: refused before CI:", err)
+        self.assertIn("this push sends 2 commits; the request named at most 1", err)
+
+    def test_preflight_starts_ci_on_a_clean_linear_range(self):
+        self.topic()
+        self.add("one.txt", "1\n")
+        self.add("two.txt", "2\n")
+        code, out, err, ran = self.early()
+        self.assertEqual(code, 0, err)
+        self.assertTrue(ran)
+        self.assertIn("2 commits", out)
+        self.assertIn("origin/topic", out)
+
+    def test_preflight_dry_checks_and_stops(self):
+        self.topic()
+        self.add("one.txt", "1\n")
+        code, out, err, ran = self.early("--dry")
+        self.assertEqual(code, 0, err)
+        self.assertFalse(ran)
+        self.assertIn("nothing refused before CI", out)
+        gd = git(self.work, "rev-parse", "--absolute-git-dir")
+        self.assertFalse(Path(gd, "gatewarden", "push-intent.json").exists())
+        self.assertFalse(Path(gd, "gatewarden", "ci-pass.json").exists())
+        self.assertNotEqual(self.early("--dry", most="0", ci=False)[0], 0)
+
 
 class HookBacklogFollowTests(InstallDefaultBase):
     """B8 (observation 0439): a follow inside a script file the line runs, and orphaned watchers."""
@@ -3141,18 +3316,6 @@ def flat_text(err: str) -> str:
     return " ".join(err.split())
 
 
-def sed_sandbox_works() -> bool:
-    sed = shutil.which("sed")
-    if not sed:
-        return False
-    try:
-        p = subprocess.run([sed, "--sandbox", "-e", "s/a/b/"], input="a\n", capture_output=True, text=True,
-                           timeout=10, creationflags=NO_WINDOW)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return p.returncode == 0 and p.stdout == "b\n"
-
-
 class HyperVObs0789Tests(InstallDefaultBase):
     """Observation 0789: every hyperv_lock refusal names its rule and a form that passes, and a script nested
     past the parse depth is judged on its words: it passes when nothing it shows or reaches names a VM."""
@@ -3270,6 +3433,46 @@ class HyperVObs0824SedTests(InstallDefaultBase):
                 self.assertEqual(code, 2, err)
                 self.assertIn("rule hyperv_lock.unread", flat_text(err))
                 self.assertFalse(Path(self.tmp, "side.txt").exists())
+
+
+class HyperVLogAndTimeTests(InstallDefaultBase):
+    """A refusal shows the call it read, the event log never does; a long line of dots is read in one pass."""
+
+    def logged(self) -> list[dict]:
+        with open(os.path.join(self.state, "events.jsonl"), encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh]
+
+    def test_the_log_line_holds_no_argument_of_the_call(self):
+        for cmd, rule in (('& "$T" -p tulip42; restore web_snapshot', "hyperv_lock.runtime-name"),
+                          ("& $T -p tulip42; restore web_snapshot", "hyperv_lock.runtime")):
+            with self.subTest(cmd=cmd):
+                code, _, err = self.hook("hyperv_lock.py", cmd, tool="PowerShell")
+                self.assertEqual(code, 2, err)
+                self.assertIn(f"rule {rule})", flat_text(err))
+                self.assertIn("tulip42", flat_text(err))
+                self.assertIn("What passes", flat_text(err))
+                reason = self.logged()[-1]["reason"]
+                self.assertIn(f"rule {rule})", reason)
+                self.assertNotIn("tulip42", reason)
+
+    def test_a_run_time_name_with_no_vm_word_passes(self):
+        for cmd in ("& $T login -p tulip42", "& ('git' + '.exe') status", '& "$env:TOOL" --version'):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.hook("hyperv_lock.py", cmd, tool="PowerShell")[0], 0)
+
+    def test_a_long_line_of_dots_is_read_in_one_pass(self):
+        start = time.monotonic()
+        code = self.hook("hyperv_lock.py", "grep " + ". $x " * 16000, timeout=120)[0]
+        self.assertEqual(code, 0)
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_what_stands_before_a_dot_still_counts(self):
+        # A dot after a reading program is a folder; after a quote or at the start of a command it runs a file.
+        for cmd, want in (("grep x . $D", 0), ("ls a | grep x . $D", 0), ("python a.py . $D", 0),
+                          ("ls; . $D", 2), ("grep 'a' . $D", 2), ("grep x . $D; . $D", 2)):
+            with self.subTest(cmd=cmd):
+                code, _, err = self.hook("hyperv_lock.py", cmd + " restore web_snapshot")
+                self.assertEqual(code, want, err)
 
 
 class CiStampObs0780Tests(unittest.TestCase):

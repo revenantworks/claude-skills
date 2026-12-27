@@ -70,21 +70,28 @@ Each question carries:
 - A one- or two-word identifier (`Audience`, `Save-Format`) and the question in its area's form,
   ending in `?`. Literals — paths, identifiers, flags, keys, values — go in backticks.
 - **Why it matters**, one line: what goes wrong if guessed.
-- Two to four grounded options, each a 1–3 word label and at most 10 words of description.
+- Two or three grounded options (a fourth only in plain text), each a 1–3 word label and at most
+  10 words of description.
   Ground them in the repo, the draft or real practice; never invent one to pad the list.
 - `⚑` on the option the request already implies. When it implies nothing, no option carries `⚑`
   and the question says so.
 - `➡` on the recommendation, always — it may be the same option as `⚑`.
 - `SKIP GRILLING` as the last option.
 
-**Which of two sources is right** (observation 0800). Before asking, search the retired list and
-the primary file; a ruling once made two pages wrong because the question left out the record that
-settled it. Quote each side's text with its date in the question, never only its file name: a
-ruling read from a file name was recorded against the wrong job. A "copy A over B" step compares
-both sides per file by date and hash first; the side a plan called the source was the older one.
+**Which of two sources is right.** Read both first, and any record that already settles it. Quote
+each side's text with its date in the question, never only its file name.
 
-**Interactive surface:** one tappable single-select per HIGH question; a MEDIUM/LOW batch may be
-one multi-question call.
+**How something behaves today.** Before the question goes out, show in the current build or files,
+with the settings that ship, that the situation it describes still happens, and say where you saw
+it. A question taken from an older note is stale until that is shown: a later rule may have
+replaced what it asks about, and the answer would then change nothing. If the situation is gone,
+report that and drop or reword the question. When an option would switch something on or change a
+value, try it in the current build and write in the question what it changes there; the text of a
+menu or an older decision is no proof.
+
+**Interactive surface:** one tappable single-select per HIGH question. Claude Code's tool takes 4
+options, 4 questions a call and a 12-character header: give at most 3 options plus
+`SKIP GRILLING`, and split a MEDIUM/LOW batch into calls of 4.
 
 **Plain-text fallback:**
 
@@ -108,6 +115,9 @@ All three, in order:
 3. **Explicit yes.** Restate Outcome, Who, Why now, Done means, Constraints and Out of scope,
    with Said and Assumed marked. Take only a clear yes. "Sounds good" or "whatever you think" is
    recorded as acceptance of the recommendations, each marked Assumed.
+
+**No progress.** Three rounds with no MUST area moved: stop, name the one missing fact or
+decision, and save the record as `Open MUST`.
 
 Each further round restarts from the updated request and forgets the last round's questions, so
 it finds what the answers newly exposed.

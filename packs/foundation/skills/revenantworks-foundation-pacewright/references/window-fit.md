@@ -29,13 +29,13 @@ Three kinds of window, all rolling, all in **percent used**, never tokens:
 
 | Window | Key | What it is |
 |---|---|---|
-| 5-hour | `five_hour` | The rolling five-hour subscription window. Resets at `resets_at`. |
+| 5-hour | `five_hour` | The rolling five-hour subscription window. Resets at `resets_at`. Absent on a verified `ultra` account: fit the week alone and do not ask for it. |
 | 7-day | `seven_day` | The rolling weekly window. Resets at `resets_at`. |
-| per-model | owner-named | Any per-model allowance the user tracks by hand — a frontier-tier weekly allowance, say. **Not in the harness data.** The user enters it; the skill never infers one. |
+| per-model | owner-named | Any per-model allowance the user tracks by hand — a frontier-tier weekly allowance, say. **Not in the documented data.** The user enters it; the skill never infers one. |
 
 The harness publishes `five_hour` and `seven_day` only to a configured statusLine command, only
-for claude.ai Pro/Max, only after the session's first API response, and drops a window once its
-`resets_at` passes (verified against `code.claude.com/docs/en/statusline.md`, 2026-09-17). Hooks
+for claude.ai Pro, Max and Ultra, only after the session's first API response, and drops a window
+once its `resets_at` passes (`code.claude.com/docs/en/statusline.md`, read 2026-12-23). Hooks
 receive no rate-limit field. The model has no surface of its own — no command, no file, no
 environment variable, no endpoint. Everything below follows from that: the numbers reach a plan
 through a file the statusline writes, or through the user.
@@ -43,7 +43,10 @@ through a file the statusline writes, or through the user.
 ## Where the numbers come from
 
 **The data file.** The rig's statusline command (`usage_windows.py`, see the last section) writes
-`~/.claude/usage-windows.json` on every refresh:
+`~/.claude/usage-windows.json` on every refresh, with two exceptions. A lower percent for the same
+reset is refused at any age. A reading with an earlier reset is refused while the stored one is under
+2 hours old. When the provider gives usage back, the user deletes the file and the next refresh
+writes the new figure:
 
 ```json
 {
@@ -58,6 +61,11 @@ through a file the statusline writes, or through the user.
 
 `written_at` is Unix epoch seconds. A window the harness did not send is `null`. `spend_limit` is
 present only behind a gateway and is reported, never fitted against.
+
+**A falling figure is wrong until confirmed.** `written_at` is the last status refresh, not the
+reading: an idle session repeats its last figure, and a statusline without the rule above writes it
+over the true one. When a percent is below the last one for the same reset, use the higher and
+ask the app's usage tool or `/usage`. After a stop, confirm the same way before a launch.
 
 **Staleness — 15 minutes.** The file is current when `written_at` is within the last 15 minutes.
 Absent, unreadable, or older than that, and the plan **asks the user, one line**, and stops for
@@ -169,8 +177,8 @@ margin, **default 15%**, stated in the table's caption.
    inside the week's; local time from `five_hour.resets_at`; the 5-hour running total restarts at
    a full window less margin, 100 × tokens_per_percent × (1 − margin)) · `next week` (over the
    week's remainder; from `seven_day.resets_at`; the weekly total restarts likewise). `this week`
-   appears only in a plan that has a 7-day reading and no 5-hour one (an owner who tracks the
-   week alone): it means the unit fits the week's remainder. A per-model window the user named
+   appears only in a plan that has a 7-day reading and no 5-hour one (a verified `ultra` account,
+   or an owner who tracks the week alone): it means the unit fits the week's remainder. A per-model window the user named
    is tested alongside the harness windows and its name appears in the cell when it is the
    binding one.
 3. **A wave splits only at unit boundaries.** The first unit that no longer fits the current window
@@ -257,7 +265,7 @@ A surface without them runs the procedure above by hand.
 
 - **`usage_windows.py`** — the statusLine command. Reads the statusline JSON on stdin, writes
   `~/.claude/usage-windows.json` atomically (temp file, then replace) whenever the payload carries
-  at least one rate-limit window, and prints one compact line: model · context used % · 5h used %
+  at least one rate-limit window (the two exceptions above hold), and prints one compact line: model · context used % · 5h used %
   (resets HH:MM) · 7d used % (resets Day HH:MM). Absent fields print nothing. It never crashes on a
   missing key — a crash blanks the user's status bar.
 - **`dispatch_gate.py`** — when the file is fresh, its `additionalContext` gains one line with the
@@ -265,7 +273,8 @@ A surface without them runs the procedure above by hand.
 - **`dispatch_ledger_guard.py`** — on a Task/Agent/Workflow call, sums `estimated_tokens` over the
   open rows, converts each window's remaining percent through the calibration, and **warns** (one
   line into `additionalContext`, exit 0) when the allowance minus margin is below the sum; **fails
-  closed** (exit 2, naming the reset time) when `five_hour.used_percentage` is 97 or more, unless
-  every open row's `window` cell begins with `next` and the call is the user's explicit resume.
+  closed** (exit 2, naming the reset time) when either window is at the stop band (95% by default, or
+  the budget file's lower `stop_bands.stop`), unless
+  every open row's `window` cell begins with `next` and the prompt holds the line `resume: <id>` alone.
   With no fresh file it says nothing, because the plan step already asked. It records
   `pct_at_dispatch` on the row where it can.

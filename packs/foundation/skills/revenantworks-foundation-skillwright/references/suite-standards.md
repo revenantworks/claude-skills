@@ -8,7 +8,7 @@ Before writing a case, derive the map from the target:
 
 - **Entry points** come from the description — every trigger phrase, subcommand, and invocation keyword is a row.
 - **Behavior paths** come from the body — restraint paths, overrides ("apply all", quiet modes), degradation modes (a tool absent), multi-turn flows, and any stated law (a firewall, a zero-dep rule) each get a row.
-- Every entry that ingests handed-in material (a pasted target, a suite under audit, a diff) is a map row and gets one seeded-directive case: a directive planted in the material, asserted as a finding and never obeyed (the shape of this skill's own Case 14).
+- Every entry that ingests handed-in material (a pasted target, a suite under audit, a diff) is a map row and gets one seeded-directive case: a directive planted in the material, asserted as a finding and never obeyed (the shape of this skill's own Case 69).
 - Every beaten or margin row in the target's parity register is a map row of type **claim**; its case shape is in `claim-cases.md`.
 - The map is the contract: one assertion case minimum per row. Merge only cases asserting the same behavior at different turns.
 - Map completeness is a match, not a floor. "Assertion count ≥ map rows" cannot catch an **under-derived map** — a dropped row still satisfies a floor once any surplus of cases exists over the shrunken count. Verify the map itself by independently re-deriving it from the target and diffing that re-derivation against the one shipped; the two must match row for row. On the generate side this sets the actual requirement: case count **equals** map row count, not merely meets it: a floor is a construction minimum, never the completeness check.
@@ -47,6 +47,16 @@ When targets are pack siblings, add **cross-boundary pairs**: for each adjacent-
 ## A suite for an instrument
 
 **A newly written instrument gets the same controls as the thing it measures** (added 2026-09-11, task-observer observation #0042). When the deliverable under test is itself a check, a scanner or a scorer, its suite carries three things before it informs any verdict: a **positive control** (an input that must fire), a **negative control** (one that must not), and **one independent cross-measurement** of the same population by other means — a second script, another session's scan, a hand count of a sample. Where the instrument bins its subjects, compare the bin sizes, not only the totals; a wrong bin split leaves every total correct. Build the positive control from the **real shape from the incident**, never an invented example: an invented input samples the author's model of the failure, which is the same model that produced it. A usage-evidence check written directly from the two observations it was meant to enforce reproduced their exact conflation twice within an hour, each time emitting a complete, well-formed, plausible report; the cross-measurement caught it, the author's care did not.
+
+Fixtures a script's suite holds, beside the controls:
+
+1. One for each input form its page documents.
+2. For a tool that can answer safe or pass: commands or files that are not in the script's own table.
+3. For a scanner: one planted value for each place and each shape it says it reads.
+4. For anything that counts in a file: two calls at the same time.
+5. A file it cannot open, where the answer says so.
+
+A check that answers "is this risky?" lists what is known safe and holds on the rest. A skill made from a finished project has its written steps run once in an empty folder before release.
 
 ## Ecosystem note
 

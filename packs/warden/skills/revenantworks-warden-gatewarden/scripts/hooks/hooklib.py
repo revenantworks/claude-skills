@@ -27,6 +27,10 @@ Copy this file beside the hooks; they import it from their own folder.
 """
 from __future__ import annotations
 
+import bisect
+import collections
+import functools
+import itertools
 import json
 import math
 import os
@@ -38,9 +42,10 @@ import time
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SHELL_TOOLS = {"Bash", "PowerShell"}
 
-# Claude Code reads hook output as UTF-8. On Windows Python writes the console code page (cp1252) by
-# default, so an em dash printed as `â€”` and a glyph outside cp1252 crashed the write.
-for _stream in (sys.stdout, sys.stderr):
+# Claude Code sends the event and reads hook output as UTF-8. On Windows Python uses the console code page
+# (cp1252) by default: an em dash printed as `â€”`, a glyph outside cp1252 crashed the write, and with
+# PYTHONIOENCODING set one odd byte lost the whole event, which let a refused line through.
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
     try:
         _stream.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError):
@@ -145,11 +150,6 @@ def command_of(ev: dict) -> str:
     ti = ev.get("tool_input") or {}
     cmd = ti.get("command") if isinstance(ti, dict) else None
     return cmd if isinstance(cmd, str) else ""
-
-
-def stood_down(feature: str) -> bool:
-    """True when a Revenantworks mod stands in for this hook (RW_MOD_<ID>=1)."""
-    return os.environ.get(f"RW_MOD_{feature}") == "1"
 
 
 MODES = ("watch", "nudge", "guard")
@@ -523,9 +523,29 @@ def split_ops(command: str, escapes: bool = False, ps: bool | None = None) -> li
     return [(s.strip(), sep) for s, sep in out if s.strip()]
 
 
+class LineIndex:
+    """The lines of a text, and where a heredoc's end word next stands alone on one. They are cut once, however
+    many marks ask."""
+
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = lines
+        self.places: dict[str, list[int]] | None = None
+
+    def find(self, word: str, start: int) -> int:
+        """The first line from `start` on that holds only the word; the number of lines when none does."""
+        if self.places is None:
+            self.places = {}
+            for n, line in enumerate(self.lines):
+                self.places.setdefault(line.strip(), []).append(n)
+        found = self.places.get(word, [])
+        k = bisect.bisect_left(found, start)
+        return found[k] if k < len(found) else max(start, len(self.lines))
+
+
 # A line continuation joins two lines into one command (V-K8w F1): `git push \<newline> --force` in
 # sh and bash, `` git push `<newline> --force `` in PowerShell. Joined once, before any split or match.
 # An even run of backslashes (or backticks) before the newline is an escaped character, not a join.
+# Which of them join is shell_reading()'s answer.
 CONT_SH = re.compile(r"(?<!\\)((?:\\\\)*)\\\r?\n")
 CONT_PS = re.compile(r"(?<!`)((?:``)*)`\r?\n")
 
@@ -535,13 +555,18 @@ def is_powershell() -> bool:
 
 
 def join_lines(text: str, ps: bool | None = None) -> str:
-    """The text with line continuations joined: backslash-newline always (sh semantics, and a harmless
-    join elsewhere), backtick-newline when the text is PowerShell (in bash a backtick opens a
-    substitution, so it is left alone there)."""
-    text = CONT_SH.sub(r"\1", text)
-    if is_powershell() if ps is None else ps:
-        text = CONT_PS.sub(r"\1", text)
-    return text
+    """The text with its line continuations joined, as its own shell joins them: backslash-newline in bash,
+    backtick-newline in PowerShell, and neither at the end of a comment. In PowerShell a backslash-newline is
+    joined only in the quoted text or here-string that a bash, sh, zsh or wsl on the same line is handed:
+    anywhere else it ends the command. Joined everywhere, `cd ..\\x\\<newline>git push --force` was one `cd` and
+    the push passed unread, and so was a push on the line behind a comment that ends in a folder name (found
+    2026-12-24). A lone carriage return ends a PowerShell line and comes back as a newline."""
+    ps = is_powershell() if ps is None else ps
+    if ps and not text.endswith(_PLAIN):
+        text = _LONE_CR.sub("\n", text)
+    if not any(mark in text for mark in ("\\\n", "\\\r\n") + (("`\n", "`\r\n") if ps else ())):
+        return text
+    return shell_reading(text, bool(ps)).joined
 
 
 # ------------------------------------------------------------ time budget (V-K8w F5)
@@ -583,9 +608,24 @@ def budget_hit() -> bool:
     if not _CLOCK:
         return True
     try:
-        return bool(_CLOCK["hit"]())
+        return bool(_CLOCK["hit"]()) or runs_unread_text()
     except Exception:
         return True
+
+
+_A_SHELL = r"(?<![\w.-])(?:(?:ba|z|da|k|fi|a)?sh|pwsh|powershell|cmd|wsl)(?:\.exe)?[\"']?(?![\w.-])"
+_RUNS_UNREAD = re.compile(
+    r"(?i)(?<![\w-])(?:eval|iex|invoke-expression)(?![\w-])|\[scriptblock\]::create|-enc(?:odedcommand)?\b"
+    r"|b64decode|base64\.decode|frombase64string|(?<![\w-])(?:base64|base32|openssl|xxd|certutil)(?![\w-])[^\n;|&]{0,200}?\s-"
+    r"|" + _A_SHELL + r"[^\n;|&]{0,200}?\s[-/]\w*c\w*(?![\w-])|" + _A_SHELL + r"[ \t]*<"
+    r"|\|&?\s*(?:[\w./\\-]{1,80}[ \t]+){0,4}(?:[\w.:/\\-]{0,200}[/\\])?" + _A_SHELL)
+
+
+def runs_unread_text() -> bool:
+    """Whether the command, or a file read so far, decodes text, or hands text to a shell. The word a hook guards
+    may then stand in it encoded, or in parts, so a check that did not reach its end proves nothing."""
+    cmd = command_of(_EVENT)
+    return any(_RUNS_UNREAD.search(t) for text in [cmd, *FILES_READ] for t in (text, despliced(text)))
 
 
 def _over_budget() -> None:
@@ -593,13 +633,515 @@ def _over_budget() -> None:
     if hit:
         try:
             log_event(_CLOCK["rule"], "guard", "blocked", "time budget", True)
-            sys.stderr.write(as_note(f"{_CLOCK['reason'].rstrip()} The check ran past its {_CLOCK['secs']:g} s "
-                                     "time budget on a command that names what this hook guards. Blocked to be "
-                                     "safe; split the command.", "refused") + "\n")
+            size = max(map(len, [command_of(_EVENT), *FILES_READ]))
+            why = ("The text is too long to read in the" if size > 10_000 else "The check ran past its") + (
+                f" {_CLOCK['secs']:g} s time budget, and it names what this hook guards or runs text that was not read. "
+                "Blocked to be safe; ") + (
+                # One sentence, so the whole of it is the fix line, which no wrap breaks (0970).
+                "a shorter command or a script file helps; one plain command was not judged: run the same line once "
+                "more when the machine or the network is less busy." if size > 10_000 else
+                "split a line that holds several commands. One plain command was not judged: run the same line once "
+                "more when the machine or the network is less busy.")
+            sys.stderr.write(as_note(f"{_CLOCK['reason'].rstrip()} {why}", "refused") + "\n")
             sys.stderr.flush()
         finally:
             os._exit(2)
     os._exit(0)
+
+
+# ------------------------------------------------------------ the text as its shell reads it
+# Plain quote counting reads most lines right, but one odd quote that is only text turns it round for all that
+# follows, and a hook then takes the next commands for quoted words (found 2026-12-24, every hook):
+#   a comment that is none: `echo "$(echo "a # b")"; X`, `echo "a\" # b"; X`, `echo it\'s 'a # b'; X`
+#   a line that goes on although it does not: `cd ..\x\<newline>X` in PowerShell, `# see ..\x\<newline>X`
+#   an apostrophe in a here-string: `git commit -m @'<newline>don't<newline>'@<newline>X<newline>echo 'done'`
+#   a heredoc mark that opens none: `git commit -m "see <<'EOF'"<newline>X<newline>EOF`
+# shell_reading() walks the text once with the shell's own rules. strip_comments() drops a `#` only when it and
+# the plain reading both call it a comment, join_lines() joins what the shell joins, and every reader also reads
+# the calm text when plain counting splits it at other places.
+# The walk names what it cannot tell (`sure`): a quote, bracket, heredoc, here-string or block comment with no end,
+# an end word that is no plain name, a `#` right behind a bracket or a quote, a backslash at a line's end in
+# PowerShell. There the hooks read the text a second time by plain counting alone (plain_text), and refuse when
+# either reading holds the command: a wrong guess of the walk may add a refusal, and takes none away.
+COMMENT_AFTER = " \t\n;|&("
+_COMMENT_PLAIN = re.compile(r"(?:\A|(?<=[ \t\n;|&(]))#")  # what plain counting takes for a comment, outside quotes
+# The end of a text that plain counting alone reads: blanks, so no reader sees a word more, and new in each run.
+_PLAIN = "\n" + "".join("\x0b\x0c\x1c\x1d"[b % 4] for b in os.urandom(12))
+_LONE_CR = re.compile(r"\r(?!\n)")
+_DQ = {False: '"', True: '"\u201c\u201d\u201e'}  # PowerShell takes the typographic quotes for quotes too
+_SQ = {False: "'", True: "'\u2018\u2019\u201a\u201b"}
+_MARKS = {False: re.compile(r"\[\[(?=\s)|\]\](?=[\s;|&)]|\Z)|[\\`'\"#$(){}<>\n]"),
+          True: re.compile(f"--%|\\\\\r?\n|[`{_DQ[True]}{_SQ[True]}#$()@<]")}
+_BACKTICKS = re.compile(r"`(?:[^`\\]|\\.)*`", re.S)  # the first bare backtick ends it, inside quotes too
+# A heredoc's end word: these parts, tried in this order, then an end. As one pattern, `(?:...)+`, a word of many quoted
+# parts with no end behind it took for ever: `'a'` fits two parts and `$'a'` three, so it tried every split (CodeQL,
+# 2026-12-27), and the budget's thread cannot speak while a pattern runs. _here_doc tries each place once.
+_HERE_PARTS = tuple(re.compile(p) for p in (
+    r"\\.", r"\$?'(?:[^'\\\n]|\\.)*'", r"'[^'\n]*'", r'\$?"(?:[^"\\\n]|\\.)*"', r"\$\([^()\n]*\)", r"`[^`\n]*`",
+    r"""[^\s;|&<>()'"\\`]"""))
+_HERE_END = re.compile(r"[\s;|&<>)]|\Z")
+_BLANKS = re.compile(r"[ \t]*")
+_END_WORD = re.compile(r"""(?s)\\(.)|\$'((?:[^'\\]|\\.)*)'|'([^']*)'|\$?"((?:[^"\\]|\\.)*)\"""")
+_TO_SH = re.compile(r"(?i)(?<![\w-])(?:bash|sh|zsh|dash|ksh|wsl)(?:\.exe)?(?![\w.-])")  # it is handed the quoted text
+_SHIFT = re.compile(r"<<-?[ \t]*\d")  # arithmetic, no heredoc
+_HERE_STRING = re.compile(f"@[{_DQ[True]}{_SQ[True]}][ \t]*\r?\n")
+_VERBATIM = re.compile(r'--%(?:[^"|&\n]|"[^"\n]*(?:"|(?=\n|\Z))|&(?!&))*')
+_CASE = re.compile(r"(?<![\w-])(?:case|esac)(?![\w-])")
+_CASE_AT = re.compile(r"(?:^|[;&|({\n!]|(?<![\w-])(?:do|then|else|elif|if|while|until|time))[ \t]*$")
+_PAIRS = re.compile(r"'[^']*'|\"[^\"]*\"")
+_PAIRS_SH = re.compile(r"""\\.|'[^']*'|"(?:\\["\\$`]|\\(?!["\\$`])|[^"\\])*\"""", re.S)  # with bash's escapes
+_MARK = re.compile(r"<<<|<<")
+
+
+def _here_doc(t: str, i: int) -> tuple[bool, str, int] | None:
+    """The heredoc mark at `i`: whether it is `<<-`, its end word as written, and where that ends. None when it is none."""
+    if not t.startswith("<<", i):
+        return None
+    for dash in (True, False) if t.startswith("-", i + 2) else (False,):
+        start = _BLANKS.match(t, i + 2 + dash).end()  # type: ignore[union-attr]
+        if t.startswith("#", start):
+            continue
+        seen, walk = {start}, [(start, iter(_HERE_PARTS))]
+        while walk:
+            at, parts = walk[-1]
+            for part in parts:
+                m = part.match(t, at)
+                if m and m.end() not in seen:
+                    seen.add(m.end())
+                    walk.append((m.end(), iter(_HERE_PARTS)))
+                    break
+            else:
+                if at > start and _HERE_END.match(t, at):
+                    return dash, t[start:at], at
+                walk.pop()
+    return None
+
+
+# comments: the position of each `#` that starts one · joined: the text with its line continuations joined ·
+# calm: the text, as long as before, with the quotes and heredoc marks that are only text replaced (_quiet) ·
+# inner: what each outermost `$( )`, `<( )`, `>( )` and backtick pair runs · sure: nothing in it was a guess
+Reading = collections.namedtuple("Reading", "comments joined calm inner sure")
+
+
+_OPEN = re.compile(_PAIRS.pattern + r"|(['\"])")
+_OPEN_SH = re.compile(_PAIRS_SH.pattern + r"|(['\"])", re.S)
+
+
+def _even(text: str, ps: bool) -> bool:
+    """Whether plain quote counting stands outside quotes at the end of the text, bash's escapes read or not."""
+    return not any(re.search("['\"]", pairs.sub("", text)) for pairs in ((_PAIRS,) if ps else (_PAIRS, _PAIRS_SH)))
+
+
+def _pair_up(text: str, ps: bool) -> str:
+    """A body whose quotes do not pair up, made to. What stands before the first quote that never closes stays as
+    it is: a shell would run it. Behind that quote each line that does not pair up by itself loses its quotes."""
+    at = len(text)
+    for _ in range(4):
+        if _even(text[:at], ps):
+            break
+        at = min([m.start() for pairs in ((_OPEN,) if ps else (_OPEN, _OPEN_SH))
+                  for m in [next((m for m in pairs.finditer(text[:at]) if m.group(1)), None)] if m])
+    else:
+        at = 0
+    text = text[:at] + "\n".join(line if _even(line, ps) else re.sub("['\"]", "_", line) for line in text[at:].split("\n"))
+    return text if _even(text, ps) else re.sub("['\"]", "_", text)
+
+
+def _quiet(kind: str, text: str, ps: bool, depth: int) -> str:
+    """A span of the calm text, as long as before. A comment or an escaped character (`#`) loses its quotes and
+    marks. A quoted word (its quote) loses the quotes that would end it for plain counting, a typographic quote
+    that opens or closes one (`=`) becomes a plain one. A body (`body`) is read as a text of its own, and its
+    quotes are made to pair up (_pair_up). A heredoc mark stays where its end line stands behind it."""
+    if kind == "#":
+        return re.sub("['\"<]", "_", text)
+    if kind[0] == "=":
+        return kind[1]
+    if kind == '"':
+        text = text.replace('"', "'")
+    elif kind == "$'":
+        text = text.replace("'", "_")
+    elif kind == "body" and re.search("['\"]", text):
+        text = _read(text, ps, depth + 1).calm if depth < 3 else text
+        text = text if _even(text, ps) else _pair_up(text, ps)
+    if "<<" not in text:
+        return text
+    last, at = {}, 0
+    for line in text.split("\n"):
+        last[line.strip()] = at  # where the last such line starts
+        at += len(line) + 1
+
+    def ended(m: re.Match) -> str:
+        here = HEREDOC_MARK.match(text, m.start())
+        return m.group() if m.group() == "<<<" or here and last.get(here[3], -1) > m.start() else "__"
+    return _MARK.sub(ended, text)
+
+
+@functools.lru_cache(maxsize=16)
+def shell_reading(text: str, ps: bool) -> Reading:
+    """How the shell reads the text (_read), kept for the next caller."""
+    if text.endswith(_PLAIN):
+        return Reading(frozenset(m.start() for m in _COMMENT_PLAIN.finditer(text)), text, text, (), True)
+    return _read(text, ps, 0)
+
+
+def _end_word(word: str) -> str:
+    """A bash word without its quotes and backslashes, a `$'…'` decoded: the end line a heredoc's word asks for,
+    and the text a program is handed."""
+    def bare(m: re.Match) -> str:
+        if m[1] is not None:
+            return m[1]
+        if m[2] is not None:
+            return ANSI_CHAR.sub(_ansi_char, m[2])
+        return m[3] if m[3] is not None else re.sub(r"\\([\\\"$`])", r"\1", m[4])
+    return _END_WORD.sub(bare, word)
+
+
+class _EndLines:
+    """Where a heredoc's end line stands. Each text is cut into its lines once, however many marks ask."""
+
+    def __init__(self) -> None:
+        self.tables: dict[tuple[bool, bool], dict[str, list[tuple[int, int]]]] = {}
+
+    def find(self, text: str, literal: bool, tabs: bool, name: str, start: int) -> tuple[int, int] | None:
+        table = self.tables.get((literal, tabs))
+        if table is None:
+            table, at = {}, 0
+            for line in text.split("\n"):
+                bare = line[:-1] if line.endswith("\r") else line
+                table.setdefault(bare.lstrip("\t") if tabs else bare, []).append((at, at + len(line)))
+                at += len(line) + 1
+            self.tables[literal, tabs] = table
+        found = table.get(name, ())
+        k = bisect.bisect_left(found, (start, 0))
+        return found[k] if k < len(found) else None
+
+
+def _read(text: str, ps: bool, depth: int) -> Reading:
+    """One walk over the text with every line continuation taken out; one that joins nothing is put back."""
+    if ps:
+        text = _LONE_CR.sub("\n", text)
+    spans = [(m.end(1), m.end()) for m in (CONT_PS if ps else CONT_SH).finditer(text)]
+    slashes = {m.end(1): m.end() for m in CONT_SH.finditer(text)} if ps else {}
+    order = list(slashes)
+    cuts, parts, at, size = [], [], 0, 0
+    for a, b in spans:
+        parts.append(text[at:a])
+        size += a - at
+        cuts.append(size)  # where in t each one was
+        at = b
+    t = "".join(parts) + text[at:]
+    ends = [b for _, b in spans]
+    gone = [0, *itertools.accumulate(b - a for a, b in spans)]
+    found, kept, quoted = set(), set(), []  # comments; continuations that join nothing; PowerShell's `\` in quotes
+    hushed: list[tuple[int, int, str]] = []  # where a quote is only text, and what stands there (_quiet)
+    inner: list[tuple[int, int]] = []
+    heres: list[tuple[str, bool, bool]] = []  # the heredocs whose bodies the next line starts
+    # [what is open: ' " $' ( { [[, the open `case` words in it, PowerShell's $( ), its start, a pattern's bracket]
+    stack: list[list] = []
+    i, blind, fresh, escaped, dq, sq = 0, 0, 0, -1, _DQ[ps], _SQ[ps]
+    sure, whole = not slashes, False
+    quotes, doubles, runs, first_quote = 0, 0, 0, 0  # how many ' and ", how many " and how many $( are open
+    closed = quoted_end = -1  # the last bracket that ended a `( )`, the last quote that ended a word
+    ends_of = _EndLines()
+    to_sh: dict[int, bool] = {}
+
+    def raw(k: int) -> int:
+        return k + gone[bisect.bisect_right(cuts, k)]
+
+    def back(k: int) -> int:
+        return k - gone[bisect.bisect_right(ends, k)]
+
+    def hush(a: int, b: int, kind: str = "body") -> None:
+        hushed.append((raw(a), raw(b), kind))
+
+    def enter(kind: str, start: int = -1, pattern: bool = False) -> None:
+        nonlocal blind, quotes, doubles, runs, first_quote
+        stack.append([kind, 0, ps and start > 0 and t[start - 1:start + 1] == "$(", start, pattern])
+        blind += stack[-1][2]
+        if kind in ("'", '"'):
+            first_quote = first_quote if quotes else start
+            quotes += 1
+            doubles += kind == '"'
+        runs += kind == "(" and start > 0
+
+    def leave() -> None:
+        nonlocal blind, quotes, doubles, runs, closed, quoted_end
+        kind, _, unsure, start, pattern = stack.pop()
+        blind -= unsure
+        if kind in ("'", '"', "$'"):
+            quotes -= kind != "$'"
+            doubles -= kind == '"'
+            quoted_end = i
+            if not quotes:  # the outermost quotes are the ones plain counting needs
+                hush(start, i, kind)
+                for k in (start - 1, i):
+                    if t[k] not in "'\"":
+                        hush(k, k + 1, "=" + kind)
+        elif kind == "(" and start > 0:
+            runs -= 1
+            if not runs:
+                inner.append((raw(start + 1), raw(i)))
+        elif kind == "(" and not pattern:
+            closed = i
+
+    def handed_to_sh(start: int, behind: int = -1) -> bool:
+        """Whether the command around a quoted text gives it to a bash, sh, zsh or wsl."""
+        if start not in to_sh:
+            low = max(0, start - 400)
+            head = t[max(low, *(t.rfind(c, low, start) + 1 for c in "\n;|")):start]
+            tail = re.match(r"[^\n;]{0,400}", t[behind:behind + 400])[0] if behind > 0 else ""
+            to_sh[start] = bool(_TO_SH.search(head) or "|" in tail and _TO_SH.search(tail[tail.index("|"):]))
+        return to_sh[start]
+
+    def comment_at(k: int) -> bool:
+        """Whether the `#` at k, outside quotes, starts a comment."""
+        nonlocal sure
+        before, pattern = t[k - 1:k], bool(stack) and stack[-1][4]
+        if k == escaped:
+            return False
+        if pattern or stack and stack[-1][0] == "[[" and before in ("|", "("):  # `=~ (a| #)`, `== @(#*|b)`
+            sure = False
+            return not pattern and before == "|" and t[k - 2:k] == "||"
+        if k in (0, fresh) or before in COMMENT_AFTER:
+            sure = sure and before != "("
+            return True
+        if before in (*"()[]{}'\"", *((*"=,@", *dq, *sq) if ps else ())):
+            sure = False
+        if ps and before == "=":  # `$a =#b` is a comment, the argument `a=#b` is one word
+            word = re.search(r"[^\s;|&(){}=,]*$", t[max(0, k - 200):k - 1]).group()
+            return not word or word[0] in "$["
+        if ps:
+            return before in tuple(")}]{,") or k - 1 == quoted_end
+        return before == ")" and k - 1 == closed
+
+    def keep(line: int) -> None:
+        """The continuation right before this line of the text joins nothing."""
+        k = bisect.bisect_right(ends, line) - 1
+        if k >= 0 and ends[k] == line:
+            kept.add(k)
+
+    def bodies(k: int) -> int:
+        """Behind the bodies of the open heredocs, whose first line starts at k; -1 when an end is missing."""
+        for name, tabs, literal in heres:
+            src, start = (text, raw(k)) if literal else (t, k)
+            last = ends_of.find(src, literal, tabs, name, start)
+            if not last:
+                return -1
+            if literal:
+                keep(last[0])
+                hushed.append((start, last[0], "body"))
+            else:
+                hush(k, last[0])
+            k = back(last[1]) if literal else last[1]
+        heres.clear()
+        return k
+
+    def line_end(k: int, stop: int, kind: str) -> int:
+        """Where text that no continuation carries on, a comment say, ends: at the first one, else at stop."""
+        nonlocal fresh
+        n = bisect.bisect_right(cuts, k)
+        stop = len(t) if stop < 0 else stop
+        if n < len(cuts) and cuts[n] <= stop:
+            kept.add(n)
+            fresh = cuts[n]
+            hush(k, fresh, kind)
+            return bodies(fresh)
+        hush(k, stop, kind)
+        return stop
+
+    while i >= 0 and (m := _MARKS[ps].search(t, i)):
+        gap, i, ch, top = i, m.start(), m.group(), stack[-1][0] if stack else ""
+        if top == "(" and not ps:
+            words = list(_CASE.finditer(t, gap, i))  # a pattern's `)` closes no `$(`
+            before = [t[max(0, w.start() - 80):w.start()] for w in words]
+            if any(b.rstrip(" \t").endswith(")") for b in before):  # an argument or a branch: not sure
+                break
+            for w, b in zip(words, before):
+                if _CASE_AT.search(b):
+                    stack[-1][1] = max(0, stack[-1][1] + (1 if w.group() == "case" else -1))
+        if ps and len(ch) > 1 and ch != "--%":  # a line that ends in a backslash
+            if top in ("'", '"') and raw(i) in slashes and handed_to_sh(first_quote):
+                quoted.append((raw(i), slashes[raw(i)]))
+            i += len(ch)
+            continue
+        if top == "'":
+            if ch in sq:
+                leave()
+        elif ch == ("`" if ps else "\\"):
+            hush(i + 1, i + 2, "#")
+            i = escaped = i + 2
+            continue
+        elif top == "$'":
+            if ch == "'":
+                leave()
+        elif t.startswith("${", i):
+            if ps:  # a braced variable name, read to its end
+                stop = t.find("}", i)
+                if stop < 0:
+                    break
+                hush(i, stop)
+                i = stop
+            else:
+                enter("{")
+                i += 1
+        elif t.startswith("$(", i):
+            enter("(", i + 1)
+            i += 1
+        elif ch == "`":
+            m = _BACKTICKS.match(t, i)
+            if not m:
+                break
+            hush(i + 1, m.end() - 1)
+            inner.append((raw(i + 1), raw(m.end() - 1)))
+            i = m.end() - 1
+        elif top == '"':
+            if ch in dq:
+                leave()
+        elif top == "{" and ch == "'" and doubles:
+            break  # inside "${ }" an apostrophe is text or a quote, as the operator has it
+        elif ch in dq:
+            enter('"', i + 1)
+        elif ch in sq:
+            enter("$'" if not ps and t[i - 1:i] == "$" else "'", i + 1)
+        elif top == "{":
+            if ch == "}":
+                leave()
+        elif ch == "(":  # in bash a pattern's bracket holds no comment: `@(#*|b)`, and `=~ (#|a)` inside `[[ ]]`
+            here = t[i - 1:i]
+            enter("(", pattern=not ps and bool(stack and stack[-1][4] or here and here in "@?*+!" or top == "[[" and (
+                here not in ("", *" \t\n(") or re.search(r"=~[ \t]*\Z", t[max(0, i - 40):i]))))
+        elif ch == ")":
+            if top == "(" and not stack[-1][1]:
+                leave()
+            else:  # a `case` pattern's
+                closed = i
+        elif ch == "[[":
+            if _CASE_AT.search(t[max(0, i - 80):i]):
+                enter("[[")
+            i += 1
+        elif ch == "]]":
+            if top == "[[":
+                stack.pop()
+            elif top == "(" and any(f[0] == "[[" for f in stack[-40:]):
+                break  # its brackets do not pair up
+            i += 1
+        elif ch == "#":
+            if comment_at(i):
+                stop = t.find("\n", i)
+                if not blind:
+                    found.add(raw(i))
+                    i = line_end(i, stop, "#")
+                    continue
+                if _MARKS[ps].search(t, i + 1, len(t) if stop < 0 else stop):
+                    break
+        elif ch == "\n":
+            i = bodies(i + 1)
+            continue
+        elif ch == "<" and ps:
+            if t.startswith("<#", i):
+                stop = t.find("#>", i) if t[i - 1:i] in ("", *" \t\r\n;|&(){},") else -1
+                if stop < 0:  # no end, or inside a word, where it opens no comment
+                    break
+                hush(i, stop)
+                i = stop + 1
+        elif ch in "<>" and t.startswith("(", i + 1):  # a process substitution
+            enter("(", i + 1)
+            i += 1
+        elif ch == "<" and t.startswith("<<<", i):
+            i += 2
+        elif ch == "<" and t.startswith("<<", i):
+            doc = None if runs and _SHIFT.match(t, i) else _here_doc(t, i)
+            if doc:
+                dash, word, end = doc
+                heres.append((_end_word(word), dash, bool(re.search(r"['\"\\]", word))))
+                sure = sure and bool(re.fullmatch(r"(['\"]?)[A-Za-z_]\w*\1", word))  # the end HEREDOC_MARK reads
+                i = end - 1
+            elif _SHIFT.match(t, i):
+                i += 1
+            else:  # an end line this reading cannot name
+                break
+        elif ch == "@":
+            here = _HERE_STRING.match(t, i)
+            if here:
+                literal, first = t[i + 1] in sq, raw(here.end() - 1)
+                last = re.compile(f"\n[{sq if literal else dq}]@")
+                m = last.search(text, first) if literal else last.search(t, here.end() - 1)
+                if not m:
+                    break
+                if literal:
+                    keep(m.start() + 1)
+                stop = m.start() if literal else raw(m.start())
+                inside = order[bisect.bisect_right(order, first):bisect.bisect_left(order, stop)]
+                if inside and handed_to_sh(i, back(m.end()) if literal else m.end()):
+                    quoted += [(a, slashes[a]) for a in inside if slashes[a] <= stop]
+                hushed.append((first, stop, "body"))
+                i = (back(m.end()) if literal else m.end()) - 1
+        elif ch == "--%" and t[i - 1:i] in ("", " ", "\t"):  # the rest of the line, up to a pipe, is literal
+            i = line_end(i, _VERBATIM.match(t, i).end(), "body")
+            continue
+        i += 1
+    else:
+        whole = i >= 0 and not stack and not heres
+    joined, at = [], 0
+    for a, b in sorted([s for n, s in enumerate(spans) if n not in kept] + quoted):
+        joined.append(text[at:a])
+        at = b
+    joined.append(text[at:])
+    calm, at = [], 0
+    for a, b, kind in sorted(hushed, key=lambda span: (span[0], -span[1])):
+        if b > at:  # what lies inside a span went with it
+            a = max(a, at)
+            calm += [text[at:a], _quiet(kind, text[a:b], ps, depth)]
+            at = b
+    calm.append(text[at:])
+    return Reading(frozenset(found), "".join(joined), "".join(calm), tuple(text[a:b] for a, b in inner), sure and whole)
+
+
+def comment_starts(text: str, ps: bool | None) -> frozenset[int]:
+    """The position of each `#` that starts a comment."""
+    return shell_reading(text, bool(ps)).comments
+
+
+def calm_text(text: str, ps: bool | None = None) -> str:
+    """The calm text when plain quote counting splits the text at other places than the shell does, else ""."""
+    ps = bool(is_powershell() if ps is None else ps)
+    calm = shell_reading(text, ps).calm
+    if calm == text or ps and calm == _LONE_CR.sub("\n", text):
+        return ""
+    for escapes in (False,) if ps else (False, True):
+        if [len(s) for s, _ in split_ops(text, escapes, ps)] != [len(s) for s, _ in split_ops(calm, escapes, ps)]:
+            return calm
+    return ""
+
+
+def real_marks(text: str, ps: bool | None = None) -> str:
+    """The text with each heredoc mark that opens none, in a quoted word or a comment, blanked: every reader that
+    looks for heredocs would take the next lines for a body."""
+    if "<<" not in text:
+        return text
+    calm = shell_reading(text, bool(is_powershell() if ps is None else ps)).calm
+    return re.sub("<<", lambda m: calm[m.start():m.end()], text)
+
+
+def plain_text(text: str, ps: bool | None = None) -> str:
+    """The text for a second reading by plain counting alone, when shell_reading() is not sure of its own, else "".
+    Every backslash-newline is joined, every quote and heredoc mark counts, and a `#` starts a comment behind a
+    blank, `;`, `|`, `&` or `(`. Its end (_PLAIN) tells every reader so."""
+    ps = bool(is_powershell() if ps is None else ps)
+    walked = shell_reading(text, ps)
+    if walked.sure:
+        return ""
+    plain = CONT_SH.sub(r"\1", text)
+    plain = CONT_PS.sub(r"\1", plain) if ps else plain
+    return plain + _PLAIN
+
+
+def readings(text: str, ps: bool | None = None) -> list[str]:
+    """The text with its line continuations joined and its real heredoc marks, its calm text when that splits at
+    other places, and its plain text where the walk was not sure."""
+    plain = plain_text(text, ps)
+    text = real_marks(join_lines(text, ps), ps)
+    return [t for t in (text, calm_text(text, ps), plain) if t] or [text]
 
 
 def strip_comments(text: str, ps: bool | None = None) -> str:
@@ -613,7 +1155,11 @@ def strip_comments(text: str, ps: bool | None = None) -> str:
     quote-aware strip, C5's quote-free strip) each let a push through (here-strings, backticks, `${ <#}`,
     `--%`; R1 must-fix 3, R1b must-fix 2). Both were withdrawn. A block comment that hides its text again
     needs a real PowerShell tokenizer (observation 0392)."""
-    if is_powershell() if ps is None else ps:
+    ps = is_powershell() if ps is None else ps
+    alone = ps and not text.endswith(_PLAIN)  # a carriage return alone ends the comment too
+    typed = text = _LONE_CR.sub("\n", text) if alone else text
+    starts = comment_starts(typed, ps) if "#" in text else ()
+    if ps:
         text = re.sub(r"<#.*?(?:#>|\Z)", lambda m: m.group(0).replace("#", " "), text, flags=re.S)
     out, i, quote, n = [], 0, None, len(text)
     while i < n:
@@ -624,7 +1170,7 @@ def strip_comments(text: str, ps: bool | None = None) -> str:
                 quote = None
             i += 1
             continue
-        if ch == "#" and (i == 0 or text[i - 1] in " \t\n;|&("):
+        if ch == "#" and i in starts:
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
@@ -662,10 +1208,50 @@ def load_json(path: str):
 
 
 def write_json_atomic(path: str, data) -> None:
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
-    os.replace(tmp, path)
+    """Write beside the file and swap it in. The temp name is this process's own, so two hooks that
+    write one file at once never share it."""
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2)
+        for left in (4, 3, 2, 1, 0):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:  # Windows: another hook has the file open for a moment
+                if not left:
+                    raise
+                time.sleep(0.01)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def append_atomic(path: str, data: bytes) -> int:
+    """Append data in one write that no other process can overwrite; the file's size afterwards.
+
+    Python's append mode on Windows moves to the end and then writes, so two processes can land on
+    the same spot. A handle opened with only the append right has no such gap."""
+    if os.name != "nt":
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    else:
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateFileW.restype = wintypes.HANDLE
+        k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                    wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        # FILE_APPEND_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE, every share mode, OPEN_ALWAYS
+        h = k32.CreateFileW(path, 0x4 | 0x80 | 0x100000, 7, None, 4, 0x80, None)
+        if h in (None, wintypes.HANDLE(-1).value):
+            raise ctypes.WinError(ctypes.get_last_error())
+        fd = msvcrt.open_osfhandle(h, os.O_WRONLY | os.O_BINARY)
+    try:
+        os.write(fd, data)
+        return os.fstat(fd).st_size
+    finally:
+        os.close(fd)
 
 
 def unquote(token: str) -> str:
@@ -739,11 +1325,16 @@ def word(tok: str) -> str:
     return t.strip("{}()[];,&@ \t").lower()
 
 
+OTHER_PYTHON = re.compile(r"i?python\d+(?:\.\d+)*t?|ipython|pypy(?:\d+(?:\.\d+)*)?")
+
+
+@functools.lru_cache(maxsize=8192)
 def prog(tok: str) -> str:
-    """The program a token names: last path part, quotes and splices removed, no .exe."""
+    """The program a token names: last path part, quotes and splices removed, no .exe; every Python is python3."""
     t = unquote(tok.strip("{}()&@ \t"))
     w = word(re.split(r"[\\/]", t)[-1])
-    return w[:-4] if w.endswith(".exe") else w
+    w = w[:-4] if w.endswith(".exe") else w
+    return "python3" if OTHER_PYTHON.fullmatch(w) else w
 
 
 # Observation 0377: a shell or interpreter name is a program only where a program runs. `grep -n dash
@@ -762,14 +1353,89 @@ COUNT_ARG = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")
 HANDS_ON = re.compile(r"(?i)^(?:-exec|-execdir|-ok|-okdir|--?pre|--?[\w-]*(?:program|command|cmd|exec|shell)[\w-]*)$")
 
 
+ASSIGNS = re.compile(r"^[A-Za-z_]\w*\+?=")
+
+
+def nested_value(text: str, stack: list[str]) -> None:
+    """Walk one word of a value with the shell's own nesting: inside `"$( … )"` a quote opens a new string,
+    so `x="$(rm "a b")"` is one value of two words. The stack holds what is still open behind the word."""
+    i = 0
+    while i < len(text):
+        ch, top = text[i], stack[-1] if stack else ""
+        if top == "'" or (ch == top and ch in "\"`"):
+            if ch == top:
+                stack.pop()
+        elif ch == "\\":
+            i += 1
+        elif ch == "`" or (top == '"' and text.startswith("$(", i)):
+            i += ch == "$"
+            stack.append("(" if ch == "$" else ch)
+        elif top != '"' and ch in "'\"(":
+            stack.append(ch)
+        elif top == "(" and ch == ")":
+            stack.pop()
+        i += 1
+
+
+def after_values(toks: list[str], cut: bool = True) -> list[int]:
+    """Where a command begins behind an assignment whose value holds a command (`x=$(rm y) ./run.sh`): the
+    value's own words are not the command, what follows them is. With cut, also the word behind each `)`
+    with no opener on the segment: it closes a value or a group the split cut at an operator
+    (`x=$(a | b) ./run.sh`). One pass, whatever the count of brackets (audit REV13-01). A value whose
+    quotes hold quotes (`x="$(rm "a b")" ./run.sh`) is read by nested_value; with an operator inside the
+    inner quotes the split has cut the segment there, and the word behind the value stays unseen."""
+    found: dict[int, None] = {}
+    nest: list[str] = []
+    opened = None  # where the value nested_value is reading began
+    last = None  # behind the values read so far
+    depth = tick = value = 0
+    head, held = True, False  # head: only assignments and launchers so far; held: a cut inside backticks
+    for i, t in enumerate(toks):
+        bare = re.sub(r"""\\.|'[^']*'|"[^"]*\"""", "", t)
+        tick ^= bare.count("`") & 1
+        depth += bare.count("(") - bare.count(")")
+        behind = i + 1 if i + 1 < len(toks) else None
+        if head and not value:
+            if ASSIGNS.match(t):
+                value = i + 1  # the value opens here, kept as index + 1
+            elif not (t in LAUNCHERS or prog(t) in LAUNCHERS):
+                head = False
+        if value and depth <= 0 and not tick:
+            if i + 1 > value and behind:
+                last = behind
+            value = 0
+        if held and behind and ("`" in t or ")" in t):
+            found[behind] = None
+        if cut and depth < 0:
+            held = held or bool(tick) or last == behind
+            for at in (last, behind):
+                if at:
+                    found[at] = None
+            last, depth, tick, value, head = None, 0, 0, 0, True
+        if opened is None and head and ASSIGNS.match(t) and '"' in t and ("$(" in t or "`" in t):
+            opened, nest = i, []
+        if opened is not None:
+            nested_value(t, nest)
+            if not nest:
+                if i > opened and behind:
+                    found.update({at: None for at in (last, behind) if at})
+                    head = head or not value  # more assignments may follow
+                opened = None
+    if last:
+        found[last] = None
+    return list(found)
+
+
 def plain_args(toks: list[str]) -> tuple[int, int] | None:
     """(start, end): toks[start:end] are words the segment's plain program only reads, so a runner name
     there is no program. None when that cannot be decided (observation 0377)."""
     k, launched = 0, False
+    if after_values(toks, cut=False):
+        return None  # the first plain program may be a word of a value
     while k < len(toks):
         t = toks[k]
         p = prog(t)
-        if re.match(r"^[A-Za-z_]\w*=", t):
+        if re.match(r"^[A-Za-z_]\w*=", t):  # not `+=`: the wider reading here would only let more pass
             k += 1
         elif t in LAUNCHERS or p in LAUNCHERS:
             launched = True
@@ -945,6 +1611,8 @@ class Expanded:
     def __init__(self):
         self.shells: list[tuple[str, str]] = []   # (shell text, cwd it runs in)
         self.shell_ps: list[bool] = []            # per shells entry: the text is PowerShell
+        self.again: list[tuple[int, int, int, int]] = []  # (a, b, c, d): the shells entries from a to b read
+                                                  # once more what the others from c to d hold (counted_once)
         self.code: list[tuple[str, str]] = []     # (code body, file path or "")
         self.opaque: list[str] = []               # shapes whose content could not be read
         self.unread: list[str] = []               # script files a shell runs that the hook could not
@@ -958,6 +1626,7 @@ class Expanded:
                                                   # line writes from hidden content and then runs
         self.derived: dict[str, str] = {}         # file key -> the text a plain `sed 's/…/…/' src >`
                                                   # gives it: the readable source plus the replacements
+        self.values: _Values | None = None        # the variables of the text read now (_built_string_run)
         self.files = True                         # False: never read a file (heredoc_guard)
         self.exact = False                        # True: work out printf, echo, copy and tee text (expand)
         self.running: list[str] = []              # script files being expanded, outermost first (B2)
@@ -983,6 +1652,19 @@ RUN_CALLS = ("os.system", "subprocess", "exec(", "eval(", "execsync", "child_pro
 DECODE_AND_RUN = "inline code that decodes text and runs it"
 
 
+def counted_once(out: "Expanded", counts: list[int]) -> int:
+    """The sum of a count per shells entry. A text read twice counts with the larger of its readings: a command
+    that both show is one command."""
+    counts = list(counts)
+    for a, b, c, d in out.again:  # the inner texts stand first
+        more = sum(counts[a:b])
+        if more <= sum(counts[c:d]) - more:
+            counts[a:b] = [0] * (b - a)
+        else:
+            counts[c:a], counts[b:d] = [0] * (a - c), [0] * (d - b)
+    return sum(counts)
+
+
 def decodes_and_runs(code: str) -> bool:
     """True when inline code names a decode call and a run call (B8)."""
     low = code.lower()
@@ -1004,8 +1686,34 @@ STRING_BUILDERS = ("frombase64string", "-join", "[char]")
 # PowerShell's format operator takes a string on its left: a quote or a closing bracket right before `-f`.
 # After a native command's word (`& docker rm -f x`) `-f` is that program's flag (observation 0392).
 FORMAT_OP = re.compile(r"""['")\]]\s*-f(?=[\s('"$])""", re.I)
-STRING_RUN_WORD = re.compile(r"(?i)^\s*(?:iex|invoke-expression|&|\.)(?=[\s(\"'$]|$)")
+STRING_RUN_WORD = re.compile(r"(?i)^\s*(iex|invoke-expression|&|\.)(?=[\s(\"'$]|$)")
 BUILT_STRING = "a PowerShell run of a string built from encoded or joined parts"
+
+
+SET_VAR = re.compile(r"^\s*\$([A-Za-z_][\w:]*)\s*=(?!=)(.*)$", re.S)
+
+
+class _Values:
+    """What the segments of one text give each PowerShell variable, read once however many runs name it."""
+
+    def __init__(self, segs: list[str]) -> None:
+        self.segs, self.known = segs, {}
+        self.values: dict[str, list[str]] = {}
+        for m in filter(None, map(SET_VAR.match, segs)):
+            self.values.setdefault(m.group(1).casefold(), []).append(m.group(2))
+
+    def of(self, name: str) -> tuple[bool, bool]:
+        """(a value builds a string, a value fetches the text it holds)"""
+        name = name.casefold()
+        if name not in self.known:
+            values = self.values.get(name, [])
+            self.known[name] = (any(map(_builds, values)),
+                                any(fetches(v if v.strip()[:1] in ("'", '"') else f"({v})", True) for v in values))
+        return self.known[name]
+
+
+def _builds(text: str) -> bool:
+    return any(b in text.lower() for b in STRING_BUILDERS) or bool(FORMAT_OP.search(text))
 
 
 def _built_string_run(seg: str, segs: list[str], out: "Expanded") -> None:
@@ -1014,11 +1722,19 @@ def _built_string_run(seg: str, segs: list[str], out: "Expanded") -> None:
     if not m:
         return
     arg = seg[m.end():]
-    texts = [arg]
-    for name in re.findall(r"\$([A-Za-z_][\w:]*)", arg):
-        assign = re.compile(r"(?i)^\s*\$" + re.escape(name) + r"\s*=(?!=)(.*)$", re.S)
-        texts += [a.group(1) for a in (assign.match(s) for s in segs) if a]
-    if any(b in t.lower() for t in texts for b in STRING_BUILDERS) or any(FORMAT_OP.search(t) for t in texts):
+    # iex runs all of its text. `&` and `.` run the first word; what follows are that program's arguments.
+    head = arg.lstrip()[:1] if m.group(1) in ("&", ".") else "all"
+    built, fetched = _builds(arg), head in ("(", "all") and fetches(arg, True)
+    if out.values is None or out.values.segs is not segs:
+        out.values = _Values(segs)
+    for n, name in enumerate(re.findall(r"\$([A-Za-z_][\w:]*)", arg)):
+        builds, brings = out.values.of(name)
+        built = built or builds
+        fetched = fetched or brings and (head == "all" or head == "$" and n == 0)
+    if fetched:
+        out.unread_code.append(RUN_SUBSTITUTION)
+        out.unread.append(RUN_SUBSTITUTION)
+    if built:
         out.unread_code.append(BUILT_STRING)
         out.unread.append(BUILT_STRING)
 
@@ -1222,7 +1938,7 @@ def shell_words(text: str) -> list[list[tuple[int, int]]]:
             cur = []
             i += 1
             continue
-        if ch == "#":
+        if ch == "#" and i in comment_starts(text, False):
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
@@ -1232,14 +1948,14 @@ def shell_words(text: str) -> list[list[tuple[int, int]]]:
             if quote == "'":
                 if ch == "'":
                     quote = None
-            elif ch == "\\" and i + 1 < n and (quote is None or text[i + 1] in "\"\\$`"):
+            elif ch == "\\" and i + 1 < n and (quote in (None, "$'") or text[i + 1] in "\"\\$`"):
                 i += 2
                 continue
-            elif quote == '"':
-                if ch == '"':
+            elif quote:
+                if ch == quote[-1]:
                     quote = None
             elif ch in "'\"":
-                quote = ch
+                quote = "$'" if ch == "'" and i > start and text[i - 1] == "$" and text[i - 2:i - 1] != "\\" else ch
             elif ch in " \t\r;|&\n":
                 break
             i += 1
@@ -1272,7 +1988,7 @@ def substitutes(word: str) -> bool:
 
 
 def _program_index(words: list[str]) -> int | None:
-    k = 0
+    k = 0  # `+=` is left out on purpose: awk_view would then blank more, and more would pass
     while k < len(words):
         w = words[k]
         if re.match(r"^[A-Za-z_]\w*=", w) or prog(w) in LAUNCHERS or (k and (w.startswith("-") or COUNT_ARG.match(w))):
@@ -1280,6 +1996,23 @@ def _program_index(words: list[str]) -> int | None:
             continue
         return k
     return None
+
+
+def awk_view(text: str) -> str:
+    """The text with `&&` blanked inside an awk program that is one single-quoted word: awk's own "and", not the
+    shell's (`awk '$1 && $2' f`). A program that can start a process (system, a pipe) is left as it stands."""
+    if "awk" not in text or "&&" not in text:
+        return text
+    out = list(text)
+    for seg in shell_words(text):
+        words = [text[a:b] for a, b in seg]
+        k = _program_index(words)
+        if k is None or prog(words[k]) not in ("awk", "gawk", "mawk"):
+            continue
+        for (a, b), w in zip(seg[k + 1:], words[k + 1:]):
+            if re.fullmatch(r"'[^']*'", w) and not re.search(r"system|getline|@", w) and "|" not in w.replace("||", ""):
+                out[a:b] = w.replace("&&", "  ")
+    return "".join(out)
 
 
 def _value_spans(text: str, ps: bool) -> list[tuple[int, int, str]]:
@@ -1324,50 +2057,59 @@ def code_args(text: str, ps: bool = False) -> list[str]:
     return [bash_unquote(text[a:b]) for a, b, kind in _value_spans(text, ps) if kind == "code"]
 
 
-def _enclosing(prefix: str) -> tuple[str, str | None]:
-    """(the simple command a heredoc marker belongs to, the text before the `$(` or backtick it sits in,
-    or None at the top level). Quotes, `$(`, `(` and backticks are tracked; a separator restarts."""
-    # [start of the current simple command, opener, text before the opener, quote state outside it]
-    stack = [[0, None, "", None]]
-    quote, i = None, 0
-    while i < len(prefix):
-        ch = prefix[i]
-        if quote == "'":
-            if ch == "'":
+class _Enclosing:
+    """The simple command each heredoc marker of a text belongs to, read once from marker to marker."""
+
+    def __init__(self, text: str) -> None:
+        self.text, self.i, self.quote = text, 0, None
+        # [start of the current simple command, opener, where the command before the opener starts, where the
+        # opener stands, quote state outside it, the innermost `$(` or backtick up to here]
+        self.stack: list[list] = [[0, None, 0, 0, None, None]]
+
+    def upto(self, end: int) -> tuple[slice, slice | None]:
+        """(the simple command that a marker at `end` belongs to, the text before the `$(` or backtick it sits in,
+        or None at the top level). Quotes, `$(`, `(` and backticks are tracked; a separator restarts."""
+        text, stack, quote, i = self.text, self.stack, self.quote, self.i
+
+        def enter(opener: str, width: int) -> None:
+            level = [i + width, opener, stack[-1][0], i, quote, stack[-1][5]]
+            level[5] = level[5] if opener == "(" else level
+            stack.append(level)
+
+        while i < end:
+            ch = text[i]
+            if quote == "'":
+                if ch == "'":
+                    quote = None
+            elif ch == "\\":
+                i += 2
+                continue
+            elif text.startswith("$(", i, end):  # a substitution opens a new quoting context, inside "…" too
+                enter("$(", 2)
                 quote = None
-        elif ch == "\\":
-            i += 2
-            continue
-        elif prefix.startswith("$(", i):  # a substitution opens a new quoting context, inside "…" too
-            stack.append([i + 2, "$(", prefix[stack[-1][0]:i], quote])
-            quote = None
-            i += 2
-            continue
-        elif ch == "`":
-            if stack[-1][1] == "`":
-                quote = stack.pop()[3]
-            else:
-                stack.append([i + 1, "`", prefix[stack[-1][0]:i], quote])
-                quote = None
-        elif quote == '"':
-            if ch == '"':
-                quote = None
-        elif ch in "'\"":
-            quote = ch
-        elif ch == "(":
-            stack.append([i + 1, "(", prefix[stack[-1][0]:i], quote])
-        elif ch == ")" and len(stack) > 1:
-            quote = stack.pop()[3]
-        elif ch in ";|&\n":
-            stack[-1][0] = i + 1
-        i += 1
-    top = stack[-1]
-    owner = None
-    for level in reversed(stack[1:]):
-        if level[1] in ("$(", "`"):
-            owner = level[2]
-            break
-    return prefix[top[0]:], owner
+                i += 2
+                continue
+            elif ch == "`":
+                if stack[-1][1] == "`":
+                    quote = stack.pop()[4]
+                else:
+                    enter("`", 1)
+                    quote = None
+            elif quote == '"':
+                if ch == '"':
+                    quote = None
+            elif ch in "'\"":
+                quote = ch
+            elif ch == "(":
+                enter("(", 1)
+            elif ch == ")" and len(stack) > 1:
+                quote = stack.pop()[4]
+            elif ch in ";|&\n":
+                stack[-1][0] = i + 1
+            i += 1
+        self.quote, self.i = quote, i
+        owner = stack[-1][5]
+        return slice(stack[-1][0], end), owner and slice(owner[2], owner[3])
 
 
 GIT_STDIN_FILE = {"-F-", "--file=-", "--file=/dev/stdin", "-F/dev/stdin"}
@@ -1391,24 +2133,31 @@ def _git_reads_message(words: list[str]) -> bool:
 
 def heredoc_kinds(text: str) -> list[tuple[int, int, str, str]]:
     """(first body line, end line, kind, reader) for each quoted heredoc on the text whose body is code,
-    a message or data (see above). Line numbers index text.split("\\n")."""
+    a message or data (see above). Line numbers index text.split("\\n"). Kind `unread`: the commands in front of
+    the marks are too long to read for each mark, so the body is read as code and as shell text."""
     lines, out, i = text.split("\n"), [], 0
+    spare, frames, begins = 8 * len(text) + 50_000, _Enclosing(text), 0
+    ends = LineIndex(lines)
     while i < len(lines):
-        line = lines[i]
+        line, begin = lines[i], begins
         marks = list(HEREDOC_MARK.finditer(line))
         i += 1
+        begins += len(line) + 1
         if not marks:
             continue
         j = i
         for m in marks:  # the bodies follow one after another, in marker order
             start = j
-            while j < len(lines) and lines[j].strip() != m.group(3):
-                j += 1
-            if j == len(lines):
+            j = ends.find(m.group(3), j)
+            if j >= len(lines):
                 return out  # no end line: the rest stays shell text
-            before = "\n".join(lines[:i - 1] + [line[:m.start()]])
-            cmd, owner = _enclosing(before)
-            after = line[m.end():]
+            at, outer = frames.upto(begin + m.start())
+            spare -= at.stop - at.start + len(line) - m.end() + (outer.stop - outer.start if outer else 0)
+            if spare < 0:
+                out.append((start, j, "unread", ""))
+                j += 1
+                continue
+            cmd, owner, after = text[at], text[outer] if outer else None, line[m.end():]
             words = [w for w in tokens(cmd)]
             k = _program_index(words) if words else None
             reader = prog(words[k]) if k is not None else ""
@@ -1430,6 +2179,7 @@ def heredoc_kinds(text: str) -> list[tuple[int, int, str, str]]:
             if kind:
                 out.append((start, j, kind, reader))
             j += 1
+        begins += sum(map(len, lines[i:j])) + j - i
         i = j
     return out
 
@@ -1499,10 +2249,15 @@ def _layout(text: str, ps: bool) -> _Layout:
     if ps and re.search(r"@['\"][ \t]*$", text, re.M):
         lay.ok = False  # a PowerShell here-string: its quotes are not read here
         return lay
+    typed = text
     if ps:
         text = re.sub(r"<#.*?(?:#>|\Z)", lambda m: m.group(0).replace("#", " "), text, flags=re.S)
     n, i, quote, stack, start = len(text), 0, None, [], 0
     heredocs: list[str] = []
+    lines, begins = text.split("\n"), []  # cut once, and where each line begins
+    ends = LineIndex(lines)
+    for line in lines:
+        begins.append(begins[-1] + len(lines[len(begins) - 1]) + 1 if begins else 0)
     qstart, qframe = 0, ""
     while i < n:
         ch = text[i]
@@ -1536,7 +2291,7 @@ def _layout(text: str, ps: bool) -> _Layout:
         if (not ps and ch == "\\") or (ps and ch == "`"):
             i += 2
             continue
-        if ch == "#" and (i == 0 or text[i - 1] in " \t\n;|&("):
+        if ch == "#" and i in comment_starts(typed, ps):
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
@@ -1569,7 +2324,7 @@ def _layout(text: str, ps: bool) -> _Layout:
             i += 2
             continue
         if ch == "(":
-            array = not ps and i > 0 and text[i - 1] == "=" and re.search(r"[A-Za-z_]\w*\+?=$", text[:i])
+            array = not ps and i > 0 and text[i - 1] == "=" and re.search(r"[A-Za-z_]\w*\+?=$", text[max(0, i - 200):i])
             stack.append(("array" if array else "paren", None, 0, ""))
             i += 1
             continue
@@ -1586,19 +2341,17 @@ def _layout(text: str, ps: bool) -> _Layout:
         if ch == "\n" and heredocs:
             if not stack:
                 lay.segs.append((start, i, "\n"))
-            j = text.count("\n", 0, i) + 1
-            lines = text.split("\n")
+            j = bisect.bisect_left(begins, i + 1)
             for name in heredocs:
                 a = j
-                while j < len(lines) and lines[j].strip() != name:
-                    j += 1
-                if j == len(lines):
+                j = ends.find(name, j)
+                if j >= len(lines):
                     lay.ok = False
                     return lay
                 lay.bodies.append((a, j))
                 j += 1
             heredocs = []
-            i = sum(len(x) + 1 for x in lines[:j])
+            i = begins[j] if j < len(lines) else n + 1
             if not stack:
                 start = i
             continue
@@ -1710,6 +2463,19 @@ def stored_run(text: str, ps: bool = False) -> bool:
         return True
 
 
+def _both_ways(view):
+    """A view of a text whose quotes plain counting misreads blanks only what it blanks in the calm text too."""
+    @functools.wraps(view)
+    def read(text: str, ps: bool = False) -> str:
+        out = view(text, ps)
+        calm = calm_text(text, ps) if out != text else ""
+        if not calm:
+            return out
+        return "".join(o if o == t or c != q else t for t, o, q, c in zip(text, out, calm, view(calm, ps)))
+    return read
+
+
+@_both_ways
 def prose_view(text: str, ps: bool = False) -> str:
     """The text with stored and printed data blanked for content-word rules (see the block above)."""
     lay = _layout(text, ps)
@@ -1745,12 +2511,15 @@ def prose_view(text: str, ps: bool = False) -> str:
         for q in lay.quotes:
             if not _inert(text, q, ps):
                 continue
-            line_start = text.rfind("\n", 0, q[0] - 1) + 1
-            if q[3] == "array" or RETURN_BEFORE.search(text[line_start:q[0] - 1]):
+            k = q[0] - 1  # only the word in front of the quote counts, not its whole line
+            while k and text[k - 1] != "\n" and text[k - 1].isspace():
+                k -= 1
+            if q[3] == "array" or RETURN_BEFORE.search(text[max(0, k - 8):q[0] - 1].rpartition("\n")[2]):
                 _blank(chars, q[0], q[1])
     return "".join(chars)
 
 
+@_both_ways
 def literal_view(text: str, ps: bool = False) -> str:
     """The text with literal content blanked for the substitution scan: single-quoted words of a printer,
     searcher, git or gh segment at the top of the line whose pipeline feeds no runner, and the bodies of
@@ -1762,8 +2531,9 @@ def literal_view(text: str, ps: bool = False) -> str:
         offsets = [0]
         for line in lines:
             offsets.append(offsets[-1] + len(line) + 1)
-        for a, b, _, _ in heredoc_kinds(text):
-            _blank(chars, offsets[a], offsets[b])
+        for a, b, kind, _ in heredoc_kinds(text):
+            if kind != "unread":
+                _blank(chars, offsets[a], offsets[b])
     if not lay.ok:
         return "".join(chars)
     by_start = {q[0] - 1: q for q in lay.quotes}
@@ -1793,10 +2563,437 @@ def literal_view(text: str, ps: bool = False) -> str:
     return "".join(chars)
 
 
+# Audit REV12-05: a group fed by a pipe (`cat x.sh | { true; python --version; bash; }`) hands its input to
+# every command in it, so a shell further on may run a file that was read before the group.
+GROUP_ENDS = {"{": "}", "(": ")", "if": "fi", "while": "done", "until": "done", "for": "done", "select": "done",
+              "case": "esac"}
+STARTS_COMMAND = {"then", "do", "else", "elif", "!", "time", "&"}
+NOT_BARE = re.compile(r"""\\.|\$\{\w+\}|\{\}|'[^']*'|"(?:\\.|[^"\\])*\"""")
+UNSEEN = "\x00"  # stands among a group's files for a pipe whose text the hook cannot read
+PIPED_UNSEEN = "a script piped into a shell from a source the hook cannot read"
+
+
+def opens_command(toks: list[str], k: int) -> bool:
+    """True when toks[k], itself where a command word may stand, is a bracket or a reserved word with a command
+    behind it (`{ ./x.sh; }`, `then ./x.sh`): the command word is the next one (audit REV13-01)."""
+    return not toks[k].strip("({!") or toks[k] in STARTS_COMMAND or toks[k] in ("if", "while", "until") or \
+        toks[k] == "-p" and k > 0 and toks[k - 1] == "time"
+
+
+def trap_text(toks: list[str]) -> int:
+    """The place of the quoted text a segment's `trap` runs (`trap 'rm -f a' EXIT`), 0 without one. It alone is
+    read as a command: a script with a `trap` line has other quoted words that are only data."""
+    k = next((k for k in range(len(toks)) if not opens_command(toks, k)), 0)
+    if not toks or prog(toks[k]) != "trap":
+        return 0
+    k += 1 + (toks[k + 1:k + 2] == ["--"])
+    return k if k < len(toks) and len(toks[k]) > 2 and toks[k][0] == toks[k][-1] and toks[k][0] in "'\"" else 0
+
+
+def group_step(seg: str, stack: list[tuple[str, list[str], list[bool]]], live: list[str]) -> tuple[list[str], list[bool]]:
+    """(the files that feed the groups the segment stands in, the runners of the groups that end in it).
+    `stack` holds each open group's end word, all files that reach it, and one entry for each program in it
+    that runs its standard input (True for an interpreter), `live` the files read earlier in this pipeline.
+    An end closes only the group it belongs to, and a bracket next to a quote closes none: a group left open
+    is read too long, never too short."""
+    bare = NOT_BARE.sub("q", seg)
+    fed, lead = stack[-1][1] if stack else [], True
+    ended: list[bool] = []
+    for n, w in enumerate(re.findall(r"[(){}]|[^\s(){}]+", bare)):
+        if w in "({" or lead and w in GROUP_ENDS:
+            fed = fed + live if lead and live else fed
+            stack.append((GROUP_ENDS[w], fed, []))
+        elif stack and w == stack[-1][0] and (bare == seg if w == ")" else n == 0):
+            ended += stack.pop()[2]
+        lead = w in GROUP_ENDS or lead and w in STARTS_COMMAND
+    return fed, ended
+
+
+# ------------------------------------------------------------ the words around a program (audit REV19)
+# A program may stand behind assignments, redirections and launchers with options of their own, and its script
+# behind options that take a value. A word stepped over wrongly hides what the line runs. The tables name the
+# short options that take the next word as their value; every other short option stands alone.
+LAUNCH_SHORT = {"sudo": "CDghpRrTtUu", "doas": "Cu", "env": "Cu", "nice": "n", "ionice": "cnpPu", "timeout": "ks",
+                "stdbuf": "eio", "chrt": "DPT", "strace": "abeEIoOpPsSuX", "time": "fo", "exec": "a", "xargs": "adEILnPs",
+                "flock": "Ew", "watch": "nq", "wsl": "du", "runuser": "cugGsTw"}
+LAUNCH_LONG = {"--user", "--group", "--host", "--prompt", "--chdir", "--chroot", "--role", "--type", "--close-from",
+               "--other-user", "--command-timeout", "--unset", "--adjustment", "--class", "--classdata", "--kill-after",
+               "--signal", "--input", "--output", "--error", "--interval", "--wait", "--timeout", "--arg-file",
+               "--delimiter", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--distribution", "--cd"}
+LAUNCH_WORD = {"timeout", "flock", "chrt", "taskset", "chroot"}  # one word of their own before the program
+TEXT_LAUNCHERS = {"su", "script", "runuser", "flock"}  # `su -c ./x.sh`: they run the word behind -c
+# Start-Process and kin: the program stands behind these parameters, the others take a value.
+PS_STARTERS = {"start-process", "saps", "start", "start-job", "sajb", "start-threadjob", "invoke-command", "icm"}
+PS_BARE = re.compile(r"(?i)-(?:f|sc|li|wa|no|pa|as|use|lo)")
+STARTERS = LAUNCHERS | LAUNCH_WORD | PS_STARTERS | {"wsl", "cmd", "watch", "coproc", "trap", "eval", "iex",
+                                                   "invoke-expression", "runuser", "unshare", "entr", "nodemon",
+                                                   "watchexec"}
+SCRIPT_SHORT = {**dict.fromkeys(("python", "python3", "pythonw", "py"), "WX"), "node": "Cr", "perl": "I", "ruby": "Ir",
+                "php": "cd"}
+SCRIPT_LONG = {"--rcfile", "--init-file", "--require", "--import", "--loader", "--experimental-loader", "--env-file",
+               "--conditions"}
+STDIN_NAMES = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
+# The option that hands an interpreter its program on the line, behind other short ones too (`-uc`, `-lane`). Group 1
+# is a program glued to it (`-c'print(1)'`); else the next word is the program.
+CODE_OPTION = {**dict.fromkeys(("python", "python3", "pythonw", "py"), re.compile(r"(?s)-[bBdEhiIOPqRsSuvVx]*c(.*)")),
+               "node": re.compile(r"(?s)(?:-e|-pe?|--eval|--print)(?:=(.*))?"),
+               "perl": re.compile(r"(?s)-[acnpsStTuUwWXl\d]*[eE](.*)"), "ruby": re.compile(r"(?s)-[acnplswUW\d]*e(.*)"),
+               "php": re.compile(r"(?s)(?:-r|--run)(.*)")}
+QUOTED_PART = re.compile(r"""\\.|'[^']*'|"[^"]*\"""")
+REDIRECT = re.compile(r"(?s)^(\d*|&|\*)(<<<|<<-?|<>|[<>]&|>>|>\||[<>](?!\())(.*)$")
+GLUED_REDIRECT = re.compile(r"""(?s)^([^\s<>'"\\$`()&=]*[^\s\d<>'"\\$`()&=][^\s<>'"\\$`()&=]*)([<>].*)$""")
+GLUED_VALUE = re.compile(r"(?s)^(\$[\w:.{}]+)([-+*/%]?=)(.+)$")
+
+
+class Words:
+    """A segment's words without its redirections. `at` holds each word's place in the tokens, `inputs` the files
+    that feed standard input (`< x.sh`), `texts` the here-strings, `doc` whether a heredoc or here-string does. A
+    substitution of several words (`<(cat x.sh)`) is one word, and a redirection glued to a word (`bash<x.sh`)
+    is cut off."""
+
+    def __init__(self, toks: list[str], ps: bool = False):
+        self.words: list[str] = []
+        self.at: list[int] = []
+        self.inputs: list[str] = []
+        self.texts: list[str] = []
+        self.doc = False
+        self.plain = not any(c in t for t in toks for c in ("<", ">", "$(", "`", "@(")) and \
+            not (ps and any(GLUED_VALUE.match(t) for t in toks))
+        if self.plain:
+            self.words, self.at = toks, list(range(len(toks)))
+            return
+        k = 0
+        while k < len(toks):
+            first, t = k, toks[k]
+            k += 1
+            glued = GLUED_REDIRECT.match(t) or ps and GLUED_VALUE.match(t)
+            while glued:
+                self._add(glued.group(1), first)
+                if glued.re is GLUED_VALUE:
+                    self._add(glued.group(2), first)
+                t = glued.group(glued.lastindex)
+                glued = GLUED_REDIRECT.match(t) if glued.re is GLUED_VALUE else None
+            m = REDIRECT.match(t)
+            if m and not m.group(3) and k < len(toks):
+                t = toks[k]
+                k += 1
+            elif m:
+                t = m.group(3)
+            bare = QUOTED_PART.sub("", t)
+            depth = bare.count("(") - bare.count(")") if re.search(r"[$<>@]\(", bare) else 0
+            tick = 0 if ps else bare.count("`") & 1
+            parts = [t]
+            while (depth > 0 or tick) and k < len(toks):
+                bare = QUOTED_PART.sub("", toks[k])
+                depth += bare.count("(") - bare.count(")")
+                tick ^= 0 if ps else bare.count("`") & 1
+                parts.append(toks[k])
+                k += 1
+            t = " ".join(parts)
+            if not m:
+                self._add(t, first)
+            elif m.group(1) in ("", "0") and m.group(2) in ("<", "<>"):
+                self.inputs.append(t)
+            elif m.group(2).startswith("<<"):
+                self.doc = True
+                self.texts += [t] if m.group(2) == "<<<" else []
+
+    def _add(self, t: str, place: int) -> None:
+        self.words.append(t)
+        self.at.append(place)
+
+
+def behind_launcher(toks: list[str], k: int) -> int:
+    """Where the command begins that the launcher toks[k] starts: past its options, their values and, for
+    `timeout 5` and kin, its own word. len(toks) when it starts none (`command -v bash`)."""
+    name = prog(toks[k])
+    short, own = LAUNCH_SHORT.get(name, ""), name in LAUNCH_WORD
+    k += 1
+    while k < len(toks):
+        t = unquote(toks[k])
+        if name in PS_STARTERS and (t.startswith("-") or not t):
+            k += 1 if not t or PS_BARE.match(t) else 2
+        elif name == "command" and re.match(r"-p*[vV]", t):
+            return len(toks)
+        elif name == "cmd" and re.fullmatch(r"//?[A-Za-z](?::\w+)?", t):
+            k += 1
+        elif t.startswith("--"):
+            k += 2 if t in LAUNCH_LONG else 1
+        elif t.startswith("-") and len(t) > 1:
+            valued = next((n for n, c in enumerate(t) if n and c in short), 0)
+            k += 2 if valued == len(t) - 1 else 1
+        elif own or COUNT_ARG.match(t):
+            own = False
+            k += 1
+        else:
+            return k
+    return k
+
+
+def command_places(toks: list[str], ps: bool = False) -> dict[int, bool]:
+    """Every word of a segment (Words) that is run as a command, as far as text can show it. False for one
+    behind xargs or parallel, which keep standard input for themselves."""
+    starts = [0] + after_values(toks)
+    for k, t in enumerate(toks):
+        if t in ("{", "(") or t.endswith("&") or t in ("-exec", "-execdir", "-ok", "-okdir") or \
+                t in ("-c", "--command") and any(prog(q) in TEXT_LAUNCHERS for q in toks[max(0, k - 8):k]):
+            starts.append(k + 1)
+        elif ps and (t in ("=", "+=", "return") or t[:1] in ("(", "{")):
+            v = k + (t[:1] not in ("(", "{"))  # `$x = .\run.ps1` runs it, `$x = '.\run.ps1'` stores its name
+            if v < len(toks) and toks[v].lstrip("({")[:1] not in ("", "'", '"', "$", "@"):
+                starts.append(v)
+    found: dict[int, bool] = {}
+    walked: set[int] = set()  # no word is stepped over twice, however many starts there are
+    for at in starts:
+        fed = True
+        while at < len(toks) and at not in walked:
+            walked.add(at)
+            p = prog(toks[at])
+            if ASSIGNS.match(toks[at]):
+                at += 1
+            elif p in STARTERS or p == "parallel":
+                fed = fed and p not in ("xargs", "parallel")
+                at = behind_launcher(toks, at)
+                if p == "trap" and toks[at:at + 1] and toks[at][0] in "'\"":
+                    break  # a text, read on its own (trap_text)
+            elif opens_command(toks, at):
+                at += 1
+            else:
+                found[at] = fed
+                break
+    return found
+
+
+def command_words(toks: list[str], ps: bool = False) -> set[int]:
+    """The places in toks of every word that is run as a command."""
+    w = Words(toks, ps)
+    return {w.at[k] for k in command_places(w.words, ps)}
+
+
+def script_word(p: str, rest: list[str]) -> str:
+    """The script file named behind the shell or interpreter p: the first word past its options and their values.
+    "" when p reads its standard input: no such word, `-`, `/dev/stdin`, or a shell's `-s`."""
+    shell, k = p in SHELLS, 0
+    while k < len(rest):
+        t = unquote(rest[k])
+        if t == "--" or shell and t == "-":
+            k += 1
+            break
+        if t in STDIN_NAMES or len(t) < 2 or t[0] != "-" and not (shell and t[0] == "+"):
+            break
+        if t.startswith("--"):
+            k += t in SCRIPT_LONG
+        elif shell and "s" in t:
+            return ""  # what follows are the script's arguments
+        elif shell:
+            k += "o" in t or "O" in t
+        else:
+            k += next((n for n, c in enumerate(t) if n and c in SCRIPT_SHORT.get(p, "")), 0) == len(t) - 1
+        k += 1
+    name = rest[k] if k < len(rest) else ""
+    return "" if unquote(name) in STDIN_NAMES else name
+
+
+def code_options(p: str, rest: list[str]) -> list[tuple[int, str, str]]:
+    """(place, word, program) for each option behind the interpreter p that hands it a program on the line; the word
+    is "" when none follows. Past the script's name only the plain `-c`, `-e`, `--eval` and `-r` count."""
+    found, k, past, valued = [], 0, False, SCRIPT_SHORT.get(p, "")  # `node -r dotenv x.js`: this -r loads a module
+    while k < len(rest):
+        w = rest[k]
+        t = bash_unquote(w) if re.match(r"['\"]?-", w) else ""
+        m = CODE_OPTION[p].fullmatch(t) if t and not past else None
+        if m or w in CODE_FLAGS and w[1:] not in valued:
+            glued = m.group(1) if m else ""
+            word = w if glued else rest[k + 1] if k + 1 < len(rest) else ""
+            found.append((k, word, glued or unquote(word)))
+            k += 0 if glued else 1
+        elif t in ("", "-"):
+            past = True
+        elif t in SCRIPT_LONG or t[1:2] != "-" and next((n for n, c in enumerate(t) if n and c in valued), 0) == len(t) - 1:
+            k += 1
+        k += 1
+    return found
+
+
+def _spoken(text: str) -> list[str]:
+    """What a printer's words say with their quotes taken off, and again with `\\n` and kin as the blanks they print."""
+    said = bash_unquote(text)
+    return [said, re.sub(r"\\[abefnrtv]", "\n", text)] if "\\" in text else [said]
+
+
+def _bodies_of(seg: str, bodies: dict[str, list[str]]) -> list[str]:
+    """The heredoc bodies whose marks stand in this segment, each one once."""
+    return [b for word in dict.fromkeys(m.group(3) for m in HEREDOC_MARK.finditer(seg)) for b in bodies.get(word, [])]
+
+
+def _open_bodies(command: str) -> dict[str, list[str]]:
+    """The body of each heredoc on the text by its end word; one with no end line runs to the end."""
+    found: dict[str, list[str]] = {}
+    lines, i = command.split("\n"), 0
+    while i < len(lines):
+        marks = list(HEREDOC_MARK.finditer(lines[i]))
+        i += 1
+        for m in marks:
+            start = i
+            while i < len(lines) and lines[i].strip() != m.group(3):
+                i += 1
+            found.setdefault(m.group(3), []).append("\n".join(lines[start:i]))
+            i += 1
+    return found
+
+
+def _handed(script: str, line: Words, own: list[str], said: list[str]) -> list[str]:
+    """An interpreter's program that stands on the line without a `-c`: what `<(echo '…')` prints, a here-string, the
+    body of its own heredoc (`own`), and what the pipe before it prints (`said`)."""
+    subs = [t for t in ([script] if script else line.inputs) if t.startswith("<(")]
+    fed = [s for t in subs for s in _spoken(t[2:].removesuffix(")"))]
+    return fed if script else fed + [bash_unquote(t) for t in line.texts] + own + said
+
+
+def script_name(tok: str, ps: bool = False) -> str:
+    """A command word without the brackets around it: `(./x.sh)`, `./x.sh)`, PowerShell's `[void](.\\x.ps1)`."""
+    name = re.sub(r"^\[[\w.,\[\]]+\](?=\()", "", tok) if ps else tok  # one block: it holds brackets, so `[a][b]` too
+    name = name.lstrip("&({" if ps else "&(")
+    return name if "(" in name else name.rstrip(")}" if ps else ")")
+
+
+SUBSTITUTED = re.compile(r"""["']?(?:[$<]\(|`)""")
+# A substitution that only reads files: `$(cat x.sh)`, `<(cat x.sh)`, `$(< x.sh)`, PowerShell's `(gc x.ps1 -Raw)`.
+READS_FILES = re.compile(r"""(?is)[$<]?[(`]\s*(?:(?:cat|type|gc|get-content|head|tail)\s([^()`;|&]*)|<\s*([^()`;|&<]+))[)`]""")
+
+
+FETCHED = re.compile(r"""(?i)[(`|;&{=\s](?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(?:\.exe)?\s"""
+                     r"""|\.download(?:string|data)\b|base64\s+(?:-d|--decode)\b|xxd\s+-r\b|certutil\s+-decode\b""")
+
+
+def fetches(text: str, ps: bool) -> bool:
+    """True when a substitution in the text (in PowerShell any bracket) downloads or decodes what it brings. One
+    that a segment cuts off is read to the end; single quotes hold no substitution."""
+    text = re.sub(r"'[^']*'", "''", text)
+    parts = [] if ps else text.split("`")[1::2]
+    openers = re.compile(r"\(" if ps else r"[$<]\(")
+    m = openers.search(text)
+    while m:
+        depth, k = 1, m.end()
+        while k < len(text) and depth:
+            depth += {"(": 1, ")": -1}.get(text[k], 0)
+            k += 1
+        parts.append(text[m.end():k])
+        m = openers.search(text, k)
+    return any(FETCHED.search(" " + part) for part in parts)
+
+
+def _run_text(tok: str, cur: str, depth: int, out: Expanded, ps: bool, shell: bool = True) -> None:
+    """Read what a substitution brings into a text that is run: the files it reads (`eval "$(cat x.sh)"`,
+    `. <(cat x.sh)`). One that downloads or decodes the text never shows it."""
+    for m in READS_FILES.finditer(tok):
+        for t in tokens(m.group(1) or m.group(2)):
+            path = os.path.normcase(os.path.abspath(resolve(t, cur)))
+            if not t.startswith("-") and (path in out.written or os.path.isfile(path)):
+                _run_file(t, cur, depth, out, shell)
+    if RUN_SUBSTITUTION not in out.unread and fetches(tok, ps):
+        out.unread.append(RUN_SUBSTITUTION)
+        out.unread_code.append(RUN_SUBSTITUTION)
+
+
+def started_words(rest: list[str]) -> list[str]:
+    """The arguments that Start-Process hands its program, as words: `-ArgumentList '-File x.ps1'`."""
+    k = next((k + 1 for k, t in enumerate(rest) if re.fullmatch(r"(?i)-a(?:rg\w*)?", t)), 0)
+    end = next((j for j in range(k, len(rest)) if rest[j].startswith("-")), len(rest))
+    return [w for t in rest[k:end] for w in re.split(r"[\s,'\"()@]+", t) if w]
+
+
+def _run_powershell(rest: list[str], cur: str, depth: int, out: Expanded, ps: bool) -> bool:
+    """Read what pwsh or powershell runs behind its options: a script file, or a command written as words. True
+    when it runs its standard input. A quoted command was read with the segment's quoted words."""
+    k = 0
+    while k < len(rest):
+        t = unquote(rest[k])
+        n = t.lstrip("-/").lower() if t[:1] == "-" or re.fullmatch(r"/[A-Za-z]+", t) else ""
+        if is_encoded_flag(rest[k]):
+            if k + 1 >= len(rest):
+                raise Unparseable("an -EncodedCommand with no value")
+            expand(decode_ps(rest[k + 1]), cur, depth + 1, out, True)
+            k += 2
+        elif n and "file".startswith(n):
+            if k + 1 < len(rest) and rest[k + 1] != "-":
+                _run_file(rest[k + 1], cur, depth, out, shell=True)
+                return False
+            return True
+        elif n and not "command".startswith(n):
+            number = n[0] == "v" and k + 1 < len(rest) and rest[k + 1][:1].isdigit()  # powershell -Version 5.1
+            if n[0] in "vh?" and not number:
+                return False  # it prints its version or its help
+            k += 2 if number or re.match(r"ex|ep$|confi|cu|inp|if$|o|se|w|ps", n) else 1
+        else:
+            text = rest[k + bool(n):]
+            if not text or text == ["-"] or t == "-":
+                return True
+            _inline_code(" ".join(unquote(w) for w in text), out)
+            _run_text(text[0], cur, depth, out, ps)
+            for a, b in zip(text, text[1:]):  # behind an option this walk does not know
+                if is_encoded_flag(a):
+                    expand(decode_ps(b), cur, depth + 1, out, True)
+                elif a.lower() in ("-file", "-f"):
+                    _run_file(b, cur, depth, out, shell=True)
+            if text[0][:1] not in ("'", '"') and any(SHELL_FILE.search(unquote(script_name(w, True))) for w in text):
+                if SHELL_FILE.search(unquote(script_name(text[0], True))):
+                    _run_file(script_name(text[0], True), cur, depth, out, shell=True)
+                else:
+                    expand(" ".join(text), cur, depth + 1, out, True)
+            return False
+    return True
+
+
+ANSI_CHAR = re.compile(r"(?s)\\(?:x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,6})|([0-7]{1,3})|(.))")
+
+
+def _ansi_char(m: re.Match) -> str:
+    code = next((int(g, 8 if k == 3 else 16) for k, g in enumerate(m.groups()[:4]) if g), None)
+    if code is None:
+        return {"n": "\n", "t": "\t", "r": "\r"}.get(m.group(5), " " if m.group(5) in "abeEfv" else m.group(5))
+    return chr(code) if code < 0x110000 else " "
+
+
+def _as_handed(word: str) -> str:
+    """The text a program gets for a bash word that holds an escaped quote or a `$'…'`; "" for any other word."""
+    if "$'" in word:  # quotes first: in `"eval \$'a\\nb'"` the `$'` is text, and eval decodes it one level down
+        return _end_word(word)
+    return bash_unquote(word) if '\\"' in word and '"' in re.sub(r"(?s)\\.", "", word) else ""
+
+
+def handed_words(command: str) -> list[tuple[list[str], int, str]]:
+    """(the words of its command, its place there, the text its program gets) for each bash word with an escaped
+    quote or a `$'…'` (`bash -c "echo \\"a\\"; …"`). tokens() ends such a word at the first `\\"`, so its rest was
+    read as words, not as commands."""
+    if "\\" not in command or '\\"' not in command and "$'" not in command:
+        return []
+    lines = [[command[a:b] for a, b in spans] for spans in shell_words(command)]
+    found = [(words, k, _as_handed(word)) for words in lines for k, word in enumerate(words)]
+    return [(words, k, text) for words, k, text in found if text.strip() and text != words[k][1:-1]]
+
+
+def _read_escaped(command: str, cwd: str, depth: int, out: Expanded, segs: list[str], toks_all: list[list[str]]) -> None:
+    """Read each of the handed_words() that a runner on the line, or a `trap`, may run."""
+    handed = handed_words(command)
+    runner = bool(handed) and any(_executor_words(s, toks) for s, toks in zip(segs, toks_all))
+    inner_ps = any(prog(t) in PS or prog(t) in STDIN_EVAL for toks in toks_all for t in toks)
+    for words, k, inner in handed:
+        if runner or prog(words[0]) == "trap":
+            files = out.files
+            out.files = files and not _data_word(words, k, False, cwd, segs, len(segs), command)
+            try:
+                expand(inner, cwd, depth + 1, out, inner_ps, handed=bool(SUBSTITUTED.match(inner.lstrip())))
+            finally:
+                out.files = files
+
+
 def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = None,
-           ps: bool | None = None, files: bool = True, exact: bool = False) -> Expanded:
+           ps: bool | None = None, files: bool = True, exact: bool = False, handed: bool = False,
+           calmed: bool = False) -> Expanded:
     """Every shell text and code body the command runs, as far as text can show it. `ps` says the
-    text is PowerShell (None: the event's tool); `files=False` reads no file from disk. `exact=True`
+    text is PowerShell (None: the event's tool); `files=False` reads no file from disk; `handed` says the
+    text is a quoted word that begins with a substitution, read by its caller where it runs. `exact=True`
     also works out the text that printf, echo, cat, head, tail, sed line ranges, tee and a one-file
     copy write, so a script written that way is checked as the script (unit GOLIVEHOOK); a hook that
     leaves it off keeps refusing those writes as hidden."""
@@ -1812,11 +3009,15 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                           depth=depth)
     check_budget()
     ps = is_powershell() if ps is None else ps
-    command = join_lines(command, ps)
+    counted = "" if calmed else plain_text(command, ps)
+    command = real_marks(join_lines(command, ps), ps)
+    calm = "" if calmed else calm_text(command, ps)
+    walked = () if calmed else shell_reading(command, bool(ps)).inner
+    top, begun = len(out.shells), (dict(out.written), dict(out.derived)) if calm or counted else None
     if not ps and "<<" in command:
         lines = command.split("\n")
         for a, b, kind, _ in heredoc_kinds(command):
-            if kind == "code":
+            if kind in ("code", "unread"):
                 body = "\n".join(lines[a:b])
                 out.code.append((body, ""))
                 _inline_code(body, out)
@@ -1827,19 +3028,30 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
     out.shells.append((data_view(command, ps, ("code", "message")), cwd))
     out.shell_ps.append(bool(ps))
     command = data_view(command, ps)
-    if OPAQUE.search(command):
-        out.opaque.append("a command built or invoked at run time")
+    m = OPAQUE.search(command if ps else awk_view(command))
+    if m:
+        shown = re.split(r"[;|\n]", command[m.start():m.end() + 24].strip(" ;|\n"))[0]
+        out.opaque.append(f"a command built or invoked at run time (`{clip(shown, 40)}`)")
     try:
         inners = substitutions(command)
     except Unparseable as exc:
         exc.scripts = list(out.running)
         raise
+    more = [t for t in walked if t.strip() and t not in inners]  # read in full by the walk, cut short by its brackets
     for inner in inners:
         _run_substitution(command, inner, ps, out)
         expand(inner, cwd, depth + 1, out, ps)
+    more_from = len(out.shells)
+    for inner in more:
+        _run_substitution(command, inner, ps, out)
+        expand(inner, cwd, depth + 1, out, ps)
+    more_to = len(out.shells)
     ops = split_ops(command, escapes=not ps, ps=ps)
     segs = [s for s, _ in ops]
     toks_all = [tokens(s) for s in segs]
+    traps = {} if ps else {si: k for si, toks in enumerate(toks_all) for k in [trap_text(toks)] if k}
+    for si, k in traps.items():
+        expand(toks_all[si][k][1:-1], cwd, depth + 1, out, False)
     if any(_executor_words(s, toks) for s, toks in zip(segs, toks_all)):
         inner_ps = ps or any(prog(t) in PS or prog(t) in STDIN_EVAL for toks in toks_all for t in toks)
         for si, toks in enumerate(toks_all):
@@ -1847,7 +3059,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                 m = QUOTED_VALUE.match(t)  # alias gp='…', a NAME='…' handed on to a runner
                 if m:
                     expand(m.group(2), cwd, depth + 1, out, inner_ps)
-                if len(t) > 2 and t[0] == t[-1] and t[0] in "'\"":
+                if len(t) > 2 and t[0] == t[-1] and t[0] in "'\"" and traps.get(si) != k:
                     inner = t[1:-1]
                     data = out.files and _data_word(toks, k, ps, cwd, segs, si, command)
                     if inner.strip().startswith("$") and not inner.strip().startswith("$(") and not data:
@@ -1859,14 +3071,28 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                         finally:
                             out.files = True
                     else:
-                        expand(inner, cwd, depth + 1, out, inner_ps)
+                        expand(inner, cwd, depth + 1, out, inner_ps,
+                               handed=t[0] == '"' and bool(SUBSTITUTED.match(inner.lstrip())))
+    whole_from = len(out.shells)
+    if not ps:
+        _read_escaped(command, cwd, depth, out, segs, toks_all)
+    whole_to = len(out.shells)
     cur, piped_files, prev_sep, prev_vis, prev_printed = cwd, [], "", False, None
+    bodies = _open_bodies(command) if "<<" in command and not ps else {}
+    said: list[str] = []  # what the line prints up to here: an interpreter behind a pipe may run it
+    live: list[str] = []  # the part of piped_files read in this pipeline: only that can feed a runner
+    groups: list[tuple[str, list[str], list[bool]]] = []
     for si, ((seg, sep), toks) in enumerate(zip(ops, toks_all)):
 
         def lit(tok: str, si: int = si) -> str:
             """A script path held in a variable the line set to a literal (observation 0414)."""
             return (None if ps else literal_var(tok, segs, si)) or tok
 
+        if prev_sep != "|":
+            live = []
+        # A group behind a pipe whose text is neither in a file the hook reads nor plain on the line.
+        dark = [UNSEEN] if prev_sep == "|" and not live and not prev_vis else []
+        group_fed, ended = group_step(seg, groups, live or dark) if out.files else ([], [])
         target = cd_target(seg)
         if target:
             cur = resolve(target, cur)
@@ -1913,92 +3139,146 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                     del out.derived[key]
                     hidden = hidden or kind in ("append", "tee-append")
                 out.written[key] = out.written.get(key, False) or hidden
+        line = Words(toks, bool(ps))
+        words = line.words
+        runs = progs if line.plain else [prog(t) for t in words]
+        places = command_places(words, bool(ps))
         stdin_runner = False
-        plain = plain_args(toks) if any(p in RUNS for p in progs) else None
-        for i, p in enumerate(progs):
+        lead = next((k for k in range(len(words)) if not opens_command(words, k)), 0)  # the first command word
+        plain = plain_args(toks) if any(p in RUNS for p in runs) else None
+        starter = next((k for k, p in enumerate(runs) if p in PS_STARTERS), len(runs)) if ps else len(runs)
+
+        def runs_script(name: str, at: int, shell: bool) -> bool:
+            """Read the script a program at this place runs: the file it names, else the one `<` feeds it. True
+            when it runs its standard input."""
+            if name and not name.startswith("<("):
+                _run_file(script_name(lit(name), bool(ps)), cur, depth, out, shell)
+            for t in [name] if name else line.inputs + line.texts:
+                _run_text(t, cur, depth, out, bool(ps), shell)
+            for t in [] if name else line.inputs:
+                if not t.startswith("<(") and unquote(t) != "/dev/null":
+                    _run_file(lit(t), cur, depth, out, shell)
+            return not name and not line.inputs and places.get(at, False)
+
+        for i, p in enumerate(runs):
             if p not in RUNS:
                 continue  # no O(n) copy per word on a long line (V-K8w F5)
-            if plain and plain[0] <= i < plain[1]:
+            if plain and plain[0] <= line.at[i] < plain[1]:
                 continue  # a word grep or echo reads, not a program it runs (observation 0377)
-            rest = toks[i + 1:]
+            rest = words[i + 1:]
+            if "&" in rest and p not in PS:
+                rest = rest[:rest.index("&")]
+            while rest and rest[-1] in (")", "}", "&"):
+                rest.pop()  # the end of the group the program stands in, no script it runs (REV12-05)
+            if i > starter:
+                rest = started_words(rest)
+            reads = False
             if p in PS:
-                for k, t in enumerate(rest):
-                    if is_encoded_flag(t):
-                        if k + 1 >= len(rest):
-                            raise Unparseable("an -EncodedCommand with no value")
-                        expand(decode_ps(rest[k + 1]), cur, depth + 1, out, True)
-                    elif t.lower() in ("-file", "-f") and k + 1 < len(rest):
-                        _run_file(rest[k + 1], cur, depth, out, shell=True)
-                    elif t.lower() in ("-c", "-command") and (k + 1 >= len(rest) or rest[k + 1] == "-"):
-                        stdin_runner = True
-                    elif t.lower() in ("-c", "-command"):
-                        _inline_code(unquote(rest[k + 1]), out)
-                    elif t in ("-",):
-                        stdin_runner = True
-                if i == 0 and not rest:
-                    stdin_runner = True
+                reads = _run_powershell(rest, cur, depth, out, bool(ps)) and \
+                    (runs_script("", i, True) or bool(rest) and not line.inputs)
             elif p in SHELLS and p != "cmd":
-                opts = [t for t in rest if t.startswith("-")]
-                # A redirection (`<<'EOF'`, `2>&1`) is not the script a shell runs.
-                args = [t for t in rest if not t.startswith("-") and not re.match(r"^\d*[<>]", t)]
-                if any("c" in o.lstrip("-") and not o.startswith("--") for o in opts) or p == "wsl":
-                    pass  # the command string is unwrapped as a quoted token above
-                elif args:
-                    _run_file(lit(args[0]), cur, depth, out, shell=True)
-                elif i == 0:
-                    stdin_runner = True
+                script = script_word(p, rest)
+                opts = rest[:rest.index(script)] if script in rest else rest
+                # `docker run --entrypoint bash -v a:b image -c '…'`: no command word, so its options are not in order.
+                text = next((k for k, t in enumerate(opts if i in places else rest) if re.match(r"-[^-]*c", t)), None)
+                if text is not None:  # a quoted command was read with the segment's quoted words
+                    for t in rest[text + 1:text + 2]:
+                        if t[0] != "'":  # there the inner shell expands it: read as the quoted text it is
+                            _run_text(t, cur, depth, out, bool(ps))
+                        if SHELL_FILE.search(unquote(script_name(t, bool(ps)))):
+                            runs_script(t, i, True)
+                elif p != "wsl":
+                    reads = runs_script(script, i, True)
             elif p == "cmd":
-                after = [t for t in rest if t.lower() not in ("/c", "/k", "/q", "/d", "/s")]
+                after = [t for t in rest if not re.fullmatch(r"//?[ckqds]", t.lower())]
                 if after and SHELL_FILE.search(unquote(after[0])):
                     _run_file(after[0], cur, depth, out, shell=True)
-            elif p in ("source", ".") and i == 0 and rest:
-                _run_file(lit(rest[0]), cur, depth, out, shell=True)
-            elif p in STDIN_EVAL and not rest:
-                stdin_runner = True
+            elif p in ("source", ".") and i in places and rest and not re.fullmatch(r"\{[^{}]*\}", words[i]):
+                # `{.}` is the replace string of parallel, no dot command
+                reads = runs_script("" if unquote(rest[0]) in STDIN_NAMES else rest[0], i, True)
+            elif p in STDIN_EVAL:
+                reads = not rest
             elif p in INTERPRETERS:
-                flag = next((k for k, t in enumerate(rest) if t in CODE_FLAGS), None)
-                if flag is not None and flag + 1 < len(rest):
-                    out.code.append((unquote(rest[flag + 1]), ""))
-                    _inline_code(unquote(rest[flag + 1]), out)
-                else:
-                    args = [t for t in rest if not t.startswith("-")]
-                    module = any(t == "-m" for t in rest[:rest.index(args[0])]) if args else "-m" in rest
-                    if module:
-                        pass
-                    elif args:
-                        _run_file(lit(args[0]), cur, depth, out, shell=False)
-                    elif i == 0 or rest == ["-"]:
-                        stdin_runner = True
+                script = script_word(p, rest)
+                opts = rest[:rest.index(script)] if script in rest else rest
+                given = code_options(p, rest)
+                flag = given[0][0] if given else None
+                for _, word, text in given:
+                    if word:
+                        out.code.append((text, ""))
+                        _inline_code(text, out)
+                        _run_text(word, cur, depth, out, bool(ps), shell=False)
+                if "-m" not in opts and (flag is None or script and flag >= len(opts)):
+                    own = _bodies_of(seg, bodies)
+                    for text in _handed(script, line, own, said if prev_sep == "|" else []):
+                        out.code.append((text, ""))
+                        _inline_code(text, out)
+                    if prev_sep == "|" and not script:
+                        said = []
+                    reads = (runs_script(script, i, False) or not script and not line.inputs and rest == ["-"]) \
+                        and not line.doc  # its own heredoc feeds it, no file read earlier on the line
+            if reads:
+                stdin_runner, lead = True, i if i in places else lead
+            if p in INTERPRETERS:
                 break
         # The command word: past `NAME=value` assignments, which set a variable and run nothing
         # (`S=x/new-observation.sh` alone, observation 0414; `FOO=1 ./run.sh` runs run.sh).
-        word0 = next((k for k, t in enumerate(toks) if not re.match(r"^[A-Za-z_]\w*=", t)), None)
-        if word0 is not None:
-            head = toks[word0:]
-            first = head[1] if head[0] == "&" and len(head) > 1 else head[0].lstrip("&")
+        text_from = next((k for k, p in enumerate(runs) if p == "eval" or p in STDIN_EVAL), len(runs))
+        for at in places:
+            if at > text_from:
+                _run_text(" ".join(words[at:]), cur, depth, out, bool(ps))
+            elif not ps and SUBSTITUTED.match(words[at]) and not (handed and si == at == 0):
+                _run_text(words[at], cur, depth, out, False)
+            first = script_name(words[at], bool(ps))
             if SHELL_FILE.search(unquote(first.strip())):
                 _run_file(first, cur, depth, out, shell=True)
+        for code in ended:  # `{ bash; } < x.sh`: the end of the group names what its programs read
+            for t in line.inputs:
+                _run_text(t, cur, depth, out, bool(ps), shell=not code)
+                if not t.startswith("<("):
+                    _run_file(lit(t), cur, depth, out, shell=not code)
+        if runs == ["exec"]:
+            piped_files = piped_files + [resolve(t, cur) for t in line.inputs]  # `exec < x.sh` feeds the rest
         if progs and progs[0] in READERS:
-            piped_files += [resolve(t, cur) for t in toks[1:] if not t.startswith("-")]
+            shown = [resolve(t, cur) for t in toks[1:] if not t.startswith("-")]
+            piped_files, live = piped_files + shown, live + shown
+        elif stdin_runner and prev_sep != "|" and prints_version(words[lead:], cur, out):
+            piped_files = piped_files if lead else []  # observations 0392, 0850: it is fed and runs nothing
         elif stdin_runner:
-            code_runner = bool(progs) and progs[0] in INTERPRETERS
+            code_runner = bool(runs) and runs[lead] in INTERPRETERS
+            kept, piped_files = piped_files, live if lead else piped_files  # `then bash`: only a pipe feeds it
+            # The pipe around the group feeds it, unless a nearer pipe or its own heredoc does.
+            own = prev_sep == "|" or line.doc
+            held = [] if own else [f for f in group_fed if f not in piped_files]
+            for group in [] if own else groups:
+                group[2].append(code_runner)
+            if UNSEEN in held:
+                (out.unread_code if code_runner else out.unread).append(PIPED_UNSEEN)
+                held = [f for f in held if f != UNSEEN]
             if any(out.written.get(os.path.normcase(os.path.abspath(f))) for f in piped_files):
                 piped_files = []  # copied or generated on this line: what is on disk now is not what runs
                 prev_vis = False
-            read = [read_script(f) for f in piped_files] if out.files else []
+            files = piped_files + held
+            read = [read_script(f) for f in files] if out.files else []
             (out.unread_code if code_runner else out.unread).extend(why for _, why in read if why)
             texts = [t for t, _ in read]
-            if piped_files and out.files and all(t is not None for t in texts):
-                for f, t in zip(piped_files, texts):
+            whole = out.files and all(t is not None for t in texts) and \
+                not any(out.written.get(os.path.normcase(os.path.abspath(f))) for f in held)
+            if files and whole:
+                for f, t in zip(files, texts):
                     if code_runner:
                         out.code.append((t, f))
                     elif len(t) > BIG:
                         out.big.append(t)
                     else:
                         expand(t, cur, depth + 1, out, ps or bool(re.search(r"(?i)\.ps[md]?1$", f)))
-            elif not piped_files and (prev_sep != "|" or prev_vis):
+            # A file read before this pipeline (`cat README.md; …`) is checked, but does not feed the shell, so it
+            # does not stand for what does (observation 0392).
+            if files and whole and live:
+                pass
+            elif (whole or not files) and (prev_sep != "|" or prev_vis):
                 pass  # nothing piped in (a heredoc body is read on this line), or a plain echoed literal
-            elif not piped_files and fed is not None:
+            elif (whole or not files) and fed is not None:
                 # `printf 'a\nb\n' | sh`: the exact text printed into the runner (unit GOLIVEHOOK).
                 if code_runner:
                     out.code.append((fed, ""))
@@ -2007,12 +3287,25 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                 else:
                     expand(fed, cur, depth + 1, out, ps)
             else:
-                # `… | base64 -d | bash`, `curl … | sh`, `$s | iex`: the script never shows. Unread, so
+                # What a decoder, a download or a variable pipes into a shell never shows. Unread, so
                 # every hard-rule hook refuses whatever the line says (K8w2, beyond the verifier's list).
-                (out.unread_code if code_runner else out.unread).append(
-                    "a script piped into a shell from a source the hook cannot read")
-            piped_files = []
+                (out.unread_code if code_runner else out.unread).append(PIPED_UNSEEN)
+            piped_files = kept if lead else []
+        said += _bodies_of(seg, bodies)
+        if toks and (toks[0][:1] in "'\"@" or any(p in ECHOERS for p in progs)):
+            said += _spoken(seg)
         prev_sep, prev_vis, prev_printed = sep, vis, printed
+    bottom = len(out.shells)
+    if more_to > more_from:
+        out.again.append((more_from, more_to, top, bottom))
+    if whole_to > whole_from:
+        out.again.append((whole_from, whole_to, top, bottom))
+    for other in (calm, counted):  # an odd quote that is only text hides commands from the reading above: read both
+        if other:
+            bottom = len(out.shells)
+            out.written, out.derived = dict(begun[0]), dict(begun[1])
+            expand(other, cwd, depth, out, ps, files, exact, handed, True)
+            out.again.append((bottom, len(out.shells), top, len(out.shells)))
     return out
 
 
@@ -2726,6 +4019,24 @@ def copy_derive(toks: list[str], progs: list[str], cwd: str, out: "Expanded") ->
     if why or text is None:
         return None
     return d_key, text
+
+
+def prints_version(toks: list[str], cur: str, out: Expanded) -> bool:
+    """`python --version`, the whole command: it prints text and reads no standard input. A program named by
+    a path counts when its file is a real Windows executable that this line does not write (0850)."""
+    if len(toks) != 2 or prog(toks[0]) not in ("python", "python3", "py", "node"):
+        return False
+    if toks[0] in ("python", "python3", "py", "node"):
+        return toks[1] == "--version" or toks[1] == "-V" and toks[0] != "node"
+    path = resolve(toks[0], cur)
+    if toks[1] not in ("--version", "--help") or not out.files or not path.lower().endswith(".exe") \
+            or os.path.normcase(os.path.abspath(path)) in out.written:
+        return False
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(2) == b"MZ"
+    except (OSError, ValueError):
+        return False
 
 
 def _run_file(path_tok: str, cwd: str, depth: int, out: Expanded, shell: bool) -> None:

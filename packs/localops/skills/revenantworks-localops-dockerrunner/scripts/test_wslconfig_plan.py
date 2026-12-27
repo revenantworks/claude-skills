@@ -62,6 +62,38 @@ class Cli(unittest.TestCase):
             self.assertIn(".bak-", out["owner_command"])
             self.assertTrue(out["owner_command"].endswith("wsl --shutdown"))
 
+    def test_another_key_alone_leaves_the_memory_line(self):
+        for text in (b"[wsl2]\nmemory=20GB # mine\n", b"[wsl2]\nprocessors=8\n"):
+            with tempfile.TemporaryDirectory() as tmp:
+                src = Path(tmp) / ".wslconfig"
+                src.write_bytes(text)
+                code, out = cli("--source", str(src), "--total-ram-gb", "64", "--sparse-vhd", "true")
+                self.assertEqual(code, 0, out)
+                self.assertEqual([d["key"] for d in out["diff"]], ["experimental.sparseVhd"])
+                self.assertTrue(Path(out["proposal"]).read_bytes().startswith(text))
+
+    def test_bare_run_keeps_a_memory_line_the_user_set(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / ".wslconfig"
+            src.write_bytes(b"[wsl2]\nmemory=20GB\n")
+            code, out = cli("--source", str(src), "--total-ram-gb", "64")
+            self.assertEqual((code, out["status"]), (2, "refused"))
+            self.assertIn("--memory-gb", out["reasons"][0])
+
+    def test_replacing_a_value_keeps_its_comment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / ".wslconfig"
+            src.write_bytes(b"[wsl2]\r\nmemory=20GB # mine\r\n")
+            code, out = cli("--source", str(src), "--total-ram-gb", "64", "--memory-gb", "12")
+            self.assertEqual(code, 0, out)
+            self.assertEqual(Path(out["proposal"]).read_bytes(), b"[wsl2]\r\nmemory=12GB # mine\r\n")
+
+    def test_backup_never_overwrites_and_a_failed_copy_stops_the_line(self):
+        line = wp.owner_command(Path("a"), Path("b"), True)
+        self.assertRegex(line, r'"a\.bak-\d{8}-\d{6}"; ')
+        self.assertNotIn("-Force", line.split("; ")[1])
+        self.assertTrue(line.startswith("$ErrorActionPreference='Stop'; "))
+
     def test_refuses_above_installed_ram(self):
         with tempfile.TemporaryDirectory() as tmp:
             code, out = cli("--source", str(Path(tmp) / ".wslconfig"), "--total-ram-gb", "16",

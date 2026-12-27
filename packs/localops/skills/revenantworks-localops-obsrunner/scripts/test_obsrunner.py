@@ -4,9 +4,10 @@ Run: python -m unittest discover -s scripts -p "test_*.py"   (from the skill fol
 
 No OBS, no FFmpeg, no GPU and no obsws-python package are needed. The websocket client is an
 injected fake; FFmpeg and FFprobe are fake Python scripts written to a temp folder at runtime and
-steered by environment variables (FAKE_PIX, FAKE_DUR). The localops state dir (the GPU lease) is a
+steered by environment variables (FAKE_PIX, FAKE_DUR, FAKE_OUT_DUR). The localops state dir (the GPU lease) is a
 temp folder set through LOCALAPPDATA and XDG_STATE_HOME, so the user's real lease is never touched.
 """
+import argparse
 import configparser
 import json
 import os
@@ -17,6 +18,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -41,8 +43,9 @@ if "print_format=json" in joined:
 out = args[-1]
 if "%03d" in out:
     out = out.replace("%03d", "001")
-with open(out, "wb") as f:
-    f.write(("fake render " + joined).encode("utf-8"))
+if out != "-":  # standard output, as for the real program: no file of that name
+    with open(out, "wb") as f:
+        f.write(("fake render " + joined).encode("utf-8"))
 log = os.environ.get("FAKE_FFMPEG_LOG")
 if log:
     with open(log, "a", encoding="utf-8") as f:
@@ -57,7 +60,8 @@ print(json.dumps({
          "pix_fmt": os.environ.get("FAKE_PIX", "yuv420p"), "avg_frame_rate": "30/1",
          "width": 1920, "height": 1080},
         {"codec_type": "audio", "codec_name": os.environ.get("FAKE_ACODEC", "aac")}],
-    "format": {"duration": os.environ.get("FAKE_DUR", "10.0")}}))
+    "format": {"duration": (os.environ.get("FAKE_OUT_DUR") if sys.argv[-1].endswith(".mp4") else None)
+               or os.environ.get("FAKE_DUR", "10.0")}}))
 '''
 
 
@@ -79,6 +83,10 @@ def factory_with(log, responses=None):
         return FakeClient(log, responses)
     factory.made = made
     return factory
+
+
+# Lease files that are there but name no holder: damaged, so never a free card.
+NO_HOLDER = ("{}", "[]", "null", '{"purpose": "render", "expires": "2099-01-01T00:00:00Z"}', "")
 
 
 class StateDirCase(unittest.TestCase):
@@ -193,7 +201,20 @@ class AllowListTests(unittest.TestCase):
         dumped = json.dumps(obs_ws.mask(data))
         for secret in ("live_abc123", "zzz999", '"pw"', '"tok"'):
             self.assertNotIn(secret, dumped)
-        self.assertIn("rtmp://ingest.example/app", dumped)
+        self.assertIn("rtmp://ingest.example/<masked>", dumped)
+
+    def test_mask_hides_a_key_in_the_url_path(self):
+        for scheme in ("rtmp", "RTMPS", "srt", "rist", "whip", "rtsp"):
+            url = obs_ws.mask({"url": f"{scheme}://example.com:1935/live/FAKEKEY123"})["url"]
+            self.assertEqual(url, f"{scheme}://example.com:1935/<masked>")
+        for url, want in (("https://media.example/live/a1b2c3d4e5f6g7h8i9/index.m3u8",
+                           "https://media.example/live/<masked>/index.m3u8"),
+                          ("https://media.example/live/a1b2c3d4e5f6g7h8i9.m3u8",
+                           "https://media.example/live/<masked>.m3u8")):
+            self.assertEqual(obs_ws.mask({"url": url})["url"], want)
+        for plain in ("rtmp://example.com", "https://cdn.example/overlays/starting-soon/index.html",
+                      "file:///overlays/a1b2c3d4e5f6g7h8i9/x.png", "clips/a1b2c3d4e5f6g7h8i9/x.mp4"):
+            self.assertEqual(obs_ws.mask({"url": plain})["url"], plain)
 
     def test_password_never_in_result(self):
         os.environ["OBS_WEBSOCKET_PASSWORD"] = "s3cret-pass"
@@ -349,6 +370,17 @@ class AuditTests(unittest.TestCase):
         unknown = obs_audit.audit_profile(prof, gpu_name="AMD Radeon RX 6700 XT")
         self.assertEqual(row(unknown, "AMF B-frames")["verdict"], "NOT-RUN")
 
+    def test_overall_verdict_is_partial_when_a_row_did_not_run(self):
+        prof = write_profile(self.root, adv=self.adv(), stream_enc={"rate_control": "CBR", "keyint_sec": 2})
+        partial = obs_audit.audit_profile(prof, min_free_gb=0)
+        self.assertNotIn("FAIL", [r["verdict"] for r in partial["rows"]])
+        self.assertIn("NOT-RUN", [r["verdict"] for r in partial["rows"]])
+        self.assertEqual(partial["verdict"], "PARTIAL")
+        prof = write_profile(self.root / "b", adv=self.adv(Encoder="av1_texture_amf"))
+        failed = obs_audit.audit_profile(prof, gpu_name="AMD Radeon RX 6700 XT")
+        self.assertIn("NOT-RUN", [r["verdict"] for r in failed["rows"]])
+        self.assertEqual(failed["verdict"], "FAIL")
+
 
 # ---- obs_post: chapters, moments, marks, sheet ----------------------------------------------
 
@@ -468,6 +500,14 @@ class ArgTests(unittest.TestCase):
         self.assertEqual(obs_post.parse_time("02:03"), 123.0)
         self.assertEqual(obs_post.parse_time("42"), 42.0)
 
+    def test_sound_is_written_in_two_channels(self):
+        # A nearly silent one-channel track can hang FFmpeg's AAC encoder at 192k.
+        opts = {"crop": "608:1080:656:0", "srt": "c.srt", "lufs": -14, "measured": {
+            "input_i": "-23", "input_tp": "-4", "input_lra": "6", "input_thresh": "-33", "target_offset": "0"}}
+        for mode in ("cut", "vertical", "captions", "loudness"):
+            args = obs_post.build_args(mode, Path("in.mkv"), Path("out.mp4"), opts)
+            self.assertEqual(args[args.index("-ac") + 1], "2", mode)
+
     def test_cut_uses_times(self):
         args = obs_post.build_args("cut", Path("in.mkv"), Path("out.mp4"),
                                    {"start": "10", "end": "20", "encoder": "libx264"})
@@ -487,7 +527,8 @@ class RenderTests(StateDirCase):
         self.ffprobe.write_text(FAKE_FFPROBE, encoding="utf-8")
         self.inp = self.root / "rec.mkv"
         self.inp.write_bytes(b"fixture recording")
-        self._penv = {k: os.environ.get(k) for k in ("FAKE_PIX", "FAKE_DUR", "FAKE_FFMPEG_LOG")}
+        self._penv = {k: os.environ.get(k) for k in ("FAKE_PIX", "FAKE_DUR", "FAKE_OUT_DUR",
+                                                              "FAKE_FFMPEG_LOG")}
 
     def tearDown(self):
         for k, v in self._penv.items():
@@ -500,7 +541,7 @@ class RenderTests(StateDirCase):
     def run_post(self, *extra):
         cmd = [sys.executable, str(HERE / "obs_post.py"), "--ffmpeg", str(self.ffmpeg),
                "--ffprobe", str(self.ffprobe)] + list(extra)
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         self.assertEqual(p.stderr.strip(), "", p.stderr)
         return json.loads(p.stdout)
 
@@ -531,6 +572,77 @@ class RenderTests(StateDirCase):
         self.assertEqual(r["verdict"], "FAIL")
         self.assertIn("duration", " ".join(r["reasons"]))
 
+    def test_open_ended_clip_length_counts_the_start(self):
+        os.environ["FAKE_OUT_DUR"] = "6.0"
+        crop = ("--crop", "608:1080:656:0", "--encoder", "libx264", "--obs-state", "idle")
+        r = self.run_post("vertical", str(self.inp), "--out", str(self.root / "v1"), "--start", "4", *crop)
+        self.assertEqual(r["verdict"], "PASS", r)
+        r = self.run_post("vertical", str(self.inp), "--out", str(self.root / "v2"), "--start", "2", "--end", "8",
+                          *crop)
+        self.assertEqual(r["verdict"], "PASS", r)
+        r = self.run_post("vertical", str(self.inp), "--out", str(self.root / "v3"), *crop)
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("duration", " ".join(r["reasons"]))
+
+    def render_with(self, out, fake_run, duration="10.0"):
+        os.environ["FAKE_DUR"] = duration
+        a = argparse.Namespace(obs_state="idle", mode="interactive", take_stale=False)
+        opts = {"encoder": "libx264", "start": "0", "end": duration}
+        with mock.patch.object(obs_post, "run", fake_run):
+            return obs_post.render("cut", self.inp, self.root / out, opts, str(self.ffmpeg), str(self.ffprobe), a)
+
+    def test_a_hung_ffmpeg_is_a_fail_with_the_next_step(self):
+        real, limits = obs_post.run, []
+
+        def hang(stage):
+            def fake(cmd, timeout=None):
+                if str(self.ffmpeg) not in cmd:
+                    return real(cmd, timeout=180)
+                limits.append(timeout)
+                if len(limits) == stage:
+                    raise subprocess.TimeoutExpired(cmd, timeout)
+                return real(cmd, timeout=180)
+            return fake
+        r = self.render_with("t1", hang(1))
+        self.assertEqual((r["verdict"], r["stage"]), ("FAIL", "test render"))
+        self.assertIn("encode video and sound apart to find which one hangs", r["reasons"][0])
+        self.assertEqual(limits, [120])
+        limits.clear()
+        r = self.render_with("t2", hang(2), duration="60.0")
+        self.assertEqual((r["verdict"], r["stage"]), ("FAIL", "render"))
+        self.assertIn("timed out after 1200 s", r["reasons"][0])
+        self.assertEqual(limits, [120, 1200])
+        limits.clear()
+        self.render_with("t3", hang(0))
+        self.assertEqual(limits, [120, 600])
+
+    def test_a_hung_measuring_call_ends_and_is_named(self):  # observation 0936
+        real, limits = obs_post.run, []
+
+        def hang(cmd, timeout=None):
+            if str(self.ffmpeg) not in cmd:
+                return real(cmd, timeout=180)
+            limits.append(timeout)
+            raise subprocess.TimeoutExpired(cmd, timeout)
+        a = argparse.Namespace(obs_state="idle", mode="interactive", take_stale=False)
+        os.environ["FAKE_DUR"] = "60.0"
+        with mock.patch.object(obs_post, "run", hang):
+            r = obs_post.render("loudness", self.inp, self.root / "l1", {"encoder": "libx264", "lufs": -14.0},
+                                str(self.ffmpeg), str(self.ffprobe), a)
+            peaks, gap = obs_post.loud_peaks(str(self.ffmpeg), str(self.inp), 700)
+        self.assertEqual((r["verdict"], limits, peaks), ("REFUSED", [1200, 700], []), r)
+        self.assertIn("timed out after 1200 s", r["reasons"][0])
+        self.assertIn("timed out after 700 s", gap)
+        self.assertEqual((obs_post.time_limit(None), obs_post.time_limit(5)), (21600, 600))
+
+    def test_moments_names_a_failed_loudness_scan(self):
+        os.environ["FAKE_FFMPEG_FAIL"] = "1"
+        self.addCleanup(os.environ.pop, "FAKE_FFMPEG_FAIL", None)
+        r = self.run_post("moments", "--peaks-from", str(self.inp))
+        self.assertEqual((r["candidates"], r["inputs"]["peaks"], bool(r["peaks_not_whole"])), ([], 0, True), r)
+        os.environ["FAKE_FFMPEG_FAIL"] = "0"
+        self.assertNotIn("peaks_not_whole", self.run_post("moments", "--peaks-from", str(self.inp)))
+
     def test_existing_out_folder_refused(self):
         out = self.root / "exists"
         out.mkdir()
@@ -556,12 +668,50 @@ class RenderTests(StateDirCase):
         self.assertEqual(r["verdict"], "REFUSED")
         self.assertIn("GPU busy", r["reasons"][0])
 
+    def test_a_lease_file_that_names_no_holder_is_stale(self):
+        cut = ("cut", str(self.inp), "--start", "0", "--end", "10", "--encoder", "h264_amf", "--obs-state", "idle")
+        for i, raw in enumerate(NO_HOLDER):
+            self.lease_path().write_text(raw, encoding="utf-8")
+            for mode in ("unattended", "interactive"):
+                r = self.run_post(*cut, "--out", str(self.root / f"s{i}{mode}"), "--mode", mode)
+                self.assertEqual(r["verdict"], "REFUSED", (raw, mode))
+                self.assertIn("stale lease", r["reasons"][0], (raw, mode))
+            self.assertEqual(self.run_post("release")["status"], "NOT-OURS", raw)
+            self.assertEqual(self.lease_path().read_text(encoding="utf-8"), raw)
+        r = self.run_post(*cut, "--out", str(self.root / "taken"), "--take-stale")
+        self.assertEqual(r["verdict"], "PASS", r)
+
     def test_gpu_encode_takes_and_releases_lease(self):
         r = self.run_post("cut", str(self.inp), "--out", str(self.root / "o6"), "--start", "0", "--end", "10",
                           "--encoder", "h264_amf", "--obs-state", "idle")
         self.assertEqual(r["verdict"], "PASS", r)
         self.assertEqual(r["lease"]["holder"], "obsrunner")
         self.assertFalse(self.lease_path().exists())
+
+    def test_gpu_render_keeps_the_users_hold(self):
+        cut = ("cut", str(self.inp), "--start", "0", "--end", "10", "--encoder", "h264_amf", "--obs-state", "idle")
+        self.run_post("hold", "--hours", "4")
+        held = json.loads(self.lease_path().read_text(encoding="utf-8"))
+        own = ("--lease-started", held["started"])
+        r = self.run_post(*cut, *own, "--out", str(self.root / "k1"))
+        self.assertEqual((r["verdict"], r["lease"]), ("PASS", "kept: your hold"), r)
+        self.assertEqual(json.loads(self.lease_path().read_text(encoding="utf-8")), held)
+        # A hold that would end during the render is extended, with the rest of it unchanged.
+        self.run_post("hold", "--hours", "0.1", *own)
+        short = json.loads(self.lease_path().read_text(encoding="utf-8"))
+        self.assertEqual(short["started"], held["started"])  # a renewal keeps the session's proof
+        self.run_post(*cut, *own, "--out", str(self.root / "k2"))
+        after = json.loads(self.lease_path().read_text(encoding="utf-8"))
+        self.assertGreater(after["expires"], short["expires"])
+        self.assertEqual({**after, "expires": ""}, {**short, "expires": ""})
+
+    def test_a_refused_render_keeps_the_users_hold(self):
+        self.run_post("hold", "--hours", "4")
+        self.ffprobe.write_text("import sys; sys.exit(1)", encoding="utf-8")
+        r = self.run_post("cut", str(self.inp), "--out", str(self.root / "k3"), "--start", "0", "--end", "10",
+                          "--encoder", "h264_amf", "--obs-state", "idle")
+        self.assertEqual(r["verdict"], "REFUSED")
+        self.assertTrue(self.lease_path().exists())
 
     def test_loudness_two_pass_uses_measured_values(self):
         log = self.root / "ff.log"
@@ -579,21 +729,39 @@ class RenderTests(StateDirCase):
         self.assertEqual(h["status"], "HELD")
         lease = json.loads(self.lease_path().read_text(encoding="utf-8"))
         self.assertEqual(lease["holder"], "obsrunner")
-        rel = self.run_post("release")
+        rel = self.run_post("release", "--lease-started", h["lease"]["started"])
         self.assertEqual(rel["status"], "RELEASED")
         self.assertFalse(self.lease_path().exists())
+
+    def test_a_lease_of_another_obsrunner_session_is_not_ours(self):
+        """The holder names a skill, not a session: a render, a hold and a release must not take it for their own."""
+        t = datetime.now(timezone.utc)
+        other = json.dumps({"holder": "obsrunner", "purpose": "obsrunner cut render", "started": "2026-12-23T00:00:00Z",
+                            "expires": (t + timedelta(minutes=30)).isoformat()})
+        self.lease_path().write_text(other, encoding="utf-8")
+        cut = ("cut", str(self.inp), "--start", "0", "--end", "10", "--encoder", "h264_amf", "--obs-state", "idle")
+        r = self.run_post(*cut, "--out", str(self.root / "n1"))
+        self.assertEqual(r["verdict"], "REFUSED", r)
+        self.assertIn("GPU busy", r["reasons"][0])
+        self.assertIn("--lease-started", r["reasons"][0])
+        self.assertEqual(self.run_post("hold", "--hours", "1")["status"], "BUSY")
+        self.assertEqual(self.run_post("release")["status"], "NOT-OURS")
+        self.assertEqual(self.lease_path().read_text(encoding="utf-8"), other)
+        r = self.run_post(*cut, "--out", str(self.root / "n2"), "--lease-started", "2026-12-22T00:00:00Z")
+        self.assertEqual(r["verdict"], "REFUSED", r)
+        self.assertEqual(self.run_post("release", "--lease-started", "2026-12-23T00:00:00Z")["status"], "RELEASED")
 
     def test_hold_records_ram_estimate_or_says_unknown(self):
         # Owner Q24: a GPU holder writes est_ram_bytes; unknown is null and said so, never zero.
         h = self.run_post("hold", "--hours", "1", "--est-ram-gib", "3")
         lease = json.loads(self.lease_path().read_text(encoding="utf-8"))
         self.assertEqual(lease["est_ram_bytes"], 3 * 1024 ** 3)
-        self.run_post("release")
+        self.run_post("release", "--lease-started", lease["started"])
         h = self.run_post("hold", "--hours", "1")
         lease = json.loads(self.lease_path().read_text(encoding="utf-8"))
         self.assertIsNone(lease["est_ram_bytes"])
         self.assertIn("est_ram_bytes unknown", h["note"])
-        self.run_post("release")
+        self.run_post("release", "--lease-started", lease["started"])
 
     def test_render_lease_carries_a_ram_estimate(self):
         r = self.run_post("cut", str(self.inp), "--out", str(self.root / "o8"), "--start", "0", "--end", "10",
@@ -649,6 +817,16 @@ class SecretSources(StateDirCase):  # observation 0443
         self.assertNotIn("never-printed-value", out)
 
 
+class StatusLeaseTests(StateDirCase):
+    def test_status_reads_the_lease_as_the_render_gate_does(self):
+        def state():
+            return obs_ws.cmd_status(factory=factory_with([]))["lease"]["state"]
+        self.assertEqual(state(), "free")
+        for raw in NO_HOLDER:
+            self.lease_path().write_text(raw, encoding="utf-8")
+            self.assertEqual(state(), "stale", raw)
+
+
 class OBSSDKRequestError(Exception):
     """Named like the client's refusal type; call() matches it by class name."""
     def __init__(self, req, code):
@@ -675,6 +853,15 @@ class StatusVerdictTests(unittest.TestCase):
         out = obs_ws.cmd_status(factory=self.factory())
         self.assertEqual(out["verdict"], "OK", out)
         self.assertEqual(out["replay_buffer"], "idle")
+
+    def test_a_running_replay_buffer_counts_as_recording(self):
+        def on(request):
+            return lambda *a: FakeClient([], {request: {"outputActive": True}})
+        self.assertEqual(obs_ws.obs_state(on("GetReplayBufferStatus")), "recording")
+        self.assertEqual(obs_ws.obs_state(on("GetStreamStatus")), "live")
+        self.assertEqual(obs_ws.obs_state(self.factory()), "idle")
+        self.assertEqual(obs_ws.obs_state(self.factory({"GetReplayBufferStatus": 604})), "idle")
+        self.assertEqual(obs_ws.obs_state(self.factory({"GetReplayBufferStatus": 500})), "unknown")
 
     def test_a_required_read_refused_is_still_an_error(self):
         out = obs_ws.cmd_status(factory=self.factory({"GetRecordStatus": 600}))

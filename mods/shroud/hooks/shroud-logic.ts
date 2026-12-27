@@ -186,6 +186,23 @@ export const findWords = (text: string, words: readonly string[], taken: readonl
   return hits
 }
 
+/** The password in user:password@ of any address (a database, a broker, a git remote); the host and user stay readable. */
+const ADDRESS_LOGIN = /\b[a-z][a-z0-9+.-]{1,20}:\/\/([^\s/?#@:"'<>]{0,256}):([^\s/?#"'<>]{4,512})@/gi
+/** A whole variable or template field, dots or stars, or an example's word. `%40…` is an escaped `@`, so a real password. */
+const NOT_A_PASSWORD = /^(?:\$(?:env:)?\w+|\$\{[^{}]*\}|\$\([^()]*\)|%\w+%|%\(\w+\)s|\{\{?[^{}]*\}?\}|[*.]+|password|passwd|pass|secret|token|x-oauth-basic)$/i
+
+const findLogins = (text: string, taken: readonly SecretHit[]): SecretHit[] => {
+  const hits: SecretHit[] = []
+  for (const m of text.matchAll(ADDRESS_LOGIN)) {
+    const value = m[2]!
+    // The same word for user and password is a container image's default, not a secret.
+    if (value === m[1] || PLACEHOLDER.test(value) || NOT_A_PASSWORD.test(value)) continue
+    const index = m.index + m[0].length - 1 - value.length
+    if (!overlaps(taken, index, value.length)) hits.push({ cls: 'url-password', value, index })
+  }
+  return hits
+}
+
 export const findSecrets = (text: string, opts: FindOptions = {}): SecretHit[] => {
   const hits: SecretHit[] = []
   for (const s of SHAPES) {
@@ -195,6 +212,7 @@ export const findSecrets = (text: string, opts: FindOptions = {}): SecretHit[] =
   }
   if (opts.words?.length) hits.push(...findWords(text, opts.words, hits))
   if (opts.leaks !== false) hits.push(...findLeaks(text, hits))
+  hits.push(...findLogins(text, hits))
   GENERIC.lastIndex = 0
   let m: RegExpExecArray | null
   while ((m = GENERIC.exec(text)) !== null) {
@@ -210,7 +228,7 @@ export const findSecrets = (text: string, opts: FindOptions = {}): SecretHit[] =
 }
 
 /** The kind a count is kept under: a provider's rule folds into its provider (github-pat is github), personal data and words stay apart. */
-export const KINDS = ['github', 'aws', 'anthropic', 'openai', 'google', 'slack', 'stripe', 'private-key', 'jwt', 'webhook', 'generic', 'email', 'phone', 'card', 'ssn', 'word'] as const
+export const KINDS = ['github', 'aws', 'anthropic', 'openai', 'google', 'slack', 'stripe', 'private-key', 'jwt', 'webhook', 'generic', 'stream', 'email', 'phone', 'card', 'ssn', 'word'] as const
 export const kindOf = (cls: string): string => {
   const c = cls.toLowerCase()
   if ((KINDS as readonly string[]).includes(c)) return c
@@ -254,23 +272,40 @@ export const standIns = (start: number = random32()): StandIns => {
   }
 }
 
-/** Replace each secret with `[REDACTED:CLASS#number]`; the vault (memory only) maps it back. */
+const STAND_IN = /\[REDACTED:[A-Z0-9-]+#[0-9a-f]{8}\]/g
+const WHOLE_STAND_IN = new RegExp(`^${STAND_IN.source}$`)
+
+/** Files one secret in the vault and gives its stand-in, `[REDACTED:CLASS#number]`. */
+const keep = (value: string, cls: SecretClass, ids: StandIns, vault: Vault, path: string | null): string => {
+  const ph = `[REDACTED:${cls.toUpperCase()}#${ids(value)}]`
+  const known = vault[ph]
+  if (!known) vault[ph] = { value, path, cls }
+  else if (path !== null && !cameFrom(known, path)) known.also = [...(known.also ?? []), path]
+  return ph
+}
+
+/** What a stream mask writes in place of a value. */
+export type StreamStore = (value: string) => string
+
+/** Keeps a masked stream secret in the vault, so a save that would lose it is caught like any other. */
+export const streamStore = (ids: StandIns, vault: Vault, path: string | null): StreamStore =>
+  value => keep(value.replace(STAND_IN, ph => vault[ph]?.value ?? ph), 'stream', ids, vault, path)
+
+/** Replace each secret with its stand-in; the vault (memory only) maps it back. */
 export const redact = (text: string, ids: StandIns, vault: Vault, path: string | null, opts: FindOptions = {}, byClass?: Record<string, number>): { text: string; count: number } => {
   const hits = findSecrets(text, opts)
   if (hits.length === 0) return { text, count: 0 }
   let out = ''
   let at = 0
+  let count = 0
   for (const h of hits) {
     if (h.index < at) continue
-    const ph = `[REDACTED:${h.cls.toUpperCase()}#${ids(h.value)}]`
+    count += 1
     if (byClass) byClass[kindOf(h.cls)] = (byClass[kindOf(h.cls)] ?? 0) + 1
-    const known = vault[ph]
-    if (!known) vault[ph] = { value: h.value, path, cls: h.cls }
-    else if (path !== null && !cameFrom(known, path)) known.also = [...(known.also ?? []), path]
-    out += text.slice(at, h.index) + ph
+    out += text.slice(at, h.index) + keep(h.value, h.cls, ids, vault, path)
     at = h.index + h.value.length
   }
-  return { text: out + text.slice(at), count: hits.length }
+  return { text: out + text.slice(at), count }
 }
 
 const NO_RESTORE = /(^|\/)(\.env(\.[\w-]+)?|\.mcp\.json|settings(\.local)?\.json|\.claude\.json)$/i
@@ -278,7 +313,7 @@ const NO_RESTORE = /(^|\/)(\.env(\.[\w-]+)?|\.mcp\.json|settings(\.local)?\.json
 /** Restore placeholders into an Edit/Write argument only for the same file they were read from. */
 export const restore = (text: string, vault: Vault, path: string, gitignored: boolean): { text: string; refused: string[] } => {
   const refused: string[] = []
-  const out = text.replace(/\[REDACTED:[A-Z0-9-]+#[0-9a-f]{8}\]/g, ph => {
+  const out = text.replace(STAND_IN, ph => {
     const e = vault[ph]
     if (!e) return ph
     if (cameFrom(e, path) && gitignored && !NO_RESTORE.test(normPath(path))) return e.value
@@ -288,24 +323,61 @@ export const restore = (text: string, vault: Vault, path: string, gitignored: bo
   return { text: out, refused }
 }
 
-/** True when text still holds a stand-in, whole or damaged. */
-export const hasPlaceholder = (text: string): boolean => /\[REDACTED:/.test(text)
+/** True when text still holds a stand-in, whole or damaged, or the word a stream mask leaves. */
+export const hasPlaceholder = (text: string): boolean => /\[REDACTED:|<masked>/.test(text)
 
-/** How many real secrets in a file today are gone from the text about to replace it. Counts only. */
-export const lostSecrets = (before: string, after: string, vault: Vault, opts: FindOptions = {}): number => {
+/** A keyed field's value that is a setting, not a secret. */
+const PLAIN_SETTING = /^(?:true|false|null|-?\d{1,7}(?:\.\d+)?|[<$%{[].*)$/i
+
+/** How many real secrets in a file today are gone from the text about to replace it. Counts only.
+ * `obs` says the file is OBS's own, where every keyed field counts. */
+export const lostSecrets = (before: string, after: string, vault: Vault, opts: FindOptions = {}, obs = false): number => {
   const held = new Set(findSecrets(before, opts).map(h => h.value))
-  for (const v of Object.values(vault)) if (before.includes(v.value)) held.add(v.value)
+  const note: StreamStore = v => {
+    // A value the rules above already hold, alone or inside this one, is not a second loss.
+    if (!PLAIN_SETTING.test(v) && ![...held].some(h => h.includes(v) || v.includes(h))) held.add(v)
+    return '<masked>'
+  }
+  if (obs) maskStream(before, note)
+  else maskStrong(before, note)
+  for (const [ph, v] of Object.entries(vault)) {
+    // A short stream value can sit in any file by chance; its own stand-in in the new text says it is meant.
+    if (v.cls === 'stream' && v.value.length < 8 && !after.includes(ph)) continue
+    if (before.includes(v.value) && ![...held].some(h => h.includes(v.value))) held.add(v.value)
+  }
   return [...held].filter(v => !after.includes(v)).length
+}
+
+/** The text a notebook edit replaces: the named cell's source, or the whole notebook when it cannot be told. */
+export const cellSource = (notebook: string, cellId: string | undefined): string => {
+  try {
+    const cells = (JSON.parse(notebook) as { cells: Array<{ id?: string; source: string | string[] }> }).cells
+    const at = /^cell-(\d+)$/.exec(cellId ?? '')
+    const cell = cells.find(c => c.id !== undefined && c.id === cellId) ?? (at ? cells[Number(at[1])] : undefined)
+    if (cell) return Array.isArray(cell.source) ? cell.source.join('') : cell.source
+  } catch {
+    // Not a notebook this can read: check all of it.
+  }
+  return notebook
 }
 
 /** Output sent nowhere, or to another stream: not a write. */
 const NOT_A_WRITE = /\d?>{1,2}\s*(?:&\d|\/dev\/null|\$null|NUL\b)/gi
-const SHELL_WRITE = /(?<![>\-=<])>(?![>&=])|\btee\b|\bsed\b[^|;]*\s-[a-z]*i|\b(?:Set-Content|Out-File|WriteAll\w+|write_text|write_bytes|writeFile\w*)\b/i
+const SHELL_WRITE = /(?<![>\-=<])>(?![>&=])|\btee\b|\bsed\b[^|;]*\s-[a-z]*i|\bdd\b[^|;]*\bof=(?!\/dev\/null\b)|(?:^|[|;&(]\s*)(?:[^\s|;&]*\/)?sponge\b|\b(?:Set-Content|Out-File|WriteAll\w+|write_text|write_bytes|writeFile\w*)\b/i
+
+/** `perl -pi`, `-i.bak`; case matters, so `-Ilib` and `-ne` are reads. */
+const PERL_IN_PLACE = /\bperl\b[^|;]*\s-[a-df-z0-9]*i/
+
+/** True for a common shell write. A script that does its own writing is out of reach. */
+export const isShellWrite = (command: string): boolean => {
+  const c = command.replace(NOT_A_WRITE, '')
+  return SHELL_WRITE.test(c) || PERL_IN_PLACE.test(c)
+}
 
 /** The file a shell command would spoil: it writes, holds a stand-in, and names the file that secret was read from.
  * Null otherwise. A command that builds the path, or runs a script that writes, is out of reach. */
 export const shellSpoils = (command: string, vault: Vault): string | null => {
-  if (!hasPlaceholder(command) || !SHELL_WRITE.test(command.replace(NOT_A_WRITE, ''))) return null
+  if (!hasPlaceholder(command) || !isShellWrite(command)) return null
   const low = command.toLowerCase()
   for (const [ph, v] of Object.entries(vault)) {
     if (!command.includes(ph)) continue
@@ -379,6 +451,12 @@ export const parseOverride = (args: string): Override | null => {
   return { do: 'off', minutes: Math.min(PAUSE.most, Math.max(1, m[2] ? Number(m[2]) : PAUSE.usual)) }
 }
 
+/** `/rw-shroud on|off <feature>`: one of shroud's own switches. Bare on and off are the override above. */
+export const parseSwitchOrder = (args: string): { on: boolean; name: string } | null => {
+  const m = /^(on|off)\s+([a-z][\w-]*)$/i.exec(args.trim())
+  return m ? { on: m[1]!.toLowerCase() === 'on', name: m[2]!.toLowerCase() } : null
+}
+
 /** Only the person overrides shroud. A plugin, a schedule, another session or an unproven sender cannot. */
 export const isPerson = (kind: string): boolean => kind === 'composer' || kind === 'bridge' || kind === 'sdk'
 
@@ -448,32 +526,45 @@ const OBS_CONTEXT = /obs_ws|obsws|obs-websocket|reqclient|:4455\b|\bobs\.?(ws|cl
 // obsrunner's rule: a field whose name ends in key, or contains password, token, secret, bearer, auth, cookie or apikey.
 const KEYED_FIELD = /("?(?:[\w-]*key|[\w-]*(?:password|passwd|token|secret|bearer|auth|cookie|apikey)[\w-]*)"?\s*[:=]\s*)("[^"]{4,}"|'[^']{4,}'|[^\s,"'}]{4,})/gi
 const STREAM_KEY = /\b(live_\d{5,}_[A-Za-z0-9]{10,}|[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}(?:-[a-z0-9]{4})?|sk_[a-z0-9]{20,})\b/g
-const ALERT_URL = /(https?:\/\/(?:streamlabs\.com\/alert-box\/v\d\/|streamlabs\.com\/widgets\/[\w-]+\/v\d\/|streamelements\.com\/overlay\/[\w-]+\/|dashboard\.twitch\.tv\/widgets\/[\w-]+\/))[A-Za-z0-9._~-]{8,}/gi
-const URL_QUERY = /(https?:\/\/[^\s"'?#]+)\?[^\s"'#]*(token|key|secret|auth|sig)[^\s"'#]*/gi
-const USERINFO = /(https?:\/\/)[^\s/@:"']+:[^\s/@"']+@/gi
+const ALERT_URL = /(https?:\/\/(?:streamlabs\.com\/alert-box\/v\d\/|streamlabs\.com\/widgets\/[\w-]+\/v\d\/|streamelements\.com\/overlay\/[\w-]+\/|dashboard\.twitch\.tv\/widgets\/[\w-]+\/))([A-Za-z0-9._~-]{8,})/gi
+// A stand-in holds a `#`, so the query steps over one whole.
+const URL_QUERY = /(https?:\/\/[^\s"'?#]+)\?((?:[^\s"'#]|(?<=\[REDACTED:[A-Z0-9-]+)#)*(?:token|key|secret|auth|sig)(?:[^\s"'#]|(?<=\[REDACTED:[A-Z0-9-]+)#)*)/gi
+const USERINFO = /(https?:\/\/)([^\s/@:"']+:[^\s/@"']+)@/gi
 
 const STRONG_KEY = /\b(live_\d{5,}_[A-Za-z0-9]{10,})\b/g
 const WS_PASSWORD = /(OBS_WEBSOCKET_PASSWORD\s*[=:]\s*)("[^"]+"|'[^']+'|\S+)/g
 
+/** Counts and replaces one value, keeping its quotes. With a store, a value already masked is left as it is. */
+const hider = (store?: StreamStore) => {
+  const tally = { count: 0 }
+  const hide = (raw: string): string => {
+    const q = /^(["'])[\s\S]*\1$/.test(raw) ? raw[0]! : ''
+    const value = q ? raw.slice(1, -1) : raw
+    if (WHOLE_STAND_IN.test(value) || (store && value === '<masked>')) return raw
+    tally.count += 1
+    return q + (store ? store(value) : '<masked>') + q
+  }
+  return { tally, hide }
+}
+
 /** Anywhere: shapes that are stream secrets whatever surrounds them (stream keys, alert URLs, the WebSocket password). */
-export const maskStrong = (text: string): { text: string; count: number } => {
-  let count = 0
-  let t = text.replace(ALERT_URL, (_m, base: string) => { count++; return `${base}<masked>` })
-  t = t.replace(STRONG_KEY, () => { count++; return '<masked>' })
-  t = t.replace(WS_PASSWORD, (_m, k: string) => { count++; return `${k}<masked>` })
-  return { text: t, count }
+export const maskStrong = (text: string, store?: StreamStore): { text: string; count: number } => {
+  const { tally, hide } = hider(store)
+  let t = text.replace(ALERT_URL, (_m, base: string, v: string) => base + hide(v))
+  t = t.replace(STRONG_KEY, v => hide(v))
+  t = t.replace(WS_PASSWORD, (_m, k: string, v: string) => k + hide(v))
+  return { text: t, count: tally.count }
 }
 
 /** obsrunner's mask rule, for what OBS itself returns: keyed fields, stream keys, alert URLs, query secrets. */
-export const maskStream = (text: string): { text: string; count: number } => {
-  let count = 0
-  const bump = (rep: string) => () => { count++; return rep }
-  let t = text.replace(KEYED_FIELD, (_m, k: string) => { count++; return `${k}"<masked>"` })
-  t = t.replace(ALERT_URL, (_m, base: string) => { count++; return `${base}<masked>` })
-  t = t.replace(URL_QUERY, (_m, base: string) => { count++; return `${base}?<masked>` })
-  t = t.replace(USERINFO, (_m, scheme: string) => { count++; return `${scheme}<masked>@` })
-  t = t.replace(STREAM_KEY, bump('<masked>'))
-  return { text: t, count }
+export const maskStream = (text: string, store?: StreamStore): { text: string; count: number } => {
+  const { tally, hide } = hider(store)
+  let t = text.replace(KEYED_FIELD, (_m, k: string, v: string) => k + hide(v))
+  t = t.replace(ALERT_URL, (_m, base: string, v: string) => base + hide(v))
+  t = t.replace(URL_QUERY, (_m, base: string, v: string) => `${base}?${hide(v)}`)
+  t = t.replace(USERINFO, (_m, scheme: string, v: string) => `${scheme}${hide(v)}@`)
+  t = t.replace(STREAM_KEY, v => hide(v))
+  return { text: t, count: tally.count }
 }
 
 /** A tool call whose result is OBS's own output or settings: full masking applies to it. */

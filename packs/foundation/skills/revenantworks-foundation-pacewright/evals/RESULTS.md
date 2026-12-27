@@ -1,5 +1,16 @@
 # RESULTS — trigger suite and assertion suite runs
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 3 of 3 | none |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 6 of 6 | none |
+| 2026-12-24 | 1.1.1 | 2.1.353, Windows | claude-opus-5-6 | 5 of 6 | `behaviour-workday-checkin` |
+| 2026-12-24 | 1.1.12 | 2.1.353, Windows | claude-opus-5-6 | 6 of 6 | none |
+
 ## 2026-10-13 — v1.0.0 (unreleased change) — **AUTHORED, NOT RUN** — runner: none
 
 The `context` entry added (in-session context budget: compact, clear or neither; write first;

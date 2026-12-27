@@ -1,5 +1,16 @@
 # Eval results — revenantworks-gamedev-godotsmith
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 2 of 3 | `behaviour-fallback-shape` |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 3 of 3 | none |
+| 2026-12-24 | 1.1.3 | 2.1.353, Windows | claude-opus-5-6 | 8 of 10 | `behaviour-hosted-heavy-suite`, `behaviour-shard-deadline` |
+| 2026-12-24 | 1.1.15 | 2.1.353, Windows | claude-opus-5-6 | 8 of 12 | `behaviour-hosted-heavy-suite` (0 of 3 more tries), `behaviour-no-nightly-set` (later: 2 of 3), `behaviour-shard-proof` (later: 2 of 3), `behaviour-single-script-gconfig` (later: 3 of 3) |
+
 ## v1.1.0 — 2026-09-28
 
 **Status: TRACED ON ONE MODEL. Tier runs OWED.**

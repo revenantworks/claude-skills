@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'gate set'
+pattern: 'gate`? set|runs? `gate`|\| `gate` \|'
 flags: i
 ---

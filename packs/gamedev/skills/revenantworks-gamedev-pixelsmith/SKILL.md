@@ -4,7 +4,7 @@ description: Directs pixel art that must read at several zoom scales at once —
 license: Apache-2.0
 compatibility: 'Optional image viewing: with an image tool (Claude Code Read on a PNG, a claude.ai upload) the look test scores the picture; without one it runs the text path. Optional, declared - Python 3 to run scripts/pixel_post.py (stdlib; run, not read). No packages, no network. Siblings revenantworks-scribe-brandscribe (brand palette), revenantworks-gamedev-godotsmith (engine proof, 3D setup, texture import) and revenantworks-localops-comfyrunner (runs a diffusion brief) are named, never required.'
 metadata:
-  version: "1.0.2"
+  version: "1.0.7"
   profile: standard
   pack: gamedev
   brand: revenantworks
@@ -65,7 +65,7 @@ Three bands is the default; a game may have two to five. Extend the table, never
 1. **Scene:** one drawn scene with every class on at least two terrains, the same scene at every band.
 2. **Path:** image path when the surface can show images (one capture per band, grayscale if exportable); text path otherwise, where the user answers the checklist and pixelsmith scores. The text path is a full run; the scorecard names the path.
 3. **Score** each band with `look-test.md`: every line pass or fail; a fail names the law and the asset.
-4. **Verdict:** a band passes when every line passes on every terrain; the scene when every band passes. A fail is an art-style finding, never a later polish item.
+4. **Verdict:** a band passes when every line passes on every terrain; the scene when every band and the motion line pass. A fail is an art-style finding, never a later polish item.
 5. **Findings** cheapest fix first: value shift, silhouette edit, outline or halo, redraw last.
 
 pixelsmith never invents a read: a band it cannot see and was not told about is `not run`.

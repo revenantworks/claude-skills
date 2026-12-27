@@ -13,7 +13,7 @@ Do not paste secrets, real names, personal paths, or email addresses into any pu
 
 ## Support period
 
-**Support period.** Every pack and featured plugin in this repository, major version 1, gets
+**Support period.** Everything in the table below, major version 1, gets
 security fixes until 2027-11-23. Only the latest release in that line gets fixes. After that date
 it gets no fixes of any kind and is end-of-life. Feature updates are not promised. End-of-life
 dates for every version are listed here.
@@ -21,6 +21,8 @@ dates for every version are listed here.
 | Line | Covers | Security fixes until | Status |
 |---|---|---|---|
 | 1.x | every pack (`foundation`, `scribe`, `warden`, `localops`, `gamedev`) and every featured plugin in `featured/` | 2027-11-23 | supported |
+| 1.x | the mods `vigil` and `shroud`, and the VS Code extension in `mods/vscode` | 2027-11-23 | supported |
+| 1.x | the Godot plugins `godot-mcp` and `gdscript-lsp` in `packs/gamedev/plugins/` | 2027-11-23 | supported |
 
 A new major version gets its own row and its own date, set when it ships. The date may be renewed
 for a line that is still maintained; it is never shortened for a release already out.

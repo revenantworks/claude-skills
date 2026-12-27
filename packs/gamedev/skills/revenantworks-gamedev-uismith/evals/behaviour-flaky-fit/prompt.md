@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a flaky layout read is a finding (R13, test case 26).
+description: Behaviour - a flaky layout read is a finding (L13, test case 26).
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

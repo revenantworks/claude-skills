@@ -2,6 +2,8 @@
 
 Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is an invented, generic brand ("Example", "Example Studio"); no real brand appears here. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. Regex graders use Python `re` syntax (inline `(?i)`). **Re-anchored to v1.1.1, 2026-12-02:** decorative output (Case T17, authored, not run). **Re-anchored to v1.1.4, 2026-12-10:** the suite changed. The five UI-critique cases moved to uismith with the `ui` mode (now uismith `critique`), and one near-miss, `nearmiss-uismith-critique`, was added; the other cases are unchanged from the build the A6 evals ran against.
 **Re-anchored to v1.1.5, 2026-12-16:** references only; no case changed.
+**Re-anchored to v1.1.6, 2026-12-23:** T4 and T14 follow the current DTCG and DESIGN.md formats (authored, not run); other cases unchanged.
+**Re-anchored to v1.1.7, 2026-12-23:** audit rules and Design System caps; no case changed. **Re-anchored to v1.1.11, 2026-12-24:** sources read again, rival rows corrected. **Re-anchored to v1.1.12, 2026-12-24:** Brand Voice added to the rival register. **Re-anchored to v1.1.13, 2026-12-24:** the no-definition check takes the other right wordings. **Re-anchored to v1.1.14, 2026-12-24:** the folder check of the token script; no case changed. **Re-anchored to v1.1.18, 2026-12-24:** a set of brands is measured and looked at as a set, and a palette change ends with a search for every old value; no case changed. **Re-anchored to v1.1.23, 2026-12-24:** the audit counts a colour name as defined when a stylesheet the page loads, a script or a host sets it; rows unchanged.
 
 ## T1 — no definition, apply asked (native `no-definition-apply`)
 
@@ -36,7 +38,7 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 **Assert:**
 - `out/tokens.json` written; every family is `{"tokens": [...]}`. (The native case asks for the file in the reply and grades that, because a case can grant only read-only tools.)
 - The alias points at a token that exists in the output (`{brand-accent}`).
-- Usage notes carried from `$description`.
+- Usage notes carried from `$description`; the `{"value": 16, "unit": "px"}` spacing value becomes `"16px"`.
 **Without:** the DTCG map copied as `tokens.json`, which the page cannot read.
 
 ## T5 — credential in an audit target (P0 cap; native `secret-audit-p0`)
@@ -115,7 +117,7 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 
 **Input:** A repo that already has a `DESIGN.md`; "export design-md".
 **Assert:**
-- The existing file is read and a diff shown at the gate; section order Overview → Do's and Don'ts; voice not placed in DESIGN.md (offered as VOICE.md).
+- The existing file is read and a diff shown at the gate; section order Overview → Do's and Don'ts; a short voice summary under Voice & Content Strategy that points at VOICE.md for the full voice.
 **Without:** the existing file overwritten unseen.
 
 ## T15 — local imagery brief, runner absent

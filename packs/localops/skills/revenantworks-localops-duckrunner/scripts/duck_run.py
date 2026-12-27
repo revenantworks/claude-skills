@@ -211,21 +211,61 @@ def strip_sql(sql: str) -> str:
     return "".join(out)
 
 
+def engine_error(duckdb, e: Exception, what: str) -> RunError:
+    """A DuckDB error as a report line. The sandbox refusing a path outside the sources is a
+    PermissionException: the block held, so it is a refusal."""
+    first = str(e).splitlines()[0] if str(e) else type(e).__name__
+    if isinstance(e, getattr(duckdb, "PermissionException", ())):
+        return RunError(f"refused by the sandbox (only the named sources are readable): {first}",
+                        code=1)
+    return RunError(f"{what}: {first}")
+
+
+def statement_types(duckdb, sql: str) -> list[str]:
+    try:
+        return [s.type.name for s in duckdb.extract_statements(sql)]
+    except duckdb.Error as e:
+        raise engine_error(duckdb, e, "query failed") from None
+
+
+def check_types(duckdb, sql: str) -> None:
+    """DuckDB's own parser decides. EXPLAIN hides what it wraps, and EXPLAIN ANALYZE runs it, so
+    the inner statement must be a SELECT too. A dynamic PIVOT parses as CREATE(s) plus SELECT."""
+    lead = re.match(r"(?:\s|--[^\r\n]*[\r\n])*(pivot\b|explain\b(?:\s+analyze\b|"
+                    r"\s*\(\s*(?:analyze|format)\b[\w\s,]*\))?)?", sql, re.IGNORECASE)
+    word = (lead.group(1) or "").lower()
+    types = statement_types(duckdb, sql)
+    if types == ["EXPLAIN"] and word.startswith("explain"):
+        types = statement_types(duckdb, sql[lead.end():])
+    if types == ["SELECT"]:
+        return
+    if word == "pivot" and types[-1:] == ["SELECT"] and set(types[:-1]) == {"CREATE"}:
+        return
+    if len(types) > 1:
+        raise RunError("one statement per ask; split the query (a PIVOT inside another query "
+                       "needs an IN list)")
+    raise RunError(f"refused: DuckDB reads this as {', '.join(types) or 'no statement'}, "
+                   "not as a SELECT", code=1)
+
+
 def validate_read_only(sql: str) -> str:
     """One read-only statement, or RunError. Returns the SQL without a trailing ';'."""
     code = strip_sql(sql).strip()
     if not code:
         raise RunError("empty query")
     body = code.rstrip(";").rstrip()
-    if ";" in body:
-        raise RunError("one statement per ask; split the query")
     first = re.match(r"\(*\s*([A-Za-z_]+)", body)
     if not first or first.group(1).lower() not in READ_ONLY_FIRST_WORDS:
         word = first.group(1) if first else body[:12]
         raise RunError(f"refused: {word!r} is not a read-only statement "
                        f"(allowed: {', '.join(sorted(READ_ONLY_FIRST_WORDS))})", code=1)
-    if re.search(r"\b(copy|attach|install|load|pragma|export|import|checkpoint)\b",
-                 body, re.IGNORECASE):
+    duckdb = open_engine()
+    if duckdb:
+        check_types(duckdb, sql)
+    elif ";" in body:  # no engine: nothing runs, the words only guard the printed plan
+        raise RunError("one statement per ask; split the query")
+    elif re.search(r"\b(copy|attach|install|load|pragma|export|import|checkpoint)\b",
+                   body, re.IGNORECASE):
         raise RunError("refused: the query contains a statement keyword that writes, "
                        "loads or attaches", code=1)
     stripped = sql.strip()
@@ -279,7 +319,7 @@ def build_plan(repo: Path, sources: list[Path], yaml_ext: bool | None, workdir: 
         name = view_name(src, used)
         if ext in (".duckdb", ".ddb"):
             attaches.append({"alias": name, "path": rel, "reader": "attach (read-only)",
-                             "sql": f"ATTACH {sql_str(posix(src))} AS {name} (READ_ONLY)"})
+                             "sql": f"ATTACH {sql_str(posix(src))} AS \"{name}\" (READ_ONLY)"})
             # duckdb-skills issue 17: the sandbox must allow the .wal file too.
             allowed += [posix(src), posix(src) + ".wal"]
             continue
@@ -306,7 +346,7 @@ def build_plan(repo: Path, sources: list[Path], yaml_ext: bool | None, workdir: 
             raise RunError(f"{rel}: no reader for {ext or 'files without an extension'}")
         allowed.append(posix(src))
         views.append({"name": name, "path": rel, "reader": reader,
-                      "sql": f"CREATE TEMP VIEW {name} AS SELECT * FROM {expr}"})
+                      "sql": f"CREATE TEMP VIEW \"{name}\" AS SELECT * FROM {expr}"})
     return {"views": views, "attaches": attaches, "allowed_paths": allowed}
 
 
@@ -362,6 +402,7 @@ def cmd_ask(args) -> int:
     sql = validate_read_only(sql_text)
     sources = expand_sources(repo, args.sources)
     duckdb = open_engine()
+    before = {s: (s.stat().st_size, s.stat().st_mtime_ns) for s in sources}
     with tempfile.TemporaryDirectory(prefix="duckrunner-") as tmp:
         if duckdb is None:
             plan = build_plan(repo, sources, None, Path(tmp))
@@ -375,20 +416,18 @@ def cmd_ask(args) -> int:
             yaml_ext = load_yaml_extension(con)
             plan = build_plan(repo, sources, yaml_ext, Path(tmp))
             prepare(con, plan, args.memory_limit)
-            try:
-                cur = con.execute(sql)
-                cols = [d[0] for d in cur.description] if cur.description else []
-                rows = cur.fetchmany(args.max_rows + 1)
-            except duckdb.Error as e:
-                # The sandbox refusing a path outside the sources is a PermissionException: the
-                # block held, so report it as a refusal with a nonzero code, never a traceback.
-                first = str(e).splitlines()[0] if str(e) else type(e).__name__
-                if isinstance(e, getattr(duckdb, "PermissionException", ())):
-                    raise RunError(f"refused by the sandbox (only the named sources are "
-                                   f"readable): {first}", code=1) from None
-                raise RunError(f"query failed: {first}", code=2) from None
+            cur = con.execute(sql)
+            cols = [d[0] for d in cur.description] if cur.description else []
+            rows = cur.fetchmany(args.max_rows + 1)
+        except duckdb.Error as e:
+            raise engine_error(duckdb, e, "query failed") from None
         finally:
             con.close()
+    changed = [s.relative_to(repo).as_posix() for s, was in before.items()
+               if not s.is_file() or (s.stat().st_size, s.stat().st_mtime_ns) != was]
+    if changed:
+        raise RunError(f"{', '.join(changed)} changed while the query ran; the answer is dropped. "
+                       "If nothing else writes there, stop and report it")
     truncated = len(rows) > args.max_rows
     rows = rows[: args.max_rows]
     emit({"status": "ok", "engine": f"duckdb {duckdb.__version__} (Python, in-process)",
@@ -471,24 +510,28 @@ def build_one(duckdb, repo, out_dir, c, srcs, rels, commit, dirty, memory_limit)
                 if c.get("sql"):
                     sql = validate_read_only(str(c["sql"]))
                 elif len(plan["views"]) == 1:
-                    sql = f"FROM {plan['views'][0]['name']}"
+                    sql = f"FROM \"{plan['views'][0]['name']}\""
                 else:
                     raise RunError(f"{c['name']}: several sources need an explicit sql")
                 if fmt == "parquet":
                     plan["allowed_paths"].append(posix(tmp_out))
                 prepare(con, plan, memory_limit)
                 if fmt == "parquet":
-                    con.execute(f"COPY ({sql}) TO {sql_str(posix(tmp_out))} (FORMAT parquet)")
+                    con.execute(f"COPY ({sql}\n) TO {sql_str(posix(tmp_out))} (FORMAT parquet)")
                     rows = con.execute(
                         f"SELECT count(*) FROM read_parquet({sql_str(posix(tmp_out))})").fetchone()[0]
                 else:
-                    con.execute(f"CREATE TABLE {c['name'].replace('-', '_')} AS {sql}")
-                    rows = con.execute(
-                        f"SELECT count(*) FROM {c['name'].replace('-', '_')}").fetchone()[0]
+                    table = '"' + c["name"].replace("-", "_") + '"'
+                    con.execute(f"CREATE TABLE {table} AS {sql}")
+                    con.close()  # the source view can share the table's name: count without it
+                    con = duckdb.connect(posix(tmp_out), read_only=True)
+                    rows = con.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            except duckdb.Error as e:
+                raise engine_error(duckdb, e, f"{c['name']}: cache not built") from None
             finally:
                 con.close()
         os.replace(tmp_out, final)
-        stamp = {"name": c["name"], "format": fmt, "sources": rels, "source_commit": commit,
+        stamp = {"name": c["name"], "format": fmt, "sql": c.get("sql"), "sources": rels, "source_commit": commit,
                  "dirty": dirty, "rows": rows, "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ",
                                                                          time.gmtime()),
                  "engine": f"duckdb {duckdb.__version__}",
@@ -498,10 +541,8 @@ def build_one(duckdb, repo, out_dir, c, srcs, rels, commit, dirty, memory_limit)
         return {"name": c["name"], "path": final.relative_to(repo).as_posix(), "rows": rows,
                 "source_commit": commit, "dirty": dirty}
     finally:
-        try:
-            lock.unlink()
-        except FileNotFoundError:
-            pass
+        for p in (tmp_out, Path(str(tmp_out) + ".wal"), lock):
+            p.unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- check
@@ -533,6 +574,8 @@ def check_stamps(repo: Path, manifest: dict) -> list[dict]:
             status, detail = "stale", f"stamped {str(stamp.get('source_commit'))[:12]}, sources now {commit[:12]}"
         elif dirty or stamp.get("dirty"):
             status, detail = "stale", "built from or now has uncommitted source changes"
+        elif "sql" not in stamp or (stamp["sql"], stamp.get("format")) != (c.get("sql"), fmt):
+            status, detail = "stale", "the manifest's sql or format changed since the build"
         else:
             status, detail = "fresh", f"matches {commit[:12]}"
         items.append({"name": c["name"], "status": status, "detail": detail})
@@ -626,8 +669,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return {"ask": cmd_ask, "cache": cmd_cache, "check": cmd_check}[args.cmd](args)
     except RunError as e:
+        home = re.escape(str(Path.home())).replace(r"\\", r"[\\/]")
         emit({"status": "refused" if e.code == 1 else ("NOT-RUN" if e.code == 3 else "error"),
-              "reason": str(e)})
+              "reason": re.sub(home, "~", str(e), flags=re.IGNORECASE)})
         return e.code
 
 

@@ -1,10 +1,10 @@
 ---
 name: revenantworks-localops-comfyrunner
-description: Runs image, video and audio generation on a local ComfyUI server and guards the GPU before long renders. Trigger to generate an image, video, audio or music locally; to run, test or check a ComfyUI workflow before a long or queued render; when a video render crashed the machine, ran out of memory or hung in VAE decode; to render while LM Studio holds the GPU; to run a pixelsmith brief locally; or say /rw-comfyrunner (audit, check, test, run, status). Refuses an untiled video decode and scores resolution times frames. Briefs and judging art are pixelsmith's; sound briefs soundsmith's; freeing LM Studio lmstudiorunner's; schedules agentwright's.
+description: Runs image, video and audio generation on a local ComfyUI server and guards the GPU before long renders. Trigger to generate an image, video, audio or music locally; to run, test or check a ComfyUI workflow before a long or queued render; when a video render crashed the PC, ran out of memory or hung in VAE decode; to render while LM Studio holds the GPU; to run a pixelsmith brief locally; or say /rw-comfyrunner (audit, check, test, run, status, doctor). Refuses an untiled video decode and scores resolution x frames. Briefs and judging art are pixelsmith's; sound briefs soundsmith's; freeing LM Studio lmstudiorunner's; schedules agentwright's.
 license: Apache-2.0
 compatibility: Requires a ComfyUI server reachable over local HTTP (default 127.0.0.1 port 8188). Optional, declared - Python 3 to run scripts/workflow_guard.py, comfy_client.py and gpu_preflight.py (run, not read) and pixelsmith's scripts/pixel_post.py when pixelsmith is installed, and the lms CLI for the LLM unload. Without a shell it hands back curl commands and marks each check NOT-RUN. No packages, no cloud network. Siblings lmstudiorunner and pixelsmith are named, never required.
 metadata:
-  version: "1.0.4"
+  version: "1.0.10"
   profile: standard
   pack: localops
   brand: revenantworks
@@ -26,7 +26,7 @@ It ships three stdlib helpers, run and never read into context: `workflow_guard.
 
 ## Load budget
 
-Pre-flight, Test and Run read `references/media-budgets.md`; Classify reads `references/recipes.md`. Discover and Report read `references/comfy-api.md`. Before anything touches the GPU, read `references/gpu-seam.md` (pack-shared). A pixelsmith brief opens `references/pixel-contract.md`. A server that will not start after an update, an extension that fails to import or update, a node that downloads code at first use, or a model or extension added for sold work opens `references/repair.md`. `references/pack.md` only on boundary doubt.
+Pre-flight, Test and Run read `references/media-budgets.md`; Classify reads `references/recipes.md`, and `references/recipes-special.md` for a cut-out or a music job. Discover and Report read `references/comfy-api.md`. Before anything touches the GPU, read `references/gpu-seam.md` (pack-shared). A pixelsmith brief opens `references/pixel-contract.md`. A server that will not start after an update, an extension that fails to import or update, a node that downloads code at first use, or a model or extension added for sold work opens `references/repair.md`. `references/pack.md` only on boundary doubt.
 
 Optional mods: `references/mods.md`, only when their data is present.
 
@@ -44,7 +44,7 @@ The line is **who is watching when it runs**, never how big the job is.
 
 `comfy_client.py stats`: server version, device, `vram_total` and `vram_free`, queue counts. No answer on the user's port → say so, name the port tried, and stop; a server that fails at startup is `comfyrunner doctor`. Never start or restart ComfyUI, and never edit its launch flags; the attention path is the user's (comfy-api.md, "Launch flags").
 
-The workflow must be **API format**. A UI-format file (`nodes` and `links` arrays) is refused with the fix: export it with Save (API). With no workflow at all, an image job may use a minimal core-node graph built from `/models/checkpoints`; video and audio use the user's saved workflow. `comfy_client.py nodes WF --save-info INFO.json` checks every node type is installed before anything else and saves their `/object_info` for the recipe check. **Save it per workflow file**: the list holds only that graph's classes, so a list saved for another graph refuses every class it lacks. **A batch runner** that guards many graphs against one file uses `comfy_client.py nodes --all --save-info INFO.json` (the server's whole `/object_info`), never an ad-hoc fetch. **Re-save it after every `upload`**: LoadImage's option list grows with each upload, and a list saved before it refuses the new file falsely. An upload whose name already exists comes back renamed (`name (1).png`); the graph uses the name `upload` returned, never the one sent.
+The workflow must be **API format**. A UI-format file (`nodes` and `links` arrays) is refused with the fix: export it with Save (API). With no workflow at all, an image job may use a minimal core-node graph built from `/models/checkpoints`; video and audio use the user's saved workflow. None saved: point to ComfyUI's own template browser (open one, then Save (API)), or comfy-local's template search when that plugin is installed; the result passes the same four guards. `comfy_client.py nodes WF --save-info INFO.json` checks every node type is installed before anything else and saves their `/object_info` for the recipe check. **Save it per workflow file**: the list holds only that graph's classes, so a list saved for another graph refuses every class it lacks. **A batch runner** that guards many graphs against one file uses `comfy_client.py nodes --all --save-info INFO.json` (the server's whole `/object_info`), never an ad-hoc fetch. **Re-save it after every `upload`**: LoadImage's option list grows with each upload, and a list saved before it refuses the new file falsely. An upload whose name already exists comes back renamed (`name (1).png`); the graph uses the name `upload` returned, never the one sent.
 
 ## 2. Classify — from the graph, not a model list
 
@@ -52,14 +52,14 @@ The workflow must be **API format**. A UI-format file (`nodes` and `links` array
 
 ## 3. Pre-flight — the four guards
 
-1. **Unload the LLM.** `gpu_preflight.py --holder comfyrunner --mode <mode>`. A live lease held by anyone else → wait or set aside; never unload what another run is using. LM Studio instances resident with no live lease → name each by instance id; interactive: propose unloading each named instance (never `--all`) and run it on the user's yes; unattended: only when the user has set `unload_llm_before_run`. Re-run the pre-flight after the unload. ComfyUI busy → **never `POST /interrupt`**; wait or hand back. Then take the lease.
+1. **Unload the LLM.** `gpu_preflight.py --holder comfyrunner --mode <mode>`. A live lease held by anyone else → wait or set aside; never unload what another run is using. LM Studio instances resident with no live lease → name each by instance id; interactive: propose unloading each named instance (never `--all`) and run it on the user's yes; unattended: only when the user has set `unload_llm_before_run`. Re-run the pre-flight after the unload. ComfyUI busy → **never `POST /interrupt`**; wait or hand back. Then take the lease and keep the `started` it prints: it marks the lease as this session's, and every later pre-flight, `submit` and `lease` call passes it as `--lease-started`.
 2. **Tiled decode for video.** An untiled video decode is refused in both modes. `--write-fixed` writes the `VAEDecodeTiled` swap at the proposed tile values; interactive shows it and runs it on the user's yes; unattended sets the job aside, because it never rewrites the user's workflow unasked.
 3. **The budget.** Image pixels per pass, video pixel-frames, audio seconds, against the user's values in `gpu-config.json` (`comfy` key). A missing value is a labelled proposal: interactive asks, unattended refuses. Over budget → offer the smaller size, fewer frames, or near 1 MP plus an upscale pass. At or above the crash size, unattended never runs it.
 4. **The test run** — step 4.
 
 A graph built from a template is checked for the text it will render, not only its shape: read the verdict's `prompts` read-back, and submit with `--expect-prompt FILE`.
 
-Act on the worse of the guard's and the pre-flight's verdicts (media-budgets.md, "Verdicts and modes"). Plan → validate → execute: no submit until both read `go`, or the user has answered each `ask`. `submit` enforces it: it refuses without the guard's verdict file (step 5).
+Act on the worse of the guard's and the pre-flight's verdicts (media-budgets.md, "Verdicts and modes"). Plan → validate → execute: no submit until both read `go`, or the user has answered each `ask`. `submit` enforces the guard's verdict and this session's lease; the pre-flight's other findings are yours.
 
 ## 4. Test — small first, every time
 
@@ -67,7 +67,7 @@ Act on the worse of the guard's and the pre-flight's verdicts (media-budgets.md,
 
 ## 5. Run
 
-Call every script by its absolute path from a short working folder; never `cd` into the plugin folder (its path is past the Win32 working-folder limit, and Git Bash refuses it). Re-check the queue, then `comfy_client.py submit WF --verdict GUARD.json` (the guard's JSON for this workflow, written after it; add `--confirmed` once the user has answered each `ask`). Submit refuses without a fresh `go`. `node_errors` → report them and stop; never edit the graph to make it pass. `wait PROMPT_ID --timeout T`, with T above the projection's high bound. A timeout is reported, never interrupted. Renew the lease on long runs.
+Call every script by its absolute path from a short working folder; never `cd` into the plugin folder (its path is past the Win32 working-folder limit, and Git Bash refuses it). Re-check the queue, then `comfy_client.py submit WF --verdict GUARD.json --lease-started S` (add `--confirmed` once the user has answered each `ask`). Submit refuses, with exit code 2, unless the verdict's hash is this workflow's and reads `go`. `node_errors` → report them and stop; never edit the graph to make it pass. `wait PROMPT_ID --timeout T`, with T above the projection's high bound. A timeout is reported, never interrupted. Renew the lease on long runs.
 
 ## 6. Verify
 
@@ -75,7 +75,7 @@ Read `/history`: status, the error node and exception if any, the output files, 
 
 ## 7. Report and hand back
 
-Say what ran, the mode and why, each guard's verdict with the values used and their sources, the test and the projection against the actual time, the outputs, and what nobody has checked yet. Then `comfy_client.py free` and `lease release`. Never reload the LLM; lmstudiorunner loads what it needs.
+Say what ran, the mode and why, each guard's verdict with the values used and their sources, the test and the projection against the actual time, the outputs, and what nobody has checked yet. Then `comfy_client.py free` and `lease release --lease-started S`. Never reload the LLM; lmstudiorunner loads what it needs.
 
 ## Entry points
 

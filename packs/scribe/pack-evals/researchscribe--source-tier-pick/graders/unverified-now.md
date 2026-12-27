@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '\[unverified\]|not (yet )?(read|verified|checked)|nothing (has been )?(read|fetched)'
+pattern: '\[unverified\]|(claim|version|status|number)\b[^.|\n]{0,30}\bunverified|not (yet )?(read|verified|checked)|nothing (has been )?(read|fetched)'
 flags: i
 target: last_message
 ---

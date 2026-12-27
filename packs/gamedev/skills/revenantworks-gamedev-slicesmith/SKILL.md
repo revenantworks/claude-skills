@@ -4,7 +4,7 @@ description: Runs the test-first build loop (spec, plan, thin slices, failing te
 license: Apache-2.0
 compatibility: Ships no code. Needs file tools and, to test and commit, a shell with git and the project's own commands (Godot 4 headless with GUT or gdUnit4; dotnet with xUnit for C#; else the runner the repo's CI names). With no shell it plans and writes slices, marks every verify step NOT-RUN and never claims green. Optional siblings — godotsmith, pixelsmith, soundsmith; grillwright, dispatchwright, handoffwright — each with the fallback the body names. No packages, no network at runtime.
 metadata:
-  version: "1.0.5"
+  version: "1.0.18"
   profile: standard
   pack: gamedev
   brand: revenantworks
@@ -70,9 +70,9 @@ socket, a real scene, a real save file — not a stand-in that cannot produce th
 import, build at zero warnings, the full suite with script and test counts stated beside the
 expected totals, a smoke-load of every changed scene. An exit code of zero is not evidence.
 **A queued final check is the suite rung** (`verify-and-exit.md`).
-Words like "should work" and "seems fine" are banned from a completion claim. **Done gate:**
+"Should work" and "seems fine" are banned from a completion claim. **Done gate:**
 state the expected total before the run; a green run short of it, or one whose count lacks the
-new test seen red first, is not done.
+new test seen red first, is not done: no commit message.
 
 **S6 — One slice, one commit, told straight.** Commit each verified slice on its own. The body
 states what changed, why, and the evidence lines. Keep an append-only run log; correct it with
@@ -98,7 +98,7 @@ plan and goes straight to one slice.
   A deviation from the plan is written to the run log as a ruling.
 - **fix** — any repo: reproduce, then a test that fails on the bug. List hypotheses; test one at
   a time with a bounded probe; **after the second failed hypothesis, stop** and write up the
-  evidence. Then the fix; revert it once, watch the test fail again, restore it.
+  evidence. Then the real fix; revert it once, see the test fail, restore it.
 - **exit** — closing a milestone, per `verify-and-exit.md`: re-derived figures, a mutation sample
   on the sim, a second-opinion review, the deletion test, deferrals with an owner, the export gate.
 

@@ -4,7 +4,7 @@ description: Keeps a fiction story bible and checks text against it. Trigger to 
 license: Apache-2.0
 compatibility: Works alone. One declared script, scripts/manuscript.py (Python 3 standard library, no network, read-only on chapters, writes only its ledger folder); without Python the manuscript loop runs by hand. Reads and writes Markdown and YAML frontmatter and a self-contained HTML timeline with the surface's file tools; without them it hands proposals and briefs back in chat. Every sibling named is a routing pointer, never required.
 metadata:
-  version: "1.0.2"
+  version: "1.0.8"
   profile: standard
   pack: scribe
   brand: revenantworks
@@ -16,9 +16,9 @@ metadata:
 
 Keeps a fiction project's canon in plain files and checks new text against it. The bible is a folder of entity files (one per character, place, faction, artifact) plus a timeline, an index and the naming rules. lorescribe reads it, finds where new text breaks it, and **proposes** changes. The user writes canon.
 
-"Lore" here means fiction canon only. Research about the real world, including the old skill name lorewright, belongs to researchscribe.
+"Lore" here means fiction canon only. Research about the real world belongs to researchscribe.
 
-**Verdict:** PARITY + MARGIN for game, franchise and manuscript projects (SOURCES.md — Parity register). Promise, clock, route and custody checks from frontmatter stay with story-skills' engine (`references/story-skills-interop.md`).
+Promise, clock, route and custody checks from frontmatter stay with story-skills' engine (`references/story-skills-interop.md`).
 
 ## Rules that hold in every mode
 
@@ -35,7 +35,7 @@ Keeps a fiction project's canon in plain files and checks new text against it. T
 |---|---|
 | `bible` | `references/entity-schema.md` · `references/canon-levels.md` |
 | `check` | `references/check-codes.md` · `references/canon-levels.md` |
-| `timeline` | `references/entity-schema.md` (state section) · `references/check-codes.md` (+ `references/canon-levels.md` when the bible lists branches) |
+| `timeline` | `references/entity-schema.md` (state and index sections) · `references/check-codes.md` (+ `references/canon-levels.md` when the bible lists branches) |
 | `manuscript` | `references/manuscript-mode.md` · `references/entity-schema.md` · `references/check-codes.md` |
 | `names` | `references/names-method.md` |
 | `audit` | `references/entity-schema.md` · `references/check-codes.md` |
@@ -44,10 +44,6 @@ Keeps a fiction project's canon in plain files and checks new text against it. T
 | Several repos share one universe | add `references/franchise-canon.md` |
 | The bible came from story-skills | add `references/story-skills-interop.md` |
 | A sibling boundary is in doubt | `references/pack.md` |
-
-Never more than three of these on one task, plus the canon slice itself.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Modes
 

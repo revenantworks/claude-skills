@@ -31,6 +31,7 @@ class Base(unittest.TestCase):
             "vram_total_registry": lambda: 16 * GIB,
             "dedicated_usage": lambda: 1 * GIB,
             "commit_charge": lambda: (10 * GIB, 64 * GIB),
+            "lms_ps": lambda: None,
             "estimate": lambda m, c, g: {"source": "fixture", "gpu_bytes": 4 * GIB, "total_bytes": 6 * GIB},
         }
         for name, fn in patches.items():
@@ -91,6 +92,97 @@ class Verdicts(Base):
     def test_occupancy_read_without_model_has_no_lease_fields(self):
         v = gp.verdict(self.args(model=None))
         self.assertIsNone(v["lease_fields"])
+
+    def busy(self, **kw):
+        return self.args(**{"model": None, **kw})
+
+    def patch(self, name, value):
+        p = mock.patch.object(gp, name, return_value=value)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    # The lease names a session, not only a skill.
+    def test_the_same_holder_from_another_session_is_busy(self):
+        self.lease("lmstudiorunner", 30, instance_ids=["m1"])
+        for given in (None, "2026-01-01T00:00:00Z"):
+            v = gp.verdict(self.args(lease_started=given))
+            self.assertEqual((v["verdict"], v["flags"]), ("refuse", ["GPU-BUSY"]), given)
+
+    def test_the_session_that_took_the_lease_goes_and_owns_its_instances(self):
+        self.lease("lmstudiorunner", 30, instance_ids=["m1"], started="2026-10-01T10:00:00Z")
+        self.patch("lmstudio", {"reachable": True, "loaded": [{"instance_id": "m1"}]})
+        self.assertEqual(gp.verdict(self.args(lease_started="2026-10-01T10:00:00Z"))["verdict"], "go")
+        self.assertEqual(gp.verdict(self.args(holder="comfyrunner", lease_started="2026-10-01T10:00:00Z"))["verdict"],
+                         "refuse")
+
+    def test_a_lease_without_started_is_nobodys_own(self):
+        self.lease("lmstudiorunner", 30, started=None)
+        self.assertEqual(gp.verdict(self.args(lease_started=None))["verdict"], "refuse")
+
+    # A nearly full card is never a go, model named or not.
+    def test_unexplained_memory_in_use_asks_and_refuses_unattended(self):
+        self.patch("dedicated_usage", 15 * GIB)
+        self.patch("lmstudio", {"reachable": False, "loaded": []})
+        v = gp.verdict(self.busy())
+        self.assertEqual(v["verdict"], "ask")
+        self.assertIn("15.00 GiB in use", " ".join(v["reasons"]))
+        self.assertIn("PROPOSED", v["busy_above"]["source"])
+        self.assertEqual(gp.verdict(self.busy(mode="unattended"))["verdict"], "refuse")
+
+    def test_memory_at_the_limit_still_goes(self):
+        self.patch("dedicated_usage", 4 * GIB)
+        for mode in ("interactive", "unattended"):
+            self.assertEqual(gp.verdict(self.busy(mode=mode))["verdict"], "go", mode)
+
+    def test_the_owner_sets_the_limit(self):
+        (self.state / "gpu-config.json").write_text(json.dumps({"busy_above_bytes": 2 * GIB}), encoding="utf-8")
+        self.patch("dedicated_usage", 3 * GIB)
+        v = gp.verdict(self.busy())
+        self.assertEqual((v["verdict"], v["busy_above"]["source"]), ("ask", "owner (gpu-config.json)"))
+
+    def test_memory_an_idle_comfyui_holds_is_explained(self):
+        self.patch("dedicated_usage", 10 * GIB)
+        idle = {"reachable": True, "running": 0, "pending": 0, "vram_total": 16 * GIB, "vram_free": 6 * GIB}
+        self.patch("comfyui", {**idle, "torch_vram_total": 8 * GIB})
+        self.assertEqual(gp.verdict(self.busy())["verdict"], "go")
+        self.patch("comfyui", {**idle, "torch_vram_total": GIB})   # the rest is another program's
+        self.assertEqual(gp.verdict(self.busy())["verdict"], "ask")
+
+    def test_our_own_lease_explains_the_memory(self):
+        self.lease("comfyrunner", 30, started="s1")
+        self.patch("dedicated_usage", 12 * GIB)
+        self.assertEqual(gp.verdict(self.busy(holder="comfyrunner", lease_started="s1"))["verdict"], "go")
+
+    def test_lms_ps_names_the_model_when_the_server_is_off(self):
+        self.patch("dedicated_usage", 12 * GIB)
+        self.patch("lmstudio", {"reachable": False, "loaded": []})
+        self.patch("lms_ps", [{"key": "some-model", "instance_id": "hand-load"}])
+        self.assertIn("hand-load", " ".join(gp.verdict(self.busy())["reasons"]))
+
+    def test_lms_ps_is_not_called_when_nothing_needs_explaining(self):
+        self.patch("lmstudio", {"reachable": False, "loaded": []})
+        ps = self.patch("lms_ps", None)
+        self.assertEqual(gp.verdict(self.busy())["verdict"], "go")
+        ps.assert_not_called()
+
+    def test_a_missing_reading_is_named_and_refused_unattended(self):
+        for name, word in (("dedicated_usage", "VRAM in use"), ("vram_total_registry", "VRAM total"),
+                           ("commit_charge", "commit charge")):
+            for model in (None, "some-model"):
+                with mock.patch.object(gp, name, return_value=None):
+                    v = gp.verdict(self.args(model=model))
+                    u = gp.verdict(self.args(model=model, mode="unattended"))
+                self.assertEqual((v["verdict"], u["verdict"]), ("unmeasured", "refuse"), (name, model))
+                self.assertIn(word, " ".join(v["reasons"]))
+
+    # A damaged lease is stale, never a free card.
+    def test_a_damaged_lease_file_is_stale_and_shown(self):
+        for text in ('{"holder": "comfyr', "[]", "{}", ""):
+            (self.state / "gpu-lease.json").write_text(text, encoding="utf-8")
+            v = gp.verdict(self.args())
+            self.assertEqual((v["verdict"], v["lease"]["state"]), ("ask", "stale"), text)
+            self.assertEqual(v["lease"]["content"], {"unreadable": text})
+            self.assertEqual(gp.verdict(self.args(mode="unattended"))["verdict"], "refuse", text)
 
     def test_selftest_passes(self):
         with mock.patch("builtins.print"):

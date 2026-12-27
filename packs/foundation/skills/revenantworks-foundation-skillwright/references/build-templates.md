@@ -23,7 +23,7 @@ Read on every build. Skeletons are starting points, not quotas — include only 
 
 ## Naming render rules
 
-Template: **`<brand>-<pack>-<skill>`** — three segments from `pack-registry.md` (brand) + the pack registry (pack) + the build (skill). Render lowercase, hyphens only, no leading/trailing/consecutive hyphens. **64-char guard:** if the rendered name exceeds 64 chars, warn and propose a shorter skill segment or pack token before proceeding — never silently truncate. Unbranded (neutral) builds drop brand and pack and use a plain descriptive skill name, gerund form preferred (e.g. `auditing-contracts`). The folder name always equals the rendered `name` exactly.
+Template: **`<brand>-<pack>-<skill>`** — three segments from `pack-registry.md` (brand) + the pack registry (pack) + the build (skill). Render lowercase, hyphens only, no leading/trailing/consecutive hyphens. **64-char guard:** if the rendered name exceeds 64 chars, warn and propose a shorter skill segment or pack token before proceeding — never silently truncate. Unbranded builds (no pack named by the user or present in the repo) drop brand and pack and use a plain descriptive skill name, gerund form preferred (e.g. `auditing-contracts`). The folder name always equals the rendered `name` exactly.
 
 ## Frontmatter skeleton
 
@@ -88,8 +88,8 @@ Small skills legitimately collapse to `SKILL.md` + LICENSE (+ evals). Add layers
 
 1. **Single-file skill** (SKILL.md only): present the file. Its card shows a Save-skill install button where the org allows skill creation; no archive at all.
 2. **Claude Code / a whole pack:** the plugin marketplace installs from the repo directly (`/plugin marketplace add` → `/plugin install`); no hand-packaging. CI attaches member zips on tag.
-3. **claude.ai, multi-file skill:** present the files; Customize → Skills → + → Create skill handles the bundle. Where one archive is wanted and a shell exists: `zip -r <n>.skill <n> -x "<n>/evals/*" "*__pycache__*" "*.pyc" "*.DS_Store"`; also emit the full zip including `evals/` as the version-control archive.
-4. **Validate before shipping, by inspection first.** Read the frontmatter against Rubric A in `rubrics.md` (name form, folder/frontmatter match, description ceiling), plus one check stated nowhere else: the description has no unquoted colon-space (the classic YAML break). This needs no shell. **Optional hard-check** (autonomous or CI runs, or a description at the length limit): `python3 -c "print(len(next(l for l in open('SKILL.md') if l.startswith('description: '))[13:].rstrip()))"` for an exact character count, and `python3 -c "import yaml; yaml.safe_load(open('SKILL.md').read().split('---')[1])"` for the YAML parse; skip cleanly where no shell exists. Where the Claude Code CLI exists, run `claude plugin validate --strict <plugin folder>` (the folder holding `.claude-plugin/plugin.json`); a pass is exit 0 and the line `✔ Validation passed`, anything else (`✘ Validation failed`, or a warning under `--strict`) is a fail. In the claude-skills repo, `python tools/ci_local.py` runs it for every pack and mod with the rest of the local CI, and reports NOT-RUN where the CLI is absent. **Measure every description in the delivery set, not only the member under edit**: a pass that measured all ten members of one pack found two in the soft-warning band nobody had looked at (observation #0011).
+3. **claude.ai, multi-file skill:** present the files; Customize → Skills → + → Create skill handles the bundle. Never upload a single skill whose pack is already there: a pack from the marketplace updates itself (Sync automatically on), an uploaded file has to be replaced. Where one archive is wanted and a shell exists: `zip -r <n>.skill <n> -x "<n>/evals/*" "*__pycache__*" "*.pyc" "*.DS_Store"`; also emit the full zip including `evals/` as the version-control archive.
+4. **Validate before shipping, by inspection first.** Read the frontmatter against Rubric A in `rubrics.md` (name form, folder/frontmatter match, description ceiling), plus one check stated nowhere else: the description has no unquoted colon-space (the classic YAML break). This needs no shell. **Optional hard-check** (autonomous or CI runs, or a description at the length limit): `python3 -c "print(len(next(l for l in open('SKILL.md', encoding='utf-8') if l.startswith('description: '))[13:].rstrip()))"` for an exact character count, and `python3 -c "import yaml; yaml.safe_load(open('SKILL.md', encoding='utf-8').read().split('---')[1])"` for the YAML parse; skip cleanly where no shell exists. Where the Claude Code CLI exists, run `claude plugin validate --strict <plugin folder>` (the folder holding `.claude-plugin/plugin.json`); a pass is exit 0 and the line `✔ Validation passed`, anything else (`✘ Validation failed`, or a warning under `--strict`) is a fail. In the claude-skills repo, `python tools/ci_local.py` runs it for every pack and mod with the rest of the local CI, and reports NOT-RUN where the CLI is absent. **Measure every description in the delivery set, not only the member under edit**: a pass that measured all ten members of one pack found two in the soft-warning band nobody had looked at (observation #0011).
 5. **Run the repo's own leak guards against the STAGED tree, not the working tree** (2026-09-11, observation #0034). A guard built on `git grep`, `git diff` or `git status` without an explicit untracked or staged scope is blind to a file not yet added, and a build's own order (write → test → add → commit) puts every new file through that blind spot (the worked case: `release-doctrine.md`, Release order step 4). So: `git add -A`, then re-run the path, secret and personal-data guards (`rubrics.md` — S-5), then commit. "The tests passed" proves nothing about a file that was not tracked when they ran.
 
 Advise keeping the shipped archive under the user's own version control; installed skills carry no history.
@@ -128,6 +128,8 @@ on:
   pull_request:
     paths-ignore: ['docs/**', '.dispatch/**']
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -136,14 +138,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tools -p "test_*.py"
       - run: python tools/build.py --check
 ```
 
+- **Actions are pinned to a commit**, with the version in a comment; look up the current ones at build time.
 - **Concurrency cancel** stops a superseded run; **`timeout-minutes`** caps a hung one.
 - **`paths-ignore`** lists only what cannot break the check. In a skill repo never ignore `*.md`: SKILL.md is the product.
 - **Cache** only what is installed: add `cache: pip` to the setup step when the repo has a requirements file (with none, the step fails). A stdlib-only repo needs no cache.
@@ -160,10 +163,10 @@ jobs:
 
 ## Pack manifest
 
-*(Moved from Build step 6 at 1.6.0; rules unchanged.)* When the built skill belongs to a registered pack, generate `references/pack.md` from `pack-registry.md` **as the registry stands**: pack name + profile, the roster table, a Last-stamped date, the routing-seam table when the registry declares seams, the advisory note (consulted on boundary doubt only; initial routing stays at the name + description level), and the absence rule (recommend an uninstalled sibling by name, never fail the task over it).
+*(Moved from Build step 6 at 1.6.0; rules unchanged.)* When the built skill belongs to a registered pack, generate `references/pack.md` from `pack-registry.md` **as the registry stands**: pack name + profile, the roster table, a Last-stamped date, the routing seams that name this member when the registry declares seams, the advisory note (consulted on boundary doubt only; initial routing stays at the name + description level), and the absence rule (recommend an uninstalled sibling by name, never fail the task over it).
 
-- **The seam table** is headed verbatim `**Routing seams**` (never the registry's own `**<pack> seams**` label), one row per declared pair as `| left ↔ right | … |` (short wright names, U+2194, no backticks), row count equal to the registry's. Omitting it when the registry declares seams is a hard build failure, not a warning.
-- **A member not yet in the registry does not appear in its own manifest.** Registry rows are Entry — Integrate step 1's, and doctrine is the whole guard: the build script derives its member list from the registry and never visits an unregistered folder, so a row hand-added to the new member's own manifest is caught by nothing until the member is registered. The opposite shortcut, hand-adding the registry row at build time, drifts all N existing sibling manifests at once (`tools/build.py --check`, one failure per sibling).
+- **The seam table** is headed verbatim `**Routing seams**` (never the registry's own `**<pack> seams**` label), one row per declared pair that names this member, as `| left ↔ right | … |` (short wright names, U+2194, no backticks). A member carries no other row (2026-12-23: with the full table the 32 pages were three times as long); the whole table and its notes stay in the registry. Omitting it when the registry declares seams is a hard build failure, not a warning.
+- **A member not yet in the registry does not appear in its own manifest.** Registry rows are Entry — Integrate's, and doctrine is the whole guard: the build script derives its member list from the registry and never visits an unregistered folder, so a row hand-added to the new member's own manifest is caught by nothing until the member is registered. The opposite shortcut, hand-adding the registry row at build time, drifts all N existing sibling manifests at once (`tools/build.py --check`, one failure per sibling).
 - At handback, name the roster the manifest was stamped from and say the member's own row lands at Integrate; Build step 8's offer is that handoff.
 
 ## Suites & composition

@@ -14,9 +14,9 @@ nothing and exits 1 on any difference (a scheduled drift check can call it). Dir
 the repo's git history of that file: a live file whose content is any older version of it reads
 `repo newer`; a live file that is not in the history at all reads `rig newer` (an edit made on the
 rig that never reached the repo); with no history to read (no git, a shallow clone, an untracked
-file) it stays `differs`. Without --check it installs: a `rig newer` file is refused, per file,
-unless --force-older is given, because the copy would silently discard the rig's edit (exit 2 if
-any file was refused). Each other live file that differs is copied first to `<hooks>/.backup/<UTC stamp>/`, the repo
+file) it stays `differs`. Without --check it installs: one `rig newer` file stops the whole
+install before the first copy (exit 2), unless --force-older is given, because the copy would
+silently discard the rig's edit. Each live file that differs is copied first to `<hooks>/.backup/<UTC stamp>/`, the repo
 version is written in, the live file is read back and its hash verified, and one line per file
 prints. It refuses to run from a checkout that is dirty or not on `main` unless
 --allow-branch is given, and refuses outside a git checkout. It never writes settings.json:
@@ -217,16 +217,19 @@ def run_check(source: Path, hooks: Path) -> int:
 def run_install(source: Path, hooks: Path, stamp: str, force_older: bool = False) -> int:
     rows = compare(source, hooks)
     backup = hooks / ".backup" / stamp
-    failed = refused = 0
+    failed = 0
+    newer = [name for name, _have, _want, status in rows if status == "rig newer"]
+    if newer and not force_older:
+        for name in newer:
+            print(f"REFUSED   {name}: the live file is not in the repo's history of it (an edit made on "
+                  "the rig); installing would discard it. Port it into the repo first, or pass --force-older.")
+        print(f"{len(newer)} file(s) refused as newer on the rig; nothing was installed, since the hooks "
+              "share hooklib.py and must match.")
+        return 2
     for name, _have, _want, status in rows:
         src, live = source / name, hooks / name
         if status == "same":
             print(f"same      {name}")
-            continue
-        if status == "rig newer" and not force_older:
-            print(f"REFUSED   {name}: the live file is not in the repo's history of it (an edit made on "
-                  "the rig); installing would discard it. Port it into the repo first, or pass --force-older.")
-            refused += 1
             continue
         try:
             hooks.mkdir(parents=True, exist_ok=True)
@@ -249,9 +252,7 @@ def run_install(source: Path, hooks: Path, stamp: str, force_older: bool = False
             failed += 1
     for line in config_lines(hooks):
         print(line)
-    if refused:
-        print(f"{refused} file(s) refused as newer on the rig; nothing was done to them.")
-    return 1 if failed else (2 if refused else 0)
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -261,7 +262,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="repo hooks folder")
     ap.add_argument("--allow-branch", action="store_true", help="install from a dirty or non-main checkout")
     ap.add_argument("--force-older", action="store_true",
-                    help="also overwrite a live file that is newer than the repo's history (backed up first)")
+                    help="also overwrite a live file that is newer than the repo's history (backed up first); "
+                         "without it one such file stops the whole install")
     ap.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS, help="settings file, read only")
     ap.add_argument("--no-settings-note", action="store_true")
     a = ap.parse_args(argv)

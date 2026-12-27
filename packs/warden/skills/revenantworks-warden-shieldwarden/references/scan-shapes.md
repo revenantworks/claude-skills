@@ -5,8 +5,9 @@ The regexes live in the script and nowhere else; this page describes them in wor
 tracked page carries a live shape. A caller that needs a new shape adds it here and in the
 script in the same change, never in its own copy.
 
-Every hit carries: `class`, `rule`, `where` (file, `history <commit>:<file>`,
-`message <commit>` or `identity first seen <commit>`), `line` when known, and for a value
+Every hit carries: `class`, `rule`, `where` (file, `path <file>`, `history <commit>:<file>`,
+`history-path <commit>:<file>`, `message <commit>`, `ref <branch or tag>`, `tag-message <tag>` or
+`identity first seen <commit>`), `line` and `commit` when known, and for a value
 rule `fp` (HMAC-SHA-256 of the lower-cased value under the salt, first 12 hex; the report's
 `fingerprint` field names it), `len`, and `domain` for an email. The value itself never leaves the process, except into emit's filter-repo inputs.
 
@@ -19,7 +20,7 @@ rule `fp` (HMAC-SHA-256 of the lower-cased value under the salt, first 12 hex; t
 - Permission and hook posture
 - Exposure
 - Control bytes
-- Files the tree pass does not read
+- Files the scan does not read
 - Config keys
 - Seam for a scheduled sweep
 
@@ -27,28 +28,34 @@ rule `fp` (HMAC-SHA-256 of the lower-cased value under the salt, first 12 hex; t
 
 | Rule | Looks for | Quiet when |
 |---|---|---|
-| `user-folder` | A Windows or macOS user-folder path, either slash, single or doubled, with or without a drive letter; the account segment is the value | The segment is a placeholder (`<user>`, `user`, `owner`, `~`, `public`, `default`, and the rest of the built-in set, plus `placeholders` in config) |
+| `user-folder` | A Windows or macOS user-folder path (`Documents and Settings` too), one to four slashes of either kind or `%5C`/`%2F`, with or without a drive letter; the account segment is the value | The segment is a placeholder (`<user>`, `user`, `owner`, `~`, `public`, `default`, and the rest of the built-in set, plus `placeholders` in config) |
 | `user-folder-slug` | The same account segment inside a tool's project-folder slug (the path with its separators turned into dashes) | Same placeholder set |
-| `home-folder` | A Unix home-folder path; the account segment is the value | Same placeholder set |
+| `home-folder` | A Unix home-folder path, plain or with `%2F`; the account segment is the value | Same placeholder set |
 | `email-address` | Any mailbox-shaped address | A no-reply address, an RFC 2606 reserved domain or reserved TLD, the SSH transport form for a code host, URL userinfo after a real scheme, or a pattern in `email_allow` |
 | `owner-name` | A name from the user's private names list, whole-word, any case | No list found: reported as `owner-name: NOT-RUN` with the setup command, never as clean |
+
+File paths, branch names and tag names are read too, in history with `--history`; a listed value
+prints as `***`. There a plain `Users/<x>` or `home/<x>` folder is quiet: many repos have one.
 
 ## Commit identities (class `identity`, with `--identities`)
 
 | Rule | Looks for | Quiet when |
 |---|---|---|
-| `author-email`, `committer-email` | An identity email that is not a no-reply address (the machine hook's rule) | Always reported once per distinct identity |
-| `author-name`, `committer-name` | An identity name matching the names list | No list (the `owner-name` NOT-RUN line covers it) |
-| `author-name-unlisted`, `committer-name-unlisted` | An identity name not on `allowed_identity_names` | That config list is absent or empty |
+| `author-email`, `committer-email`, `tagger-email` | An identity email that is not a no-reply address (the machine hook's rule) | Always reported once per distinct identity |
+| `author-name`, `committer-name`, `tagger-name` | An identity name matching the names list | No list (the `owner-name` NOT-RUN line covers it) |
+| `author-name-unlisted` (also `committer-`, `tagger-`) | An identity name not on `allowed_identity_names` | That config list is absent or empty |
 
 ## Secrets (class `secret`)
 
-Provider key shapes (Anthropic, OpenAI, GitHub classic, fine-grained and OAuth, AWS access
-key, Slack, Google API key), a private-key block header, and a generic `key = value` shape
-for api-key, secret-key and token names. The generic shape stays quiet on documentation
-forms: angle-bracket placeholders, environment-variable references, `example`,
-`placeholder`, `changeme`, runs of `x`, ellipses and `REDACTED`. A caller adds its own named
-shapes with `secret_patterns`. With gitleaks installed, its findings arrive as
+Provider key shapes (Anthropic, OpenAI, GitHub, GitLab, AWS access key, Slack token and webhook,
+Google API key, Stripe, npm, Hugging Face, SendGrid), a private-key block header, and a generic
+`key = value` shape for api-key, secret-key, token, client-secret and password names. The generic
+shape stays quiet on documentation forms: placeholders, variable references, `example`,
+`changeme`, runs of `x`, ellipses, `REDACTED`. JWTs, Bearer headers, Discord webhooks and
+values with punctuation are gitleaks' to find: without it they are not looked for.
+`secret-file-name` flags a path named like a secret file (`.env`, `secrets.json`, an SSH private key),
+not `.env.dist`, `.env.test` or a name that ends in `example`, `sample` or `template`. A caller adds
+named shapes with `secret_patterns`. With gitleaks installed, its findings arrive as
 `gitleaks:<RuleID>` in the same class; gitleaks runs with redaction, so they carry no
 fingerprint.
 
@@ -112,20 +119,21 @@ shape; read a test that touches `os.environ` or `process.env` for it by hand.
 `bare-cr` (a CR not followed by LF), `control-char` (C0 controls other than tab, LF and CR;
 DEL; C1 controls), `invalid-utf8`. A valid multi-byte character never counts.
 
-## Files the tree pass does not read
+## Files the scan does not read
 
-A file the tree pass skips is listed, never dropped silently: `not_scanned` in the JSON
-(`{file, reason}`), `counts.files_skipped`, and one `skipped <path> (<reason>)` line in the
-text report. Reasons: `binary or media extension (<ext>)` for the extension list in the
-engine's file classes, `binary content (NUL byte)` for a NUL in the first 8 KiB, and
-`over size cap`. A skipped file is not a clean file: a caller that must vouch for media
-(an image's metadata, a PDF's text) reviews the listed files by another route.
+Each is listed: `not_scanned` in the JSON (`{file, reason}`), `counts.files_skipped`, and a
+`skipped <path> (<reason>)` line in the text report. Reasons: `binary or media extension
+(<ext>)`, `binary content (NUL byte)` in the first 8 KiB, `over size cap`, `unreadable`, `a folder
+(submodule)`, `skipped folder`, and `binary in history` (UTF-16 text is binary to git). A tracked
+file in `dist` or `vendor` is read; build folders are skipped for untracked files and `--dir`, the
+config's `skip_dirs` always. A skipped file is not a clean file: review it by another route.
 
 ## Config keys (`--config`, one JSON object)
 
 `placeholders`, `email_allow` (full-match regexes), `allowed_identity_names`,
 `secret_patterns` (name to regex), `ingest_nouns`, `mcp_allowlist`, `hashes` (path to
-sha256), `accepted` (list of `{file glob, rule}`; `*` matches every rule), `skip_dirs`,
+sha256), `accepted` (list of `{file glob, rule}`; `*` matches every rule; `line` and `commit`
+narrow an entry to one hit), `skip_dirs`,
 `instruction_globs`. A config file may be tracked, so it holds no personal value: real
 names go in the private names list (`~/.warden/wordlist.txt`, or `WARDEN_NAMES_FILE`; see
 `private-files.md`), which the script refuses when it sits inside a git work tree.

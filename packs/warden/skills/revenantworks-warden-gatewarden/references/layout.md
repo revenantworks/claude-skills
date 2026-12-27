@@ -18,9 +18,9 @@ file.
 
 | Source | Where | What is taken |
 |---|---|---|
-| Settings levels | managed (the three OS paths), `<project>/.claude/settings.local.json`, `<project>/.claude/settings.json`, `~/.claude/settings.json`; or the `--settings` list | `permissions.allow`, `ask`, `deny`, `additionalDirectories`, `defaultMode`, `enabledPlugins` names, every `hooks` entry; tracked state per file |
-| Hooks | the `hooks` block of each level | event, matcher, the hook's **script file name** (never the command line), family: gatewarden's hooks (`push_gate`, `call_cap`, `hyperv_lock`, `launch_throttle`, `heredoc_guard`, `golive_block`, `warden_digest`, `ci_stamp`), dispatchwright's (`dispatch_gate`, `dispatch_ledger_guard`) or other |
-| Plugin hooks | every `hooks/hooks.json` under `~/.claude/plugins/` | plugin name and events; a `"modules"` list marks a Revenantworks mod (the skills repo's `mods/`) |
+| Settings levels | managed (the three OS paths), `<project>/.claude/settings.local.json`, `<project>/.claude/settings.json`, `settings.json` in the user folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`); or the `--settings` list | `permissions.allow`, `ask`, `deny`, `additionalDirectories`, `defaultMode`, `enabledPlugins` names, every `hooks` entry; tracked state per file |
+| Hooks | the `hooks` block of each level | event, matcher, the hook's **script file name** (never the command line), family: gatewarden's hooks (`push_gate`, `ci_stamp`, `hyperv_lock`, `call_cap`, `launch_throttle`, `heredoc_guard`, `golive_block`, `outbound_text_guard`, `work_guard`, `compact_gate`, `warden_digest`, `warden_review`), dispatchwright's (`dispatch_gate`, `dispatch_ledger_guard`) or other |
+| Plugin hooks | `hooks/hooks.json` of each plugin that is on (`installed` or `in place`), and what the `hooks` key of its `plugin.json` holds or names; with no install record, every one under `plugins/`, marked `cached, may be inactive` | one row per source: plugin name, events, and the error when a file is not read; a `"modules"` list marks a Revenantworks mod (the skills repo's `mods/`) |
 | Mod switches | `~/.claude/revenantworks/switches.json` | present or absent only; `/rw-vigil switches` shows the features |
 | Event log | `GATEWARDEN_EVENTS`, else `<state>/events.jsonl` and its `.1` rotation (`<state>`: `GATEWARDEN_STATE`, else `~/.claude/gatewarden`) | rule, outcome (`blocked`, `nudged`, `logged`), session, within `--since` days (default 28) |
 | Modes | `GATEWARDEN_MODES`, else `<state>/modes.json` | the current mode per rule (`hooks.md`, "Modes": rule entry, hook entry, hard is guard, the default) |
@@ -47,10 +47,10 @@ Report in this order:
 1. **Levels** — scope, path (home reads `~`), tracked, `defaultMode`, enabled plugins count.
 2. **Overlaps** — `duplicate` (the same rule in more than one file), `conflict` (one rule both
    allowed or asked and denied), `shadowed` (an allow or ask a broader deny decides first, so it
-   never fires), `hook-twice` (one script wired on one event in two files: it fires twice; the
-   classic case is dispatchwright's hooks wired in the user file and again in a repo), and
-   `mod-beside-hook` (a gatewarden hook and an installed mod that may stand in for it,
-   `hooks.md` "Mods that stand in for these hooks").
+   never fires), `hook-twice` (two different entries for one script match the same tool, or a
+   plugin ships a copy: both run; the identical entry in two settings files runs once), and
+   `mod-beside-hook` (an installed mod beside a gatewarden hook: both may answer a call, and
+   none stands in for it, `hooks.md` "Mods that stand in for these hooks").
 3. **Interruptions** — rules by how often they stopped someone: a refusal (`blocked`) stops the
    owner, a nudge stops Claude, a watch line stops nobody. Show the current mode beside each; a rule
    at guard with many refusals is the first candidate for `warden_review.py set <rule> nudge`, a
@@ -59,7 +59,7 @@ Report in this order:
 4. **Proposed homes** — one row per rule and per hook: now, proposed home, why.
 5. **What was not read** — MDM or server-managed policy, a plugin's own settings, a project not
    named with `--project`.
-6. **Layers no settings file binds** (observation 0404) — for cloud and routine sessions, the
+6. **Layers no settings file binds** — for cloud and routine sessions, the
    auto-mode classifier is its own layer: a project `permissions.allow` rule does not bind it, and
    per-routine `autoMode` is marked "not settable" (the docs, as read 2026-10-11, load it from user,
    managed and `--settings` scopes only). The map says so beside any routine-reached project, so no
@@ -76,7 +76,7 @@ Report in this order:
 | A rule on a repo-relative path (`./…`, `**/…`, a bare file name) | project | it travels with the repo |
 | A deny on a credential path (`~/.ssh`, `.aws`, `.env`, `credentials`) | user | it guards every project |
 | A rule on a home or absolute path | user | it belongs to this machine |
-| gatewarden's or dispatchwright's hooks | user | installed once in `~/.claude/hooks/` and wired once; a second wiring double-fires |
+| gatewarden's or dispatchwright's hooks | user | installed once in `~/.claude/hooks/` and wired once; a second, different entry runs too |
 | A repo's own hook | where it is (project) | it ships with the repo |
 | Anything else | where it is | nothing suggests a better level |
 

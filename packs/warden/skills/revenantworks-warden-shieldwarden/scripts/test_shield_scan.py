@@ -8,11 +8,13 @@ live in a temp folder with no remote, so the machine hook leaves them alone.
 import atexit
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -171,6 +173,8 @@ class TestTree(Fixture):
         self.assertNotIn(word, out)
         self.assertIn("possible place or product name", out)
         self.assertIn("col=", out)
+        self.assertIn("has no phrase list", out)  # the engine reads no phrase file
+        self.assertIn('"rule": "owner-name"', out)
 
     def test_names_file_inside_repo_refused(self):
         self.write("names.txt", NAME + "\n")
@@ -184,6 +188,18 @@ class TestTree(Fixture):
         code, doc = self.scan()
         self.assertEqual(code, 0)
         self.assertTrue(any(n.startswith("owner-name: NOT-RUN") and "setup names" in n for n in doc["not_run"]))
+
+    def test_names_list_without_a_name_is_a_not_run_line(self):
+        """The template that `setup names` writes holds comments only: until it is filled, nothing was checked."""
+        names = self.outside / "names.txt"
+        self.write("bio.md", "Written by " + NAME + ".\n")
+        for text in ("# one name for each line\n#   Name==>the user\n", "", "\n  \n", "ab\nsub:\n"):
+            names.write_text(text, encoding="utf-8")
+            with self.subTest(text=text):
+                code, doc = self.scan("--names-file", str(names))
+                self.assertEqual(code, 0)
+                self.assertTrue(any(n.startswith("owner-name: NOT-RUN") and "holds no name" in n for n in doc["not_run"]),
+                                doc["not_run"])
 
     def test_names_list_from_the_env_variable(self):
         names = self.outside / "list.txt"
@@ -312,6 +328,73 @@ class TestExposure(Fixture):
         self.assertNotIn("secret-in-log", self.rules(doc))
 
 
+class TestFilesNotRead(Fixture):
+    """A file the scan could not read is listed; only a file that is gone stays out of the list."""
+
+    def tree(self, error=None, cfg=None):
+        import shield_scan
+        real = Path.read_bytes
+
+        def read_bytes(path):
+            if error and path.name == "locked.txt":
+                raise error
+            return real(path)
+
+        eng = shield_scan.Engine(cfg or {}, [], "SHIELD_FIXTURE_SALT")
+        with mock.patch.object(Path, "read_bytes", read_bytes):
+            shield_scan.tree_pass(eng, self.repo, True, False, want_inj=False)
+        return eng
+
+    def test_a_file_that_cannot_be_opened_is_listed(self):
+        self.write("locked.txt", "path " + WIN_PATH + "\n")
+        for error in (PermissionError(13, "fixture"), OSError(5, "fixture")):
+            with self.subTest(error=type(error).__name__):
+                self.assertEqual(self.tree(error).not_scanned, [{"file": "locked.txt", "reason": "unreadable"}])
+
+    def test_a_link_with_no_target_is_listed(self):
+        self.write("locked.txt", "clean\n")  # the entry exists, what it points at does not
+        self.assertEqual(self.tree(FileNotFoundError(2, "fixture")).not_scanned,
+                         [{"file": "locked.txt", "reason": "unreadable"}])
+
+    def test_a_submodule_folder_is_listed(self):
+        self.write("a.md", "clean\n")
+        git(self.repo, "update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",sub")
+        (self.repo / "sub").mkdir()
+        self.assertEqual(self.tree().not_scanned, [{"file": "sub", "reason": "a folder (submodule)"}])
+
+    def test_a_tracked_file_in_a_build_folder_is_read(self):
+        for rel in ("dist/app.js", "src/vendor/lib/x.py", "bin/tool"):
+            self.write(rel, "path " + WIN_PATH + "\n")
+        self.write("dist/clean.js", "clean\n")
+        code, doc = self.scan()
+        self.assertEqual(sorted(h["where"] for h in doc["hits"]), ["bin/tool", "dist/app.js", "src/vendor/lib/x.py"])
+        self.assertEqual(doc["not_scanned"], [])
+
+    def test_a_folder_left_out_is_listed_once_with_a_count(self):
+        for rel in ("art/raw/a.txt", "art/raw/deep/b.txt", "raw.txt"):
+            self.write(rel, "clean\n")
+        self.write("node_modules/p/index.js", "clean\n", commit=False)
+        cfg = self.outside / "cfg.json"
+        cfg.write_text(json.dumps({"skip_dirs": ["raw"]}), encoding="utf-8")
+        raw = {"file": "art/raw/", "reason": "skipped folder (2 files)"}
+        self.assertEqual(self.scan("--config", str(cfg))[1]["not_scanned"], [raw])
+        self.assertEqual(self.scan("--config", str(cfg), "--untracked")[1]["not_scanned"],
+                         [raw, {"file": "node_modules/", "reason": "skipped folder (1 file)"}])
+
+    def test_dir_mode_lists_a_folder_it_does_not_enter(self):
+        self.write("a.md", "clean\n", commit=False)
+        self.write("web/node_modules/p/index.js", "clean\n", commit=False)
+        code, out = run("scan", str(self.repo), "--dir", "--json", "--gitleaks", "off")
+        self.assertEqual(sorted(d["file"] for d in json.loads(out)["not_scanned"]), [".git/", "web/node_modules/"])
+
+    def test_a_file_deleted_in_the_work_tree_is_not_listed(self):
+        self.write("a.md", "clean\n")
+        self.write("docs/b.md", "clean\n")
+        force_rmtree(self.repo / "docs")
+        (self.repo / "a.md").unlink()
+        self.assertEqual(self.tree().not_scanned, [])
+
+
 class TestHistory(Fixture):
     def test_removed_value_found_in_history_only(self):
         self.write("old.txt", "path " + WIN_PATH + "\n")
@@ -335,6 +418,175 @@ class TestHistory(Fixture):
         git(self.repo, "commit", "-q", "-m", "from " + WIN_PATH)
         code, doc = self.scan("--history")
         self.assertTrue(any(h["where"].startswith("message ") for h in doc["hits"]))
+
+
+class TestHistoryPlaces(Fixture):
+    """Everywhere a public clone can show a name: paths, refs, tags, merges, odd lines."""
+
+    JOINED = "zorblat" + "-quixfield"
+
+    def setUp(self):
+        super().setUp()
+        self.names = self.outside / "names.txt"
+        self.names.write_text(NAME + "\n" + self.JOINED + "\n", encoding="utf-8")
+
+    def find(self, *extra):
+        code, doc = self.scan("--names-file", str(self.names), *extra)
+        self.assertNotIn(self.JOINED, json.dumps(doc).lower())
+        return code, doc
+
+    def at(self, doc, prefix):
+        return [h for h in doc["hits"] if h["where"].startswith(prefix)]
+
+    def test_name_in_a_tracked_file_name(self):
+        self.write("docs/" + NAME + ".md", "clean\n")
+        self.write("art/" + self.JOINED + ".png", "clean\n")
+        code, doc = self.find()
+        self.assertEqual(code, 1)
+        self.assertEqual([h["rule"] for h in self.at(doc, "path ")], ["owner-name"] * 2)
+
+    def test_name_in_a_folder_only_history_has(self):
+        self.write(NAME + "/a.md", "clean\n")
+        git(self.repo, "mv", NAME, "docs")
+        git(self.repo, "commit", "-q", "-m", "move")
+        self.assertEqual(self.find()[1]["hits"], [])
+        hits = self.at(self.find("--history")[1], "history-path ")
+        self.assertEqual([h["rule"] for h in hits], ["owner-name"])
+
+    def test_name_in_a_branch_name(self):
+        self.write("a.md", "clean\n")
+        git(self.repo, "branch", "fix/" + self.JOINED)
+        hits = self.at(self.find("--history")[1], "ref ")
+        self.assertEqual([h["rule"] for h in hits], ["owner-name"])
+
+    def test_annotated_tag_message_and_tagger(self):
+        self.write("a.md", "clean\n")
+        git(self.repo, "tag", "-a", "v1", "-m", "built in " + WIN_PATH, env={"GIT_COMMITTER_EMAIL": EMAIL})
+        code, doc = self.find("--history", "--identities")
+        self.assertEqual([h["rule"] for h in self.at(doc, "tag-message ")], ["user-folder"])
+        self.assertIn("tagger-email", self.rules(doc))
+
+    def test_text_added_by_a_merge_commit(self):
+        self.write("a.md", "clean\n")
+        git(self.repo, "checkout", "-q", "-b", "side")
+        self.write("b.md", "side\n")
+        git(self.repo, "checkout", "-q", "-")
+        self.write("c.md", "main\n")
+        git(self.repo, "merge", "-q", "--no-commit", "--no-ff", "side")
+        self.write("a.md", "path " + WIN_PATH + "\n")
+        self.write("a.md", "clean\n")
+        self.assertEqual(self.find()[1]["hits"], [])
+        self.assertIn("user-folder", self.rules(self.find("--history")[1]))
+
+    def octopus(self, side_text, rel, merged_text):
+        """A merge with three parents: two side branches add a file each, the merge writes rel."""
+        self.write("a.md", "clean\n")
+        for side in ("one", "two"):
+            git(self.repo, "checkout", "-q", "-b", side)
+            self.write(side + ".md", side_text if side == "one" else "two\n")
+            git(self.repo, "checkout", "-q", "-")
+        self.write("c.md", "main\n")
+        git(self.repo, "merge", "-q", "--no-commit", "--no-ff", "one", "two")
+        self.write(rel, merged_text)
+        parents = subprocess.run(["git", "-C", str(self.repo), "log", "-1", "--format=%P"],
+                                 capture_output=True, text=True).stdout.split()
+        self.assertEqual(len(parents), 3)
+        self.write(rel, "gone\n")
+
+    def test_text_added_by_a_merge_of_three_parents(self):
+        self.octopus("one\n", "a.md", "clean\n++ odd\npath " + WIN_PATH + "\n")
+        self.assertEqual(self.find()[1]["hits"], [])
+        hits = self.find("--history")[1]["hits"]
+        self.assertEqual([(h["rule"], h["where"].partition(":")[2], h["line"]) for h in hits], [("user-folder", "a.md", 3)])
+        self.assertEqual(run("verify", str(self.repo))[0], 1)
+
+    def test_a_clean_merge_of_three_parents_does_not_repeat_a_side_branch(self):
+        self.octopus("path " + WIN_PATH + "\n", "one.md", "top\npath " + WIN_PATH + "\n")
+        self.assertEqual([h["line"] for h in self.find("--history")[1]["hits"]], [1])
+
+    def test_a_setting_that_joins_hunks_moves_no_line(self):
+        lines = [f"line {i}\n" for i in range(12)]
+        self.write("a.md", "".join(lines))
+        git(self.repo, "config", "diff.interHunkContext", "10")
+        lines[1], lines[7] = "changed\n", "path " + WIN_PATH + "\n"
+        self.write("a.md", "".join(lines), commit=False)
+        self.write("b.md", "mail " + EMAIL + "\n")
+        hits = self.at(self.find("--history")[1], "history ")
+        self.assertEqual([(h["where"].partition(":")[2], h["line"]) for h in hits], [("a.md", 8), ("b.md", 1)])
+
+    def test_added_line_that_starts_with_plus_signs(self):
+        self.write("a.md", "clean\n++ path " + WIN_PATH + "\n++ b/other " + EMAIL + "\n")
+        self.write("a.md", "clean\n")
+        code, doc = self.find("--history")
+        self.assertEqual(self.rules(doc), ["email-address", "user-folder"])
+        self.assertEqual({h["where"].partition(":")[2] for h in doc["hits"]}, {"a.md"})
+
+    def test_binary_and_utf16_in_history_are_listed(self):
+        (self.repo / "notes.txt").write_bytes(("path " + WIN_PATH).encode("utf-16"))
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "notes")
+        git(self.repo, "rm", "-q", "notes.txt")
+        git(self.repo, "commit", "-q", "-m", "drop")
+        self.assertEqual(self.find()[1]["not_scanned"], [])
+        rows = self.find("--history")[1]["not_scanned"]
+        self.assertEqual([r["file"] for r in rows], ["notes.txt"])
+
+    def test_one_history_hit_is_accepted_alone(self):
+        self.write("a.md", "one\ntwo " + WIN_PATH + "\nthree " + WIN_PATH + "\n")
+        self.write("a.md", "clean\n")
+        hits = self.find("--history")[1]["hits"]
+        self.assertEqual([h["line"] for h in hits], [2, 3])
+        cfg = self.outside / "cfg.json"
+        entry = {"file": "a.md", "rule": "user-folder", "commit": hits[0]["commit"], "line": 2}
+        cfg.write_text(json.dumps({"accepted": [entry]}), encoding="utf-8")
+        doc = self.find("--history", "--config", str(cfg))[1]
+        self.assertEqual([h["line"] for h in doc["hits"]], [3])
+        entry["commit"] = "0" * 7
+        cfg.write_text(json.dumps({"accepted": [entry]}), encoding="utf-8")
+        self.assertEqual(len(self.find("--history", "--config", str(cfg))[1]["hits"]), 2)
+
+    def test_path_named_like_a_secret_file(self):
+        for rel in (".env", "deploy/.env.production", "keys/id_ed25519", "certs/server.pem"):
+            self.write(rel, "clean\n")
+        for rel in (".env.example", "keys/id_ed25519.pub", "docs/environment.md", "src/key.py"):
+            self.write(rel, "clean\n")
+        code, doc = self.find()
+        self.assertEqual([h["rule"] for h in doc["hits"]], ["secret-file-name"] * 4)
+
+    def test_more_names_of_secret_files(self):
+        for rel in (".envrc", "conf/secrets.json", "service-account.json", "app.env"):
+            self.write(rel, "clean\n")
+        for rel in (".env.production.example", "conf/.env.local.sample", "secrets.json.template", "secrets.schema.json",
+                    "docs/service-accounts.md", ".env.dist"):
+            self.write(rel, "clean\n")
+        hits = self.find()[1]["hits"]
+        self.assertEqual(sorted(h["where"] for h in hits if h["rule"] == "secret-file-name"),
+                         ["path .envrc", "path app.env", "path conf/secrets.json", "path service-account.json"])
+        self.assertEqual(len(hits), 4)
+
+    def test_text_behind_a_control_byte_is_read(self):
+        self.write("a.md", "clean\n", env={"GIT_AUTHOR_NAME": "Od\x1ed", "GIT_AUTHOR_EMAIL": EMAIL})
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "one\n\nbody\x1emore\npath " + WIN_PATH)
+        git(self.repo, "tag", "-a", "v1", "-m", "notes\x1emore\npath " + WIN_PATH)
+        doc = self.find("--history", "--identities")[1]
+        self.assertEqual([len(self.at(doc, place)) for place in ("message ", "tag-message ", "identity ")], [1, 1, 1])
+
+    def test_a_clean_message_with_a_control_byte_stays_clean(self):
+        self.write("a.md", "clean\n")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "one\n\nbody\x1emore")
+        git(self.repo, "tag", "-a", "v1", "-m", "notes\x1emore")
+        self.assertEqual(self.find("--history", "--identities")[1]["hits"], [])
+
+    def test_ordinary_paths_stay_clean(self):
+        # Joined from parts: in a file's text these shapes are hits, in a repo path they are ordinary folders.
+        for rel in ("src/Users" + "/list.tsx", "src/ho" + "me/index.html", "img/hero@" + "2x.png", "docs/caf\u00e9.md"):
+            self.write(rel, "clean\n", commit=False)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "paths")
+        self.assertEqual(self.find("--history")[1]["hits"], [])
+
+    def test_repo_without_commits(self):
+        self.assertEqual(self.find("--history", "--identities")[0], 0)
 
 
 class TestEmitVerify(Fixture):
@@ -361,6 +613,33 @@ class TestEmitVerify(Fixture):
         self.assertIn("==>", rt)
         self.assertIn(EMAIL, (out_dir / "mailmap.txt").read_text(encoding="utf-8"))
 
+    def test_emitted_rules_clear_every_spelling_the_scan_finds(self):
+        import shield_scan
+        forms = [text for _rule, text in home_path_forms()] + ["in " + WIN_PATH.split("\\notes")[0] + ".", SLUG]
+        near = [text.replace(SEG, SEG + tail) for _rule, text in home_path_forms() for tail in ("extra", ".old", "-2")]
+        self.write("a.txt", "\n".join(forms) + "\n")
+        out_dir = self.outside / "filters"
+        self.assertEqual(run("emit", str(self.repo), "--out", str(out_dir))[0], 0)
+        rules = []
+        for ln in (out_dir / "replace-text.txt").read_text(encoding="utf-8").splitlines():
+            find, _, put = ln.rpartition("==>")
+            self.assertTrue(find.startswith("regex:"), "a path rule is a pattern")
+            rules.append((re.compile(find[6:]), put))
+
+        def rewrite(text):
+            for rx, put in rules:
+                text = rx.sub(put, text)
+            return text
+
+        for text in forms:
+            eng = shield_scan.Engine({}, [], "SHIELD_FIXTURE_SALT")
+            eng.pii_line(rewrite(text), "pii", "fixture.txt", 1)
+            with self.subTest(form=text.replace(SEG, "<user>")):
+                self.assertEqual(eng.hits, [])
+        for text in near:  # another account whose name only starts the same
+            with self.subTest(near=text.replace(SEG, "<user>")):
+                self.assertEqual(rewrite(text), text)
+
     def test_verify_gate(self):
         self.write("a.txt", "clean\n")
         code, out = run("verify", str(self.repo))
@@ -369,6 +648,17 @@ class TestEmitVerify(Fixture):
         code, out = run("verify", str(self.repo))
         self.assertEqual(code, 1)
         self.assertNotIn(SEG, out)
+
+    def test_verify_says_when_a_file_was_not_read(self):
+        self.write("a.txt", "clean\n")
+        self.assertNotIn("Gate 3", run("verify", str(self.repo))[1])
+        (self.repo / "shot.png").write_bytes(b"\x89PNG\0")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "shot")
+        code, out = run("verify", str(self.repo), "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([n for n in json.loads(out)["not_run"] if "Gate 3" in n],
+                         ["not-scanned: 1 file(s) not read; Gate 3 stops until each is cleared by hand"])
 
     def test_verify_corrupt_bundle(self):
         self.write("a.txt", "clean\n")
@@ -398,6 +688,102 @@ class TestSurface(unittest.TestCase):
         doc = json.loads(out)
         self.assertEqual(doc["hits"], [], json.dumps(doc["hits"], indent=1))
         self.assertEqual(code, 0)
+
+
+def fake(n, seed=7):
+    """An invented value of n letters and digits, the same every run."""
+    import random
+    rnd = random.Random(seed)
+    return "Q7" + "".join(rnd.choice("abcdefghjkmnpqrstuvwyzABCDEFGHJKLMNPQRSTUVWYZ23456789") for _ in range(n - 2))
+
+
+class TestSecretShapes(unittest.TestCase):
+    """One line per way a key is written. Values are invented and joined at run time."""
+
+    def setUp(self):
+        import shield_scan
+        self.eng = shield_scan.Engine({}, [], "SHIELD_FIXTURE_SALT")
+
+    def rules(self, text):
+        self.eng.hits.clear()
+        self.eng.pii_line(text, "pii", "fixture.txt", 1)
+        return sorted({h["rule"] for h in self.eng.hits})
+
+    def test_generic_key_value_forms(self):
+        for text in ("OPENAI_API" + "_KEY=" + fake(40), "MYAPP_SECRET" + "_KEY=" + fake(40),
+                     "export CF_AUTH" + "_TOKEN='" + fake(40) + "'", "__api" + "_key = " + fake(40),
+                     '{"api_' + 'key": "' + fake(40) + '"}', "'api_" + "key': '" + fake(40) + "'",
+                     "AWS_SECRET_ACCESS" + "_KEY=" + fake(40), "aws_secret_access" + "_key = " + fake(40),
+                     "client_" + "secret: " + fake(40), '"access_' + 'token": "' + fake(40) + '"',
+                     "DB_PASS" + "WORD=" + fake(20), "pass" + "wd: " + fake(20), "api_" + "key = " + fake(40)):
+            with self.subTest(form=text.split("Q7")[0]):
+                self.assertIn("generic-api-key", self.rules(text))
+
+    def test_generic_stays_quiet_on_code_and_docs(self):
+        for text in ("pass" + "word = read_password_from_vault2(path)", "pass" + "word: correcthorsebatterystaple",
+                     "client_" + "secret = load_client_secret_value(", "access_" + "token = fetch_the_access_token",
+                     "api_" + "key = <your_key_goes_here_0123456789>", "OPENAI_API" + "_KEY=placeholder_value_0123456",
+                     "monkey = " + fake(40), "pass" + "word_hint = " + fake(40)):
+            with self.subTest(text=text[:24]):
+                self.assertEqual(self.rules(text), [])
+
+    def test_provider_shapes(self):
+        shapes = (("openai-key", "sk-" + "proj-" + fake(20) + "_" + fake(20) + "-" + fake(30)),
+                  ("openai-key", "sk-" + "svcacct-" + fake(20) + "_" + fake(30)),
+                  ("openai-key", "sk-" + fake(48)),
+                  ("anthropic-key", "sk-" + "ant-api03-" + fake(60)),
+                  ("stripe-key", "sk_" + "live_" + fake(24)), ("stripe-key", "rk_" + "live_" + fake(24)),
+                  ("gitlab-pat", "glp" + "at-" + fake(20)), ("npm-token", "npm" + "_" + fake(36)),
+                  ("huggingface-token", "hf" + "_" + fake(34)),
+                  ("sendgrid-key", "SG" + "." + fake(22) + "." + fake(43)),
+                  ("slack-webhook", "https://hooks.slack.com/serv" + "ices/T" + fake(8) + "/B" + fake(8) + "/" + fake(24)),
+                  ("private-key-block", "-----BEGIN ENCRYPTED PRIV" + "ATE KEY-----"),
+                  ("private-key-block", "-----BEGIN PRIV" + "ATE KEY-----"))
+        for rule, value in shapes:
+            with self.subTest(rule=rule, start=value.split("Q7")[0]):
+                self.assertEqual(self.rules("note " + value + " end"), [rule])
+
+    def test_provider_shapes_stay_quiet_on_plain_words(self):
+        for text in ("class sk-estimator-doc-link-fitted-container-wide", "npm_config_registry and npm_lifecycle_event",
+                     "hf_hub_download(repo_id)", "sk_live_ is the prefix", "SG.example.short"):
+            with self.subTest(text=text[:24]):
+                self.assertEqual(self.rules(text), [])
+
+    def test_a_long_line_is_scanned_in_time(self):
+        import time
+        for unit in ("a", "a_", "a-", "a.", "api_key_", "sk-", "SG.", "password ", "%5C", "\\"):
+            line = (unit * 100_000)[:100_000]
+            start = time.perf_counter()
+            self.rules(line)
+            with self.subTest(unit=unit):
+                self.assertLess(time.perf_counter() - start, 1.0)
+
+
+def home_path_forms():
+    """(rule, text) for each way a home path is written; joined from parts, so this file holds none."""
+    us, b = "Us" + "ers", "\\"
+    forms = [("user-folder", "C:" + b * n + us + b * n + SEG + b * n + "x") for n in (1, 2, 4)]
+    return forms + [
+        ("user-folder", "C%3A%5C" + us + "%5C" + SEG + "%5Cx"), ("user-folder", "%2F" + us + "%2F" + SEG),
+        ("user-folder", "C:" + b + "Documents and " + "Settings" + b + SEG),
+        ("home-folder", "file%3A%2F%2F%2Fho" + "me%2F" + SEG + "%2Fx"), ("home-folder", "/ho" + "me/" + SEG)]
+
+
+class TestHomePathForms(unittest.TestCase):
+    def test_escaped_and_encoded_separators(self):
+        import shield_scan
+        for rule, text in home_path_forms():
+            eng = shield_scan.Engine({}, [], "SHIELD_FIXTURE_SALT")
+            eng.pii_line(text, "pii", "fixture.txt", 1)
+            with self.subTest(form=text.replace(SEG, "<user>")):
+                self.assertEqual([(h["rule"], h["len"]) for h in eng.hits], [(rule, len(SEG))])
+
+    def test_a_web_path_is_not_a_home_folder(self):
+        import shield_scan
+        eng = shield_scan.Engine({}, [], "SHIELD_FIXTURE_SALT")
+        for text in ("https://www.example.com/ho" + "me/products", "u=www.example.com%2Fho" + "me%2Fproducts"):
+            eng.pii_line(text, "pii", "fixture.txt", 1)
+        self.assertEqual(eng.hits, [])
 
 
 class QuotedRegexTests(unittest.TestCase):

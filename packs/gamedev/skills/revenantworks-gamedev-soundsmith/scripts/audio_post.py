@@ -33,9 +33,10 @@ import subprocess
 import sys
 import tempfile
 from array import array
+from operator import mul, sub as operator_sub
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 SILENCE_DBFS = -50.0        # Godot's import Trim threshold; also the "silent" line here
 TRUE_PEAK_MAX = -1.0        # dBTP ceiling, ASWG-R001 item 7
@@ -85,72 +86,90 @@ def fmt_db(x: float | None, unit: str) -> str:
 
 # ---------------------------------------------------------------------------- reading
 
-def read_wav(path: Path) -> dict:
-    """Parse a RIFF/WAVE file into per-channel float arrays in [-1, 1]."""
-    data = path.read_bytes()
-    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
-        raise AudioError("not a RIFF/WAVE file")
-    pos, fmt, pcm, chunks, loops = 12, None, None, [], []
-    while pos + 8 <= len(data):
-        cid = data[pos:pos + 4]
-        size = struct.unpack_from("<I", data, pos + 4)[0]
-        start, end = pos + 8, min(pos + 8 + size, len(data))
-        chunks.append(cid.decode("ascii", "replace").strip() or "?")
-        if cid == b"fmt ":
-            fmt = data[start:end]
-        elif cid == b"data":
-            pcm = memoryview(data)[start:end]
-        elif cid == b"smpl" and end - start >= 36:
-            count = struct.unpack_from("<I", data, start + 28)[0]
-            for k in range(min(count, 16)):
-                off = start + 36 + 24 * k
-                if off + 24 > end:
-                    break
-                _cue, ltype, lbeg, lend, _frac, _plays = struct.unpack_from("<6I", data, off)
-                loops.append({"type": ltype, "begin": lbeg, "end": lend + 1})  # smpl end is inclusive
-        pos = start + size + (size & 1)
-    if fmt is None or len(fmt) < 16:
-        raise AudioError("no fmt chunk")
-    if pcm is None:
-        raise AudioError("no data chunk")
-    tag, ch, rate, _bps, align, bits = struct.unpack_from("<HHIIHH", fmt, 0)
-    if tag == 0xFFFE and len(fmt) >= 26:
-        tag = struct.unpack_from("<H", fmt, 24)[0]   # first two bytes of the SubFormat GUID
-    if ch < 1 or rate < 1 or align < ch:
-        raise AudioError("invalid fmt chunk")
-    width = align // ch
-    frames = len(pcm) // align
-    raw = bytes(pcm[:frames * align])
-    if tag == 1 and width == 1:
-        vals, scale = array("d", (b - 128 for b in raw)), 1 / 128.0
-    elif tag == 1 and width == 2:
-        vals, scale = array("h"), 1 / 32768.0
-        vals.frombytes(raw)
-    elif tag == 1 and width == 3:
-        wide = bytearray(len(raw) // 3 * 4)
-        wide[1::4], wide[2::4], wide[3::4] = raw[0::3], raw[1::3], raw[2::3]
-        vals, scale = array("i"), 1 / 2147483648.0
-        vals.frombytes(bytes(wide))
-    elif tag == 1 and width == 4:
-        vals, scale = array("i"), 1 / 2147483648.0
-        vals.frombytes(raw)
-    elif tag == 3 and width in (4, 8):
-        vals, scale = array("f" if width == 4 else "d"), 1.0
-        vals.frombytes(raw)
-    else:
-        raise AudioError(f"unsupported sample format (tag {tag}, {width * 8}-bit)")
-    if sys.byteorder == "big" and width > 1:   # RIFF is little-endian; arrays use native order
-        vals.byteswap()
-    channels = [array("d", (v * scale for v in vals[c::ch])) for c in range(ch)]
-    return {"rate": rate, "channels": channels, "frames": frames,
-            "sample_format": ("float" if tag == 3 else "pcm") + str(width * 8),
-            "chunks": chunks, "smpl_loops": loops}
+class Wav:
+    """A RIFF/WAVE file read a block at a time: a half-hour capture never sits in memory whole."""
+
+    def __init__(self, path: Path):
+        self.file = path.open("rb")
+        try:
+            self._parse(path.stat().st_size)
+        except BaseException:
+            self.file.close()
+            raise
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.file.close()
+
+    def _parse(self, total: int) -> None:
+        head = self.file.read(12)
+        if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WAVE":
+            raise AudioError("not a RIFF/WAVE file")
+        pos, fmt, data, self.chunks, self.smpl_loops = 12, None, None, [], []
+        while pos + 8 <= total:
+            self.file.seek(pos)
+            cid, size = struct.unpack("<4sI", self.file.read(8))
+            start, end = pos + 8, min(pos + 8 + size, total)
+            self.chunks.append(cid.decode("ascii", "replace").strip() or "?")
+            if cid == b"fmt ":
+                fmt = self.file.read(min(end - start, 40))
+            elif cid == b"data":
+                data = (start, end)
+            elif cid == b"smpl" and end - start >= 36:
+                body = self.file.read(min(end - start, 36 + 24 * 16))
+                count = struct.unpack_from("<I", body, 28)[0]
+                for off in range(36, 36 + 24 * min(count, 16), 24):
+                    if off + 24 > len(body):
+                        break
+                    _cue, ltype, lbeg, lend, _frac, _plays = struct.unpack_from("<6I", body, off)
+                    self.smpl_loops.append({"type": ltype, "begin": lbeg, "end": lend + 1})  # smpl end is inclusive
+            pos = start + size + (size & 1)
+        if fmt is None or len(fmt) < 16:
+            raise AudioError("no fmt chunk")
+        if data is None:
+            raise AudioError("no data chunk")
+        tag, ch, rate, _bps, align, _bits = struct.unpack_from("<HHIIHH", fmt, 0)
+        if tag == 0xFFFE and len(fmt) >= 26:
+            tag = struct.unpack_from("<H", fmt, 24)[0]   # first two bytes of the SubFormat GUID
+        if ch < 1 or rate < 1 or align < ch:
+            raise AudioError("invalid fmt chunk")
+        width = align // ch
+        if (tag, width) not in {(1, 1), (1, 2), (1, 3), (1, 4), (3, 4), (3, 8)}:
+            raise AudioError(f"unsupported sample format (tag {tag}, {width * 8}-bit)")
+        self.tag, self.width, self.align, self.start = tag, width, align, data[0]
+        self.rate, self.nch, self.frames = rate, ch, (data[1] - data[0]) // align
+        self.sample_format = ("float" if tag == 3 else "pcm") + str(width * 8)
+
+    def read(self, a: int, b: int) -> list[array]:
+        """Frames a to b (clamped to the file) as one float array in [-1, 1] per channel."""
+        a, b = max(0, a), min(self.frames, b)
+        if a >= b:
+            return [array("d") for _ in range(self.nch)]
+        self.file.seek(self.start + a * self.align)
+        raw = self.file.read((b - a) * self.align)
+        if len(raw) != (b - a) * self.align:
+            raise AudioError("the file changed or ended while it was read")
+        if self.tag == 1 and self.width == 1:
+            vals, scale = array("d", (v - 128 for v in raw)), 1 / 128.0
+        elif self.tag == 1 and self.width == 3:
+            wide = bytearray(len(raw) // 3 * 4)
+            wide[1::4], wide[2::4], wide[3::4] = raw[0::3], raw[1::3], raw[2::3]
+            vals, scale = array("i", bytes(wide)), 1 / 2147483648.0
+        elif self.tag == 1:
+            vals, scale = (array("h", raw), 1 / 32768.0) if self.width == 2 else (array("i", raw), 1 / 2147483648.0)
+        else:
+            vals, scale = array("f" if self.width == 4 else "d", raw), 1.0
+        if sys.byteorder == "big" and self.width > 1:   # RIFF is little-endian; arrays use native order
+            vals.byteswap()
+        return [array("d", [v * scale for v in vals[c::self.nch]]) for c in range(self.nch)]
 
 
-def load(path: Path, tmpdir: str) -> tuple[dict | None, str | None]:
+def load(path: Path, tmpdir: str) -> tuple[Wav | None, str | None]:
     """(audio, None) or (None, reason-for-NOT-RUN). Raises AudioError on a broken WAV."""
     if path.suffix.lower() in WAV_EXT:
-        return read_wav(path), None
+        return Wav(path), None
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         return None, "not a WAV and ffmpeg is not on PATH to decode it (see references/install-walkthrough.md)"
@@ -161,8 +180,8 @@ def load(path: Path, tmpdir: str) -> tuple[dict | None, str | None]:
                           capture_output=True, creationflags=flags)
     if proc.returncode != 0 or not out.exists():
         raise AudioError(f"ffmpeg could not decode the file (exit {proc.returncode})")
-    audio = read_wav(out)
-    audio["chunks"] = ["(decoded by ffmpeg; source chunks not listed)"]
+    audio = Wav(out)
+    audio.chunks = ["(decoded by ffmpeg; source chunks not listed)"]
     return audio, None
 
 
@@ -185,18 +204,18 @@ def k_coeffs(rate: int, published: bool = True):
     return shelf_b, shelf_a, (1.0, -2.0, 1.0), hp_a
 
 
-def kweighted_prefix(x: array, rate: int) -> array:
-    """Prefix sums of the K-weighted signal's squares: out[i] = sum of squares of the first i."""
-    (b0, b1, b2), (a1, a2), (c0, c1, c2), (d1, d2) = k_coeffs(rate)
-    out = array("d", bytes(8 * (len(x) + 1)))
-    x1 = x2 = s1 = s2 = h1 = h2 = acc = 0.0
-    for i, xi in enumerate(x):
+def kweighted_energy(x: array, coeffs, state: list[float]) -> float:
+    """Sum of the K-weighted signal's squares over one block; the filter state carries on."""
+    (b0, b1, b2), (a1, a2), (c0, c1, c2), (d1, d2) = coeffs
+    x1, x2, s1, s2, h1, h2 = state
+    acc = 0.0
+    for xi in x:
         s = b0 * xi + b1 * x1 + b2 * x2 - a1 * s1 - a2 * s2
         h = c0 * s + c1 * s1 + c2 * s2 - d1 * h1 - d2 * h2
         x2, x1, s2, s1, h2, h1 = x1, xi, s1, s, h1, h
         acc += h * h
-        out[i + 1] = acc
-    return out
+    state[:] = x1, x2, s1, s2, h1, h2
+    return acc
 
 
 def channel_weights(n: int) -> list[float]:
@@ -207,17 +226,9 @@ def channel_weights(n: int) -> list[float]:
     return [1.0] * n
 
 
-def block_loudness(prefixes: list[array], rate: int, frames: int, seconds: float) -> list[float]:
-    """Sum of weighted mean squares per block (75 % overlap); empty when the file is shorter."""
-    size, step = round(seconds * rate), round(0.1 * rate)
-    if size < 1 or frames < size:
-        return []
-    weights = channel_weights(len(prefixes))
-    blocks, start = [], 0
-    while start + size <= frames:
-        blocks.append(sum(w * (p[start + size] - p[start]) / size for w, p in zip(weights, prefixes)))
-        start += step
-    return blocks
+def block_loudness(steps: list[float], step: int, count: int) -> list[float]:
+    """Mean square per window of `count` 0.1 s steps, one window per step; empty when the file is shorter."""
+    return [math.fsum(steps[i:i + count]) / (step * count) for i in range(len(steps) - count + 1)]
 
 
 def lufs(z: float) -> float:
@@ -259,33 +270,27 @@ def loudness_range(short_blocks: list[float]) -> float | None:
 LOW_END_HZ = 150.0                                          # listen line L9: small speakers roll off below this
 
 
-def _lowpass(x, rate: int, fc: float):
-    """Second-order Butterworth low-pass (RBJ cookbook biquad), direct form I."""
+def _lowpass_coeffs(rate: int, fc: float):
+    """Second-order Butterworth low-pass (RBJ cookbook biquad)."""
     w0 = 2 * math.pi * fc / rate
     alpha = math.sin(w0) / (2 * math.sqrt(0.5))
     cw = math.cos(w0)
     a0 = 1 + alpha
-    b0 = b2 = (1 - cw) / 2 / a0
-    b1 = (1 - cw) / a0
-    a1, a2 = -2 * cw / a0, (1 - alpha) / a0
-    out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
+    return (1 - cw) / 2 / a0, (1 - cw) / a0, -2 * cw / a0, (1 - alpha) / a0
+
+
+def low_energy(x: array, coeffs, state: list[float]) -> float:
+    """Sum of squares of one block below LOW_END_HZ (the low-pass twice: fourth order)."""
+    b0, b1, a1, a2 = coeffs
+    x1, x2, y1, y2, z1, z2 = state
+    acc = 0.0
     for v in x:
-        y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
-        out.append(y)
-        x2, x1, y2, y1 = x1, v, y1, y
-    return out
-
-
-def low_end_share(channels: list, rate: int) -> float | None:
-    """Energy below LOW_END_HZ (fourth-order low-pass) as a share of all energy, in dB."""
-    total = low = 0.0
-    for x in channels:
-        total += sum(v * v for v in x)
-        y = _lowpass(_lowpass(x, rate, LOW_END_HZ), rate, LOW_END_HZ)
-        low += sum(v * v for v in y)
-    if total <= 0:
-        return None
-    return 10 * math.log10(low / total) if low > 0 else -math.inf
+        y = b0 * (v + x2) + b1 * x1 - a1 * y1 - a2 * y2
+        z = b0 * (y + y2) + b1 * y1 - a1 * z1 - a2 * z2
+        x2, x1, y2, y1, z2, z1 = x1, v, y1, y, z1, z
+        acc += z * z
+    state[:] = x1, x2, y1, y2, z1, z2
+    return acc
 
 
 # ---------------------------------------------------------------------------- peaks and edges
@@ -305,29 +310,34 @@ def _tp_kernels(half: int = 8) -> list[list[float]]:
 _KERNELS = _tp_kernels()
 
 
-def true_peak(x: array, sample_peak: float, full: bool) -> float:
-    """Highest |value| at 4x oversampling (estimate); never below the sample peak."""
-    if sample_peak <= 0:
-        return 0.0
-    thr = 0.0 if full else sample_peak * 10 ** (-TP_CANDIDATE_DB / 20.0)
-    n, best, half = len(x), sample_peak, len(_KERNELS[0]) // 2
-    for i in range(n - 1):
-        if abs(x[i]) < thr and abs(x[i + 1]) < thr:
+def true_peak(audio: Wav, block: int, block_peaks: list[list[float]], full: bool) -> float:
+    """Highest |value| of any channel at 4x oversampling (estimate); never below the sample peak."""
+    n, half, best = audio.frames, len(_KERNELS[0]) // 2, max(map(max, block_peaks))
+    limits = [0.0 if full else max(p) * 10 ** (-TP_CANDIDATE_DB / 20.0) for p in block_peaks]
+    for k in range(len(block_peaks[0])):
+        wanted = [c for c, p in enumerate(block_peaks) if max(p) > 0 and max(p[k:k + 2]) >= limits[c]]
+        if not wanted:
             continue
-        lo = i - half + 1
-        if lo >= 0 and lo + 2 * half <= n:
-            seg = x[lo:lo + 2 * half]
-        else:
-            seg = [x[k] if 0 <= k < n else 0.0 for k in range(lo, lo + 2 * half)]
-        for ker in _KERNELS:
-            v = abs(sum(a * b for a, b in zip(seg, ker)))
-            if v > best:
-                best = v
+        a, b = k * block, min((k + 1) * block, n - 1)
+        chans = audio.read(a - half + 1, b + half)
+        pad = max(0, half - 1 - a)
+        for c in wanted:
+            x, thr = array("d", bytes(8 * pad)) + chans[c], limits[c]
+            x.extend([0.0] * (b - a + 2 * half - len(x)))
+            for i in range(half - 1, half - 1 + b - a):
+                if abs(x[i]) < thr and abs(x[i + 1]) < thr:
+                    continue
+                seg = x[i - half + 1:i + half + 1]
+                for ker in _KERNELS:
+                    v = abs(sum(map(mul, seg, ker)))
+                    if v > best:
+                        best = v
     return best
 
 
-def clipped_runs(x: array) -> int:
-    runs = length = 0
+def clipped_runs(x: array, length: int) -> tuple[int, int]:
+    """(new runs in this block, length of the run still open at its end)."""
+    runs = 0
     for v in x:
         if abs(v) >= CLIP_LEVEL:
             length += 1
@@ -335,42 +345,64 @@ def clipped_runs(x: array) -> int:
                 runs += 1
         else:
             length = 0
-    return runs
+    return runs, length
 
 
-def edge_silence(channels: list[array], amp: float) -> tuple[int, int]:
-    """(leading, trailing) frames where every channel stays at or below amp."""
-    n = len(channels[0])
-    first, last = n, -1
-    for x in channels:
-        for i in range(n):
-            if abs(x[i]) > amp:
-                first = min(first, i)
-                break
-        for i in range(n - 1, -1, -1):
-            if abs(x[i]) > amp:
-                last = max(last, i)
-                break
-    if last < 0:
-        return n, n
-    return first, n - 1 - last
+def scan(audio: Wav, low_end: bool) -> dict:
+    """One pass in 0.1 s blocks. Kept per block: its loudness energy and its peak, nothing else."""
+    rate, n, nch = audio.rate, audio.frames, audio.nch
+    step = max(1, round(0.1 * rate))
+    amp, weights = 10 ** (SILENCE_DBFS / 20), channel_weights(nch)
+    kco, lco = k_coeffs(rate), _lowpass_coeffs(rate, LOW_END_HZ)
+    kst, lst = [[0.0] * 6 for _ in range(nch)], [[0.0] * 6 for _ in range(nch)]
+    steps, peaks = [], [[] for _ in range(nch)]
+    total, squares, open_run = [0.0] * nch, [0.0] * nch, [0] * nch
+    runs, low, first, last, dual = 0, 0.0, n, -1, nch == 2
+    for a in range(0, n, step):
+        chans = audio.read(a, a + step)
+        energy = 0.0
+        for c, x in enumerate(chans):
+            peak = max(max(x), -min(x))
+            peaks[c].append(peak)
+            total[c] += sum(x)
+            squares[c] += sum(map(mul, x, x))
+            if peak >= CLIP_LEVEL:
+                new, open_run[c] = clipped_runs(x, open_run[c])
+                runs += new
+            else:
+                open_run[c] = 0
+            if peak > amp:
+                if a < first:
+                    first = min(first, a + next(i for i, v in enumerate(x) if abs(v) > amp))
+                last = max(last, a + next(i for i in range(len(x) - 1, -1, -1) if abs(x[i]) > amp))
+            energy += weights[c] * kweighted_energy(x, kco, kst[c])
+            if low_end:
+                low += low_energy(x, lco, lst[c])
+        if len(chans[0]) == step:
+            steps.append(energy)
+        dual = dual and max(map(abs, map(operator_sub, *chans))) < 1e-4
+    return {"step": step, "steps": steps, "peaks": peaks, "mean_sq": sum(squares) / n / nch,
+            "dc": max(abs(s / n) for s in total), "runs": runs, "dual": dual,
+            "low": (None if sum(squares) <= 0 else -math.inf if low <= 0 else 10 * math.log10(low / sum(squares))),
+            "lead": n if last < 0 else first, "trail": n if last < 0 else n - 1 - last}
 
 
-def rms(x: array, a: int, b: int) -> float:
-    a, b = max(0, a), min(len(x), b)
-    return math.sqrt(sum(v * v for v in x[a:b]) / (b - a)) if b > a else 0.0
+def rms(x: array) -> float:
+    return math.sqrt(sum(map(mul, x, x)) / len(x)) if x else 0.0
 
 
-def seam(channels: list[array], rate: int, begin: int, end: int) -> dict:
+def seam(audio: Wav, begin: int, end: int) -> dict:
     """Step across the loop point (end-1 -> begin) against the largest step either side of it."""
-    w = max(2, round(SEAM_WINDOW_MS / 1000 * rate))
-    lw = max(1, round(LEVEL_WINDOW_MS / 1000 * rate))
+    w = max(2, round(SEAM_WINDOW_MS / 1000 * audio.rate))
+    lw = max(1, round(LEVEL_WINDOW_MS / 1000 * audio.rate))
     step = local = jump = 0.0
-    for x in channels:
-        step = max(step, abs(x[begin] - x[end - 1]))
-        for i in list(range(max(begin, end - 1 - w), end - 1)) + list(range(begin, min(end - 1, begin + w))):
-            local = max(local, abs(x[i + 1] - x[i]))
-        tail, head = rms(x, end - lw, end), rms(x, begin, begin + lw)
+    near = zip(audio.read(max(begin, end - 1 - w), end), audio.read(begin, min(end, begin + w + 1)))
+    for before, after in near:
+        step = max(step, abs(after[0] - before[-1]))
+        for x in (before, after):
+            local = max(local, max(abs(q - p) for p, q in zip(x, x[1:])))
+    for before, after in zip(audio.read(end - lw, end), audio.read(begin, begin + lw)):
+        tail, head = rms(before), rms(after)
         if tail > 10 ** (SILENCE_DBFS / 20) and head > 10 ** (SILENCE_DBFS / 20):
             jump = max(jump, abs(db(tail) - db(head)))
     return {"step": step, "local": local, "level_jump_db": jump}
@@ -404,30 +436,37 @@ def measure_one(path: Path, args, tmpdir: str) -> dict:
         check(checks, "decode", "NOT-RUN", ext or "(no extension)", reason)
         rec["status"] = "NOT-RUN"
         return rec
-    chans, rate, frames = audio["channels"], audio["rate"], audio["frames"]
-    rec.update({"rate": rate, "channels": len(chans), "frames": frames, "seconds": frames / rate,
-                "sample_format": audio["sample_format"], "chunks": audio["chunks"]})
+    try:
+        with audio:
+            return measure_audio(rec, audio, args)
+    except AudioError as exc:
+        return {"file": rec["file"], "checks": [], "status": "ERROR", "error": str(exc)}
+
+
+def measure_audio(rec: dict, audio: Wav, args) -> dict:
+    checks, rate, frames = rec["checks"], audio.rate, audio.frames
+    rec.update({"rate": rate, "channels": audio.nch, "frames": frames, "seconds": frames / rate,
+                "sample_format": audio.sample_format, "chunks": audio.chunks})
     if frames == 0:
         check(checks, "empty", "FAIL", "0 frames", "the data chunk holds no audio")
         rec["status"] = "measured"
         return rec
 
-    peak = max(max(abs(min(x)), abs(max(x))) for x in chans)
-    tp = max(true_peak(x, max(abs(min(x)), abs(max(x))), args.full_tp) for x in chans)
-    mean_sq = sum(sum(v * v for v in x) / frames for x in chans) / len(chans)
-    prefixes = [kweighted_prefix(x, rate) for x in chans]
-    mom = block_loudness(prefixes, rate, frames, 0.4)
-    short = block_loudness(prefixes, rate, frames, 3.0)
+    mix_extras = getattr(args, "mix_extras", False)
+    s = scan(audio, mix_extras)
+    peak = max(map(max, s["peaks"]))
+    tp = true_peak(audio, s["step"], s["peaks"], args.full_tp)
+    mean_sq, lead, trail = s["mean_sq"], s["lead"], s["trail"]
+    mom, short = block_loudness(s["steps"], s["step"], 4), block_loudness(s["steps"], s["step"], 30)
     amp = 10 ** (SILENCE_DBFS / 20)
-    lead, trail = edge_silence(chans, amp)
     rec.update({
         "sample_peak_dbfs": db(peak), "true_peak_dbtp": db(tp), "rms_dbfs": 10 * math.log10(mean_sq) if mean_sq > 0 else -math.inf,
         "integrated_lufs": integrated(mom), "momentary_max_lufs": max(map(lufs, mom)) if mom else None,
         "short_term_max_lufs": max(map(lufs, short)) if short else None,
         "lead_ms": 1000 * lead / rate, "trail_ms": 1000 * trail / rate,
-        "dc_offset": max(abs(sum(x) / frames) for x in chans),
-        "clipped_runs": sum(clipped_runs(x) for x in chans),
-        "smpl_loops": audio["smpl_loops"],
+        "dc_offset": s["dc"],
+        "clipped_runs": s["runs"],
+        "smpl_loops": audio.smpl_loops,
     })
 
     if lead >= frames:
@@ -445,9 +484,8 @@ def measure_one(path: Path, args, tmpdir: str) -> dict:
               "shorter than one 400 ms block: integrated loudness is undefined; peak and RMS stand in")
 
     mono_expected, max_lead = CATEGORIES[args.category]
-    if len(chans) == 2:
-        dual = max(abs(a - b) for a, b in zip(chans[0], chans[1])) < 1e-4
-        if dual:
+    if audio.nch == 2:
+        if s["dual"]:
             check(checks, "dual-mono", "WARN", "L == R", "identical channels: import with Force Mono (half the size)")
         elif mono_expected:
             check(checks, "channels", "WARN", "stereo", f"{args.category} is usually mono; keep stereo only if the brief asks")
@@ -457,8 +495,8 @@ def measure_one(path: Path, args, tmpdir: str) -> dict:
 
     begin, end = args.loop_begin, args.loop_end
     source = "arguments" if begin is not None or end is not None else "whole file"
-    if source == "whole file" and audio["smpl_loops"]:
-        begin, end, source = audio["smpl_loops"][0]["begin"], audio["smpl_loops"][0]["end"], "smpl chunk"
+    if source == "whole file" and audio.smpl_loops:
+        begin, end, source = audio.smpl_loops[0]["begin"], audio.smpl_loops[0]["end"], "smpl chunk"
     if args.loop or begin is not None or end is not None:
         begin = 0 if begin is None else begin
         end = frames if end is None or end > frames else end
@@ -466,18 +504,18 @@ def measure_one(path: Path, args, tmpdir: str) -> dict:
         if not 0 <= begin < end - 1:
             check(checks, "loop-seam", "FAIL", f"begin {begin}, end {end}", "loop points out of range")
         else:
-            s = seam(chans, rate, begin, end)
-            click = s["step"] > 2 * s["local"] and s["step"] > amp
+            join = seam(audio, begin, end)
+            click = join["step"] > 2 * join["local"] and join["step"] > amp
             check(checks, "loop-seam", "FAIL" if click else "PASS",
-                  f"step {fmt_db(db(s['step']), 'dBFS')} vs local {fmt_db(db(s['local']), 'dBFS')}",
+                  f"step {fmt_db(db(join['step']), 'dBFS')} vs local {fmt_db(db(join['local']), 'dBFS')}",
                   "a jump larger than twice any nearby step is an audible click" if click else "")
-            check(checks, "loop-level", "WARN" if s["level_jump_db"] > LEVEL_JUMP_DB else "PASS",
-                  f"{s['level_jump_db']:.1f} dB", f"level change across the seam over {LEVEL_JUMP_DB:.0f} dB")
+            check(checks, "loop-level", "WARN" if join["level_jump_db"] > LEVEL_JUMP_DB else "PASS",
+                  f"{join['level_jump_db']:.1f} dB", f"level change across the seam over {LEVEL_JUMP_DB:.0f} dB")
             gap = max(rec["lead_ms"] if begin == 0 else 0.0, rec["trail_ms"] if end == frames else 0.0)
             check(checks, "loop-gap", "WARN" if gap > LOOP_GAP_MS else "PASS", f"{gap:.1f} ms",
                   f"silence over {LOOP_GAP_MS:.0f} ms at the seam is a gap")
 
-    if getattr(args, "mix_extras", False):
+    if mix_extras:
         lra = loudness_range(short)
         rec["loudness_range_lu"] = lra
         if lra is None:
@@ -486,7 +524,7 @@ def measure_one(path: Path, args, tmpdir: str) -> dict:
         else:
             check(checks, "loudness-range", "INFO", f"{lra:.1f} LU",
                   "EBU Tech 3342 LRA; read it against the game's dynamics, no pass line")
-        share = low_end_share(chans, rate)
+        share = s["low"]
         rec["low_end_share_db"] = share
         check(checks, "low-end-share", "INFO", fmt_db(share, "dB"),
               f"energy below {LOW_END_HZ:.0f} Hz; a small speaker reproduces little of it (listen line L9)")

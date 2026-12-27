@@ -1,5 +1,40 @@
 # Changelog — revenantworks-foundation-scoutwright
 
+## [1.0.9] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.8] — 2026-12-24
+
+- source map and SOURCES.md re-read: RSS addresses for the apps changelog and the articles page, the Help Center sitemap is down by web fetch, the platform index lists 1,352 pages
+
+## [1.0.7] — 2026-12-23
+
+- description: the bench compares the whole skill set, one skill is skillwright's; one suite row for it
+
+## [1.0.6] — 2026-12-23
+
+- the unused mods page is gone, and the eval notes give each reason its own version again
+
+## [1.0.5] — 2026-12-23
+
+- Matching takes every name from a removal sentence, on either side of the verb, with or without code
+  marks. Changes for another platform or a feature turned off here are set aside and counted; a
+  Security or Breaking change never is. Changes that need the same edit share one row.
+- Parity register: three rivals and the native `/changelog` added, one dead row dropped. Relevance to
+  the setup is met with a wider scope, no longer beaten.
+- The report has ten section headings; the text said eight. Bench names the verdicts for a built-in.
+- Cases C25 and C26 (authored, not run).
+
+## [1.0.4] — 2026-12-23
+
+- A long source is read to its end: a fetch returns 100,000 characters, and the changelog and the
+  platform index are longer. A cut read is reported as partly read, and a cut listing is never compared.
+- The commands page is a watched source (O20); its new commands are compared with the parity registers.
+- The sweep names the three sources it must always read (O12, O17, O19) in the step itself.
+- Source map rows re-checked on 2026-12-23 are named in its stamp; the others keep their dates.
+- `CLAUDE_CONFIG_DIR` replaces `~/.claude` where it is set.
+
 ## [1.0.3] — 2026-12-15
 
 - Source map O10 (Claude apps release notes) reads `claude.com/changelog`. The support article now redirects there

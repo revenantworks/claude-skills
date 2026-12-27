@@ -2,7 +2,7 @@
 
 Counts: 24 queries (12 should, 12 should-not, 2 pairs)
 
-Provenance: derived from SKILL.md v0.1.0 (description as built 2026-10-01; rows 21-24 added for the analytics-export trigger, P1e2). Status: authored, not run. **Re-anchored to v1.0.0, 2026-10-01:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+Provenance: derived from SKILL.md v0.1.0 (description as built 2026-10-01; rows 21-24 added for the analytics-export trigger, P1e2). Status: authored, not run. **Re-anchored to v1.0.2, 2026-12-23:** version table and parity register refreshed; suite content unchanged. **Re-anchored to v1.0.3, 2026-12-24:** sources read again, the 2.0.1 yaml build confirmed. **Re-anchored to v1.0.4, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
 
 Read each query cold against the name and description only, and compare with the Expected
 column. Twelve should fire, twelve should not; the should-not half is mostly near-misses against the

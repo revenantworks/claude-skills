@@ -86,7 +86,7 @@ The round trip is the proof, and it has four steps: advance to a tick, hash, sav
 hash again, compare, then advance both a long way and compare again. The second comparison
 is the one that catches state that loaded but loaded wrong.
 
-Two rules:
+Four rules:
 
 - **The hash covers the canonical form**, not a live object graph whose traversal order can
   vary.
@@ -205,23 +205,11 @@ it; writing it behind the solver's back skips collision resolution and produces 
 that looks random. Teleporting is the deliberate exception and should be written so it reads
 as one.
 
-**Work added inside a per-entity per-tick loop is itself the trigger to run the stress
-harness.** A lookup over the whole roster, a sort, a distance scan or a filter over all
-entities, placed inside a loop that already runs once per entity per tick, multiplies
-quietly: at the ten or twenty entities a test fixture holds it costs half a millisecond and
-passes every assertion, and at a realistic count it is the whole frame. In one real project a
-per-member scan inside a per-member loop measured about 0.5 ms/tick on the suite's fixtures
-and 168 ms against a 17.3 ms ceiling at a 300-person load. The harness caught it only because
-running it after every task was mandatory — nobody suspected the change.
-
-So the rule is structural, not a feeling about whether a change looks heavy: **any change
-that adds work inside a per-entity per-step loop runs the project's stress harness at a
-realistic entity count before the task is called done, whatever the unit suite says, and the
-review asks for the figure with its conditions.** Where a design states a "compute once per
-tick, not once per entity" contract, the review checks the implementation against it by
-reading the loop, not by reading the tests — the tests cannot see it. This is L1's
-performance instance: a green suite is a claim about the instrument, and the instrument's
-fixture is too small. How to take and report that figure is in `perf-figures.md`.
+**Any change that adds work inside a per-entity per-step loop runs the project's stress harness
+at a realistic entity count before the task is called done**, whatever the unit suite says: a
+test fixture is too small to show the cost. How to take and report that figure is in
+`perf-figures.md`. Check a "compute once per tick, not once per entity" contract by reading the
+loop; the tests cannot see it.
 
 ## 5. Typed state containers
 

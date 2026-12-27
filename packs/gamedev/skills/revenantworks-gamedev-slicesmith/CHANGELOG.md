@@ -3,6 +3,66 @@
 All notable changes to this skill are recorded here. The format follows Keep a Changelog and the
 version follows Semantic Versioning.
 
+## [1.0.18] — 2026-12-24
+
+- before a slice is sized, the whole test tree is searched for what it changes, and every test that pins the old behaviour moves in the same commit; a plan checks that the runner can run the test it names as proof (1015)
+
+## [1.0.17] — 2026-12-24
+
+- the count of commands without a control follows the callers of the function before it calls one missing, and the example says what was really found
+
+## [1.0.16] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.15] — 2026-12-24
+
+- the wiring check asks for one test that reaches a new rule through the shipped settings and commands, else the report says the rule is idle in the shipped build
+
+## [1.0.14] — 2026-12-24
+
+- one test file runs through the command that fails when more ran; an unproven repair is the fix's first slice
+
+## [1.0.13] — 2026-12-24
+
+- the fix entry says the real fix in fewer words
+
+## [1.0.12] — 2026-12-24
+
+- a cause is proven by the repair itself, not by a stand-in for it; a rule the player starts names its control, and the exit counts the commands no screen sends
+
+## [1.0.11] — 2026-12-24
+
+- random checks name unreadable input, every actor and failures between passes again
+
+## [1.0.10] — 2026-12-24
+
+- spec-and-plan.md: a slice that makes a step reachable proves the state after the step, not only that it was reached
+
+## [1.0.9] — 2026-12-24
+
+- done gate: a run short of the expected total gets no commit message, not even one for later.
+
+## [1.0.8] — 2026-12-24
+
+- SOURCES.md: the parity register read again; the Claude Code best-practices page dropped three of the cited claims
+
+## [1.0.7] — 2026-12-23
+
+- slice-and-test.md: a change that is data for a job is tested through the job's own pick on the live files. Observation 0951.
+
+## [1.0.6] — 2026-12-23
+
+- verify-and-exit.md: the stub check reads unstaged and new files. It read the staged diff only, so
+  before staging it always came back empty. C25 has an unstaged stub.
+- slice-and-test.md: a visible change keeps an opened screenshot at rung 4; `/verify` may run rung
+  4, never rung 3; the parse check uses godotsmith's `--parse-all` where present.
+- slice-and-test.md: one rule each for several new assertions in one test, tests that build a
+  changed scene, a documented call order, a feature driven by its own input alone, and a fake with
+  expiry or a quota. The fan-out section has a plain name and is half as long.
+- SOURCES.md: two rivals added. Three lines go from beaten to met, and the named margins are now
+  the count-checked done gate, the real-seam test and the export gate.
+
 ## [1.0.5] — 2026-12-14
 
 - references/slice-and-test.md Seams: each end state has at least one test that reaches it by the real route; a debug shortcut never stands in for it. Observation 0831.

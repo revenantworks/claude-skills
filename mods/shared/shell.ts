@@ -22,6 +22,8 @@ export type SimpleCommand = {
   /** A script file the command runs (`bash x.sh`, `pwsh -File x.ps1`, `./x.sh`). */
   scriptFile: string | null
   shell: 'sh' | 'ps' | 'cmd'
+  /** Set when it reads what the command before it prints (`a | b`). */
+  piped?: true
 }
 
 export type Heredoc = { target: string; tag: string; body: string; read?: boolean }
@@ -283,13 +285,11 @@ const takeHeredocs = (src: string, heredocs: Heredoc[]): string => {
       .replace(/^\s*let\s.*$/, '')
       .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, m => (/^["']<<-?\s*\w/.test(m) ? ' '.repeat(m.length) : m.replace(/<</g, '  ')))
       .replace(/(^|\s)#.*$/, '$1')
-    const re = /<<(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/g
+    // `<<<` is a here-string: it takes one word and swallows no line after it.
+    const re = /(?<!<)<<(?!<)(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/g
     let m: RegExpExecArray | null
     const tags: Array<{ tag: string; strip: boolean }> = []
-    while ((m = re.exec(visible)) !== null) {
-      if (visible[m.index + 2] === '<') continue
-      tags.push({ tag: m[3]!, strip: m[1] === '-' })
-    }
+    while ((m = re.exec(visible)) !== null) tags.push({ tag: m[3]!, strip: m[1] === '-' })
     for (const t of tags) {
       const body: string[] = []
       i++
@@ -442,7 +442,7 @@ const parseInto = (src: string, ctx: Ctx): void => {
     if ((prog === 'cd' || prog === 'set-location' || prog === 'pushd' || prog === 'sl') && argv[1]) {
       cwd = argv[argv[1] === '-Path' || argv[1] === '-LiteralPath' ? 2 : 1] ?? cwd
     }
-    const base: SimpleCommand = { argv, prog, env, redirects: reds, cwd, via, inlineCode: null, scriptFile: null, shell: ctx.shell }
+    const base: SimpleCommand = { argv, prog, env, redirects: reds, cwd, via, inlineCode: null, scriptFile: null, shell: ctx.shell, ...(piped ? { piped } : {}) }
     /** A shell reading its script from stdin: a here-string or heredoc is parsed as code; a pipe cannot be read. */
     const stdinScript = (who: string, sh: 'sh' | 'ps') => {
       const hs = reds.find(r => r.op === '<<<')
@@ -553,8 +553,10 @@ const parseInto = (src: string, ctx: Ctx): void => {
       if (t.text === '>&') { pendingRedirect = null; continue }
       if (t.text === '>' || t.text === '>>' || t.text === '<' || t.text === '<<<' || t.text === '<<') { pendingRedirect = t.text; continue }
       pendingRedirect = null
+      // `a | (b)` and a line that ends in `|`: the pipe goes on to the next command.
+      const idle = cur.length === 0 && redirects.length === 0
       finish()
-      nextPiped = t.text === '|'
+      nextPiped = t.text === '|' || (idle && nextPiped)
       continue
     }
     if (t.kind !== 'word') continue

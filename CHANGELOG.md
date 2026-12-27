@@ -5,6 +5,31 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [mods: shroud 1.1.4, vigil 1.0.15] - 2026-12-24
+
+### Added
+
+- **shroud**: `/rw-shroud on|off <feature>` turns a shroud feature on or off, with or without vigil. Only you
+  can do it, by typing it.
+
+### Fixed
+
+- **shroud**: You read a stream key in OBS or a stream file, and Claude saved the file again. The stand-in
+  landed on top of the real key. shroud now refuses that save like any other. It also checks notebook cells
+  and three more ways a shell writes a file (`dd`, `perl -pi`, `sponge`).
+- **shroud**: When the check itself fails, a save that holds a placeholder waits instead of going through.
+- **shroud**: A password inside a web or database address is masked.
+- **shroud**: One secret that two rules find counts once.
+- **shroud**: Its description says what it is: a safety net, not a guarantee. `mods/README.md` lists what it
+  does not catch.
+- **vigil**, **shroud**: Both mods now guard the switch file, by the place a command writes to. Before, a `cd`
+  into the folder went round the guard, and with shroud alone nothing guarded the file at all.
+- **vigil**: Typing `records on` twice no longer writes the session twice. A failed write keeps its rows for
+  the next one. A run that starts after the session did gets its cost rows.
+- **vigil**: A purge leaves your layout and other settings alone. `link` takes a path with a space, in
+  quotes, and refuses a folder that is not there.
+- Both mods ship their licence file, shroud also the notice for the code it carries.
+
 ## [foundation-v1.5.0] - 2026-12-18
 
 ### New

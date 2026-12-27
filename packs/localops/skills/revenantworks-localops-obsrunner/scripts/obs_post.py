@@ -10,18 +10,20 @@ Renders (each: preflight -> 5 s test render -> full render -> re-probe -> receip
   loudness <in> --out <new folder> --lufs -14 [--tp -1.5 --lra 11]      two-pass loudnorm
   frames <in> --out <new folder> [--count 12]                           thumbnail candidates
     common: --encoder libx264|h264_amf|hevc_amf  --obs-state query|idle|live|recording
-            --mode interactive|unattended  --take-stale
+            --mode interactive|unattended  --take-stale  --lease-started S (this session's own hold)
 Planning and paperwork (no render):
   chapters --marks <jsonl> (--duration S | --recording <file>) [--write <file>]
   moments --marks <jsonl> [--transcript <json>] [--keywords a,b] [--peaks-from <recording>]
   sheet <clip> [--chapters <file>] [--thumb <file>]                      the user's upload sheet
   marks <jsonl>                                                          read a marks sidecar
 The GPU lease (references/gpu-seam.md, pack-shared; obsrunner's part in references/post-recipes.md):
-  hold --hours H      take the lease as holder obsrunner while OBS streams or records on the GPU
-  release             drop it (only when it names obsrunner)
+  hold --hours H      take the lease as holder obsrunner while OBS streams or records on the GPU; it
+                      prints `started`: pass it back as --lease-started to render beside the hold,
+                      renew it or release it
+  release --lease-started S   drop it (only when holder and `started` both match)
 
 Rules: an output folder that exists is refused (never overwrite); a GPU encode is refused while
-OBS is live or recording, and while another holder's lease is live ("GPU busy"); a CPU encode
+OBS is live or recording, and while another session's lease is live ("GPU busy"); a CPU encode
 (libx264) takes no lease. Every output is re-probed: yuv420p, H.264/HEVC, AAC, and a duration
 within one frame of the expected one, or the verdict is FAIL and the file goes to _failed/.
 FFmpeg and FFprobe come from PATH, --ffmpeg/--ffprobe, or OBSRUNNER_FFMPEG/OBSRUNNER_FFPROBE.
@@ -43,11 +45,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from gpu_preflight import lease_state, state_dir  # noqa: E402  (pack-shared, byte-identical)
+from gpu_preflight import lease_state, read_lease as read_lease_file, state_dir  # noqa: E402  (pack-shared)
 
 HOLDER = "obsrunner"
 GPU_ENCODERS = ("_amf", "_nvenc", "_qsv", "_vaapi")
 TEST_SECONDS = 5
+TEST_LIMIT_SECONDS = 120
 
 
 # ---- small helpers ----------------------------------------------------------------------
@@ -75,6 +78,20 @@ def tool_cmd(path: str) -> list[str]:
 def run(cmd: list[str], timeout: float = 6 * 3600) -> tuple[int, str, str]:
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     return p.returncode, p.stdout, p.stderr
+
+
+def run_limited(cmd: list[str], limit: float) -> tuple[int, str, str]:
+    """run(), with a timeout reported as a failed call and its next step."""
+    try:
+        return run(cmd, timeout=limit)
+    except subprocess.TimeoutExpired:
+        return 1, "", f"timed out after {limit:.0f} s; encode video and sound apart to find which one hangs"
+
+
+def time_limit(seconds: float | None) -> float:
+    """20 times the length, at least 10 minutes. An input that states no length (a recording cut off by a
+    crash) keeps the six hours."""
+    return max(600, 20 * seconds) if seconds else 6 * 3600
 
 
 def fmt_time(t: float) -> str:
@@ -178,9 +195,10 @@ def rank_moments(marks, segments, keywords, peaks, clip_len: float = 45.0, max_l
     return out[:top]
 
 
-def loud_peaks(ffmpeg: str, recording: str, top: int = 10, spacing: float = 30.0) -> list[dict]:
-    code, _, err = run(tool_cmd(ffmpeg) + ["-hide_banner", "-nostdin", "-i", recording, "-vn",
-                                           "-af", "ebur128=framelog=verbose", "-f", "null", "-"])
+def loud_peaks(ffmpeg: str, recording: str, limit: float, top: int = 10, spacing: float = 30.0) -> tuple[list[dict], str]:
+    """The loudest moments, and why the scan is not whole ("" when it is)."""
+    code, _, err = run_limited(tool_cmd(ffmpeg) + ["-hide_banner", "-nostdin", "-i", recording, "-vn",
+                                                   "-af", "ebur128=framelog=verbose", "-f", "null", "-"], limit)
     pts = []
     for m in re.finditer(r"t:[ \t]*([\d.]+).*?M:[ \t]*(-?[\d.]+)", err):
         pts.append((float(m.group(2)), float(m.group(1))))
@@ -191,7 +209,7 @@ def loud_peaks(ffmpeg: str, recording: str, top: int = 10, spacing: float = 30.0
             chosen.append((lufs, t))
         if len(chosen) >= top:
             break
-    return [{"t": t, "lufs": lufs} for lufs, t in chosen]
+    return [{"t": t, "lufs": lufs} for lufs, t in chosen], "" if code == 0 else err.strip()[-300:] or f"exit {code}"
 
 
 # ---- the upload sheet ---------------------------------------------------------------------
@@ -227,19 +245,29 @@ def lease_path() -> Path:
 
 
 def read_lease():
-    p = lease_path()
-    try:
-        return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
-    except (OSError, ValueError):
-        return {"holder": "?", "expires": "unreadable"}
+    return read_lease_file(lease_path())
 
 
-def lease_gate(mode: str, take_stale: bool) -> dict:
+def is_ours(lease, started) -> bool:
+    """The holder names a skill, `started` names the session: both must match."""
+    return (isinstance(lease, dict) and lease.get("holder") == HOLDER and bool(started)
+            and lease.get("started") == started)
+
+
+def whose(lease) -> str:
+    """What to do about a lease that names obsrunner but was not proved to be this session's."""
+    if not isinstance(lease, dict) or lease.get("holder") != HOLDER:
+        return ""
+    return (f"; an obsrunner session took it, started {lease.get('started')}: if it is this session's own, or the "
+            "user says it is theirs, pass --lease-started with that value")
+
+
+def lease_gate(mode: str, take_stale: bool, started: str | None = None) -> dict:
     lease = read_lease()
     state = lease_state(lease, now_utc())
-    if state == "held" and lease.get("holder") != HOLDER:
+    if state == "held" and not is_ours(lease, started):
         return {"go": False, "reason": f"GPU busy: lease held by {lease.get('holder')!r} until "
-                f"{lease.get('expires')} ({lease.get('purpose', 'no purpose given')})"}
+                f"{lease.get('expires')} ({lease.get('purpose', 'no purpose given')})" + whose(lease)}
     if state == "stale" and not (mode == "interactive" and take_stale):
         return {"go": False, "reason": "stale lease: " + ("unattended runs never take one over" if mode ==
                 "unattended" else "the user decides (re-run with --take-stale on their yes)"), "lease": lease}
@@ -249,11 +277,12 @@ def lease_gate(mode: str, take_stale: bool) -> dict:
 # The lease's RAM estimate for one FFmpeg render (owner Q24): decode and encode buffers plus the
 # filter graph. An upper-side estimate, never measured; an OBS session's figure comes from the user.
 RENDER_RAM_BYTES = 1024 ** 3
+RENDER_MINUTES = 120
 
 
-def take_lease(purpose: str, minutes: float, est_ram_bytes: int | None = None) -> dict:
+def take_lease(purpose: str, minutes: float, est_ram_bytes: int | None = None, started: str | None = None) -> dict:
     t = now_utc()
-    lease = {"holder": HOLDER, "purpose": purpose, "started": iso(t),
+    lease = {"holder": HOLDER, "purpose": purpose, "started": started or iso(t),
              "expires": iso(t + timedelta(minutes=minutes)), "est_vram_bytes": None,
              "est_ram_bytes": est_ram_bytes, "instance_ids": []}
     p = lease_path()
@@ -262,11 +291,21 @@ def take_lease(purpose: str, minutes: float, est_ram_bytes: int | None = None) -
     return lease
 
 
-def release_lease() -> str:
+def keep_hold(minutes: float) -> str:
+    """The user's own hold stays through a render: extended when it would end first, never shortened."""
+    lease = read_lease()
+    end = now_utc() + timedelta(minutes=minutes)
+    if datetime.fromisoformat(str(lease["expires"]).replace("Z", "+00:00")) < end:
+        lease["expires"] = iso(end)
+        lease_path().write_bytes(json.dumps(lease, indent=2).encode("utf-8"))
+    return "kept: your hold"
+
+
+def release_lease(started: str | None) -> str:
     lease = read_lease()
     if lease is None:
         return "NONE"
-    if lease.get("holder") != HOLDER:
+    if not is_ours(lease, started):
         return "NOT-OURS"
     lease_path().unlink(missing_ok=True)
     return "RELEASED"
@@ -321,7 +360,8 @@ def build_args(mode: str, inp: Path, out: Path, opts: dict) -> list[str]:
     """FFmpeg arguments (without the binary). -n: FFmpeg itself refuses to overwrite."""
     base = ["-hide_banner", "-nostdin", "-n"]
     enc = opts.get("encoder", "libx264")
-    tail = ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]
+    # -ac 2: at 192k FFmpeg's AAC encoder can hang on a nearly silent one-channel track.
+    tail = ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart"]
     if mode == "cut":
         return base + _span(opts) + ["-i", str(inp)] + _venc(enc) + tail + [str(out)]
     if mode == "vertical":
@@ -375,16 +415,15 @@ def check_output(p: dict, expected: float | None, test: bool = False) -> list[st
     return bad
 
 
-def loudnorm_measure(ffmpeg: str, inp: Path, opts: dict) -> dict | None:
+def loudnorm_measure(ffmpeg: str, inp: Path, opts: dict, limit: float) -> dict:
+    """The first pass's figures, or {"error": why}."""
     af = f"loudnorm=I={opts['lufs']}:TP={opts.get('tp', -1.5)}:LRA={opts.get('lra', 11)}:print_format=json"
-    code, _, err = run(tool_cmd(ffmpeg) + ["-hide_banner", "-nostdin", "-i", str(inp), "-af", af, "-f", "null", "-"])
+    code, _, err = run_limited(tool_cmd(ffmpeg) + ["-hide_banner", "-nostdin", "-i", str(inp), "-af", af, "-f", "null", "-"], limit)
     blocks = re.findall(r"\{[^{}]*\}", err)
-    if code != 0 or not blocks:
-        return None
     try:
-        return json.loads(blocks[-1])
-    except ValueError:
-        return None
+        return json.loads(blocks[-1]) if code == 0 and blocks else {"error": err.strip()[-300:] or "no figures printed"}
+    except ValueError as e:
+        return {"error": f"unreadable figures: {e}"}
 
 
 def resolve_obs_state(requested: str) -> str:
@@ -418,11 +457,13 @@ def render(mode: str, inp: Path, out_dir: Path, opts: dict, ffmpeg: str, ffprobe
         if state == "unknown":
             return refuse("OBS state unknown (websocket not reachable); confirm OBS is closed or idle and pass "
                           "--obs-state idle, or use --encoder libx264 (CPU)")
-        gate = lease_gate(a.mode, a.take_stale)
+        gate = lease_gate(a.mode, a.take_stale, a.lease_started)
         if not gate["go"]:
             return refuse(gate["reason"])
-        lease = take_lease(f"obsrunner {mode} render", 120, RENDER_RAM_BYTES)
-        res["lease"] = lease
+        if gate["state"] == "held":
+            res["lease"] = keep_hold(RENDER_MINUTES)
+        else:
+            res["lease"] = lease = take_lease(f"obsrunner {mode} render", RENDER_MINUTES, RENDER_RAM_BYTES)
     srt_tmp = None
     try:
         if mode == "captions":
@@ -435,14 +476,19 @@ def render(mode: str, inp: Path, out_dir: Path, opts: dict, ffmpeg: str, ffprobe
         if "error" in src:
             return refuse(f"input probe failed: {src['error']}")
         if mode == "loudness":
-            m = loudnorm_measure(ffmpeg, inp, opts)
-            if m is None:
-                return refuse("loudnorm first pass returned no measurement")
+            m = loudnorm_measure(ffmpeg, inp, opts, time_limit(src["duration"]))
+            if "error" in m:
+                return refuse(f"loudnorm first pass returned no measurement: {m['error']}")
             opts = {**opts, "measured": m}
             res["measured"] = m
+        expected = src["duration"]
+        if mode in ("cut", "vertical"):
+            end = parse_time(opts["end"]) if opts.get("end") else src["duration"]
+            expected = end - parse_time(opts.get("start") or 0)
+        limit = time_limit(expected if src["duration"] else None)
         out_dir.mkdir(parents=True)
         if mode == "frames":
-            code, _, err = run(tool_cmd(ffmpeg) + build_args(mode, inp, out_dir, opts))
+            code, _, err = run_limited(tool_cmd(ffmpeg) + build_args(mode, inp, out_dir, opts), limit)
             frames = sorted(p.name for p in out_dir.glob("frame_*.png"))
             ok = code == 0 and bool(frames)
             receipt = {"utc": iso(now_utc()), "mode": mode, "input": inp.name, "input_sha256": sha256(inp),
@@ -454,7 +500,7 @@ def render(mode: str, inp: Path, out_dir: Path, opts: dict, ffmpeg: str, ffprobe
         test_out = out_dir / f"_test_{name}"
         targs = build_args(mode, inp, test_out, opts)
         targs = targs[:-1] + ["-t", str(TEST_SECONDS), targs[-1]]
-        code, _, err = run(tool_cmd(ffmpeg) + targs)
+        code, _, err = run_limited(tool_cmd(ffmpeg) + targs, TEST_LIMIT_SECONDS)
         tbad = [f"test render failed: {err.strip()[-300:]}"] if code != 0 else check_output(probe(ffprobe, test_out),
                                                                                           None, test=True)
         test_out.unlink(missing_ok=True)
@@ -462,13 +508,9 @@ def render(mode: str, inp: Path, out_dir: Path, opts: dict, ffmpeg: str, ffprobe
             return {**res, "verdict": "FAIL", "stage": "test render", "reasons": tbad}
         final = out_dir / name
         cmd = tool_cmd(ffmpeg) + build_args(mode, inp, final, opts)
-        code, _, err = run(cmd)
+        code, _, err = run_limited(cmd, limit)
         if code != 0 or not final.is_file():
             return {**res, "verdict": "FAIL", "stage": "render", "reasons": [err.strip()[-300:] or "no output"]}
-        if mode == "cut" or (mode == "vertical" and opts.get("end")):
-            expected = parse_time(opts["end"]) - parse_time(opts.get("start") or 0)
-        else:
-            expected = src["duration"]
         p = probe(ffprobe, final)
         bad = check_output(p, expected)
         verdict = "FAIL" if bad else "PASS"
@@ -485,7 +527,7 @@ def render(mode: str, inp: Path, out_dir: Path, opts: dict, ffmpeg: str, ffprobe
         return {**res, "verdict": verdict, "output": receipt["output"], "probe": p, "reasons": bad}
     finally:
         if lease is not None:
-            release_lease()
+            release_lease(lease["started"])
         if srt_tmp is not None:
             shutil.rmtree(srt_tmp, ignore_errors=True)
 
@@ -514,6 +556,7 @@ def main(argv=None) -> int:
         c.add_argument("--obs-state", default="query", choices=("query", "idle", "live", "recording", "unknown"))
         c.add_argument("--mode", default="interactive", choices=("interactive", "unattended"))
         c.add_argument("--take-stale", action="store_true")
+        c.add_argument("--lease-started", help="the `started` value this session's own `hold` printed")
         c.add_argument("--start")
         c.add_argument("--end")
         c.add_argument("--crop")
@@ -547,7 +590,9 @@ def main(argv=None) -> int:
                    help="OBS's expected RAM for the session (the lease's est_ram_bytes); omitted = unknown")
     c.add_argument("--mode", default="interactive", choices=("interactive", "unattended"))
     c.add_argument("--take-stale", action="store_true")
-    sub.add_parser("release")
+    c.add_argument("--lease-started", help="renew this session's own hold: the `started` value it printed")
+    c = sub.add_parser("release")
+    c.add_argument("--lease-started", help="the `started` value this session's own `hold` printed")
     a = p.parse_args(argv)
 
     ffmpeg = find_tool(a.ffmpeg, "OBSRUNNER_FFMPEG", "ffmpeg")
@@ -579,28 +624,34 @@ def main(argv=None) -> int:
     elif a.cmd == "moments":
         marks = read_marks(a.marks) if a.marks else []
         segs = load_segments(a.transcript) if a.transcript else []
-        peaks = loud_peaks(ffmpeg, a.peaks_from) if a.peaks_from else []
+        peaks, gap = [], ""
+        if a.peaks_from:
+            peaks, gap = loud_peaks(ffmpeg, a.peaks_from, time_limit(probe(ffprobe, Path(a.peaks_from)).get("duration")))
         res = {"command": "moments", "candidates": rank_moments(marks, segs, a.keywords.split(","), peaks,
                                                                 a.clip_len, a.max_len, a.top),
-               "inputs": {"marks": len(marks), "segments": len(segs), "peaks": len(peaks)}}
+               "inputs": {"marks": len(marks), "segments": len(segs), "peaks": len(peaks)},
+               **({"peaks_not_whole": gap} if gap else {})}
     elif a.cmd == "sheet":
         lines = Path(a.chapters).read_text(encoding="utf-8").splitlines() if a.chapters else []
         res = write_sheet(Path(a.clip), lines, a.thumb)
     elif a.cmd == "marks":
         res = {"command": "marks", "marks": read_marks(a.sidecar)}
     elif a.cmd == "hold":
-        gate = lease_gate(a.mode, a.take_stale)
+        gate = lease_gate(a.mode, a.take_stale, a.lease_started)
         if not gate["go"]:
             res = {"command": "hold", "status": "BUSY", "reason": gate["reason"]}
         else:
             ram = int(a.est_ram_gib * 1024 ** 3) if a.est_ram_gib is not None else None
             res = {"command": "hold", "status": "HELD", "lease": take_lease(
-                "OBS streaming or recording on the hardware encoder (owner session)", a.hours * 60, ram),
+                "OBS streaming or recording on the hardware encoder (owner session)", a.hours * 60, ram,
+                a.lease_started if gate["state"] == "held" else None),
                    "note": "est_ram_bytes recorded" if ram is not None else
                    "est_ram_bytes unknown: RAM readers (dockerrunner, hypervrunner) ask or refuse; pass "
                    "--est-ram-gib with OBS's working set to record it"}
     else:
-        res = {"command": "release", "status": release_lease()}
+        res = {"command": "release", "status": release_lease(a.lease_started)}
+        if res["status"] == "NOT-OURS":
+            res["reason"] = "left as is" + whose(read_lease())
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0
 

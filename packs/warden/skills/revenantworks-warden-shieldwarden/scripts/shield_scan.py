@@ -11,8 +11,9 @@ warden_private.py); with none, the user-name rule is reported NOT-RUN.
 
 Modes
   scan    report hits in a git work tree (tracked files) or any folder (--dir),
-          plus, on request, the full history (--history) and every commit
-          identity (--identities). Optional gitleaks pass; it skips cleanly.
+          plus, on request, the full history (--history: every commit, merges
+          included, its messages and paths, branch and tag names, tag messages)
+          and every commit and tag identity (--identities). Optional gitleaks pass; it skips cleanly.
   emit    write git filter-repo inputs (replace-text, replace-message, mailmap)
           into a folder OUTSIDE every git work tree. Prints paths and counts only.
   verify  the post-rewrite gate: history + identities + tree, personal-data and
@@ -28,8 +29,9 @@ Rules of the engine
     hex; the report names it in "fingerprint"), the value's length and, for an
     email, its domain. Salt: the env var named by --salt-env (default
     SHIELD_SALT); without it, a random per-run salt, flagged in output.
-  * Every file the tree pass does not read is listed in not_scanned with its
-    path and reason (binary or media extension, NUL byte, over the size cap),
+  * Every file the scan does not read is listed in not_scanned with its path
+    and reason (binary or media extension, NUL byte, over the size cap, unreadable, a
+    submodule, a skipped folder, binary in history). A listed name or secret inside a path prints as ***,
     so a skipped file is never read as a clean one.
   * Exit codes: 0 clean, 1 hits, 3 NOT-RUN (target or git unusable, a refused
     input), 4 crashed.
@@ -59,15 +61,24 @@ CLEAN, HITS, NOT_RUN, CRASH = 0, 1, 3, 4
 MAX_FILE = 2_000_000
 
 # ---------------------------------------------------------------- personal data
-_SEP = r"[\\/]"
+# One to four backslashes (JSON, a string escaped twice), a slash, or either one percent-encoded.
+_SEP = r"(?:[\\/]{1,4}|(?:%5C|%2F){1,4})"
+_USERS = r"(?:Users|Documents(?: |%20)and(?: |%20)Settings)" + _SEP  # the Windows XP folder name included
+_HOME = r"(?:/|%2[Ff])home(?:/|%2[Ff])"
 PATH_SHAPES = [
-    # A Windows or macOS user folder, either slash, doubled slashes as in JSON.
-    ("user-folder", re.compile(rf"(?i)(?:[A-Z]:)?{_SEP}{{1,2}}Users{_SEP}{{1,2}}([A-Za-z0-9_.-]+)")),
+    # A Windows or macOS user folder.
+    ("user-folder", re.compile(rf"(?i)(?:[A-Z](?::|%3A))?{_SEP}{_USERS}([A-Za-z0-9_.-]+)")),
     # The slug form a path takes inside a tool's project-folder name.
     ("user-folder-slug", re.compile(r"(?i)Users-([A-Za-z0-9_.]+)")),
     # A Unix home folder.
-    ("home-folder", re.compile(r"(?<![\w.-])/(?:home)/([A-Za-z0-9_.-]+)")),
+    ("home-folder", re.compile(r"(?:(?<![\w.-])|(?<=%2[Ff])|(?<=%3[Aa]))" + _HOME + r"([A-Za-z0-9_.-]+)")),
 ]
+# In a file, branch or tag name only the full slug counts: a page about users is an ordinary name.
+NAME_SLUG = re.compile(r"(?i)(?:(?<![A-Za-z0-9])[A-Z]-|^|/)-Users-([A-Za-z0-9_.]+)")
+IMAGE_SCALE = re.compile(r"@\d(?:\.\d)?x\.")  # a double-size image name is not a mailbox
+SECRET_FILE = re.compile(r"(?i)^(?!.*[._-](?:example|sample|template)$)(?:\.env(?:\.(?!dist$|test$)[^/]+)?|\.envrc|app\.env|"
+                         r"id_(?:rsa|dsa|ecdsa|ed25519)|[._]netrc|\.pgpass|\.git-credentials|"
+                         r"(?:credentials|secrets|service-account)\.json|.+\.(?:pem|key|p12|pfx|jks|keystore|kdbx))$")
 PLACEHOLDERS = {
     "%userprofile%", "$env:userprofile", "~", "<user>", "<you>", "<name>",
     "<username>", "user", "username", "youruser", "someuser", "someacct",
@@ -75,6 +86,26 @@ PLACEHOLDERS = {
     "owner", "someone", "me", "...", "runner",
 }
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,24}\b")
+_LOCAL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._%+-"
+_LOCAL_START = re.compile(r"\b[A-Za-z0-9._%+-]")
+_AT_DOMAIN = re.compile(EMAIL.pattern[EMAIL.pattern.index("@"):])
+
+
+def emails(text: str):
+    """(start, value) for each EMAIL match. Works outward from each "@": the pattern alone takes
+    quadratic time on a long line of name characters."""
+    end, at = 0, text.find("@")
+    while at >= 0:
+        dom = _AT_DOMAIN.match(text, at)
+        if dom:
+            head = text[end:at]
+            start = _LOCAL_START.search(text, end + len(head.rstrip(_LOCAL)), at)
+            if start:
+                end = dom.end()
+                yield start.start(), text[start.start():end]
+        at = text.find("@", at + 1)
+
+
 EMAIL_ALLOWED = [re.compile(p) for p in (
     r"(?i)^[A-Za-z0-9._%+-]+@users\.noreply\.github\.com$",
     r"(?i)^(?:noreply|no-reply|donotreply|do-not-reply)@[A-Za-z0-9.-]+$",
@@ -90,16 +121,26 @@ IDENTITY_ALLOWED = re.compile(r"(?i)(@users\.noreply\.github\.com|^noreply@anthr
 # ---------------------------------------------------------------------- secrets
 SECRET_SHAPES = {
     "anthropic-key": r"sk-ant-[A-Za-z0-9_\-]{20,}",
-    "openai-key": r"\bsk-(?:proj-)?[A-Za-z0-9]{32,}\b",
+    "openai-key": r"\bsk-(?!ant-)(?:(?:proj-)?[A-Za-z0-9]{32,}\b|(?=[A-Za-z_-]{0,200}[0-9])[A-Za-z0-9_-]{32,})",
     "github-pat-classic": r"\bghp_[A-Za-z0-9]{36,}\b",
     "github-pat-fine": r"\bgithub_pat_[A-Za-z0-9_]{60,}\b",
     "github-oauth": r"\bgh[ousr]_[A-Za-z0-9]{36,}\b",
     "aws-access-key": r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b",
     "slack-token": r"\bxox[abpors]-[A-Za-z0-9\-]{10,}\b",
-    "private-key-block": r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----",
+    "private-key-block": r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----",
     "google-api-key": r"\bAIza[0-9A-Za-z_\-]{35}\b",
-    "generic-api-key": r"(?i)\b(?:api[_-]?key|api[_-]?secret|secret[_-]?key|access[_-]?token|auth[_-]?token)\s*[=:]\s*['\"]?[A-Za-z0-9_\-/+]{16,}['\"]?",
+    "stripe-key": r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}",
+    "gitlab-pat": r"\bglpat-[A-Za-z0-9_\-]{20,}",
+    "npm-token": r"\bnpm_[A-Za-z0-9]{36,}\b",
+    "huggingface-token": r"\bhf_[A-Za-z0-9]{30,}\b",
+    "sendgrid-key": r"\bSG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{32,}",
+    "slack-webhook": r"hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{20,}",
+    "generic-api-key": r"(?i)(?<![A-Za-z0-9])(?:api[_-]?key|api[_-]?secret|secret[_-]?key|secret[_-]?access[_-]?key"
+                       r"|access[_-]?token|auth[_-]?token|client[_-]?secret|password|passwd)"
+                       r"['\"]?\s*[=:]\s*['\"]?[A-Za-z0-9_\-/+]{16,}['\"]?",
 }
+# Names that code also gives to functions and prose: a call or a value with no digit is not a key.
+GENERIC_WEAK = re.compile(r"(?i)(?:access[_-]?token|client[_-]?secret|password|passwd)['\"]?\s*[=:](.*)", re.S)
 GENERIC_DOC = re.compile(r"(?i)(<[^>]+>|\$\{?[A-Z_]+\}?|your[_-]?key|example|placeholder|xxx+|\.\.\.|REDACTED|changeme)")
 
 # ------------------------------------------------------------ injection shapes
@@ -253,8 +294,10 @@ def work_tree_of(path: Path) -> Path | None:
 
 CAP_WORD = re.compile(r"[A-Z][A-Za-z'’.-]*")
 PLACE_HINT = ("possible place or product name: the entry sits inside a capitalised phrase. Still a hit "
-              "until the user rules; the fix is to allow the whole phrase in the private allow file "
-              "(the user's step), never to drop the entry (observation 0814)")
+              "until the user rules; this scan has no phrase list. After the user's yes, add "
+              '{"file": "<path>", "rule": "owner-name"} to "accepted" in the --config file: that accepts '
+              'every names hit in the file; "line" and "commit" narrow it to one. The commit hook needs the '
+              "whole phrase in its own private list. Never drop the entry (observation 0814)")
 
 
 def in_capitalised_phrase(text: str, m: "re.Match[str]") -> bool:
@@ -282,7 +325,8 @@ class Engine:
         self.mcp_allow = set(cfg.get("mcp_allowlist", []))
         self.hashes = cfg.get("hashes", {})
         self.accepted = cfg.get("accepted", [])
-        self.skip_dirs = SKIP_DIRS | set(cfg.get("skip_dirs", []))
+        self.cfg_skip_dirs = set(cfg.get("skip_dirs", []))
+        self.skip_dirs = SKIP_DIRS | self.cfg_skip_dirs  # for files git does not track
         self.instruction_globs = cfg.get("instruction_globs", [])
         self.names = [(n, r, re.compile(r"(?i)(?<![A-Za-z0-9])" + re.escape(n) + r"(?![A-Za-z0-9])"))
                       for n, r in names]
@@ -294,15 +338,43 @@ class Engine:
                                     "secret": set(), "name": set()}
         self.idents: set[tuple[str, str]] = set()
         self.files_scanned = 0
+        self.commit: str | None = None  # set while the history pass reads one commit
+        self.paths_seen: set[str] = set()
+        self._masked: dict[str, str] = {}
 
     # -- reporting
     def fp(self, value: str) -> str:
         return warden_keyed.mask(self.salt, value.lower(), 12)
 
+    def masked(self, where: str) -> str:
+        """A path, branch or tag name with every value the scan would flag in it replaced by ***."""
+        if where not in self._masked:
+            out = where
+            for rx in [n[2] for n in self.names] + list(self.secret_shapes.values()):
+                out = rx.sub("***", out)
+            for val in [m.group(1) for m in NAME_SLUG.finditer(out)] + [v for _s, v in self.mailboxes(out)]:
+                out = out.replace(val, "***")
+            self._masked[where] = out
+        return self._masked[where]
+
+    def skip(self, rel: str, reason: str) -> None:
+        self.not_scanned.append({"file": self.masked(rel), "reason": reason})
+
+    def accepts(self, a: dict, rule: str, target: str, line: int | None) -> bool:
+        """An accepted entry names a file glob and a rule; `line` and `commit` narrow it to one hit."""
+        if a.get("rule") not in (rule, "*") or not fnmatch.fnmatch(target, a.get("file", "")):
+            return False
+        if "line" in a and a["line"] != line:
+            return False
+        want, have = str(a.get("commit", "")), self.commit or ""
+        return "commit" not in a or min(len(want), len(have)) >= 7 and (want.startswith(have) or have.startswith(want))
+
     def add(self, cls: str, rule: str, where: str, line: int | None = None, value: str | None = None,
             domain: str | None = None, file: str | None = None, entry: int | None = None,
             col: int | None = None, hint: str | None = None) -> None:
-        hit = {"class": cls, "rule": rule, "where": where}
+        hit = {"class": cls, "rule": rule, "where": self.masked(where)}
+        if self.commit:
+            hit["commit"] = self.commit
         if entry is not None:
             hit["entry"] = entry  # a names-file line number; its value and length never leave the list
         if line is not None:
@@ -317,10 +389,9 @@ class Engine:
         if domain:
             hit["domain"] = domain
         target = file or where
-        for a in self.accepted:
-            if a.get("rule") in (rule, "*") and fnmatch.fnmatch(target, a.get("file", "")):
-                self.accepted_hits.append(hit)
-                return
+        if any(self.accepts(a, rule, target, line) for a in self.accepted):
+            self.accepted_hits.append(hit)
+            return
         self.hits.append(hit)
 
     # -- shape passes over one line of text
@@ -332,13 +403,40 @@ class Engine:
                     continue
                 self.raw[{"user-folder": "segment", "user-folder-slug": "slug", "home-folder": "home"}[rule]].add(seg)
                 self.add(cls, rule, where, line, seg, file=file)
-        for m in EMAIL.finditer(text):
-            val = m.group(0)
+        self.value_line(text, cls, where, line, self.mailboxes(text), file)
+
+    def mailboxes(self, text: str) -> list[tuple[int, str]]:
+        out = []
+        for start, val in emails(text):
             if any(a.match(val) for a in self.email_allow):
                 continue
-            before = text[:m.start()]
+            before = text[:start]
             if before.endswith("//") and URL_SCHEME.search(before[:-2]):
                 continue  # URL userinfo, not a mailbox
+            out.append((start, val))
+        return out
+
+    def name_pass(self, name: str, where: str) -> None:
+        """A file, branch or tag name. A plain Users/<x> or home/<x> folder is an ordinary folder in a repo."""
+        for m in NAME_SLUG.finditer(name):
+            if m.group(1).lower() not in self.placeholders:
+                self.raw["slug"].add(m.group(1))
+                self.add("pii", "user-folder-slug", where, None, m.group(1), file=name)
+        boxes = [b for b in self.mailboxes(name) if not IMAGE_SCALE.search(b[1])]
+        self.value_line(name, "pii", where, None, boxes, name)
+
+    def path_pass(self, rel: str, where: str) -> None:
+        """One file path, once per scan: names in it, and a file name that says it holds a secret."""
+        if rel in self.paths_seen:
+            return
+        self.paths_seen.add(rel)
+        self.name_pass(rel, where)
+        if SECRET_FILE.match(rel.rsplit("/", 1)[-1]):
+            self.add("secret", "secret-file-name", where, file=rel)
+
+    def value_line(self, text: str, cls: str, where: str, line: int | None, boxes: list[tuple[int, str]],
+                   file: str | None) -> None:
+        for _start, val in boxes:
             self.raw["email"].add(val)
             self.add(cls, "email-address", where, line, val, domain=val.partition("@")[2].lower(), file=file)
         for entry, (name, _repl, rx) in enumerate(self.names, 1):
@@ -350,8 +448,11 @@ class Engine:
         for rule, rx in self.secret_shapes.items():
             for m in rx.finditer(text):
                 val = m.group(0)
-                if rule == "generic-api-key" and GENERIC_DOC.search(val):
-                    continue
+                if rule == "generic-api-key":
+                    weak = GENERIC_WEAK.match(val)
+                    if GENERIC_DOC.search(val) or weak and (
+                            text[m.end():m.end() + 1] == "(" or not re.search(r"\d", weak.group(1))):
+                        continue
                 self.raw["secret"].add(val)
                 self.add("secret" if cls == "pii" else cls, rule, where, line, val, file=file)
 
@@ -525,73 +626,156 @@ def _hook_commands(node) -> list[str]:
 
 # --------------------------------------------------------------------- passes
 def list_files(eng: Engine, target: Path, is_repo: bool, untracked: bool) -> list[str]:
+    """The files to read. A tracked file in a build folder is published, so only a folder the
+    config names is left out for it. Every folder left out goes in not_scanned."""
+    files: list[str] = []
     if is_repo:
-        out = git_text(target, "ls-files", "-z").split("\0")
+        left_out: dict[str, int] = {}
+        listings = [(eng.cfg_skip_dirs, ())]
         if untracked:
-            out += git_text(target, "ls-files", "-z", "-o", "--exclude-standard").split("\0")
-        return [f for f in out if f and not (set(f.split("/")[:-1]) & eng.skip_dirs)]
-    files = []
+            listings.append((eng.skip_dirs, ("-o", "--exclude-standard")))
+        for skipped, extra in listings:
+            for f in git_text(target, "ls-files", "-z", *extra).split("\0"):
+                parts = f.split("/")
+                at = next((i for i, p in enumerate(parts[:-1], 1) if p in skipped), 0)
+                if at:
+                    folder = "/".join(parts[:at]) + "/"
+                    left_out[folder] = left_out.get(folder, 0) + 1
+                elif f:
+                    files.append(f)
+        for folder, n in left_out.items():
+            eng.skip(folder, f"skipped folder ({n} file{'s' * (n > 1)})")
+        return files
     for root, dirs, names in os.walk(target):
-        dirs[:] = [d for d in dirs if d not in eng.skip_dirs]
+        for d in [d for d in dirs if d in eng.skip_dirs]:
+            dirs.remove(d)
+            eng.skip(os.path.relpath(os.path.join(root, d), target).replace("\\", "/") + "/", "skipped folder")
         for n in names:
             files.append(os.path.relpath(os.path.join(root, n), target).replace("\\", "/"))
     return files
+
+
+def gone(path: Path) -> bool:
+    """True only when nothing stands at the path; a link with no target is still there."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        pass
+    return False
 
 
 def tree_pass(eng: Engine, target: Path, is_repo: bool, untracked: bool, want_inj: bool) -> None:
     for rel in list_files(eng, target, is_repo, untracked):
         path = target / rel
         ext = os.path.splitext(rel)[1].lower()
+        eng.path_pass(rel, f"path {rel}")
         if ext in BIN_EXT:
-            eng.not_scanned.append({"file": rel, "reason": f"binary or media extension ({ext})"})
+            eng.skip(rel, f"binary or media extension ({ext})")
             continue
         try:
             if path.stat().st_size > MAX_FILE:
-                eng.not_scanned.append({"file": rel, "reason": "over size cap"})
+                eng.skip(rel, "over size cap")
                 continue
             data = path.read_bytes()
         except OSError:
-            continue  # deleted in the work tree, or a broken link
+            if not gone(path):  # deleted in the work tree: nothing to read
+                eng.skip(rel, "a folder (submodule)" if os.path.isdir(path) else "unreadable")
+            continue
         if b"\0" in data[:8192]:
-            eng.not_scanned.append({"file": rel, "reason": "binary content (NUL byte)"})
+            eng.skip(rel, "binary content (NUL byte)")
             continue
         eng.scan_file(rel, data, want_inj)
 
 
-def history_pass(eng: Engine, repo: Path) -> None:
-    """Added lines of every commit on every ref, plus commit messages."""
-    proc = subprocess.Popen(["git", "-C", str(repo), "log", "--all", "-p", "--unified=0", "--no-color",
-                             "--no-ext-diff", "--no-renames", "--format=@@COMMIT %h"],
+HUNK = re.compile(r"^@(@+) (?:-\d+(?:,\d+)? )+\+(\d+)(?:,\d+)? @")  # one @ more than the parents
+
+
+def merge_flag(repo: Path) -> str:
+    """How `git log` shows what a merge commit itself added; --diff-merges=remerge came with git 2.35."""
+    m = re.search(r"(\d+)\.(\d+)", git_text(repo, "version"))
+    return "--diff-merges=remerge" if m and (int(m[1]), int(m[2])) >= (2, 35) else "-m"
+
+
+def patch_pass(eng: Engine, repo: Path, *flags: str) -> None:
+    """Paths and added lines of the patches `git log --all <flags>` prints. In a combined patch (-c)
+    a line has one mark per parent, and only a line that no parent has is the merge's own."""
+    proc = subprocess.Popen(["git", "-C", str(repo), "-c", "core.quotePath=false", "-c", "log.showRoot=true",
+                             "log", "--all", "-p", *flags, "--unified=0", "--inter-hunk-context=0", "--no-color",
+                             "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/",
+                             "--dst-prefix=b/", "--format=@@COMMIT %h"],
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    commit, fname = "?", "?"
+    fname, listed = "?", {d["file"] for d in eng.not_scanned}
+    marks = line = 0  # marks is 0 outside a hunk, so text that looks like a file header is still text
     assert proc.stdout is not None
     for raw in proc.stdout:
         ln = raw.decode("utf-8", errors="replace").rstrip("\n")
-        if ln.startswith("@@COMMIT "):
-            commit = ln[9:].strip()
-        elif ln.startswith("+++ "):
-            fname = ln[6:] if ln.startswith("+++ b/") else ln[4:]
-        elif ln.startswith("+") and not ln.startswith("+++"):
-            eng.pii_line(ln[1:], "pii", f"history {commit}:{fname}", None, file=fname)
-    proc.wait()
-    msgs = git_text(repo, "log", "--all", "--format=%h%x00%B%x1e")
-    for rec in msgs.split("\x1e"):
-        if "\0" not in rec:
+        if marks and ln[:1] in ("+", "-", " ", "\\", ""):
+            if ln[:marks] == "+" * marks:
+                eng.pii_line(ln[marks:], "pii", f"history {eng.commit}:{fname}", line, file=fname)
+            if "-" not in ln[:marks] and ln[:1] != "\\":
+                line += 1
             continue
-        h, body = rec.strip("\n").split("\0", 1)
+        hunk = HUNK.match(ln)
+        marks = 0
+        if hunk:
+            marks, line = len(hunk[1]), int(hunk[2])
+        elif ln.startswith("@@COMMIT "):
+            eng.commit = ln[9:].strip()
+        elif ln.startswith(("diff --git ", "diff --combined ")):
+            fname = ln.split(" ", 2)[2]
+            if ln[7] == "g":  # "a/<path> b/<path>": the same path twice, renames are off
+                fname = fname[:(len(fname) - 1) // 2].strip('"')[2:]
+            fname = fname.strip('"')
+            eng.path_pass(fname, f"history-path {eng.commit}:{fname}")
+        elif ln.startswith("Binary files ") and eng.masked(fname) not in listed:
+            listed.add(eng.masked(fname))
+            eng.skip(fname, "binary in history")
+    eng.commit = None
+    if proc.wait() != 0:
+        raise Refused("git log stopped early; the history was not read to its end")
+
+
+def history_pass(eng: Engine, repo: Path) -> None:
+    """Every commit on every ref (added lines, paths, messages), then branch, tag and tag-message text."""
+    merges = merge_flag(repo)
+    patch_pass(eng, repo, merges)
+    if merges != "-m":  # remerge shows nothing for a merge of three or more parents
+        patch_pass(eng, repo, "-c", "--min-parents=3")
+    msgs = git_text(repo, "log", "--all", "-z", "--format=%h%x00%B").split("\0")
+    for h, body in zip(msgs[::2], msgs[1::2]):
+        eng.commit = h
         for ln in body.splitlines():
             eng.pii_line(ln, "pii", f"message {h}", None, file=f"message {h}")
+    eng.commit = None
+    for ref, kind, body in ref_rows(repo, "%(refname)", "%(objecttype)", "%(contents)"):
+        eng.name_pass(ref, f"ref {ref}")
+        if kind == "tag":
+            for ln in body.splitlines():
+                eng.pii_line(ln, "pii", f"tag-message {ref}", None, file=f"tag-message {ref}")
+
+
+def ref_rows(repo: Path, *fields: str) -> list[list[str]]:
+    """One row per ref. Only NUL separates: no name or message can hold it."""
+    out, n = git_text(repo, "for-each-ref", "--format=" + "".join(f + "%00" for f in fields)).split("\0"), len(fields)
+    return [[out[i].lstrip("\n"), *out[i + 1:i + n]] for i in range(0, len(out) - n, n)]
 
 
 def identity_pass(eng: Engine, repo: Path) -> None:
     out = git_text(repo, "log", "--all", "--format=%h%x00%an%x00%ae%x00%cn%x00%ce")
     seen = set()
-    for row in out.splitlines():
+    people = []
+    for row in out.split("\n"):
         parts = row.split("\0")
-        if len(parts) != 5:
-            continue
-        h, an, ae, cn, ce = parts
-        for role, name, email in (("author", an, ae), ("committer", cn, ce)):
+        if len(parts) == 5:
+            h, an, ae, cn, ce = parts
+            people.append((h, (("author", an, ae), ("committer", cn, ce))))
+    for ref, kind, name, mail in ref_rows(repo, "%(refname)", "%(objecttype)", "%(taggername)", "%(taggeremail)"):
+        if kind == "tag":
+            people.append((f"tag {ref}", (("tagger", name, mail.strip("<>")),)))
+    for h, roles in people:
+        for role, name, email in roles:
             if (role, name, email) in seen:
                 continue
             seen.add((role, name, email))
@@ -665,8 +849,9 @@ def load_json(path: str | None) -> dict:
 def load_names(flag: str | None, target: Path) -> tuple[list[tuple[str, str]], str | None]:
     """The names list, resolved by warden_private: --names-file > WARDEN_NAMES_FILE > ~/.warden/wordlist.txt.
 
-    Returns (names, not_run_note). No list anywhere is a NOT-RUN line for the user-name rule,
-    never a silent pass; a named file that is missing or sits inside a git work tree is refused.
+    Returns (names, not_run_note). No list anywhere, or a list without a name, is a NOT-RUN line for
+    the user-name rule, never a silent pass; a named file that is missing or sits inside a git work
+    tree is refused.
     """
     res = warden_private.resolve("names", flag)
     if res.path is None:
@@ -692,6 +877,8 @@ def load_names(flag: str | None, target: Path) -> tuple[list[tuple[str, str]], s
         name, _, repl = ln.partition("==>")
         if len(name.strip()) >= 3:
             out.append((name.strip(), repl.strip() or "the user"))
+    if not out:  # the template of `setup names`, not filled in yet
+        return [], "owner-name: NOT-RUN (the names list holds no name of three letters or more; fill it in your own editor)"
     return out, None
 
 
@@ -721,13 +908,13 @@ def run_emit(args, eng: Engine, target: Path) -> list[str]:
     tree_pass(eng, target, True, False, want_inj=False)
     history_pass(eng, target)
     identity_pass(eng, target)
-    rules = []
+    rules = []  # the scan's own shapes; a dot that ends a sentence is no part of the name
     for seg in sorted(eng.raw["segment"]):
-        rules.append(r"regex:(?i)(Users[\\/]{1,2})" + re.escape(seg) + r"(?![A-Za-z0-9_.-])==>\1<user>")
+        rules.append(f"regex:(?i)({_USERS})" + re.escape(seg) + r"(?!\.*[A-Za-z0-9_-])==>\1<user>")
     for seg in sorted(eng.raw["slug"]):
-        rules.append(r"regex:(?i)(Users-)" + re.escape(seg) + r"(?![A-Za-z0-9_.])==>\1user")
+        rules.append(r"regex:(?i)(Users-)" + re.escape(seg) + r"(?!\.*[A-Za-z0-9_])==>\1user")
     for seg in sorted(eng.raw["home"]):
-        rules.append(r"regex:(/(?:home)/)" + re.escape(seg) + r"(?![A-Za-z0-9_.-])==>\1user")
+        rules.append(f"regex:({_HOME})" + re.escape(seg) + r"(?!\.*[A-Za-z0-9_-])==>\1user")
     for name, repl, _rx in eng.names:
         if name in eng.raw["name"]:
             rules.append(r"regex:(?i)(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])==>" + repl)
@@ -759,6 +946,8 @@ def run_verify(args, eng: Engine, target: Path) -> None:
     tree_pass(eng, target, True, False, want_inj=False)
     history_pass(eng, target)
     identity_pass(eng, target)
+    if eng.not_scanned:
+        eng.not_run.append(f"not-scanned: {len(eng.not_scanned)} file(s) not read; Gate 3 stops until each is cleared by hand")
     if args.bundle:
         r = subprocess.run(["git", "-C", str(target), "bundle", "verify", str(Path(args.bundle).resolve())],
                            capture_output=True, timeout=900)

@@ -127,8 +127,8 @@ VALUELESS = {"-p", "--paginate", "-P", "--no-pager", "--bare", "--no-replace-obj
              "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-advice",
              "--no-lazy-fetch", "--exec-path", "--html-path", "--man-path", "--info-path", "-v", "--version",
              "-h", "--help"}
-CODE_PUSH = re.compile(r"""(?i)(?<![\w-])git(?:\.exe)?['"]?(?:[\s,]+['"]?[^\s,'"()\[\]]+['"]?){0,4}?"""
-                       r"""[\s,]+['"]?push(?![\w-])""")
+CODE_PUSH = re.compile(r"""(?i)(?<![\w-])git(?:\.exe)?['"]?(?:[\s,\[(]+['"]?[^\s,'"()\[\]]+['"]?){0,4}?"""
+                       r"""[\s,\[(]+['"]?push(?![\w-])""")
 PUSH_HINT = re.compile(r"(?i)(?<![a-z])push(?![a-z])")
 # Inline code that can start a process, load code by name or evaluate a string (B1): with a push named in
 # it, the push may run. Code with none of these only computes and writes text, so a push in it is data.
@@ -146,6 +146,7 @@ CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list"
 FALSE = {"false", "no", "off", "0"}
 MESSAGE_PROGS = {"git", "gh"}
 WRITERS = {"cat", "tee", "git", "gh"}  # a heredoc these read is text, not a script
+MOST_MARKS = 16  # past so many heredoc marks on one line, each body is read as the script of a shell
 START = {"start-process", "saps"}
 FEEDERS = {"xargs", "parallel"}
 LAUNCH = {"&", "!", "time", "nohup", "command", "exec", "builtin", "env", "sudo", "doas", "nice", "ionice",
@@ -168,6 +169,7 @@ def without_message_heredocs(cmd: str) -> str:
     `git commit -F - <<'EOF'` reads a message, and a message that names `git push` is not a push
     (observation 0355). Any other heredoc keeps its body, since a shell may run it. Line count kept."""
     lines, out, i = cmd.split("\n"), [], 0
+    ends = hl.LineIndex(lines)
     while i < len(lines):
         line = lines[i]
         out.append(line)
@@ -181,11 +183,8 @@ def without_message_heredocs(cmd: str) -> str:
                 any(hl.prog((hl.tokens(s) or [""])[0]) not in MESSAGE_PROGS for s in segs)) and \
                 not commit_stdin_segment(line):
             continue
-        end = marks[0].group(2)
-        j = i
-        while j < len(lines) and lines[j].strip() != end:
-            j += 1
-        if j == len(lines):
+        j = ends.find(marks[0].group(2), i)
+        if j >= len(lines):
             continue  # no end line: leave it for the parser to judge
         out += [""] * (j - i)
         i = j
@@ -233,6 +232,7 @@ def inert_writer_bodies(text: str) -> str:
     whose program may run it (`bash t.sh`, `./t`, `F=t; sh $F`). A script written and run on one line is
     still refused through ex.pending, which is read from the full text. Line count kept."""
     lines, out, i = text.split("\n"), [], 0
+    ends, spare = hl.LineIndex(lines), 8 * len(text) + 50_000  # spent: a body too much to judge stays
     while i < len(lines):
         line = lines[i]
         out.append(line)
@@ -240,10 +240,8 @@ def inert_writer_bodies(text: str) -> str:
         marks = list(HEREDOC.finditer(line))
         if len(marks) != 1:
             continue
-        j = i
-        while j < len(lines) and lines[j].strip() != marks[0].group(2):
-            j += 1
-        if j == len(lines):
+        j = ends.find(marks[0].group(2), i)
+        if j >= len(lines) or spare < 0:
             continue
         ops = hl.split_ops(line)
         at = next((k for k, (s, _) in enumerate(ops) if HEREDOC.search(s)), None)
@@ -258,6 +256,7 @@ def inert_writer_bodies(text: str) -> str:
         names.discard("")
         if not names:
             continue
+        spare -= len(text)
         others = [s for k, (s, _) in enumerate(ops) if k != at] + [s for s, _ in hl.split_ops("\n".join(lines[j + 1:]))]
         others += [s for s, _ in hl.split_ops("\n".join(out[:-1]))]
         if any(re.search(r"(?i)(?<![\w.-])" + re.escape(n) + r"(?![\w.-])", s) and not _not_run(s)
@@ -294,14 +293,13 @@ def glob_free_bodies(text: str) -> set[int]:
     is not a command word, so the glob rule skips it; the literal push read stays. A shell that runs the
     file is still caught through ex.pending, read from the full text."""
     lines, free = text.split("\n"), set()
+    ends, spare = hl.LineIndex(lines), 8 * len(text) + 50_000  # spent: the glob rule reads the bodies that are left
     for i, line in enumerate(lines):
         marks = list(HEREDOC.finditer(line))
         if len(marks) != 1:
             continue
-        j = i + 1
-        while j < len(lines) and lines[j].strip() != marks[0].group(2):
-            j += 1
-        if j == len(lines):
+        j = ends.find(marks[0].group(2), i + 1)
+        if j >= len(lines) or spare < 0:
             continue
         ops = hl.split_ops(line)
         at = next((k for k, (s, _) in enumerate(ops) if HEREDOC.search(s)), None)
@@ -331,6 +329,7 @@ def glob_free_bodies(text: str) -> set[int]:
         names.discard("")
         if not names:
             continue
+        spare -= len(text)
         others = [s for k, (s, _) in enumerate(ops) if k != at]
         others += [s for s, _ in hl.split_ops("\n".join(lines[:i] + lines[j + 1:]))]
         if all(_not_run(s) or _file_read_by_interpreter(s) for n in names for s in others
@@ -345,18 +344,17 @@ def split_heredocs(text: str, free: set[int] | None = None) -> tuple[str, list[t
     body whose mark line is in `free` (glob_free_bodies) gets the reader `data`: a writer that also skips
     the glob rule."""
     lines, head, bodies, i = text.split("\n"), [], [], 0
+    ends = hl.LineIndex(lines)
     while i < len(lines):
         line = lines[i]
         head.append(line)
         at_line = i
         i += 1
-        for m in HEREDOC.finditer(line):
-            j = i
-            while j < len(lines) and lines[j].strip() != m.group(2):
-                j += 1
-            if j == len(lines):
+        for n, m in enumerate(HEREDOC.finditer(line)):
+            j = ends.find(m.group(2), i)
+            if j >= len(lines):
                 break  # no end line: the rest stays in the head and is parsed as commands
-            segs = hl.segments(line[:m.start()])
+            segs = hl.segments(line[:m.start()]) if n < MOST_MARKS else ["bash"]
             reader = hl.prog((hl.tokens(segs[-1]) or [""])[0]) if segs else ""
             if free and at_line in free and reader in ("cat", "tee"):
                 reader = "data"
@@ -780,16 +778,23 @@ def _is_git_path(u: str, dirs: list[str]) -> bool:
     low = u.replace("\\", "/").lower().rstrip("/")
     if low.endswith(".gitconfig") or low.endswith(".config/git/config"):
         return True
-    for d in dirs:
-        p = os.path.normpath(os.path.join(d, u))
-        for q in (p, os.path.realpath(p)):
-            if GIT_FOLDER_PART.search(q):
-                return True
-            folder = q if os.path.isdir(q) else os.path.dirname(q)
-            if os.path.isfile(os.path.join(folder, "HEAD")) and os.path.isdir(os.path.join(folder, "objects")) \
-                    and os.path.isfile(os.path.join(folder, "config")):
-                return True
-    return False
+    return any(_in_git_folder(os.path.normpath(os.path.join(d, u))) for d in dirs)
+
+
+GIT_FOLDERS: dict[str, bool] = {}  # what the disk said of a path in this run: a word said twice asks once
+
+
+def _in_git_folder(path: str) -> bool:
+    """Whether the path, as written or by realpath, is inside a .git folder, a .git folder or a bare git dir."""
+    if path in GIT_FOLDERS:
+        return GIT_FOLDERS[path]
+    found = False
+    for q in (path, os.path.realpath(path)):
+        folder = q if os.path.isdir(q) else os.path.dirname(q)
+        found = found or bool(GIT_FOLDER_PART.search(q)) or os.path.isfile(os.path.join(folder, "HEAD")) \
+            and os.path.isdir(os.path.join(folder, "objects")) and os.path.isfile(os.path.join(folder, "config"))
+    GIT_FOLDERS[path] = found
+    return found
 
 
 def git_path_word_cause(seg: str, dirs: list[str]) -> str:
@@ -869,6 +874,22 @@ def class_write_cause(shells: list[str], codes: list[str], dirs: list[str], runs
     return ""
 
 
+SUBTREE_VALUES = {"-P", "--prefix", "-m", "--message", "-b", "--branch", "--annotate", "--onto"}
+
+
+def subtree_push(sub: str, rest: list[str]) -> bool:
+    """`git subtree push`: its first word that is no flag and no flag's value is the verb."""
+    if sub != "subtree":
+        return False
+    words = iter(rest)
+    for w in words:
+        if w in SUBTREE_VALUES:
+            next(words, None)
+        elif not w.startswith("-"):
+            return w == "push"
+    return False
+
+
 def alias_pushes(repo: str, name: str) -> bool:
     """Whether `name` resolves, in `repo`'s config, to a push, a shell command naming push, git options
     on a push, or a chain deeper than ALIAS_DEPTH."""
@@ -887,7 +908,7 @@ def alias_pushes(repo: str, name: str) -> bool:
         if not words:
             return False
         sub = arg(words[0])
-        if sub in ("push", "send-pack", "http-push"):
+        if sub in ("push", "send-pack", "http-push") or subtree_push(sub, [arg(w) for w in words[1:]]):
             return True
         if sub in BUILTINS:
             return False
@@ -895,7 +916,7 @@ def alias_pushes(repo: str, name: str) -> bool:
     return False
 
 
-_LINE: dict = {}  # the line's candidate folders and their unread cause, set by all_pushes for find_pushes
+_LINE: dict = {}  # the line's candidate folders, their unread cause and quoted search globs (all_pushes)
 
 
 def check_candidates(name: str, dirs: list[str], cause: str) -> None:
@@ -985,13 +1006,20 @@ def code_git_subs(body: str) -> list[str]:
     return subs
 
 
+SETS = re.compile(r"\$[\w:{}]+[-+*/%?]*=")
+VALUE = ("$", "'", '"', "@", "[")  # a word that begins so is a value in PowerShell, no command
+
+
 def command_index(toks: list[str]) -> int | None:
     """The index of the word a simple command runs, past assignments, launchers and their options."""
     k = 0
     while k < len(toks):
         t = toks[k]
-        if not t.strip("({!") or re.match(r"^[A-Za-z_]\w*=", t) or re.match(r"^\$[\w:{}]+\s*=", t) \
-                or t.lower() in LAUNCH or hl.prog(t) in LAUNCH or t.startswith("-") \
+        if t.lower() in LAUNCH or hl.prog(t) in LAUNCH:
+            past = hl.behind_launcher(toks, k)  # also past the values of its options (`sudo -u me`)
+            k = past if past < len(toks) else k + 1
+            continue
+        if not t.strip("({!") or hl.ASSIGNS.match(t) or re.match(r"^\$[\w:{}]+\s*=", t) or t.startswith("-") \
                 or re.fullmatch(r"\d+(?:\.\d+)?[smhd]?", t):
             k += 1
             continue
@@ -1002,14 +1030,20 @@ def command_index(toks: list[str]) -> int | None:
     return None
 
 
-def shape_checks(toks: list[str], carries_push: bool = True, names: str = "") -> None:
+def shape_checks(toks: list[str], carries_push: bool = True, names: str = "", ps: bool = False) -> None:
     """Hard shapes on a text that names push (V-K8w F3, F4). A program built at run time counts only in
     the pipeline that itself names push (V-K8w2 FP-D): `$PYTHON x.py && git push` runs the push plainly."""
-    k = command_index(toks)
-    if carries_push and k is not None and hl.word(toks[k]) == "\x00":
-        raise PushBlock(f"push gate: a program name built at run time (`{toks[k][:40]}`) on a line that "
-                        "names push cannot be checked. Blocked; write the program name out."
-                        + (f" The word push is in: `{names[:80]}`." if names else ""))
+    ran = [tail[k] for tail in [toks] + [toks[s:] for s in hl.after_values(toks)]
+           for k in [command_index(tail)] if k is not None]
+    # Behind a redirection too (`2>/dev/null $G`). `$r = …` sets a variable; it is no program. PowerShell runs
+    # what a variable or a string names only behind `&` or `.`: `? { ($_ -match 'x') }` reads its value.
+    ran += [toks[k] for k in sorted(hl.command_words(toks)) if not SETS.match("".join(toks[k:k + 2]))
+            and not (ps and toks[k].lstrip("({")[:1] in VALUE and toks[k - 1:k] not in (["&"], ["."]))]
+    for t in ran:
+        if carries_push and hl.word(t) == "\x00":
+            raise PushBlock(f"push gate: a program name built at run time (`{t[:40]}`) on a line that "
+                            "names push cannot be checked. Blocked; write the program name out."
+                            + (f" The word push is in: `{names[:80]}`." if names else ""))
     progs = [hl.prog(t) for t in toks]
     for i, p in enumerate(progs):
         later = progs[i + 1:]
@@ -1184,10 +1218,30 @@ def run_time_args(raw: list[str]) -> None:
                             "Blocked; write the remote and the branch out.")
 
 
+# `*` or `<folder>/*`, relative, no folder that names git: `/*`, `./*`, `../*` and `$D/*` do not match
+QUOTED_SEARCH = re.compile(r"(?i)(?!.*git)(?:(?!\.{1,2}/)[\w.*-]+/)*\*")
+# Programs that hand a quoted word to a shell, which expands it after all.
+RUNS_TEXT = hl.SHELLS | {"eval", "iex", "invoke-expression", "ssh", "su", "watch", "parallel", "script"}
+
+
+def quoted_searches(cmd: str) -> set[str]:
+    """The search globs an xargs line only ever writes in quotes (`find -path '*/x/*' | xargs cat`). No shell
+    expands a quoted word, so read on its own it names no program. None on a line that also runs a shell."""
+    if "\\" in cmd or "`" in cmd or "$(" in cmd:
+        return set()
+    inner = re.findall(r"'([^']*)'|\"([^\"]*)\"", cmd)
+    bare = re.split(r"[\s;|&()<>{}]+", re.sub(r"'[^']*'|\"[^\"]*\"", "\0", cmd))
+    words = {re.sub(r"\.exe$", "", re.split(r"[\\/]", w)[-1].lower()) for w in re.split(r"[\s;|&()<>{}'\"]+", cmd)}
+    if "xargs" not in words or words & RUNS_TEXT:
+        return set()
+    return {w for w in (a or b for a, b in inner) if QUOTED_SEARCH.fullmatch(w)} - set(bare)
+
+
 def glob_git(toks: list[str], seg: str) -> None:
     """Refuse a glob (`*`, `?`, `[`) in the command word when the pattern may name git and the segment
     reads as a push: the shell, not the word, picks the program (`gi[t] push`, `g*t push`, `git-p?sh`).
-    A glob in an argument (`grep push *`, `ls *.md`) is not the program and passes."""
+    A glob in an argument (`grep push *`, `ls *.md`) is not the program and passes, and so does a quoted
+    search glob of an xargs line, read on its own (quoted_searches)."""
     k = command_index(toks)
     if k is None:
         return
@@ -1200,6 +1254,8 @@ def glob_git(toks: list[str], seg: str) -> None:
     tok = toks[k]
     name = re.split(r"[\\/]", hl.unquote(tok))[-1].lower()
     if not re.search(r"[*?\[]", name):
+        return
+    if k == len(toks) - 1 and hl.unquote(tok) in _LINE.get("searches", ()):
         return
     if any(fnmatch.fnmatchcase(g, name) for g in GIT_NAMES[2:]):
         raise PushBlock(f"push gate: a glob in the command word (`{tok[:40]}`) can match the program "
@@ -1216,8 +1272,37 @@ def config_write(rest: list[str]) -> bool:
     return any(PUSH_CONFIG_KEY.match(a) for a in rest if not a.startswith("-"))
 
 
+PLAIN_CALL = re.compile(r"\$\(([\w ./:=$\"&|;,@%+*-]*)\)")
+ARM_WORD = r"[\w./*?:\[\]~^!-]+"
+
+
+def no_open_paren(text: str) -> bool:
+    """True when no `(` is left once each `()` and each plain one-line `$(...)` is gone: a `)` that then ends
+    a line can only close a `case` pattern (`/*)`), for the shell stops with an error at any other."""
+    def plain(m: re.Match) -> str:
+        body = m.group(1)
+        return m.group(0) if body.count('"') % 2 or re.search(r"\bcase\b", body) else "x"
+    before = None
+    while text != before:
+        before, text = text, PLAIN_CALL.sub(plain, text.replace("()", ""))
+    return "(" not in text
+
+
+def case_arms(ops: list[tuple[str, str]], command: str) -> set[int]:
+    """The segments that are nothing but a `case` pattern: `/*)`, or the `/*` of `/*|[A-Z]:*) echo x`."""
+    arms, chained = set(), False
+    for idx in range(len(ops) - 1, -1, -1):
+        seg, sep = ops[idx]
+        if re.fullmatch(r"\s*" + ARM_WORD + r"[ \t]*\)\s*", seg) or (
+                chained and sep == "|" and re.fullmatch(r"\s*" + ARM_WORD + r"[ \t]*", seg)
+                and not re.search(re.escape(seg) + r"[ \t]*\|\s*\n", command)):
+            arms.add(idx)
+        chained = idx in arms or bool(re.match(r"[ \t]*" + ARM_WORD + r"[ \t]*\)", seg))
+    return arms
+
+
 def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool = True,
-                ps: bool | None = None, globs: bool = True) -> list[dict]:
+                ps: bool | None = None, globs: bool = True, arms: bool = False) -> list[dict]:
     pushes = []
     flat_cmd = hl.despliced(command)
     # Observation 0392: push in text the line only prints, searches, sends as a message, returns or lists
@@ -1229,6 +1314,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
     home_line = bool(CONFIG_HOME_ENV.search(command))
     env_table, env_unread = env_aliases(command)
     ops = hl.split_ops(command, ps=ps)
+    patterns = case_arms(ops, command) if arms else set()
     # Which pipeline each segment sits in, and which pipelines name push themselves (FP-D).
     line_of, n = [], 0
     for idx, (_, sep) in enumerate(ops):
@@ -1272,11 +1358,13 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
         names = hl.despliced(ops[naming[0]][0]).strip() if naming else ""
         carries = line_of[idx] in pushing or not plain
         if named and resolve:
-            shape_checks(toks, carries, names)
+            shape_checks(toks, carries, names, hl.is_powershell() if ps is None else ps)
         if resolve:
             pre_check(toks, cwd, named and carries, names)
-        if globs:  # a heredoc body that only node or sort reads is not a command word (glob_free_bodies)
-            glob_git(toks, seg)
+        # A heredoc body that only node or sort reads is not a command word (glob_free_bodies).
+        if globs and idx not in patterns:
+            for tail in [toks] + [toks[s:] for s in hl.after_values(toks)]:
+                glob_git(tail, seg)
         for i, tok in enumerate(toks):
             p = hl.prog(tok)
             if p == "git-push":
@@ -1367,7 +1455,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
                 expansion = lookup(sub)
             if moves_head(sub, [arg(t) for t in toks[j + 1:j + 2]] + (["--"] if "--" in toks[j + 1:] else [])):
                 moved.append(seg.strip()[:80])
-            if sub not in ("push", "config", "remote", "send-pack", "http-push") and expansion is None:
+            if sub not in ("push", "config", "remote", "send-pack", "http-push", "subtree") and expansion is None:
                 continue  # its arguments are never read: no O(n) copy per word on a long line (V-K8w F5)
             rest = [arg(x) for x in parts[1:]] + [arg(t) for t in toks[j + 1:]]
             if sub == "config" and config_write(rest) or sub == "remote" and \
@@ -1399,6 +1487,10 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
                     expansion = lookup(sub)
             if sub in ("send-pack", "http-push"):
                 raise PushBlock("push gate: a plumbing push (send-pack, http-push) is refused; use git push.")
+            if subtree_push(sub, rest):
+                raise PushBlock("push gate: `git subtree push` sends a commit it makes at run time, so the gate "
+                                "cannot read its range. Blocked; run `git subtree split --prefix=<dir> -b "
+                                "<branch>`, then push that branch with a plain `git push` line.")
             if sub == "push" and from_env:
                 raise PushBlock(f"push gate: a git alias set in the environment runs a push (`{name[:40]}`, "
                                 "GIT_CONFIG_KEY_<n>=alias.…). Blocked; run the push as a plain `git push` line.")
@@ -1721,9 +1813,43 @@ def script_names_push(path: str) -> bool:
     return bool(PUSH_HINT.search(hl.despliced(hl.strip_comments(text, bool(re.search(r"(?i)\.ps[md]?1$", path))))))
 
 
+# Observation 0392: a PowerShell foreach over written-out file names that only reads each file runs no
+# push, whatever its files are called. The whole line must fit: every name a quoted relative path with an
+# extension, every step one of these readers, no other variable, block, call, redirect or expression.
+LOOP_FILE = r"""(?:'[\w.-]+(?:[\\/][\w.-]+)*\.\w{1,5}'|"[\w.-]+(?:[\\/][\w.-]+)*\.\w{1,5}")"""
+FILE_LOOP = re.compile(r"(?i)\s*foreach\s*\(\s*\$(?P<v>[a-z]\w*)\s+in\s+(?P<at>@\(\s*)?" + LOOP_FILE + r"(?:\s*,\s*"
+                       + LOOP_FILE + r")*\s*(?(at)\)\s*)\)\s*\{(?P<body>[^{}()&`<>#@%]*)\}\s*")
+LOOP_STEP = re.compile(r"""(?i)(?:get-content|gc|cat|type|select-string|sls|get-filehash|test-path|select-object|"""
+                       r"""measure-object|out-string|write-output|write-host|echo)(?:\s+(?:"[^"]*"|'[^']*'|[^\s'"]+))*"""
+                       r"""|git\s+show\s+(?:--stat\s+)?(?:\w[\w./~^-]*:\$f|"\w[\w./~^-]*:\$f")|"[^"]*"|'[^']*'""")
+# The same loop with its variable dot-sourced: PowerShell runs each file as a script.
+LOOP_VAR = re.compile(r"(?i)\bforeach\s*\(\s*\$(\w+)\s+in\b")
+
+
+def only_reads_files(cmd: str) -> bool:
+    """Whether the line is one such foreach and nothing else. PowerShell closes a quote at a curly one and
+    ends a line at a bare CR, so a line that holds either is not read here."""
+    cmd = cmd.replace("\r\n", "\n")
+    loop = FILE_LOOP.fullmatch(cmd) if re.fullmatch(r"[\x20-\x7e\t\n]{,8000}", cmd) else None
+    if not loop:
+        return False
+    body = re.sub(r"(?i)\$" + loop["v"] + r"(?![\w:.\[])", "$f", loop["body"])
+    if re.search(r"\$(?!f(?![\w:.\[]))", body):  # a variable the line does not fill with a file name
+        return False
+    return all(LOOP_STEP.fullmatch(step) for step, _ in hl.split_ops(body, ps=True))
+
+
+def runs_loop_file(text: str) -> bool:
+    if LOOP_VAR.search(text) and re.search(r"(?i)\|\s*(?:iex|invoke-expression)\b", text):
+        return True
+    return any(re.search(r"""(?i)(?:^|[;{}|&(\n])\s*\.\s+["']?\$\{?""" + v + r"\b", text) for v in LOOP_VAR.findall(text))
+
+
 def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     """Every push the command runs, after unwrapping; blocks what cannot be read."""
-    cmd = without_message_heredocs(hl.join_lines(cmd))
+    cmd = without_message_heredocs(hl.real_marks(hl.join_lines(cmd)))
+    if hl.is_powershell() and only_reads_files(cmd):
+        return []
     try:
         ex = hl.expand(cmd, cwd, exact=True)
     except hl.Unparseable as exc:
@@ -1757,7 +1883,10 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
         raise PushBlock(f"push gate: a script this line writes and runs ({os.path.basename(ex.pending[0])}) "
                         "cannot be read before it runs, on a line that names push. Blocked; write the "
                         "script in one call and run it in the next." + push_quote(view))
-    found = []
+    if named and hl.is_powershell() and runs_loop_file(view):
+        raise PushBlock("push gate: a foreach dot-sources its own variable, or pipes to iex, on a line that "
+                        "names push, so what each name in its list holds runs as a script. Blocked; write the script out." + push_quote(view))
+    found, counts = [], []
     # FIX-GW2: every folder the whole line names, nested shells and inline code included.
     texts = [cmd] + [t for t, _ in ex.shells] + [b for b, p in ex.code if not p]
     dirs, cause = line_dirs(texts, [cwd] + [w for _, w in ex.shells if w])
@@ -1765,27 +1894,31 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     cause = cause or config_env_cause([cmd] + shells)
     code_cause = cause or class_write_cause(shells, codes, dirs, runs=False)
     cause = cause or class_write_cause(shells, codes, dirs)
-    _LINE.update(dirs=dirs, cause=cause)
+    _LINE.update(dirs=dirs, cause=cause, searches=quoted_searches(cmd))
     try:
         for (text, where), sps in zip(ex.shells, ex.shell_ps):
+            arms, seen = not sps and no_open_paren(text), len(found)
             text = inert_writer_bodies(text)
             head, bodies = split_heredocs(text, glob_free_bodies(text))
             for run in [head] + [body for reader, body in bodies if reader not in WRITERS | {"data"}]:
                 for seg in hl.segments(run, ps=sps):
                     gh_ref_check(hl.tokens(seg))
-            found += find_pushes(head, where or cwd, head_moves=head_moves, ps=sps)
+            found += find_pushes(head, where or cwd, head_moves=head_moves, ps=sps, arms=arms)
             for reader, body in bodies:
                 found += find_pushes(body, where or cwd, resolve=reader not in WRITERS | {"data"},
                                      globs=reader != "data", head_moves=head_moves,
-                                     ps=sps)
+                                     ps=sps, arms=arms)
+            counts.append(len(found) - seen)
     finally:
         _LINE.clear()
     for body, path in ex.code:
         # Inline code only (python -c, node -e, a quoted heredoc an interpreter reads). A source file an
         # interpreter runs is not read for pushes: release tooling pushes by design (stated limit,
-        # references/hooks.md). Push words in code that can start no process are data (B1, 0382): a
+        # references/push-gate.md). Push words in code that can start no process are data (B1, 0382): a
         # string the code writes to a file never runs. Any process call, dynamic import or eval keeps
         # the refusal.
+        if not path:
+            body = re.sub(r"\\+(?=['\"])", "", body)  # `[\"git\", …]`: a quote inside a nested text
         if not path and CODE_PUSH.search(body) and CODE_RUNS.search(body):
             raise PushBlock("push gate: a push run from inline code cannot be range-checked. Blocked; "
                             "run it as a plain `git push` line.")
@@ -1809,15 +1942,14 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
                             raise PushBlock(f"push gate: inline code runs git `{sub[:40]}`, a git alias that "
                                             f"pushes in `{os.path.basename(d)[:40]}`, a folder this line names. "
                                             "Blocked; run the push as a plain `git push` line.")
-    data = inert_writer_bodies(hl.data_view(cmd))
-    runner = searcher_feeds_runner(data)
+    views = [inert_writer_bodies(hl.data_view(t)) for t in hl.readings(cmd)]
+    runner = next(filter(None, map(searcher_feeds_runner, views)), "")
     if runner:
         raise PushBlock(f"push gate: the gate cannot parse a search whose pattern names `git push` and whose "
                         f"matched lines pipe into `{runner}`; that may run them or write them to a file "
                         "that runs later. Blocked; search with no output to a file, or pipe only into "
                         "a reader that prints (head, sort, wc, Select-Object), with no output to a file.")
-    detected = detect_count(data)
-    if detected > len(found):
+    if max(map(detect_count, views)) > hl.counted_once(ex, counts):
         raise PushBlock("push gate: this line holds a push the gate cannot parse. Blocked; run the push "
                         "as a plain `git push` line. If the words `git push` are only text, put them in a "
                         "quoted message (`git commit -m`, `echo`, `grep`) or a heredoc, or write a file.")
@@ -2042,10 +2174,51 @@ GITHUB_URL = re.compile(r"(?i)^(?:https?://(?:[^@/\s]+@)?github\.com(?::\d+)?/|s
 _MAIN: dict[tuple[str, str], tuple[str, str, str]] = {}
 
 
+# Observation 0976: an ssh or scp address may name a host alias from the ssh configuration, which hides
+# github.com. A one-letter host before `:` is a drive, not a host.
+SSH_URL = re.compile(r"(?i)^(?:(?:git\+)?ssh(?:\+git)?://(?:[^@/\s]+@)?([a-z0-9._][a-z0-9._-]*)(?::\d+)?/"
+                     r"|(?:[^@/:\s]+@)?([a-z0-9._][a-z0-9._-]+):/?)([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
+GITHUB_SSH_HOSTS = ("github.com", "ssh.github.com")
+
+
 def github_slug(url: str) -> str | None:
-    """`owner/repo` (lower case) for a github.com remote URL; None for any other host or a path."""
-    m = GITHUB_URL.match((url or "").strip())
-    return f"{m.group(1)}/{m.group(2)}".lower() if m else None
+    """`owner/repo` (lower case) for a github.com remote URL, an ssh host alias of it included (ssh_host);
+    None for any other host or a path."""
+    url = (url or "").strip()
+    m = GITHUB_URL.match(url)
+    if m:
+        return f"{m.group(1)}/{m.group(2)}".lower()
+    m = SSH_URL.match(url)
+    if not m or not github_host(m.group(1) or m.group(2)):
+        return None
+    return f"{m.group(3)}/{m.group(4)}".lower()
+
+
+def github_host(host: str) -> bool:
+    """Whether ssh reaches GitHub under `host`. When ssh cannot say (it did not run, or gave the word back
+    unresolved), a word without a dot that holds `github` counts: the visibility answer then settles it."""
+    if host.lower() in GITHUB_SSH_HOSTS:
+        return True
+    real, host = ssh_host(host), host.lower()  # ssh matches its aliases as written
+    if real and (real != host or "." in host):
+        return real in GITHUB_SSH_HOSTS
+    return "." not in host and "github" in host
+
+
+def ssh_host(host: str) -> str:
+    """The host name `ssh -G` resolves `host` to, or "". It reads the configuration and opens no connection;
+    no other line of its answer (key files, users) is kept or shown."""
+    prog = stub_program("GATEWARDEN_SSH", "ssh")
+    if not prog:
+        return ""
+    try:
+        p = subprocess.run([*prog, "-G", "--", host], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=hl.budget_timeout(2), stdin=subprocess.DEVNULL,
+                           creationflags=hl.NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"(?im)^hostname[ \t]+(\S+)", p.stdout or "") if p.returncode == 0 else None
+    return m.group(1).lower().rstrip(".") if m else ""
 
 
 def remote_url(repo: str, remote: str) -> str:
@@ -2058,8 +2231,9 @@ def remote_url(repo: str, remote: str) -> str:
     return remote if re.search(r"[/:]", remote) else ""
 
 
-def gh_program() -> list[str]:
-    raw = os.environ.get("GATEWARDEN_GH") or "gh"
+def stub_program(variable: str, plain: str) -> list[str]:
+    """The program `variable` names (a word, or a JSON list with arguments), else `plain`; [] when unreadable."""
+    raw = os.environ.get(variable) or plain
     if raw.startswith("["):
         try:
             prog = json.loads(raw)
@@ -2090,7 +2264,7 @@ def visibility(slug: str, refresh: bool = False) -> tuple[str, str]:
         age = -1.0
     if not refresh and isinstance(entry.get("private"), bool) and 0 <= age + 60 and age < VISIBILITY_TTL:
         return ("private" if entry["private"] else "public"), f"cache, {int(age // 3600)} h old"
-    prog = gh_program()
+    prog = stub_program("GATEWARDEN_GH", "gh")
     if not prog:
         return "unknown", "GATEWARDEN_GH unreadable"
     env = dict(os.environ, GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
@@ -2388,6 +2562,10 @@ def range_view(rows: list[dict]) -> tuple[list[tuple[str, str]], list[str]]:
     return out, items
 
 
+def over_max(total: int, named) -> str:
+    return f"this push sends {total} commits; the request named at most {named}."
+
+
 def check_push(push: dict) -> dict:
     """Return the push's note rows, commit lines and skipped CI checks; block otherwise (soft rules)."""
     repo = push["repo"]
@@ -2423,7 +2601,7 @@ def check_push(push: dict) -> dict:
             refuse(f"no live push intent for this repo ({state}). Record the "
                    "range the request named first.", f"{intend} --max {total} --head {head}", "push_gate.no_intent")
         if total > int(intent.get("max_commits", 0)):
-            refuse(f"this push sends {total} commits; the request named at most {intent.get('max_commits')}.",
+            refuse(over_max(total, intent.get("max_commits")),
                    f"push only the named range, or if the request covers all {total}: {intend} --max {total}",
                    "push_gate.range")
         want = intent.get("head")
@@ -2507,7 +2685,7 @@ def owner_line(views: list[dict]) -> str:
 
 def line_moves_head(cmd: str) -> bool:
     """True when any segment of the line runs a git command that can move HEAD (0407's list)."""
-    for seg in hl.segments(cmd):
+    for seg in [s for t in hl.readings(cmd) for s in hl.segments(t)]:
         toks = hl.tokens(seg)
         k = command_index(toks)
         if k is None or hl.prog(toks[k]) != "git":
@@ -2561,9 +2739,8 @@ def verify_main(ev: dict, cmd: str) -> None:
 
 
 def hook_main() -> None:
+    GIT_FOLDERS.clear()
     ev, raw = hl.read_event()
-    if hl.stood_down("W2"):
-        sys.exit(0)
     cmd = hl.command_of(ev) if ev else ""
     if ev and ev.get("hook_event_name") == "PostToolUse":
         try:
@@ -2666,12 +2843,45 @@ def intend_main(argv: list[str]) -> int:
     return 0
 
 
+def preflight_args(repo: str) -> list[str]:
+    """The push a preflight stands for: this branch to its own name. A new branch often tracks
+    origin/main, and a bare read of that would take it for a push to main."""
+    branch = hl.run_git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch == "HEAD":
+        return []
+    return [ranges(repo, [])[0]["remote"], branch]
+
+
+def before_ci(repo: str, args: list[str], most: int) -> str:
+    """The hook's own refusal of this push, as far as it needs no stamp and no intent (observation 0955);
+    "" when it has none. The rules' modes hold: what the hook only logs is not refused here."""
+    import contextlib
+    import io
+    push = {"repo": repo, "args": args, "segment": " ".join(["git push", *args])}
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
+            refuse_hard([push])
+            rows = ranges(repo, args)
+            total = sum(r["count"] for r in rows)
+            if total > most and hl.mode_for("push_gate.range") == "guard":
+                hl.block(hl.note("push gate", "refused", why=over_max(total, most), rows=range_view(rows)[0],
+                                 fix="push only the named range, or name them all with --max if the request does"),
+                         rule="push_gate.range")
+            if total:
+                public_branch(push, rows)
+    except SystemExit as exc:
+        return said.getvalue().strip() or f"exit {exc.code}"
+    return ""
+
+
 def preflight_main(argv: list[str]) -> int:
     """S3: the local CI stamp, the push intent and a one-line verdict in one call. It never pushes; the
-    push stays its own visible call.
+    push stays its own visible call. What the gate can refuse without a stamp (--max, a merge commit or
+    a secret shape on a public repo) is refused before the CI starts; --dry does only that part.
 
       python push_gate.py preflight --repo <r> --max <n> [--head <sha>] [--ttl 900] [--excluded "N: R"]
-          [--workflow <file> [--covers N|all]] [--step "<cmd>" ...] [--quiet] [-- <ci command>]
+          [--workflow <file> [--covers N|all]] [--step "<cmd>" ...] [--quiet] [--dry] [-- <ci command>]
 
     The CI run has ci_stamp.py's rules (clean tree, HEAD unmoved, a skipped check is no stamp unless
     --excluded) and its full log stays in <git dir>/gatewarden/ci-last.log. The intent names the stamped
@@ -2687,8 +2897,20 @@ def preflight_main(argv: list[str]) -> int:
     ap.add_argument("--covers")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--quiet", action="store_true", help="accepted for symmetry; the output is one line")
+    ap.add_argument("--dry", action="store_true", help="only the checks before the CI: no run, stamp or intent")
     ap.add_argument("command", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
+    try:
+        push_args = preflight_args(a.repo)
+        refused = before_ci(a.repo, push_args, a.max_commits)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        refused = f"the push could not be read ({type(exc).__name__}: {hl.scrub(str(exc))})"
+    if refused:
+        print(f"preflight: refused before CI: {refused}", file=sys.stderr)
+        return 2
+    if a.dry:
+        print(f"preflight: nothing refused before CI (git push {' '.join(push_args)}); no CI run, no intent")
+        return 0
     stamp_args = [sys.executable, os.path.join(HERE, "ci_stamp.py"), "run", "--repo", a.repo, "--quiet",
                   "--runs", str(a.runs)]
     for item in a.excluded:
@@ -2718,7 +2940,7 @@ def preflight_main(argv: list[str]) -> int:
     if rc != 0:
         print(f"preflight: CI stamped, but the intent was not recorded (head {head})", file=sys.stderr)
         return rc
-    rows = ranges(a.repo, [])
+    rows = ranges(a.repo, push_args)
     total = sum(r["count"] for r in rows)
     span = ", ".join(f"{r['remote']}/{r['dst']}..{r['sha'][:12]}" for r in rows)
     partial = list(stamp.get("excluded") or []) + [f"{n}: skipped in the stamped run" for n in

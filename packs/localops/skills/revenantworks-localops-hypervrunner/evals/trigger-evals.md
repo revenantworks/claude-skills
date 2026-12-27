@@ -5,7 +5,7 @@ Counts: 22 queries (11 should, 11 should-not, 4 pairs)
 Provenance: derived from the SKILL.md v0.1.0 description, 2026-10-01. Status: authored, not run.
 Twenty-two queries, eleven should fire and eleven should not (11 and 11 added 2026-10-02 for
 teardown). Read each cold against the name and
-description only, and compare with the Expected column. **Re-anchored to v1.0.0, 2026-10-01:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+description only, and compare with the Expected column. **Re-anchored to v1.0.0, 2026-10-01:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against; re-anchored to v1.0.1, 2026-12-23; re-anchored to v1.0.2, 2026-12-23; re-anchored to v1.0.4, 2026-12-23; re-anchored to v1.0.8, 2026-12-24.
 
 **Re-anchored to the K6b description cut, 2026-10-08 (commit b338715):** every row re-read against the cut text; row wording only, no row added, removed or flipped; a row whose routing words left the description says so in its reason. A reader re-read, not a cold judge: the `tools/blind_queries.py` cold re-judge is still owed.
 

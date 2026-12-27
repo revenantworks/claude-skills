@@ -20,8 +20,8 @@ plaintext risk. Store names match `scripts/cred_inventory.py --stores`. Facts th
 ## Not on disk — list by name from the user's screens
 
 - **Cloud environments** (claude.ai/code environment editor): variables are readable by anyone
-  who uses the environment. On Pro and Max, an **API credential** keeps the key out of the
-  session entirely; prefer it for any key whose host it can match. Not for GitHub (the GitHub
+  who uses the environment. A **network secret** (a paid plan) keeps the key outside the
+  session's VM; prefer it for any key whose host it can match. Not for GitHub (the GitHub
   proxy handles it) or the hosts that never get a credential (`tool-surface.md`).
 - **Routine credentials**: designed by agentwright; keywarden lists them for the consumer map.
 - **Docker logins**: the `docker` store above. A login (`docker login`) and Docker itself are

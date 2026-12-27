@@ -1,5 +1,29 @@
 # Changelog — revenantworks-localops-whisperrunner
 
+## [1.0.7] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.6] — 2026-12-24
+
+- the body sends a lost device to the rule for it
+
+## [1.0.5] — 2026-12-24
+
+- Sources and engine page read again. whisper.cpp's CLI has flash attention on by default; the
+  page said off. The runner already passes `-nfa`, so nothing changes in a run.
+- Parity register: licences and versions of the rivals updated.
+
+## [1.0.4] — 2026-12-23
+
+- A file with a dot in its name ("v1.2 demo.wav") keeps its transcript; it was made, then lost.
+- The lease belongs to one run: another whisperrunner session's live lease refuses the GPU, and release leaves it alone.
+  It is taken per file, for longer than the file may run. A damaged lease file is stale in `run` and in `status`.
+- Skipped files are counted, not failed: `pass` when the rest are ok, `nothing to do` when all were skipped. A second
+  `check` of one clip runs again. Two inputs of one stem both get outputs (`talk.mp3.srt`).
+- A refused `audit` keeps the last speed record of the same binary.
+- engine.md pins v1.9.5 and names v1.9.6 as latest, not built yet. A run reads only sections 2 to 4 of gpu-seam.md.
+
 ## [1.0.3] — 2026-12-14
 
 - references/gpu-seam.md: the Contents list names every section, the new Release verbs section included (shared source, observation 0636). No behaviour change.

@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a one-page fix reads the shared asset's built weight headroom first (R22, test case 36).
+description: Behaviour - a one-page fix reads the shared asset's built weight headroom first (L22, test case 36).
 tags: [behaviour, probe]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

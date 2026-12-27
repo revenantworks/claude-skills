@@ -163,6 +163,15 @@ describe('suggestion cards', () => {
   })
 })
 
+describe('the first failing check', () => {
+  test('a hook copy that differs is copied again; the mod does not hold it', () => {
+    const fault = healthFault({ health: { ...emptyHealth(), drift: [{ hook: 'push_guard.py', state: 'differs' }] } } as unknown as Feed)
+    expect(fault).toMatch(/push_guard\.py differs/)
+    expect(fault).toMatch(/Copy the hook again from its pack/)
+    expect(fault).not.toMatch(/reinstall the mod/)
+  })
+})
+
 describe('spend modes', () => {
   test('every auto mode is on until the file says otherwise', () => {
     expect(parseAutoModes(null)).toEqual({ pace: true, overnight: true, 'reset-eve': true })

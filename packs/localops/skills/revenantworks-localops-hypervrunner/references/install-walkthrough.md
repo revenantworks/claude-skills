@@ -51,9 +51,10 @@ the separate test login, updates, shut down, checkpoint `golden`, and the DPAPI 
 - **Rollback:** a clean-room VM holds the golden base, so teardown refuses it by design. Remove it
   yourself in Hyper-V Manager, then delete its `.vhdx` and the credential file by hand.
 
-## 6. Optional settings for teardown (normal window)
+## 6. Optional settings (normal window)
 
 `config.json` in the skill's state folder (`%LOCALAPPDATA%\localops\hypervrunner\`) takes
+`ram_headroom_bytes` (an integer: memory a start must leave unused; `ram-preflight.md`),
 `disk_root` (an absolute folder for new VM disks and their quarantine; keep it on one volume) and
 `purge_after_days` (an integer; unset means only your own purge command frees space).
 - **Check:** `python <skill>\scripts\teardown.py list` answers with a JSON list.

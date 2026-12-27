@@ -1,5 +1,6 @@
 """Tests for tools/ci_local.py. No test runs a real step: every step goes through a fake runner."""
 import io
+import re
 import sys
 import tempfile
 import threading
@@ -60,6 +61,10 @@ class Steps(unittest.TestCase):
         self.assertIn("validate:mods/vigil", names)
         self.assertEqual(names[-1], "suite:m-one")
 
+    def test_the_pii_step_reads_the_commit_identities_too(self):
+        pii = [s for s in ci_local.plan(self.root, which=lambda n: n) if s.name == "pii-tree"][0]
+        self.assertEqual(pii.cmd[2:], ["--tree", "--identities"])
+
     def test_member_suites_skip_warden_and_folders_without_tests(self):
         names = self.names()
         self.assertNotIn("suite:w-one", names)
@@ -84,6 +89,14 @@ class Steps(unittest.TestCase):
         files = sorted(ci_local.ROOT.glob("packs/*/plugins/**/test_*.py"))
         self.assertTrue(files)
         self.assertEqual([f for f in files if f.parent not in cwds], [])
+
+    def test_every_tracked_mod_test_file_has_a_step(self):
+        """The real tree: shroud's Python tests ran in no check at all until 2026-12-23."""
+        run = {(s.cwd / s.cmd[s.cmd.index("-s") + 1]).resolve() for s in ci_local.plan(which=lambda n: n)
+               if s.suite and "-s" in s.cmd}
+        files = sorted(ci_local.ROOT.glob("mods/**/test_*.py"))
+        self.assertTrue(files)
+        self.assertEqual([f for f in files if f.parent.resolve() not in run], [])
 
     def test_stored_hooks_get_their_suite_and_a_selftest_each(self):
         hooks = self.root / ".claude" / "hooks"
@@ -110,6 +123,18 @@ class Steps(unittest.TestCase):
         self.assertIn("vscode-node", nr)
         self.assertNotIn("build-check", nr)
 
+    def test_the_warden_suites_need_the_programs_they_start(self):
+        """Observation 0894: with no sed on PATH a warden test went red and read as a broken guard."""
+        def reason(*gone):
+            steps = ci_local.plan(self.root, which=lambda n: None if n in gone else n)
+            self.assertEqual([s.name for s in steps if s.not_run and s.name != "warden-suites"], [])
+            return [s.not_run for s in steps if s.name == "warden-suites"][0]
+        self.assertEqual(reason(), "")
+        self.assertEqual(reason("sed"), "sed not on PATH")
+        self.assertEqual(reason("git"), "git not on PATH")
+        self.assertEqual(reason("sed", "git"), "sed, git not on PATH")
+        self.assertEqual(reason("bash"), "")   # no warden suite starts bash
+
 
 class Parse(unittest.TestCase):
     def test_counts(self):
@@ -119,6 +144,13 @@ class Parse(unittest.TestCase):
     def test_counts_ok_and_none(self):
         self.assertEqual(ci_local.counts("Ran 1 test in 0s\n\nOK\n"), (1, 0))
         self.assertEqual(ci_local.counts("check: clean\n"), (None, 0))
+
+    def test_skipped_reads_the_last_verdict_line(self):
+        self.assertEqual(ci_local.skipped("Ran 9 tests in 1s\n\nOK (skipped=2)\n"), 2)
+        self.assertEqual(ci_local.skipped("Ran 9 tests\n\nFAILED (failures=1, skipped=3, expected failures=1)\n"), 3)
+        self.assertEqual(ci_local.skipped("Ran 9 tests\n\nOK (skipped=2)\nRan 4 tests\n\nOK\n"), 0)
+        self.assertEqual(ci_local.skipped(" 206 pass\n 4 skip\n 0 fail\nRan 210 tests across 10 files.\n"), 4)
+        self.assertEqual(ci_local.skipped("check: clean\n"), 0)
 
     def test_bun_failures_count(self):
         log = "(pass) a [1ms]\n(fail) b > c [1034ms]\n  AssertionError: x\n\n 206 pass\n 1 fail\nRan 207 tests across 10 files. [21s]\n"
@@ -184,6 +216,20 @@ class Main(unittest.TestCase):
         self.assertEqual(sorted(fake.calls), sorted(live))
         self.assertIn("ci_local: FAIL", out)
 
+    def test_a_line_carries_the_skips_and_the_time(self):
+        fake = Fake({"tools-tests": (0, "Ran 9 tests in 1s\n\nOK (skipped=2)\n"), "mods-sync": (0, "clean\n")})
+        _, out = self.go(["--only", "tools-tests", "mods-sync"], fake)
+        self.assertRegex(out, r"(?m)^tools-tests: exit 0, 9 tests, 0 failures, 2 skipped, \d+\.\ds$")
+        self.assertRegex(out, r"(?m)^mods-sync: exit 0, \d+\.\ds$")
+
+    def test_the_five_slowest_steps_come_before_the_verdict(self):
+        order = ["warden-suites", "build-check", "pii-tree", "tools-tests", "mods-sync"]
+        fake = Slow(slow={n: 0.9 - 0.15 * i for i, n in enumerate(order)})
+        _, out = self.go([], fake)
+        lines = out.splitlines()
+        self.assertEqual(lines[-1], "ci_local: PASS")
+        self.assertRegex(lines[-2], "^slowest: " + ", ".join(rf"{n} \d+\.\ds" for n in order) + "$")
+
     def test_zero_tests_is_a_failure(self):
         rc, out = self.go(["--only", "suite:m-one"], Fake({"suite:m-one": (0, "Ran 0 tests\n\nOK\n")}))
         self.assertEqual(rc, 1)
@@ -194,6 +240,13 @@ class Main(unittest.TestCase):
         self.assertEqual(rc, ci_local.NOT_RUN)
         self.assertIn("NOT-RUN", out)
         self.assertNotIn("ci_local: PASS", out)
+
+    def test_no_sed_leaves_the_warden_suites_not_run(self):
+        fake = Fake()
+        rc, out = self.go([], fake, which=lambda n: None if n == "sed" else n)
+        self.assertEqual(rc, ci_local.NOT_RUN)
+        self.assertIn("warden-suites: NOT-RUN (sed not on PATH)\n", out)
+        self.assertNotIn("warden-suites", fake.calls)
 
     def test_name_leak_exit_3_is_not_run(self):
         rc, out = self.go(["--only", "name-leak"], Fake({"name-leak": (3, "no list\n")}))
@@ -313,7 +366,7 @@ class PluginTests(unittest.TestCase):
         with redirect_stdout(out):
             ci_local.main(["--only", "validate:mods/vigil"], root=self.root,
                           run=Fake({"validate:mods/vigil": (1, log)}), which=lambda n: n)
-        self.assertIn("validate:mods/vigil: exit 1, 2 type errors -> FAIL", out.getvalue())
+        self.assertRegex(out.getvalue(), r"validate:mods/vigil: exit 1, 2 type errors, \d+\.\ds -> FAIL")
 
 
 class Drift(unittest.TestCase):
@@ -354,8 +407,8 @@ class Drift(unittest.TestCase):
         self.pin()
         rc, out, _ = self.go("2.1.323")
         self.assertEqual(rc, 1)
-        self.assertIn("validate:mods/vigil: exit 1 -> FAIL (claude drift: local 2.1.323, "
-                      "pack-ci pins 2.1.290)", out)
+        self.assertIn("validate:mods/vigil: exit 1, Ns -> FAIL (claude drift: local 2.1.323, "
+                      "pack-ci pins 2.1.290)", re.sub(r"\d+\.\ds", "Ns", out))
         self.assertIn("claude drift: local 2.1.323, pack-ci pins 2.1.290", out.splitlines()[-1])
 
     def test_matching_version_is_a_plain_fail(self):
@@ -428,8 +481,9 @@ class Heartbeat(unittest.TestCase):
         _, on, err_on = self.go(argv, Slow(slow={"build-check": 0.4}), "0.1")
         _, off, err_off = self.go(argv, Slow(slow={"build-check": 0.4}), "0")
         self.assertTrue(err_on)
+        on, off = (re.sub(r"\d+\.\ds", "Ns", o) for o in (on, off))   # the times are each run's own
         self.assertEqual(on, off)
-        self.assertIn("build-check: exit 0, 3 tests, 0 failures\n", on)
+        self.assertIn("build-check: exit 0, 3 tests, 0 failures, Ns\n", on)
         self.assertTrue(on.endswith("ci_local: PASS\n"))
 
     def test_interval_0_prints_none(self):

@@ -21,7 +21,7 @@ from test_build_split import Rooted, capture
 from test_build_shared import ROSTER, make, member
 
 PROMPT = b"---\nmax_turns: 4\n---\n\nScore this skill.\n"
-GRADER = b"---\ntype: regex\n---\n\nscore\n"
+GRADER = b"---\ntype: regex\npattern: 'score'\n---\n"
 RES = b"input data\n"
 
 

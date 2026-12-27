@@ -7,7 +7,7 @@ import {
   type Vault,
 } from '../hooks/shroud-logic'
 import { CATALOG, featuresOf } from '../hooks/lib/catalog'
-import { defaultSwitches, isFeatureOn, serializeSwitches } from '../hooks/lib/switches'
+import { defaultSwitches, isFeatureOn, parseSwitches, serializeSwitches } from '../hooks/lib/switches'
 import { GITLEAKS_RULES } from '../hooks/gitleaks-rules'
 
 // Token-shaped test values are built at run time so no tracked file carries a live-looking shape.
@@ -275,6 +275,30 @@ describe('a placeholder never lands on the secret it stands for', () => {
     const { vault, ph } = held('/r/config/local.ini')
     for (const c of [`echo "K=${ph}" > config/local.ini`, `printf x${ph} | tee config/local.ini`, `sed -i 's/a/${ph}/' config/local.ini`, `Set-Content config\\local.ini "K=${ph}"`, `python -c "open('local.ini','w').write('${ph}')" && echo 1 > local.ini`])
       expect(shellSpoils(c, vault)).toBe('local.ini')
+  })
+  test('dd, perl -pi and sponge write too', () => {
+    const { vault, ph } = held('/r/config/local.ini')
+    for (const c of [`printf '${ph}' | dd of=config/local.ini`, `perl -pi -e 's/a/${ph}/' config/local.ini`, `perl -i.bak -pe 's/a/${ph}/' config/local.ini`, `sed 's/a/${ph}/' config/local.ini | sponge config/local.ini`])
+      expect(shellSpoils(c, vault)).toBe('local.ini')
+    for (const c of [`dd if=config/local.ini of=/dev/null # ${ph}`, `perl -ne 'print if /${ph}/' config/local.ini`, `grep -c '${ph}' config/local.ini # sponge`, `cp config/local.ini /tmp/x # ${ph}`])
+      expect(shellSpoils(c, vault)).toBe(null)
+  })
+  test('one secret found by two rules counts once', () => {
+    const one = 'sk-' + 'ant-api03-' + 'Zk7Qw9xLp2Vb8Nm4Rt6Yc1'.repeat(3)
+    expect(redact(`key ${one}`, standIns(1), {}, null).count).toBe(1)
+  })
+  test('the password in any address is masked, and only it; an example or a variable is not', () => {
+    const pw = 'Tr0ub' + '4dor&3'
+    for (const url of [`postgres://app:${pw}@db.local:5432/x`, `mongodb+srv://app:${pw}@c0.host.net`, `redis://:${pw}@cache:6379`, `https://me:${pw}@git.host/r.git`])
+      expect(findSecrets(`url = ${url}`).map(h => h.value)).toEqual([pw])
+    for (const url of ['postgres://user:password@localhost/x', 'postgres://postgres:postgres@db/x', 'https://${USER}:${PASS}@h/x', 'http://{user}:{pass}@h', 'https://u:<token>@h', 'http://localhost:8080/@scope/x', 'ssh://git@host:22/x', 'redis://:***@h',
+      'https://u:$PASS@h', 'https://u:$env:PASS@h', 'https://u:%PASS%@h', 'https://u:%(pass)s@h', 'https://u:{{pass}}@h'])
+      expect(findSecrets(`url = ${url}`)).toEqual([])
+  })
+  test('a password that only starts like a variable is masked', () => {
+    const rest = 'dor3' + 'Tr0ub'
+    for (const pw of [`%40${rest}`, `$1$${rest}`, `{${rest}`, `\${x}${rest}`, `%x%${rest}`])
+      expect(findSecrets(`url = postgres://app:${pw}@db.local:5432/x`).map(h => h.value)).toEqual([pw])
   })
   test('a read, an append, another file or an unknown placeholder passes', () => {
     const { vault, ph } = held('/r/config/local.ini')
@@ -560,6 +584,74 @@ describe('hooks', () => {
     expect(ran.deny).toBe(undefined)
     expect(wrote).toEqual(['PORT=1'])
   })
+  const WS_PW = 'hunter' + '22x'
+  const ALERT = 'AbCd' + 'Ef1234567890'
+  for (const [file, before, secret] of [
+    ['/r/.env', `PORT=1\nOBS_WEBSOCKET_PASSWORD=${WS_PW}\n`, WS_PW],
+    ['/r/stream.ini', `port=1\nstream=${KEY}\n`, KEY],
+    ['/r/overlay.ini', `port=1\nalerts=https://streamlabs.com/alert-box/v3/${ALERT}\n`, ALERT],
+    ['/r/obs-studio/plugin_config/config.json', `{"port": 1, "server_password": "${WS_PW}"}\n`, WS_PW],
+  ] as const) {
+    test(`a stream secret read from ${file} cannot be saved back as its stand-in`, async ($, on) => {
+      const appended = world(on, { [file]: before })
+      on('tool.call', { tool: 'Read' }, async () => ({ result: 'x' }) as never)
+      const wrote = saves(on)
+      await $.tool.call({ tool: 'Read', file_path: file, tool_use_id: 't1' } as never)
+      await append($, { type: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: before }] })
+      const seen = (appended[0]!.content as Array<{ content: string }>)[0]!.content
+      expect(seen).not.toContain(secret)
+      const ran = await $.tool.call({ tool: 'Write', file_path: file, content: seen.replace('1', '2') })
+      expect(ran.deny).toMatch(/would replace 1 real secret/)
+      expect(ran.deny).not.toContain(secret)
+      // A document that only quotes the stand-in is saved.
+      expect((await $.tool.call({ tool: 'Write', file_path: '/r/notes.md', content: `see ${seen}` })).deny).toBe(undefined)
+      expect(wrote.length).toBe(1)
+    })
+  }
+  test('the bare word <masked> cannot replace a stream key either, and a page that only says it is saved', async ($, on) => {
+    world(on, { '/r/stream.ini': `stream=${KEY}`, '/r/guide.md': 'shows <masked>' })
+    const wrote = saves(on)
+    expect((await $.tool.call({ tool: 'Write', file_path: '/r/stream.ini', content: 'stream=<masked>' })).deny).toMatch(/would replace 1 real secret/)
+    expect((await $.tool.call({ tool: 'Write', file_path: '/r/guide.md', content: 'now shows <masked> twice: <masked>' })).deny).toBe(undefined)
+    expect(wrote.length).toBe(1)
+  })
+  test('with secret masking off, a stream stand-in is still guarded', async ($, on) => {
+    world(on, { [SW]: serializeSwitches({ ...defaultSwitches(), features: { W3: false } }), '/r/stream.ini': `stream=${KEY}` })
+    const wrote = saves(on)
+    const ran = await $.tool.call({ tool: 'Write', file_path: '/r/stream.ini', content: 'stream=[REDACTED:STREAM#00000001]' })
+    expect(ran.deny).toMatch(/would replace 1 real secret/)
+    expect(wrote).toEqual([])
+  })
+  test('a notebook cell that holds a real key is not replaced by a stand-in; another cell is', async ($, on) => {
+    const nb = JSON.stringify({ cells: [{ id: 'a', source: [`k = "${GH}"\n`, 'print(1)'] }, { id: 'b', source: 'print(2)' }] })
+    world(on, { '/r/n.ipynb': nb })
+    let ran = 0
+    on('tool.call', { tool: 'NotebookEdit' }, async () => {
+      ran += 1
+      return { result: {} } as never
+    })
+    const edit = (cell_id: string, edit_mode?: string) => $.tool.call({ tool: 'NotebookEdit', notebook_path: '/r/n.ipynb', cell_id, edit_mode, new_source: `k = "${PH}"` } as never)
+    expect((await edit('a')).deny).toMatch(/would replace 1 real secret/)
+    expect((await edit('cell-0')).deny).toMatch(/would replace 1 real secret/)
+    expect((await edit('b')).deny).toBe(undefined)
+    expect((await edit('a', 'insert')).deny).toBe(undefined)
+    expect(ran).toBe(2)
+  })
+  for (const [name, e, refused] of [
+    ['a Bash write', { tool: 'Bash', command: `echo "A=${PH}" > .env` }, true],
+    ['a PowerShell write', { tool: 'PowerShell', command: `Set-Content .env "A=${PH}"` }, true],
+    ['a notebook edit', { tool: 'NotebookEdit', notebook_path: '/r/n.ipynb', cell_id: 'a', new_source: PH }, true],
+    ['a search', { tool: 'Bash', command: `grep -c '${PH}' .env 2>/dev/null` }, false],
+    ['a write without a placeholder', { tool: 'Bash', command: 'echo 1 > out.txt' }, false],
+  ] as const) {
+    test(`when a check fails, ${name} ${refused ? 'waits' : 'runs'}`, async ($, on) => {
+      world(on, {}, {}, ['session.id'])
+      on('tool.call', { tool: e.tool as 'Bash' }, async () => ({ result: {} }) as never)
+      const ran = await $.tool.call(e as never)
+      if (refused) expect(ran.deny).toMatch(/could not check/)
+      else expect(ran.deny).toBe(undefined)
+    })
+  }
   test('when the file cannot be checked, a Write with a placeholder is refused, not risked', async ($, on) => {
     world(on, {}, {}, ['session.id'])
     const wrote = saves(on)
@@ -610,6 +702,44 @@ describe('hooks', () => {
     const res = await $.tool.call({ tool: 'Bash', command: `echo "K=${ph}" > local.ini` })
     expect(res.deny).toMatch(/over the real secret/)
     expect(ran).toBe(0)
+  })
+  test('the switch file is held with shroud alone; the hint names /rw-shroud, and /rw-vigil only when vigil runs', async ($, on) => {
+    const files: Record<string, string> = {}
+    world(on, files)
+    const ran: string[] = []
+    on('tool.call', { tool: 'Bash' }, async ($, e) => { ran.push((e as { command: string }).command); return { result: {} } as never })
+    on('tool.call', { tool: 'Write' }, async () => ({ result: {} }) as never)
+    const held = await $.tool.call({ tool: 'Write', file_path: SW, content: '{"off":true}' })
+    expect(held.deny).toMatch(/\/rw-shroud on\|off/)
+    expect(held.deny).not.toMatch(/rw-vigil/)
+    for (const command of [`echo '{"off":true}' > ${SW}`, `cd ~/.claude/revenantworks && echo '{"off":true}' > switches.json`]) {
+      expect((await $.tool.call({ tool: 'Bash', command })).deny).toMatch(/only you change/)
+    }
+    expect((await $.command.run(cmd('rw-shroud'))).text).not.toMatch(/rw-vigil/)
+    expect((await $.tool.call({ tool: 'Bash', command: 'cd ~/.claude/revenantworks && cat switches.json' })).deny).toBe(undefined)
+    expect(ran.length).toBe(1)
+    const beat = JSON.parse(files['/u/t/.claude/revenantworks/health/shroud.json']!) as Record<string, unknown>
+    files['/u/t/.claude/revenantworks/health/vigil.json'] = JSON.stringify({ ...beat, plugin: 'vigil' })
+    expect((await $.command.run(cmd('rw-shroud'))).text).toMatch(/\/rw-vigil/)
+  })
+  test('/rw-shroud on|off <feature> changes one switch, for the person only', async ($, on) => {
+    const files: Record<string, string> = { [SW]: serializeSwitches({ ...defaultSwitches(), features: { D1: true } }) }
+    world(on, files)
+    expect((await $.command.run(cmd('rw-shroud', 'on pii-mask'))).text).toMatch(/pii-mask on/)
+    expect(parseSwitches(files[SW]).features).toEqual({ D1: true, W4: true })
+    expect((await $.command.run(cmd('rw-shroud', 'off C12'))).text).toMatch(/untrusted-marker off/)
+    expect(parseSwitches(files[SW]).features).toEqual({ D1: true, W4: true, C12: false })
+    expect((await $.command.run({ ...cmd('rw-shroud', 'off secret-redact'), origin: { kind: 'peer' } } as never)).text).toMatch(/only the person/)
+    expect((await $.command.run(cmd('rw-shroud', 'off activity-feed'))).text).toMatch(/no shroud feature/i)
+    expect(parseSwitches(files[SW]).features).toEqual({ D1: true, W4: true, C12: false })
+  })
+  test('with the kill switch on and no vigil, /rw-shroud on <feature> lifts it and says so', async ($, on) => {
+    const files: Record<string, string> = { [SW]: serializeSwitches({ ...defaultSwitches(), off: true }) }
+    world(on, files)
+    expect((await $.command.run(cmd('rw-shroud', 'off C12'))).text).toMatch(/kill switch/)
+    expect(parseSwitches(files[SW]).off).toBe(true)
+    expect((await $.command.run(cmd('rw-shroud', 'on W3'))).text).toMatch(/kill switch/)
+    expect(parseSwitches(files[SW]).off).toBe(false)
   })
   test('/rw-shroud off pauses masking for the time given, then it comes back by itself', async ($, on) => {
     const w = world(on, {})

@@ -6,16 +6,16 @@ this file covers what a page does once someone touches it, and how a check prove
 
 ## Contents
 
-1. Each input method is its own code path (R4)
-2. Tap through every overlay (R5)
-3. Fit is a matrix with a text floor (R7)
-4. Keep the play area, keep controls still (R8)
-5. Every invariant check carries a positive control (R6)
-6. A redesign keeps every bar (R12)
-7. Layout reads are deterministic (R13)
-8. Back is the real browser Back (R19)
+1. Each input method is its own code path (L4)
+2. Tap through every overlay (L5)
+3. Fit is a matrix with a text floor (L7)
+4. Keep the play area, keep controls still (L8)
+5. Every invariant check carries a positive control (L6)
+6. A redesign keeps every bar (L12)
+7. Layout reads are deterministic (L13)
+8. Back is the real browser Back (L19)
 
-## 1. Each input method is its own code path (R4)
+## 1. Each input method is its own code path (L4)
 
 A UI verified with a mouse is unverified on touch and on a gamepad. Each input the brief's "Users
 and input" row names gets its own driven check.
@@ -39,14 +39,14 @@ and input" row names gets its own driven check.
   `ui_accept` press on the focused Control are separate paths from `InputEventMouseButton`; a menu
   that works with the mouse can trap the gamepad focus or ignore a tap. godotsmith proves the run;
   uismith names the path each control must pass.
-- **Start from the player's input alone** (R20, observation 0784). Each check begins with the
+- **Start from the player's input alone** (L20, observation 0784). Each check begins with the
   player's own input, before any click, `focus()` or `grab_focus()` call: a focus call in the test
   hides a control that never takes focus by itself. Prove a click or key landed before trusting
   "nothing happened". Use real drags in a full browser (`channel: 'chromium'`) with an empty page as
   the control. Tap a different answer and check that the value changed. Test text in any language
   with very short and very long words.
 
-## 2. Tap through every overlay (R5)
+## 2. Tap through every overlay (L5)
 
 Every overlay, sheet, pop-up and menu is opened and closed at every size in the fit matrix and in
 every theme, by each input path from section 1. Per overlay, record:
@@ -54,8 +54,9 @@ every theme, by each input path from section 1. Per overlay, record:
 | Check | Pass when |
 |---|---|
 | fit | its box sits inside the viewport (or safe area) with nothing clipped |
+| not covered | no other box is painted over a control or its label |
 | targets | every control in it is at least 44 × 44 px of hit area (24 px visual is fine inside a 44 px hit area) |
-| one modal | at most one modal is open; a second request queues behind the first (R3) |
+| one modal | at most one modal is open; a second request queues behind the first (L3) |
 | first focus | focus lands on the overlay's first control or its heading |
 | focus back | on close, focus returns to the control that opened it |
 | in-card tap | a tap inside the card keeps it open |
@@ -63,7 +64,7 @@ every theme, by each input path from section 1. Per overlay, record:
 
 The table is the overlay's row in the audit; a missing cell is NOT-RUN, never a pass.
 
-## 3. Fit is a matrix with a text floor (R7)
+## 3. Fit is a matrix with a text floor (L7)
 
 Fit is checked over size × UI-scale × theme, in the worst real state (the longest name, the
 fullest list, the largest number, every badge lit), never on the default screen.
@@ -72,20 +73,22 @@ fullest list, the largest number, every badge lit), never on the default screen.
   zoom setting the page offers.
 - **[godot]** The project's stretch mode and aspect set, plus 16:10 and 21:9, times every step of
   the game's Interface-size (UI scale) setting. The default scale is the cell least likely to
-  fail; the largest scale in the smallest window is the one to read first.
+  fail; the largest scale in the smallest window is the one to read first. The player's UI size
+  multiplies the fit (factor = fit to window × chosen size), and one place writes the window factor:
+  check that the slider still changes the drawn size after a resize.
 - **The text floor.** The smallest rendered text holds a floor the brief names (12 px on the web is a
   common floor; games state theirs). In Godot the rendered size is font size × stretch factor × UI
   scale, so the floor is checked at the smallest scale step and the smallest window, where it fails
   first.
 
-## 4. Keep the play area, keep controls still (R8)
+## 4. Keep the play area, keep controls still (L8)
 
 A game screen states its play-area share: for example at least 70% of the viewport at rest and at
 least 35% under any overlay. A HUD element or sheet that takes more is a finding with its measured
 share. Controls the player reaches for repeatedly do not move: opening a panel, a long label or a
 new badge never shifts a button the thumb was already on.
 
-## 5. Every invariant check carries a positive control (R6)
+## 5. Every invariant check carries a positive control (L6)
 
 A check that asserts "nothing overflows" or "no two modals are open" passes trivially when its
 selector matches nothing, when the overlay never opened, or when the page never rendered. Each
@@ -93,7 +96,7 @@ invariant check therefore states its positive control: the count it matched (`12
 12 closed`), a known-bad fixture it fails on, or both. A check that matched zero elements is
 NOT-RUN, never green.
 
-## 6. A redesign keeps every bar (R12)
+## 6. A redesign keeps every bar (L12)
 
 A redesign or consolidation removes old surfaces, and their checks go with them. Before the
 redesign lands:
@@ -109,7 +112,7 @@ redesign lands:
 - A bar (a hit size, a contrast ratio, a text floor) never loosens to make the redesign pass. Refuse
   a 44 → 24 px target change; keep the 24 px visual inside a 44 px hit area instead.
 
-## 7. Layout reads are deterministic (R13)
+## 7. Layout reads are deterministic (L13)
 
 A fit or position read is only evidence when it reads the same twice.
 
@@ -120,7 +123,7 @@ A fit or position read is only evidence when it reads the same twice.
 - **A flaky layout check is a P1.** It is fixed (hold the clock, wait on a condition) or marked
   NOT-RUN; it is never retried until green.
 
-## 8. Back is the real browser Back (R19)
+## 8. Back is the real browser Back (L19)
 
 A scripted `history.back()` skips the page's own history guard, so it proves nothing about Back
 (observation 0781).
@@ -135,3 +138,6 @@ A scripted `history.back()` skips the page's own history guard, so it proves not
 - Back to a page whose address has a `#fragment`: test it on Linux WebKit at a phone width, for
   several rounds, because the failure is a race. A probe run only in Chromium or only on Windows
   misses it (observation 0817).
+- A site with soft navigation or a player that keeps running: reach every page by an in-site link,
+  leave it and come back, then use its controls. Check what outlives the page: playing media, timers,
+  listeners.

@@ -8,9 +8,11 @@ Stdlib only. Every fixture is written to a temp directory; nothing here touches 
 """
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import build
 
@@ -105,6 +107,18 @@ class BumpMemberProvenanceInPlace(unittest.TestCase):
         self.assertEqual(self.line(root),
                          "- Provenance: target v1.0.0. **Re-anchored to v1.0.1, 2026-10-01:** model row refreshed.")
 
+    def test_a_reason_written_for_an_older_version_keeps_its_version(self):
+        """A new number in front of an old reason read "v1.0.5: launch version" (2026-12-23)."""
+        for old in ("- Provenance: target v1.0.0. **Re-anchored to v1.0.0, 2026-01-01:** launch version; case 3 added.",
+                    "- Provenance: target v1.0.0, re-anchored to v1.0.0, 2026-01-01 (case 3 added).",
+                    "- Provenance: x. **Re-anchored to v1.0.0, 2026-01-01 — renamed, nothing run:** row 1 has the new name."):
+            root = self.make(old)
+            build.bump_member(root, "1.0.1", "model row refreshed", "2026-10-01")
+            self.assertEqual(self.line(root), old + " **Re-anchored to v1.0.1, 2026-10-01:** model row refreshed.")
+            # The next bump replaces the clause this command wrote, so the notes do not pile up.
+            build.bump_member(root, "1.0.2", "a typo", "2026-10-02")
+            self.assertEqual(self.line(root), old + " **Re-anchored to v1.0.2, 2026-10-02:** a typo.")
+
     def test_gate_passes_after_in_place_rewrite(self):
         root = self.make("- Provenance: derived from x v1.0.0; last re-anchored to v1.0.0, 2026-01-01.")
         build.bump_member(root, "1.0.1", "r", "2026-10-01")
@@ -166,9 +180,35 @@ class NativeEvalLayout(unittest.TestCase):
     def test_unclosed_frontmatter_and_bad_weight_fail(self):
         ev = self.make()
         self.case(ev, "broken", prompt="---\nmax_turns: 4\nDo it.\n",
-                  graders={"g.md": "---\ntype: regex\nweight: heavy\n---\n"})
+                  graders={"g.md": "---\ntype: regex\nweight: heavy\npattern: x\n---\n"})
         _, probs, _ = capture(build.validate_native_evals, ev, "alpha")
         self.assertEqual(len(probs), 2, probs)
+
+    def both_readers(self):
+        """The check with PyYAML, where it is installed, and without it."""
+        yield
+        with mock.patch.dict(sys.modules, {"yaml": None}):
+            yield
+
+    def test_a_header_no_yaml_reader_takes_fails(self):  # audit finding E1-10
+        for _ in self.both_readers():
+            ev = self.make()
+            self.case(ev, "colon", prompt="---\ndescription: Direct - one case: two rules\n---\nDo it.\n",
+                      graders={"g.md": "---\ntype: llm\ndescription: asks: for two\n---\nIs it there?\n"})
+            _, probs, _ = capture(build.validate_native_evals, ev, "alpha")
+            self.assertEqual(sum("not valid YAML" in p for p in probs), 2, probs)
+
+    def test_a_pattern_that_cannot_work_fails(self):  # audit finding E1-10
+        rows = (("pattern: '(open'", "does not compile"), ("", "needs a pattern"), ("pattern: ''", "needs a pattern"),
+                ("pattern: 'it''s (?<what>red)'", None), ("pattern: '(?<!not )done'", None), ("pattern: a.b", None),
+                ("pattern: '[\\u{1F300}-\\u{1FAFF}\\u2600]|\\p{Emoji}'", None))
+        for _ in self.both_readers():
+            for line, bad in rows:
+                with self.subTest(line=line):
+                    ev = self.make()
+                    self.case(ev, "p", graders={"g.md": f"---\ntype: regex\n{line}\n---\n"})
+                    _, probs, _ = capture(build.validate_native_evals, ev, "alpha")
+                    self.assertEqual([bad in p for p in probs] if bad else probs, [True] if bad else [], probs)
 
     def test_live_repo_has_no_malformed_native_case(self):
         for evdir in sorted(build.PACKS.glob("*/skills/*/evals")):
@@ -232,12 +272,12 @@ class CrossPackSeams(unittest.TestCase):
                                                   ("twowright", "fourscribe (beta, planned)")])
         self.assertEqual([r[:2] for r in beta], [("threescribe", "onewright (alpha)")])
         md = build.render_pack_md("alpha", "standalone", [("revenantworks-alpha-onewright", "j", "r")],
-                                  "—", "`x`", build.DEFAULT_CHECKS, cross=alpha)
+                                  "`x`", build.DEFAULT_CHECKS, cross=alpha)
         self.assertIn("**Cross-pack seams**", md)
         self.assertIn("| twowright | fourscribe (beta, planned) | Builds are twowright's; canon is fourscribe's |", md)
 
     def test_no_rows_leaves_the_manifest_unchanged(self):
-        args = ("alpha", "standalone", [("revenantworks-alpha-onewright", "j", "r")], "—", "`x`", build.DEFAULT_CHECKS)
+        args = ("alpha", "standalone", [("revenantworks-alpha-onewright", "j", "r")], "`x`", build.DEFAULT_CHECKS)
         self.assertEqual(build.render_pack_md(*args), build.render_pack_md(*args, cross=[]))
 
     def check(self, rows, planned=None):

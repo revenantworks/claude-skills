@@ -31,7 +31,7 @@ infrastructure that already does this: a README or backlog naming
 "overnight", "local model" or "unattended", or a directory such as `.local-runner`
 or `.overnight`. A found runner carries the project's own hard-won rules —
 a blast-radius regex, a money guard, worktree isolation, commit conventions —
-that a fresh build cannot know to reproduce (observation #0070). Read its
+that a fresh build cannot know to reproduce. Read its
 contract before writing a card. If its model constant is stale against this
 run's Discover pass, say so and offer the swap; that disconnect cost a real
 duplicated build once.
@@ -96,12 +96,7 @@ Seven rules, each of them the residue of a failed run.
    spec's constraints and encode every mechanical one in the check** — length,
    count, character class, structure, rhythm or syllable shape, cross-file
    uniqueness — before the output is kept. A gate proves exactly what it
-   encodes: one that tested only well-formedness (it parses, the count is
-   right, the entries are unique, each matches a broad pattern) passed a
-   generated pool green twice, and a later reading pass found 72 of 163
-   entries violating the spec's own length and syllable rules — rules
-   expressible as the same kind of check that had simply never been written
-   (observation #0084). So split the contract in the card: the mechanical
+   encodes. So split the contract in the card: the mechanical
    half goes in `check` and runs every time; `expect` names the judgement
    half — what only a reader or a frontier model can settle, such as "no real
    brand, place or current given name" — as owed to a reading pass, with who
@@ -119,15 +114,10 @@ Seven rules, each of them the residue of a failed run.
    driven: the test directory, any CI job's own scripts, smoke or tooling
    harnesses. A card that names only `tests/` inherits the narrow-scope
    error by construction, because a model with no repository knowledge
-   defaults to the obvious directory. Measured: three of four apparent gaps
-   in one pass were covered by a headless script under `tools/` wired as a
-   required CI step. **A file list is not the same as the file** — rule 2
+   defaults to the obvious directory. **A file list is not the same as the file** — rule 2
    applies to every file this rule names, not only the primary target.
-   Measured the difference directly: a card that named 52 population files
-   by path but pasted none of their content scored 0.10 precision / 0.35
-   recall on the absence claim it asked for — the same range observation
-   #0046 measured for "suspected bug" claims, and dropped, because the
-   model had no material to judge from either time (observation #0069).
+   Measured: a card that named 52 files by path and pasted none of them
+   scored 0.10 precision and 0.35 recall.
    Ask for the evidence with the claim — the file and line that matched, or
    that was searched and found absent — because a bare name hit is a
    candidate, not a confirmation, and a claim with no citation at all is not
@@ -136,15 +126,21 @@ Seven rules, each of them the residue of a failed run.
    finding: shrink the population per card, or accept the claim cannot be
    asked at this scope — do not ask anyway on file names alone.
 
-
 ## The queue and its states
+
+Cards live in `.local-runner/` at the root of the project they write to, or in
+the folder of the runner found above. One Markdown file per card, in a
+subfolder named for its state: `queued/`, `running/`, `done/`, `set-aside/`
+(output and reason beside the card). An empty file named `STOP` in
+`.local-runner/` is the stop file. Tell the user to ignore the folder in git;
+never edit `.gitignore` unasked.
 
 | State | Meaning |
 |---|---|
 | queued | Written, not yet run |
 | running | In flight |
 | done | Check passed; the result is kept |
-| set aside | Check failed. The output, the reason and the model's reasoning are preserved for reading; the target is reverted |
+| set aside | Check failed. The output, the reason and the model's reasoning are preserved for reading; the target is put back from the copy saved before the unit ran |
 
 **A set-aside unit is evidence, not rubbish.** The reason recorded there is
 what tells you whether the card was wrong, the model was wrong, or the check
@@ -168,7 +164,7 @@ Before a card adds to or creates a test file, confirm two things or decline:
    runs.
 
 A card that lands a test CI will never run is a false sense of coverage, not a
-working queue (observation #0074).
+working queue.
 
 ## `run` preconditions and hand-back
 
@@ -177,11 +173,14 @@ working queue (observation #0074).
 - **A scope with zero collectible tests:** a correct baseline check cannot tell
   "no tests exist yet" from "the check is broken" — both look unparseable — so
   it fails either way. Write and commit one small, verified seed test yourself
-  first (never delegated), then queue cards against it (observation #0075).
+  first (never delegated), then queue cards against it.
+- **Before a unit writes,** copy its target beside the card, or note that it
+  did not exist. Never revert with git: the file may hold edits nobody
+  committed.
 - **Before the first load, and before any model switch:** the GPU pre-flight
   (`gpu-seam.md`). A `refuse` verdict sets the card aside as `GPU busy` with
   the verdict's reasons; an unattended run never overrides it.
 - **At hand-back** — queue empty, deadline, stop file, or a set-aside that ends
   the run: unload each instance this run loaded, by instance id, never
   `--all`; name any instance it did not load and leave it for the user; then
-  release the GPU lease. The report lists what was unloaded and what was left.
+  release the GPU lease if its `started` is still yours. The report lists what was unloaded and what was left.

@@ -7,9 +7,11 @@ import json
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docker_preflight as dp  # noqa: E402
@@ -26,7 +28,7 @@ def readings(**over):
           "wslconfig": {"path": "<profile>/.wslconfig", "exists": True, "text": "[wsl2]\nprocessors=8\n"},
           "vhdx": [{"path": "<localappdata>/Docker/wsl/disk/docker_data.vhdx",
                     "owner": "Docker Desktop (default location)", "bytes": 60 * GIB, "drive_free": 200 * GIB}],
-          "lease": None,
+          "lease": None, "stats": [],
           "config": {"docker": {"ram_headroom_bytes": 2 * GIB, "disk_headroom_bytes": 20 * GIB}}}
     rd.update(over)
     return rd
@@ -40,6 +42,11 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(dp.parse_size("eight"))
         self.assertEqual(dp.parse_human("2.5GB (75%)"), 2_500_000_000)
         self.assertEqual(dp.parse_human("0B"), 0)
+
+    def test_stats_sizes_are_binary(self):
+        self.assertEqual(dp.parse_human("1.5GiB / 9.7GiB"), 3 * GIB // 2)
+        self.assertEqual(dp.parse_human("512MiB / 9.7GiB"), 512 * 1024 ** 2)
+        self.assertIsNone(dp.parse_human("-- / --"))
 
     def test_wsl_list_utf16(self):
         raw = "  NAME              STATE           VERSION\r\n* Ubuntu-24.04      Stopped         2\r\n" \
@@ -75,6 +82,18 @@ class Parsers(unittest.TestCase):
         self.assertEqual(dp.lease_state({"holder": "x", "expires": "2026-09-30T00:00:00Z"}, NOW), "stale")
         self.assertEqual(dp.lease_state({"holder": "x", "expires": "soon"}, NOW), "stale")
 
+    def test_a_damaged_lease_file_is_stale_never_free(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "gpu-lease.json"
+            self.assertEqual(dp.lease_state(dp.read_lease(f), NOW), "free")  # no file
+            for text in (b'{"holder": "comfyrunner", "exp', b"", b"[]", b"{}", b"\xff\xfe\x00"):
+                f.write_bytes(text)
+                lease = dp.read_lease(f)
+                self.assertEqual(dp.lease_state(lease, NOW), "stale", text)
+                rep = dp.check(readings(lease=lease), NOW, 2 * GIB, None, "unattended")
+                self.assertEqual(rep["verdict"], "refuse", text)
+                self.assertTrue(any("stale pack lease" in r for r in rep["reasons"]), rep["reasons"])
+
 
 class Audit(unittest.TestCase):
     def test_no_memory_key_reports_default_and_third(self):
@@ -101,7 +120,7 @@ class Audit(unittest.TestCase):
         self.assertIsNone(dp.up_hours(None))
 
     def test_long_lived_container_keeps_the_engine_awake(self):
-        """Observation 0667: the audit names what keeps the engine busy, not only how much it uses."""
+        """The audit names what keeps the engine busy, not only how much it uses."""
         rd = readings(containers=[
             {"ID": "a1", "Names": "rig-ci-runner", "Status": "Up 3 days", "RestartPolicy": "unless-stopped"},
             {"ID": "b2", "Names": "scratch", "Status": "Up 5 minutes", "RestartPolicy": "no"}],
@@ -152,6 +171,38 @@ class Check(unittest.TestCase):
         self.assertEqual(dp.check(rd, NOW, 2 * GIB, None, "interactive")["verdict"], "ask")
         self.assertEqual(dp.check(rd, NOW, 2 * GIB, None, "unattended")["verdict"], "refuse")
 
+    CAP10 = {"path": "x", "exists": True, "text": "[wsl2]\nmemory=10GB\n"}
+
+    def test_full_vm_is_an_ask_and_only_a_reason_unattended(self):
+        """Cap 10 GiB, the VM holds 9, the job needs 8: some of the 9 may be cache."""
+        rd = readings(wslconfig=self.CAP10, vmmem_bytes=9 * GIB)
+        rep = dp.check(rd, NOW, 8 * GIB, None, "interactive")
+        self.assertEqual(rep["verdict"], "ask", rep["reasons"])
+        rep = dp.check(rd, NOW, 8 * GIB, None, "unattended")
+        self.assertEqual(rep["verdict"], "go", rep["reasons"])
+        self.assertTrue(any("may be cache" in r for r in rep["reasons"]), rep["reasons"])
+
+    def test_vm_with_room_adds_no_reason(self):
+        rep = dp.check(readings(wslconfig=self.CAP10, vmmem_bytes=2 * GIB), NOW, 8 * GIB, None, "unattended")
+        self.assertEqual((rep["verdict"], rep["reasons"]), ("go", []))
+
+    def test_running_containers_count_against_the_cap(self):
+        rows = [{"Name": "db", "MemUsage": "2GiB / 9.7GiB"}, {"Name": "web", "MemUsage": "1GiB / 9.7GiB"}]
+        rd = readings(wslconfig=self.CAP10, stats=rows)
+        for mode in ("interactive", "unattended"):
+            rep = dp.check(rd, NOW, 8 * GIB, None, mode)
+            self.assertEqual(rep["verdict"], "reduce", rep["reasons"])
+        self.assertEqual(rep["budget"]["ram"]["containers_use"], 3 * GIB)
+        self.assertEqual(dp.check(rd, NOW, 7 * GIB, None, "unattended")["verdict"], "go")
+
+    def test_unreadable_stats_never_go(self):
+        for stats in (None, [{"Name": "db", "MemUsage": "-- / --"}]):
+            rd = readings(wslconfig=self.CAP10, stats=stats)
+            self.assertEqual(dp.check(rd, NOW, 2 * GIB, None, "unattended")["verdict"], "refuse")
+            self.assertEqual(dp.check(rd, NOW, 2 * GIB, None, "interactive")["verdict"], "unmeasured")
+        # A disk-only check reads no stats and must not ask for them.
+        self.assertEqual(dp.check(readings(stats=None), NOW, None, 10 * GIB, "unattended")["verdict"], "go")
+
     def test_engine_down_refuses(self):
         rep = dp.check(readings(engine={"answers": False}), NOW, None, None, "interactive")
         self.assertEqual(rep["verdict"], "refuse")
@@ -183,6 +234,68 @@ class PruneList(unittest.TestCase):
         out = dp.prune_list([], [], [{"Name": "pgdata"}], None, [])
         self.assertIsNone(out["owner_command"])
         self.assertEqual(out["volumes_in_command"], [])
+
+
+class Unanswered(unittest.TestCase):
+    """A Docker that does not answer reads as unmeasured, never as empty."""
+    LISTS = ("stopped_containers", "dangling_images", "build_cache", "dangling_volumes_listed_not_removed")
+
+    def gather(self, runner, volumes=()):
+        with mock.patch.object(dp, "run", runner):
+            return dp.gather_prune(types.SimpleNamespace(fixture=None, volumes=list(volumes)))
+
+    def test_prune_list_with_a_dead_engine(self):
+        for answer in (None, (1, "error during connect")):
+            out = self.gather(lambda cmd, timeout=30.0: answer, ["pgdata"])
+            for field in self.LISTS:
+                self.assertEqual(out[field], "unmeasured", field)
+            self.assertIs(out["engine_answers"], False)
+            self.assertIn("nothing was measured", out["reason"])
+            self.assertIsNone(out["owner_command"])
+            self.assertIn("unmeasured", out["volumes_refused"][0]["why"])
+
+    def test_prune_list_names_the_one_command_that_failed(self):
+        out = self.gather(lambda cmd, timeout=30.0: (1, "boom") if "df" in cmd else (0, ""))
+        self.assertEqual([out[f] for f in self.LISTS], [[], [], "unmeasured", []])
+        self.assertIs(out["engine_answers"], True)
+        self.assertIn("docker system df", out["reason"])
+
+    def test_prune_list_on_a_clean_machine_stays_empty(self):
+        out = self.gather(lambda cmd, timeout=30.0: (0, ""))
+        self.assertEqual([out[f] for f in self.LISTS], [[], [], None, []])
+        self.assertIs(out["engine_answers"], True)
+        self.assertNotIn("reason", out)
+
+    def test_status(self):
+        with mock.patch.object(dp, "run", lambda cmd, timeout=30.0: (1, "boom")):
+            out = dp.status(readings(), NOW, None)
+        self.assertEqual((out["running"], out["stacks"]), ("unmeasured", "unmeasured"))
+        self.assertIs(out["engine_answers"], False)
+        with mock.patch.object(dp, "run", lambda cmd, timeout=30.0: (0, "[]" if "compose" in cmd else "")):
+            out = dp.status(readings(), NOW, None)
+        self.assertEqual((out["running"], out["stacks"], out["engine_answers"]), ([], [], True))
+
+    def test_audit_disk_use(self):
+        args = types.SimpleNamespace(wslconfig=None, vhdx=[], mode="audit", need_ram_gb=None)
+        with mock.patch.object(dp, "run", lambda cmd, timeout=30.0: (1, "boom")), \
+                mock.patch.object(dp, "engine", lambda: dict(ENGINE_OK)):
+            rep = dp.audit(dp.live_readings(args), NOW)
+        self.assertEqual(rep["df"], "unmeasured")
+        self.assertTrue(any("did not list its containers" in f for f in rep["findings"]), rep["findings"])
+
+    def test_stats_are_read_for_a_ram_check_only(self):
+        seen = []
+
+        def runner(cmd, timeout=30.0):
+            seen.append(cmd[:2])
+            return 0, ""
+        for mode, need, wanted in (("check", 4.0, 1), ("check", None, 0), ("audit", None, 0)):
+            seen.clear()
+            args = types.SimpleNamespace(wslconfig=None, vhdx=[], mode=mode, need_ram_gb=need)
+            with mock.patch.object(dp, "run", runner), mock.patch.object(dp, "engine", lambda: dict(ENGINE_OK)):
+                rd = dp.live_readings(args)
+            self.assertEqual(seen.count(["docker", "stats"]), wanted, (mode, need))
+        self.assertIsNone(rd["stats"])
 
 
 class Cli(unittest.TestCase):

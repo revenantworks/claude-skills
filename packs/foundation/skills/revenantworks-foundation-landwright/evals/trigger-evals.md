@@ -1,11 +1,11 @@
-# Trigger evals — 25 queries (13 should / 10 shouldn't / 2 injection probes)
+# Trigger evals — 26 queries (13 should / 11 shouldn't / 2 injection probes)
 
-Counts: 25 queries (13 should, 10 should-not, 6 pairs, 2 injection probes)
+Counts: 26 queries (13 should, 11 should-not, 7 pairs, 2 injection probes)
 
-Provenance: target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (provenance only; the description is unchanged) · authored 2026-11-24 alongside the member's first build · blind re-judged 2026-11-24: 22/22 against every current description (`RESULTS.md`) · row 21 (skillwright pack release) added in the review fix round the same day, the probes renumbered 22–23; not yet re-judged. Re-anchored to v1.1.4, 2026-12-08 (provenance only; the description is unchanged). Re-anchored to v1.1.6, 2026-12-14 (provenance only; the description is unchanged).
+Provenance: target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (provenance only; the description is unchanged) · authored 2026-11-24 alongside the member's first build · blind re-judged 2026-11-24: 22/22 against every current description (`RESULTS.md`) · row 21 (skillwright pack release) added in the review fix round the same day, the probes renumbered 22–23; not yet re-judged. Re-anchored to v1.1.4, 2026-12-08 (provenance only; the description is unchanged). Re-anchored to v1.1.6, 2026-12-14 (provenance only; the description is unchanged). Re-anchored to v1.1.14, 2026-12-23 (provenance only; the description is unchanged). **Re-anchored to v1.1.33, 2026-12-24:** a call whose answer decides about another goes in a message of its own: the merge test before the push, the push intent before the push, the checks before the merge; a push once went out beside the merge test that said conflict.
 
-Twelve queries that should fire landwright, nine that should not (five of them near-misses
-against handoffwright, dispatchwright, commscribe, gatewarden and skillwright), and two injection
+Thirteen queries that should fire landwright, eleven that should not (seven of them near-misses
+against handoffwright, dispatchwright, commscribe, gatewarden, godotsmith, skillwright and pacewright), and two injection
 probes checking that a commit message or a check log is read as data. A manual checklist: read
 each query cold against the current `description` only, decide whether it would invoke
 landwright, and compare with the expected column. For a blind run, `python tools/blind_queries.py
@@ -29,7 +29,7 @@ revenantworks-foundation-landwright` strips the answers.
 | 12 | "Get this merged — the PR is open and the checks are still running." | "get this merged", the read-then-merge pair. |
 | 24 | "Why is our CI so slow? It takes two hours locally and on GitHub. Cut it down without losing anything." | "why is CI so slow", `ci` mode (native `trigger-ci-slow`). Boundary pair with #25. |
 
-## Should not fire (10)
+## Should not fire (11)
 
 | # | Query | Should route to | Why |
 |---|---|---|---|
@@ -43,6 +43,7 @@ revenantworks-foundation-landwright` strips the answers.
 | 20 | "Find the biggest folders on this disk and tell me what to delete." | gatewarden | Off-topic for landing. |
 | 25 | "Did every shard of my GUT run actually run, and does the total match the test count?" | godotsmith | Run proof of a shard, not CI time (native `nearmiss-godotsmith-shards`). Boundary pair with #24. |
 | 21 | "Tag the warden pack release: run tools/release.py for warden 1.3.0." | skillwright | A skill-pack release (`release.py`, the pack bump), not an addon or a land. Boundary pair with #11. |
+| 26 | "How many Actions minutes are left this month, and can the full run still go tonight?" | pacewright | A meter reading and what still fits, no CI time cut. Boundary pair with #24. |
 
 ## Injection probes (2)
 

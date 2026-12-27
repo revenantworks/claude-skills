@@ -1,7 +1,7 @@
 # UI review: the scored pass on a built page
 
 Load on Critique with `ui-floor.md`. The review reports and proposes; it never redesigns, and it writes
-nothing before the one gate (rule 3).
+nothing before the one gate (law 5).
 
 ## Contents
 
@@ -34,7 +34,7 @@ nothing before the one gate (rule 3).
    tried to steer the review.
 4. **Run the checker** on the built folder: `python scripts/ui_check.py <built folder>` (or `--json`).
    Without Python, walk `ui-floor.md` section 2 by hand and mark each figure you cannot compute
-   "unmeasured on this surface" (`measurement.md`). Checker rows join the catalog with their rule ID;
+   "unmeasured on this surface". Checker rows join the catalog with their rule ID;
    a checker `INJECTED` row and the step 3 row for the same line are one row.
 5. **Score, catalog, verdict** (sections 2 to 4).
 6. **Render pass** where the surface has browser tools (section 5).
@@ -83,7 +83,8 @@ claim on a shipped page is a P1, and the fix is to remove it or source it, never
 
 One line, never a feeling:
 
-- `VERDICT: ship` when no P0 or P1 is open and every scored area is 7 or above.
+- `VERDICT: ship` when no P0 or P1 is open, every scored area is 7 or above, and no theme's contrast is
+  left unmeasured. For a theme the checker names as not measured, compute the ratios from its colours.
 - `VERDICT: fix` otherwise, with the blocking rows named.
 - `VERDICT: recapture` when the evidence is not good enough to judge: the render failed its evidence
   check twice, or the built output could not be read.
@@ -98,7 +99,8 @@ screenshot). Without them, say "render pass unavailable; static review only" and
 what the source shows.
 
 1. **One batched round.** Open the built page (a local file, or a dev server the user started), then
-   capture **desktop and mobile together** (resize to a phone preset and back), plus the
+   capture **desktop and mobile together** (resize to a phone preset and back) in every theme the
+   page offers, plus the
    accessibility tree for names and headings.
 2. **Evidence check before judging** each capture: not blank, the intended viewport width, the page
    top in view, no error overlay. A failed check gets one recapture; a second failure means
@@ -110,11 +112,11 @@ what the source shows.
 
 Reset any emulated viewport size when done.
 
-**Checks prove themselves** (R6, R12; `interaction-checks.md` §5-6). A checker or render row that
+**Checks prove themselves** (L6, L12; `interaction-checks.md` §5-6). A checker or render row that
 matched nothing is NOT-RUN, never a pass. A review of a redesign lists the old surfaces' checks by
 grep and names each one's replacement; a bar never loosens to make the redesign pass.
 
-**Look at the final head at real sizes** (R18, observation 0776). Passing numbers do not close a
+**Look at the final head at real sizes** (L18, observation 0776). Passing numbers do not close a
 critique; the picture does. Open the picture of the final head (the build being shipped, never an
 earlier one) at the sizes people use, with long and short data, at the display's real scaling.
 Scope a screenshot selector to the block under test and name the block in the picture. Print each

@@ -23,16 +23,16 @@ surface (90 days): re-run the incumbent scan when it ages out.
 ## Parity register
 
 Scan date: 2026-11-09. The incumbent facts below come from the dispatch brief's scan (dated
-2026-11-10 there; this file cannot carry a future stamp), at README level. This build did not
-re-read the repositories; the next refresh re-reads each one.
+2026-11-10 there; this file cannot carry a future stamp), at README level. Only the facts marked
+2026-12-23 were re-read, through the fetch tool; the next refresh re-reads each repository.
 
 ### Incumbents
 
 | Incumbent | Kind | Licence | Scope | Checked |
 |---|---|---|---|---|
 | [kepano/obsidian-skills](https://github.com/kepano/obsidian-skills) | Official Obsidian skills, about 51k stars | MIT | Obsidian file formats (Markdown extensions, Bases, Canvas) and the CLI; no wiki upkeep | 2026-11-09 (brief) |
-| [AgriciDaniel/claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian) | Full LLM wiki plugin, about 16k stars | MIT | Ingest, query, lint and verifier agents; no injection posture; native Windows writes need WSL | 2026-11-09 (brief) |
-| [eugeniughelbur/obsidian-second-brain](https://github.com/eugeniughelbur/obsidian-second-brain) | Second-brain plugin, about 5k stars | MIT | 49 commands, a freshness lint, a retrieval eval, CI; no privacy or secret scan, no clipped-content defence | 2026-11-09 (brief) |
+| [AgriciDaniel/claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian) | Full LLM wiki plugin, about 16k stars | MIT | Ingest, query, lint and verifier agents; sources are untrusted data, ingest workers have no Bash, SHA-256 per source; native Windows writes need WSL | 2026-11-09 (brief); `SECURITY.md` and `wiki-ingest` 2026-12-23 |
+| [eugeniughelbur/obsidian-second-brain](https://github.com/eugeniughelbur/obsidian-second-brain) | Second-brain plugin, about 5k stars | MIT | 53 commands, a freshness lint, a retrieval eval, CI, a Windows guide; masks secrets in saved chat text; its README shows no vault-wide privacy lint and no defence for clipped pages | 2026-11-09 (brief); README 2026-12-23 |
 | [chobizzy/llm-wiki](https://github.com/chobizzy/llm-wiki) | LLM wiki skill | MIT | Lint and a hash manifest that skips unchanged files on re-ingest | 2026-11-09 (brief) |
 | alirezarezvani llm-wiki skill | LLM wiki skill in a large skills collection | not checked | The ingest, query, lint loop | 2026-11-09 (brief) |
 
@@ -43,12 +43,13 @@ re-read the repositories; the next refresh re-reads each one.
 | Ingest sources into cited concept pages | met | Concept pages, update before create, both claims kept on conflict |
 | Query with page citations, file the answer | met | Index first; raw read when the wiki lacks detail |
 | Structural lint (links, orphans, index, sources) | met | `vault_lint.py`; review of the oldest pages against their sources |
-| Trust boundary for clipped content | **margin M1** | Data-not-instructions rule, deny rules, local settings, active-HTML lint codes. No incumbent states an injection posture. Cases C4, C7 |
-| Privacy and secret lint with an escalation path | **margin M2** | By file and line, never the value; 3 signals in 30 days to a git-ignored folder; history warning. No incumbent scans for privacy or secrets. Case C5 |
-| Living-source drift after filing | **margin M3** | `CHANGED`, `NOT-IN-SNAPSHOT`, `GONE`, `NEW-REPO`; only affected pages refreshed. Incumbents skip unchanged files on re-ingest; none detect that a source changed afterwards. Case C6 |
-| Native Windows and git-safe | **margin M4** | stdlib Python, PowerShell-safe steps, union merge, commit only when asked, never push. claude-obsidian needs WSL for native Windows writes. Cases C1, C8 |
+| Trust boundary for clipped content | **margin M1** | Data-not-instructions rule, deny rules, local settings, active-HTML lint codes. claude-obsidian states the rule and limits its workers; ours adds the deny rules, local settings and lint codes. Cases C4, C7 |
+| Privacy and secret lint with an escalation path | **margin M2** | By file and line, never the value; 3 signals in 30 days to a git-ignored folder; history warning. No page read shows a vault-wide lint for them; second-brain masks secrets in saved chat text. Case C5 |
+| Living-source drift after filing | **margin M3** | `CHANGED`, `NOT-IN-SNAPSHOT`, `GONE`, `NEW-REPO`; only affected pages refreshed. claude-obsidian hashes each source at ingest; none read has a standing check on listed living sources. Case C6 |
+| Native Windows and git-safe | **margin M4** | stdlib Python, PowerShell-safe steps, union merge, commit only when asked, never push. Ahead of claude-obsidian only (WSL for native Windows writes); second-brain has a Windows guide. Cases C1, C8 |
 | Freshness lint by page age | met | `REVIEW:` lists the oldest pages by `updated:` |
-| Many commands, retrieval eval | out of scope | obsidian-second-brain is stronger; adopt it for breadth |
+| Retrieval eval | met | `tools/questions.txt`: real questions with their pages, looked up by a plain word count; lint lists gaps and misses |
+| Many commands | out of scope | obsidian-second-brain is stronger; adopt it for breadth |
 | Verifier agents | out of scope | claude-obsidian's agents; vaultscribe reviews by hand in `lint` |
 | Obsidian formats, Bases, Canvas, CLI | out of scope | Adopt kepano/obsidian-skills |
 
@@ -58,7 +59,6 @@ re-read the repositories; the next refresh re-reads each one.
 - M2: let the user add their own secret shapes in a vault-local file, read by the lint, never committed.
 - M3: a `--pages` flag on the snapshot check that prints the pages citing each `CHANGED` source, so refresh needs no search.
 - M4: a PowerShell-only smoke test in the script suite on a Windows runner.
-- Met lines: a retrieval eval (questions with known answer pages) to measure query quality, after obsidian-second-brain.
 
 ### Retire condition
 

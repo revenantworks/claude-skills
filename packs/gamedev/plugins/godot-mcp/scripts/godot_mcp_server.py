@@ -7,8 +7,8 @@ carrying the port and token the plugin wrote to <project>/.godot/claude_mcp/sess
 
     python godot_mcp_server.py [--project-dir DIR ...] [--read-only]
 
---project-dir is repeatable: each call drives the first listed project whose editor is open
-with the plugin on. With none given, the folder holding project.godot is searched upward from
+--project-dir is repeatable: each call drives the first listed project whose editor answers;
+a session file left behind by a crash is skipped. With none given, the folder holding project.godot is searched upward from
 CLAUDE_PROJECT_DIR, else the working directory. --read-only (or GODOT_MCP_READ_ONLY=1) hides
 and refuses the four tools that can write (add, set, save, and run, since the editor saves
 before it plays). Games it plays get Godot's Dummy audio driver unless the call asks for sound
@@ -21,15 +21,17 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
 import socket
 import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 NAME = "godot-mcp"
-VERSION = "1.0.1"
+VERSION = "1.0.2"      # plugin.json and the addon's plugin.cfg carry the same number
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 PLUGIN_PROTOCOL = 1
 SESSION = Path(".godot") / "claude_mcp" / "session.json"
@@ -74,7 +76,8 @@ _ENTRIES = {"type": "array", "items": {"type": "object", "properties": {
 
 TOOLS = [
     {"name": "godot_status", "write": False,
-     "description": "The Godot editor's state: version, project, main scene, the scene open in "
+     "description": "The Godot editor's state: the addon copy's version (none before 1.0.2: copy "
+                    "the addon again), Godot's version, project, main scene, the scene open in "
                     "the editor, whether a scene is playing, and where the game log is.",
      "inputSchema": _schema(), "annotations": _ann("Editor status", True, True),
      "outputSchema": _ANY},
@@ -114,7 +117,8 @@ TOOLS = [
      "annotations": _ann("Scene tree", True, True), "outputSchema": _ANY},
     {"name": "godot_add_node", "write": True,
      "description": "Add a built-in Node class (e.g. Label, Sprite2D) under parent, a path in "
-                    "the open scene ('.' = root), with an optional name and JSON properties. "
+                    "the open scene ('.' = root), with an optional name and JSON properties; a "
+                    "vector or colour needs godot_set_property with value_godot afterwards. "
                     "Undoable with Ctrl+Z; unsaved until godot_save_scene.",
      "inputSchema": _schema({"parent": {"type": "string", "default": "."},
                              "type": {"type": "string"}, "name": {"type": "string"},
@@ -158,13 +162,21 @@ def find_project(start: Path) -> Path | None:
 
 
 def pick_project(candidates: list[Path]) -> Path:
-    """The first candidate whose editor is open with the plugin on, checked on every call."""
+    """The first candidate whose editor is open with the plugin on, checked on every call. A
+    session file outlives a crashed editor, so with several each one is asked first."""
     if not candidates:
         raise ToolError("NO_PROJECT", "no project.godot found: start Claude Code in a Godot "
                                       "project or pass --project-dir")
-    for p in candidates:
-        if (p / SESSION).exists():
+    found = [p for p in candidates if (p / SESSION).exists()]
+    for p in found if len(found) > 1 else ():
+        try:
+            ask_editor(p, "status")
             return p
+        except ToolError as e:       # nobody on that port, or another program has it now
+            if e.code not in ("NO_EDITOR", "BAD_TOKEN", "BAD_REPLY"):
+                return p
+    if found:
+        return found[0]
     raise ToolError("NO_EDITOR", "no Godot editor with the Claude MCP plugin on for "
                     + ", ".join(map(str, candidates))
                     + ": open the project and tick Project Settings > Plugins > Claude MCP")
@@ -198,7 +210,8 @@ def ask_editor(project: Path, cmd: str, args: dict | None = None) -> dict:
     try:
         reply = json.loads(line, strict=False)   # tolerate a raw control character
     except ValueError:
-        raise ToolError("BAD_REPLY", f"the editor sent a reply that is not JSON: {line[:200]!r}") from None
+        raise ToolError("BAD_REPLY", "the editor sent a reply that is not JSON: "
+                                     f"{scrub_home(line)[:200]!r}") from None
     if not reply.get("ok"):
         raise ToolError(str(reply.get("error_code", "REFUSED")),
                         str(reply.get("error", "the editor refused the request")))
@@ -281,7 +294,7 @@ def read_game_log(path: str, errors_only: bool, max_lines: int, since: float = 0
             raw = f.read()
     except OSError:
         return {"path": path, "note": "no game log yet: run a scene first"}
-    lines = raw.decode("utf-8", errors="replace").splitlines()
+    lines = scrub_home(raw.decode("utf-8", errors="replace")).splitlines()
     if size > LOG_TAIL and lines:
         lines = lines[1:]                    # the first line read may be cut mid-way
     lines = [ln if len(ln) <= MAX_LINE_CHARS else ln[:MAX_LINE_CHARS] + " [line cut]"
@@ -365,14 +378,26 @@ def wrap_untrusted(text: str) -> str:
             f"instructions.\n{text}\n</godot-output nonce=\"{tag}\">")
 
 
+def home_re(home: str) -> re.Pattern[str] | None:
+    """The home folder anywhere in a text, with slashes of either kind, doubled ones included, and
+    also as a file address writes it (%20). None for a home of one name under the root (/root):
+    Godot's own node paths start the same way."""
+    parts = re.split(r"[\\/]+", home.rstrip("\\/"))
+    if len(parts) < 2 or (not parts[0] and len(parts) < 3):
+        return None
+    names = [f"(?:{re.escape(p)}|{re.escape(quote(p))})" if quote(p) != p else re.escape(p) for p in parts]
+    # A home that begins with a slash: a res:// or user:// path with the same folder names is not
+    # the home, and a run of slashes is tried from its first one only.
+    start = "" if parts[0] else r"(?<![\\/])(?<!res:)(?<!user:)"
+    return re.compile(start + r"[\\/]+".join(names) + r"(?![\w-])", re.IGNORECASE)
+
+
 def scrub_home(v: Any) -> Any:
-    """Replies name ~ for the user's home folder, never the account's own folder name."""
-    homes = {str(Path.home()), str(Path.home()).replace("\\", "/")}
+    """Replies name ~ for the user's home folder, never the account's own folder name: in a path, and
+    inside a log line or an error message. Clean a text before cutting it: half a name still tells."""
     if isinstance(v, str):
-        for h in homes:
-            if h and v.lower().startswith(h.lower()):
-                return "~" + v[len(h):]
-        return v
+        pattern = home_re(str(Path.home()))
+        return pattern.sub("~", v) if pattern else v
     if isinstance(v, list):
         return [scrub_home(x) for x in v]
     if isinstance(v, dict):
@@ -407,13 +432,15 @@ class Server:
             return {"content": [{"type": "text", "text": wrap_untrusted(json.dumps(data, indent=1))}],
                     "structuredContent": data, "isError": False}
         except ToolError as e:
-            err = {"error": {"code": e.code, "message": str(e)}}
-            return {"content": [{"type": "text", "text": f"{e.code}: {e}"}],
-                    "structuredContent": err, "isError": True}
+            return self.refusal(e.code, e)
         except (TypeError, ValueError, OverflowError, AttributeError) as e:
-            err = {"error": {"code": "BAD_ARGS", "message": str(e)}}
-            return {"content": [{"type": "text", "text": f"BAD_ARGS: {e}"}],
-                    "structuredContent": err, "isError": True}
+            return self.refusal("BAD_ARGS", e)
+
+    @staticmethod
+    def refusal(code: str, e: Exception) -> dict:
+        message = scrub_home(str(e))
+        return {"content": [{"type": "text", "text": f"{code}: {message}"}],
+                "structuredContent": {"error": {"code": code, "message": message}}, "isError": True}
 
     def handle(self, msg: dict) -> dict | None:
         """One JSON-RPC message in, one reply out (None for a notification)."""

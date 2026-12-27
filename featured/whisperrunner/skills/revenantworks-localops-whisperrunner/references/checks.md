@@ -72,7 +72,8 @@ finding, so the instrument is checked before the audio is blamed:
 figure is stated with its conditions: model file, backend verdict and device, audio length, and
 the date. `audit` times one clip on the GPU and on the CPU and writes both to
 `whisperrunner-audit.json`; `plan` uses that record for a batch time estimate and says
-"unmeasured" when there is none. A quoted figure from the web is never used as an estimate.
+"unmeasured" when there is none. An `audit` side that was refused keeps the last speed of the same
+binary, with its date (`kept_from`). A quoted figure from the web is never used as an estimate.
 
 ## 4. Unattended staging
 
@@ -84,7 +85,9 @@ whisper-cli writes into a temporary folder. After the backend proof and the tran
 - **fail, unattended** → the files move to `_failed/` under the output folder, never beside the
   good ones. Nobody is watching, so nothing unchecked may look final.
 
-An existing output file is never overwritten unless the user passes `--overwrite`.
+An existing output file is never overwritten unless the user passes `--overwrite`: the file is
+skipped and counted, not failed. Two inputs that differ only in extension keep it in the output
+name (`talk.mp3.srt`, `talk.wav.srt`).
 
 ## 5. The user's config file
 
@@ -112,9 +115,9 @@ interactive runs report it; unattended runs refuse.
 The pack seam (`gpu-seam.md`) governs. That file is pack-shared and byte-identical across the
 GPU members, so whisperrunner's specifics live here instead:
 
-- **Holder name** `whisperrunner`. The runner takes the lease before the first GPU file of a
-  run, renews it after each file, and deletes it at the end — only when it still names
-  whisperrunner.
+- **Holder name** `whisperrunner`. The runner takes the lease before each GPU file, for longer
+  than that file may run, and deletes it at the end — only when it is still this run's own
+  (holder and `started` both match).
 - **Release verb:** none needed. whisper-cli is one process per file; its VRAM is freed when it
   exits. `instance_ids` stays empty.
 - **CPU runs take no lease** (`--cpu`), so a CPU transcription can run beside a render.

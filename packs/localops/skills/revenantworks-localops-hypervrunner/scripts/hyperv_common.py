@@ -7,7 +7,8 @@
   PowerShell 5.1 re-splits embedded double quotes).
 - ps_quote(): the only way a caller-supplied value enters a PowerShell script.
 - check_name(): the allowlist for VM, checkpoint and switch names.
-- ram_verdict(): the RAM side of the pack's resource lease (references/ram-preflight.md).
+- ram_verdict(), preflight(), may_start(): the RAM side of the pack's resource lease
+  (references/ram-preflight.md).
 - read_lease(): the pack's GPU lease, read only, never written by hypervrunner.
 - the creation record (lock 1), the disk folder, the protected list and the teardown
   log that teardown.py reads and writes; all live outside every repo.
@@ -74,9 +75,12 @@ def run_ps(script: str, timeout: int = 120):
     exe = powershell_exe()
     if not exe:
         raise PSError("PowerShell not found on PATH")
-    proc = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-Command", script],
-                          capture_output=True, text=True, timeout=timeout,
-                          creationflags=NO_WINDOW)
+    try:
+        proc = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-Command", script],
+                              capture_output=True, text=True, timeout=timeout,
+                              creationflags=NO_WINDOW)
+    except subprocess.TimeoutExpired as e:
+        raise PSError(f"timed out after {timeout} s") from e
     out = (proc.stdout or "").strip()
     if proc.returncode != 0 and not out:
         raise PSError((proc.stderr or "").strip()[:2000] or f"exit {proc.returncode}")
@@ -102,7 +106,7 @@ def read_json_file(path: Path):
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):  # not JSON, or bytes that are not UTF-8
         return {"_unreadable": True}
 
 
@@ -198,10 +202,11 @@ def append_log(event: dict) -> None:
 
 def read_lease(now: datetime | None = None, path: Path | None = None) -> dict:
     """The pack's GPU lease (gpu-seam.md section 2), read only. Returns a status dict."""
-    lease = read_json_file(path or state_dir() / "gpu-lease.json")
-    if lease is None:
+    path = path or state_dir() / "gpu-lease.json"
+    lease = read_json_file(path)
+    if lease is None and not path.exists():  # a file that holds only null is damaged, not absent
         return {"status": "none"}
-    if lease.get("_unreadable"):
+    if not isinstance(lease, dict) or not lease.get("holder"):  # a damaged file is never a free card
         return {"status": "stale", "reason": "unreadable"}
     now = now or datetime.now(timezone.utc)
     try:
@@ -259,6 +264,36 @@ def ram_verdict(request_bytes, free_phys_bytes, commit_free_bytes, total_bytes,
         verdicts.append("go")
     return {"verdict": worst(*verdicts), "reasons": reasons, "headroom_bytes": headroom_bytes,
             "headroom_source": source}
+
+
+def _memory_readings(audit_path):
+    if audit_path:
+        m = (read_json_file(Path(audit_path)) or {}).get("memory") or {}
+    else:
+        m = run_ps("$os=Get-CimInstance Win32_OperatingSystem; [ordered]@{"
+                   "total_bytes=[int64]$os.TotalVisibleMemorySize*1024; "
+                   "free_phys_bytes=[int64]$os.FreePhysicalMemory*1024; "
+                   "commit_free_bytes=[int64]$os.FreeVirtualMemory*1024} | ConvertTo-Json -Compress") or {}
+    return m
+
+
+def _config_headroom():
+    cfg = read_json_file(own_dir() / "config.json") or {}
+    v = cfg.get("ram_headroom_bytes")
+    return v if isinstance(v, int) and v > 0 else None
+
+
+def preflight(request_bytes, audit_path=None, mode="interactive"):
+    """The memory check every start runs first: a VM, the clean room, a sandbox."""
+    m = _memory_readings(audit_path)
+    return ram_verdict(request_bytes, m.get("free_phys_bytes"), m.get("commit_free_bytes"),
+                       m.get("total_bytes"), _config_headroom(), read_lease(), mode)
+
+
+def may_start(pf: dict, mode: str, owner_ok: bool) -> bool:
+    """`go` starts. The user's yes clears an interactive `ask` and nothing worse."""
+    return pf.get("verdict") == "go" or \
+        (pf.get("verdict") == "ask" and mode == "interactive" and bool(owner_ok))
 
 
 def utc_now_iso() -> str:

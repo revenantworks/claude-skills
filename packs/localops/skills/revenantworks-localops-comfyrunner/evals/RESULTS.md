@@ -3,6 +3,17 @@
 The execution ledger. Each entry names the version, the date, what ran, and what it
 proves. A case with no entry here has not been run.
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 4 of 4 | none |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 3 of 4 | `behaviour-untiled-decode-refusal` (later) |
+| 2026-12-24 | 1.0.4 | 2.1.353, Windows | claude-opus-5-6 | 3 of 4 | `behaviour-untiled-decode-refusal` |
+| 2026-12-24 | 1.0.9 | 2.1.353, Windows | claude-opus-5-6 | 4 of 4 | none |
+
 ---
 
 ## 2026-09-28 — v1.0.0 — **SCRIPT SELFTESTS, 4 / 4 ok** — runner: the build unit, Python 3.13
@@ -28,7 +39,6 @@ live `comfyrunner test` on a real Wan workflow is the next record owed here.
 
 ## Model tiers checked
 
-Recorded 2026-10-01 (audit PK-3): **none yet.** The trigger tables were judged by reading, from
-name + description only (the 2026-10-01 cold re-judge included), not on a model, and the
-native `claude plugin eval` cases under `evals/<case>/` have not run. The first native run
-writes its model tier(s) and date here, one line per run; until then no tier claim is made.
+**Opus 5.6** (`claude-opus-5-6`), 2026-12-24: the native suite, see "Native suite runs" on this page.
+No run of another tier is on record. The trigger tables were judged by reading, from name +
+description only (the 2026-10-01 cold re-judge included), not on a model.

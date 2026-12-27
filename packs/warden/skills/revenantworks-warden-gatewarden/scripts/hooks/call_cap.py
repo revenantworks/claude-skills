@@ -32,7 +32,8 @@ prompt text, never a path. The log is skipped when the state folder sits inside 
 git work tree, so it never lands in a repo.
 
 Fail mode: open. An unreadable event, caps file or transcript allows the call (a broken
-counter must not freeze every subagent). Counts live in <state>/count-<session>-<agent>.json.
+counter must not freeze every subagent). The count is the size of <state>/calls-<session>-<agent>.bin;
+<state>/count-<session>-<agent>.json holds the notes given, the ring and the block total.
 The settings entry must agree: wire it with no `onFailure` key (perm_audit.py harden
 --add-hooks writes none). An `onFailure: block` on matcher "*" turns a hook that cannot
 start, or one past its timeout, into a refusal of every tool in every session, the main
@@ -56,7 +57,9 @@ MAX_BLOCK_LINES = 3
 MAX_KEYS = 300
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 SHELL_TOOLS = {"Bash", "PowerShell"}
-OTHER_HOOKS = ("push_gate", "ci_stamp", "hyperv_lock", "heredoc_guard", "golive_block", "launch_throttle")
+HOOK_ERROR = re.compile(r"\s*PreToolUse:[^\s:]+ hook error: (?:\[([^\]\n]*)\])?")  # then ": <reason>"
+HOOK_NAME = re.compile(r"([A-Za-z0-9_-]{1,60})\.(?:py|ps1|sh|js|mjs|cjs)\b|\b(command hook \d{1,4})\b")
+KEEP_DAYS = 7  # a count file untouched this long is swept at the next subagent's end
 UNIT_LINE = re.compile(r"(?im)^\s*[*_`]*(?:unit|unit_id|brief|row)[*_`]*\s*[:=]\s*[`'\"]?([^\s`'\"]+)")
 UNIT_SAY = re.compile(r"(?i)\byou are unit\s+[`'\"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,39})")
 
@@ -110,8 +113,7 @@ def log_event(state: str, line: dict) -> None:
         if in_work_tree(state):
             return
         line = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **line}
-        with open(os.path.join(state, EVENTS), "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(line, ensure_ascii=True) + "\n")
+        hl.append_atomic(os.path.join(state, EVENTS), (json.dumps(line, ensure_ascii=True) + "\n").encode("ascii"))
     except Exception:
         pass
 
@@ -125,6 +127,59 @@ def cap_for(caps: dict, agent: str, atype: str):
 
 def count_path(state: str, session: str, agent: str) -> str:
     return os.path.join(state, f"count-{safe(session or 'none')}-{safe(agent)}.json")
+
+
+def bytes_path(count_file: str) -> str:
+    """One byte per call. Its size is the count, so calls made at once are all counted, with no lock."""
+    folder, name = os.path.split(count_file)
+    return os.path.join(folder, "calls-" + name[len("count-"):-len(".json")] + ".bin")
+
+
+def total(count_file: str, rec: dict) -> int:
+    try:
+        return os.path.getsize(bytes_path(count_file))
+    except OSError:
+        pass
+    try:
+        return max(int(rec.get("count", 0)), 0)  # a record from before the byte file
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def count_call(count_file: str, rec: dict) -> int:
+    """Add this call and return the count with it. The first call after an update carries the old count over."""
+    old = 0 if os.path.exists(bytes_path(count_file)) else min(total(count_file, rec), 1_000_000)
+    return hl.append_atomic(bytes_path(count_file), b"." * (old + 1))
+
+
+def save(path: str, rec: dict) -> None:
+    """The record holds the notes given and the ring; losing one write must not let a call past the cap."""
+    try:
+        hl.write_json_atomic(path, rec)
+    except OSError:
+        pass
+
+
+def sweep(state: str) -> None:
+    """Remove the count files of units idle for KEEP_DAYS. A unit that just stopped keeps its own:
+    a resumed subagent must go on from its count, not from zero."""
+    cut, left = time.time() - KEEP_DAYS * 86400, 1000
+    try:
+        with os.scandir(state) as it:
+            for e in it:
+                if not (e.name.startswith("count-") and e.name.endswith(".json")
+                        or e.name.startswith("calls-") and e.name.endswith(".bin")):
+                    continue
+                try:
+                    if e.is_file(follow_symlinks=False) and e.stat(follow_symlinks=False).st_mtime < cut:
+                        os.remove(e.path)
+                        left -= 1
+                except OSError:
+                    continue
+                if left <= 0:
+                    return
+    except OSError:
+        pass
 
 
 def load_caps(state: str) -> dict:
@@ -236,14 +291,13 @@ def transcript_stats(path: str, salt_: str, limit: int | None = None) -> dict | 
         if name == "Skill" and isinstance(ti.get("skill"), str):
             skills.append(safe(ti["skill"]))
         head = text[:300]
-        by_hook = is_err and "hook error" in head  # "PreToolUse:<tool> hook error: [<command>]: <reason>"
-        cap_block = is_err and ("call cap:" in head or (by_hook and "call_cap" in head))
-        for h in OTHER_HOOKS:
-            if by_hook and h in head:
-                hook_blocks[h] = hook_blocks.get(h, 0) + 1
-        if cap_block:
-            hook_blocks["call_cap"] = hook_blocks.get("call_cap", 0) + 1
-        elif is_err:
+        by_hook = HOOK_ERROR.match(head) if is_err else None  # "PreToolUse:<tool> hook error: [<command>]: <reason>"
+        cap_block = is_err and ("call cap:" in head or bool(by_hook and "call_cap" in head))
+        if cap_block or by_hook:
+            m = None if cap_block else HOOK_NAME.search(by_hook.group(1) or "")
+            h = "call_cap" if cap_block else (m.group(1) or m.group(2)) if m else "other"
+            hook_blocks[h] = hook_blocks.get(h, 0) + 1
+        if is_err and not cap_block:
             errors += 1
             run += 1
             max_run = max(max_run, run)
@@ -329,7 +383,7 @@ def on_stop(ev: dict) -> None:
     stats = transcript_stats(tpath, s) if tpath else None
     caps = load_caps(state)
     line = {"event": "end", "source": "SubagentStop", "session": safe(session), "agent_id": safe(agent),
-            "agent_type": safe(atype), "calls": int(rec.get("count", 0)), "cap": cap_for(caps, agent, atype),
+            "agent_type": safe(atype), "calls": total(path, rec), "cap": cap_for(caps, agent, atype),
             "blocks": int(rec.get("blocks", 0)), **signal_fields(rec)}
     if stats:
         line.update({k: stats[k] for k in ("errors", "max_error_run", "tail_error_run", "hook_blocks", "writes",
@@ -341,13 +395,12 @@ def on_stop(ev: dict) -> None:
     log_event(state, line)
     if rec:
         rec["ended"] = True
-        hl.write_json_atomic(path, rec)
+        save(path, rec)
+    sweep(state)
 
 
 def main() -> None:
     ev, _ = hl.read_event()
-    if hl.stood_down("F3B"):
-        sys.exit(0)
     try:
         if ev and ev.get("hook_event_name") == "SubagentStop":
             on_stop(ev)
@@ -365,10 +418,7 @@ def main() -> None:
             rec = rec if isinstance(rec, dict) else {}
         except (OSError, ValueError):
             rec = {}
-        try:
-            count = int(rec.get("count", 0)) + 1
-        except (TypeError, ValueError):
-            count = 1
+        count = count_call(path, rec)
         tool = str(ev.get("tool_name") or "")
         rec.update(count=count, agent_type=atype)
         rec.setdefault("first_ts", time.time())
@@ -388,7 +438,7 @@ def main() -> None:
                 rec["launch_cap"] = launch_cap(ev, agent)
             cap = rec.get("launch_cap")
         if cap is None:
-            hl.write_json_atomic(path, rec)
+            save(path, rec)
             hl.allow()
         grace = int(caps.get("grace", 10))
         warn_at = float(caps.get("warn_at", 0.85))
@@ -401,7 +451,7 @@ def main() -> None:
             rec["capped"], kind = True, "cap"
         elif count >= warn_at * cap and not rec.get("warned"):
             rec["warned"], kind = True, "warn"
-        hl.write_json_atomic(path, rec)
+        save(path, rec)
         if kind and line:
             log_event(state, {"event": kind, **line, "cap": cap, "grace": grace,
                               "blocks": int(rec.get("blocks", 0)), **signal_fields(rec),

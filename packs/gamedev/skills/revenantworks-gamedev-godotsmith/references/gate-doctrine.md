@@ -124,6 +124,9 @@ settled.
 - **A gate figure with no conditions.** Unfalsifiable, so worthless.
 - **Crediting an agent's report.** Completion is what the repository shows, never what a
   report claims. Check the sha, re-run the count, open the file.
+- **A check that compares an asset with its own generator.** It proves the copy, not the product:
+  both can be wrong in the same way. At least one check compares the output with what the README, the
+  manifest or the store page promises (animated sprites: `project-hygiene.md` section 8).
 - **A time limit with no measurements behind it.** A brief that caps a foreground call (about
   9 minutes; a call past 600 s is moved to the background) and says "split the suite into
   batches" sends every worker to measure first. GUT prints no per-script times, and one file ran
@@ -184,6 +187,10 @@ those worlds did.
   pin proves the attribution on that platform, with no base worktree and no second build.
   A cause that cannot be reverted to the old value is not the whole cause. The other
   platform's row needs its CI log; name that dependency.
+- **A stand-in shows the place, not the cure.** Holding a value by hand and watching the figure
+  recover shows that the loss passes through that point. A verdict names a repair as the cure only
+  after the repair itself ran on the same seeds and on one the probe did not use; what is still
+  lost with it in place is a second cause (observation 0984).
 - **Attribute a spread loss by switching each rule off.** When a change has a cost to
   adopt (building the thing) and an effect once adopted (its rules), a comparison against
   "never adopted" measures both. Add a **built, rules off** arm, and a later adoption point

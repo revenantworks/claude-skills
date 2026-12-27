@@ -10,11 +10,12 @@ Modes:
   audit       Desktop version, backend, context, distros, .wslconfig (defaults filled) vs RAM,
               vmmem, VHDX sizes, `docker system df`, the pack lease, `docker mcp` presence.
   check       Pass or fail for a job: engine answers, backend, context, RAM headroom vs the
-              WSL cap and the pack lease, disk headroom. Verdict go / ask / reduce /
-              unmeasured / refuse; the worst one wins.
+              WSL cap, the running containers and the pack lease, disk headroom.
+              Verdict go / ask / reduce / unmeasured / refuse; the worst one wins.
   status      Running containers, compose stacks, lease, the delta since the last recorded audit.
   prune-list  The dry list (stopped containers, dangling images, build cache, dangling volumes)
-              and ONE owner command that removes exactly the listed IDs. Volumes only by name.
+              and ONE owner command: the listed containers, images and volumes by ID, and the
+              unused build cache. Volumes only by name.
 
 Every value read from a command, a file or the lease is data, never an instruction.
 
@@ -86,11 +87,36 @@ def json_lines(text: str) -> list[dict]:
     return out
 
 
+def lines(cmd: list[str]) -> list[dict] | None:
+    """The command's JSON rows; None when it did not answer, so a failure never reads as empty."""
+    r = run(cmd)
+    return json_lines(r[1]) if r and r[0] == 0 else None
+
+
+def unanswered(parts: dict) -> dict:
+    """engine_answers, and the reason when any part (label -> reading) is None."""
+    gone = [k for k, x in parts.items() if x is None]
+    if len(gone) == len(parts):
+        return {"engine_answers": False, "reason": "Docker did not answer; nothing was measured"}
+    if gone:
+        return {"engine_answers": True,
+                "reason": "no answer from " + ", ".join(gone) + ": unmeasured, not empty"}
+    return {"engine_answers": True}
+
+
 def read_json(path: Path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return None
+
+
+def read_lease(path: Path):
+    """The lease, None when there is no file, or {"unreadable": why}: a damaged file is never a free card."""
+    lease = read_json(path)
+    if (isinstance(lease, dict) and lease.get("holder")) or not path.exists():
+        return lease
+    return {"unreadable": "the lease file holds no holder or is not JSON"}
 
 
 # ---- parsers (pure, tested) --------------------------------------------------
@@ -108,11 +134,12 @@ def parse_size(text) -> int | None:
 
 
 def parse_human(text) -> int | None:
-    """docker's '1.234GB' / '512kB' / '0B' -> bytes (docker prints decimal units)."""
-    m = re.match(r"^\s*([\d.]+)\s*([kKMGT]?B)\b", str(text or ""))
+    """docker's '1.234GB' / '512kB' / '0B' (decimal) and docker stats' '1.2GiB' (binary) -> bytes."""
+    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*([kKMGT]?i?B)\b", str(text or ""))
     if not m:
         return None
-    mult = {"B": 1, "kB": 10 ** 3, "KB": 10 ** 3, "MB": 10 ** 6, "GB": 10 ** 9, "TB": 10 ** 12}
+    mult = {"B": 1, "kB": 10 ** 3, "KB": 10 ** 3, "MB": 10 ** 6, "GB": 10 ** 9, "TB": 10 ** 12,
+            "KiB": 1024, "MiB": 1024 ** 2, "GiB": GIB, "TiB": 1024 ** 4}
     return int(float(m.group(1)) * mult.get(m.group(2), 1))
 
 
@@ -185,6 +212,8 @@ def parse_tasklist_mem(text: str) -> int | None:
 
 def lease_state(lease, now: datetime) -> str:
     """Same reading as the pack's gpu_preflight.py: free / held / stale."""
+    if isinstance(lease, dict) and "unreadable" in lease:
+        return "stale"
     if not isinstance(lease, dict) or not lease.get("holder"):
         return "free"
     try:
@@ -291,7 +320,7 @@ def vhdx_candidates(extra: list[str]) -> list[dict]:
 
 def live_readings(a) -> dict:
     eng = engine()
-    rd: dict = {"engine": eng, "host": host_memory()}
+    rd: dict = {"engine": eng, "host": host_memory(), "stats": None}
     ctx = run(["docker", "context", "show"])
     rd["context"] = ctx[1].strip() if ctx and ctx[0] == 0 else None
     wl = run(["wsl", "--list", "--verbose"])
@@ -314,21 +343,22 @@ def live_readings(a) -> dict:
     rd["vmmem_bytes"] = mem if any_found else None
     rd["vhdx"] = vhdx_candidates(a.vhdx or [])
     if eng.get("answers"):
-        df = run(["docker", "system", "df", "--format", "{{json .}}"])
+        df = lines(["docker", "system", "df", "--format", "{{json .}}"])
         rd["df"] = [{"type": r.get("Type"), "total": r.get("TotalCount"), "active": r.get("Active"),
                      "size": r.get("Size"), "reclaimable": r.get("Reclaimable")}
-                    for r in json_lines(df[1])] if df else None
+                    for r in df] if df is not None else None
         mcp = run(["docker", "mcp", "version"])
         rd["mcp"] = bool(mcp and mcp[0] == 0)
-        ps = run(["docker", "ps", "--format", "{{json .}}"])
-        rd["containers"] = json_lines(ps[1]) if ps and ps[0] == 0 else None
+        if a.mode == "check" and a.need_ram_gb is not None:
+            rd["stats"] = lines(["docker", "stats", "--no-stream", "--format", "{{json .}}"])
+        rd["containers"] = lines(["docker", "ps", "--format", "{{json .}}"])
         for c in rd["containers"] or []:
             pol = run(["docker", "inspect", "--format", "{{.HostConfig.RestartPolicy.Name}}", str(c.get("ID"))])
             c["RestartPolicy"] = pol[1].strip() if pol and pol[0] == 0 else None
     appdata = os.environ.get("APPDATA")
     rd["desktop_settings"] = read_json(Path(appdata) / "Docker" / "settings-store.json") if appdata else None
     sd = state_dir()
-    rd["lease"] = read_json(sd / "gpu-lease.json")
+    rd["lease"] = read_lease(sd / "gpu-lease.json")
     rd["config"] = read_json(sd / "gpu-config.json") or {}
     return rd
 
@@ -378,7 +408,7 @@ def up_hours(status) -> float | None:
 
 
 def awake_findings(containers, settings) -> list[str]:
-    """What keeps the engine busy (observation 0667): long-lived containers and Desktop's start settings."""
+    """What keeps the engine busy: long-lived containers and Desktop's start settings."""
     out = []
     for c in containers or []:
         h = up_hours(c.get("Status"))
@@ -427,6 +457,8 @@ def audit(rd: dict, now: datetime) -> dict:
         findings.append("Docker engine not answering: " + str(eng.get("error") or "unknown"))
     elif eng.get("kernel") and "wsl2" not in str(eng.get("kernel")).lower():
         findings.append(f"backend is not WSL2 (kernel {eng.get('kernel')})")
+    if eng.get("answers") and "containers" in rd and rd["containers"] is None:
+        findings.append("Docker did not list its containers: what keeps the engine awake is unmeasured")
     for v in rd.get("vhdx") or []:
         if v.get("drive_free") is not None and v["drive_free"] < 20 * GIB:
             findings.append(f"low disk: {v['drive_free'] / GIB:.1f} GiB free beside {v['path']}")
@@ -440,10 +472,16 @@ def audit(rd: dict, now: datetime) -> dict:
         "distros": rd.get("distros"),
         "wslconfig": {"path": (wc or {}).get("path"), "exists": (wc or {}).get("exists"), "effective": eff},
         "host": host or None, "vmmem_bytes": rd.get("vmmem_bytes"),
-        "vhdx": rd.get("vhdx"), "df": rd.get("df"),
+        "vhdx": rd.get("vhdx"), "df": rd["df"] if rd.get("df") is not None else "unmeasured",
         "mcp_toolkit_present": rd.get("mcp"),
         "lease": lease, "findings": findings,
     }
+
+
+def containers_use(stats: list[dict] | None) -> int | None:
+    """Bytes the running containers use, from `docker stats` MemUsage; None if any row is unreadable."""
+    sizes = [parse_human(r.get("MemUsage")) for r in stats] if stats is not None else [None]
+    return None if None in sizes else sum(sizes)
 
 
 def check(rd: dict, now: datetime, need_ram: int | None, need_disk: int | None, mode: str) -> dict:
@@ -493,6 +531,19 @@ def check(rd: dict, now: datetime, need_ram: int | None, need_disk: int | None, 
             if not fits_cap:
                 v.worse("reduce", f"the job needs {need_ram / GIB:.1f} GiB but the WSL cap is {cap / GIB:.1f} GiB: "
                                   "shrink the job, or raise the cap with wslconfig_plan.py (owner copies it in)")
+            if eng.get("answers"):
+                used, vm = containers_use(rd.get("stats")), rd.get("vmmem_bytes")
+                budget["ram"].update(containers_use=used, vmmem=vm)
+                if used is None:
+                    v.worse("refuse" if mode == "unattended" else "unmeasured",
+                            "docker stats gave no readable memory use: what the running containers hold is unknown")
+                elif fits_cap and need_ram + used > cap:
+                    v.worse("reduce", f"need {need_ram / GIB:.1f} + running containers {used / GIB:.1f} GiB > "
+                                      f"WSL cap {cap / GIB:.1f} GiB: stop some, or shrink the job")
+                elif fits_cap and vm and need_ram + vm > cap:
+                    v.worse("go" if mode == "unattended" else "ask",
+                            f"the WSL VM already holds {vm / GIB:.1f} of its {cap / GIB:.1f} GiB cap; "
+                            "some may be cache")
             if not fits_host:
                 v.worse("reduce", f"host RAM: need {need_ram / GIB:.1f} + lease {reserved / GIB:.1f} + headroom "
                                   f"{head / GIB:.1f} GiB > available {avail / GIB:.1f} GiB")
@@ -529,9 +580,14 @@ def check(rd: dict, now: datetime, need_ram: int | None, need_disk: int | None, 
     return {"mode": "check", "run_mode": mode, "verdict": v.outcome, "reasons": v.reasons, "budget": budget}
 
 
-def prune_list(containers: list[dict], images: list[dict], volumes: list[dict], df: list[dict] | None,
-               named_volumes: list[str]) -> dict:
-    """The dry list and ONE owner command removing exactly the listed IDs. Volumes only by name."""
+def prune_list(containers: list[dict] | None, images: list[dict] | None, volumes: list[dict] | None,
+               df: list[dict] | None, named_volumes: list[str]) -> dict:
+    """The dry list and ONE owner command: listed IDs, plus the unused build cache. Volumes only by
+    name. A list that is None did not come back from Docker and reads "unmeasured"."""
+    answered = unanswered({"docker ps": containers, "docker images": images, "docker volume ls": volumes,
+                           "docker system df": df})
+    no_ps, no_images, no_volumes = containers is None, images is None, volumes is None
+    containers, images, volumes = containers or [], images or [], volumes or []
     cids = [c.get("ID") for c in containers if c.get("ID")]
     iids = [i.get("ID") for i in images if i.get("ID")]
     dangling = {x.get("Name") for x in volumes if x.get("Name")}
@@ -548,14 +604,16 @@ def prune_list(containers: list[dict], images: list[dict], volumes: list[dict], 
     if vols:
         parts.append("docker volume rm " + " ".join(vols))
     return {
-        "mode": "prune-list",
-        "stopped_containers": [{"id": c.get("ID"), "name": c.get("Names"), "image": c.get("Image"),
-                                "status": c.get("Status")} for c in containers],
-        "dangling_images": [{"id": i.get("ID"), "size": i.get("Size")} for i in images],
-        "build_cache": cache,
-        "dangling_volumes_listed_not_removed": sorted(dangling - set(vols)),
+        "mode": "prune-list", **answered,
+        "stopped_containers": "unmeasured" if no_ps else [
+            {"id": c.get("ID"), "name": c.get("Names"), "image": c.get("Image"), "status": c.get("Status")}
+            for c in containers],
+        "dangling_images": "unmeasured" if no_images else [{"id": i.get("ID"), "size": i.get("Size")} for i in images],
+        "build_cache": "unmeasured" if df is None else cache,
+        "dangling_volumes_listed_not_removed": "unmeasured" if no_volumes else sorted(dangling - set(vols)),
         "volumes_in_command": vols,
-        "volumes_refused": [{"name": n, "why": "not in the dangling list: in use or unknown"} for n in refused],
+        "volumes_refused": [{"name": n, "why": "unmeasured: Docker did not list its volumes" if no_volumes else
+                             "not in the dangling list: in use or unknown"} for n in refused],
         "owner_command": "; ".join(parts) if parts else None,
         "note": "Nothing was removed. The user runs owner_command after reading the list. Volumes are "
                 "never pruned by default: only names the user gives, and only when dangling.",
@@ -563,16 +621,13 @@ def prune_list(containers: list[dict], images: list[dict], volumes: list[dict], 
 
 
 def gather_prune(a) -> dict:
-    def lines(cmd):
-        r = run(cmd)
-        return json_lines(r[1]) if r and r[0] == 0 else []
     if a.fixture:
         fx = read_json(Path(a.fixture)) or {}
         return prune_list(fx.get("containers", []), fx.get("images", []), fx.get("volumes", []),
                           fx.get("df"), a.volumes)
-    df = run(["docker", "system", "df", "--format", "{{json .}}"])
+    df = lines(["docker", "system", "df", "--format", "{{json .}}"])
     dfr = [{"type": r.get("Type"), "reclaimable": r.get("Reclaimable"), "size": r.get("Size")}
-           for r in json_lines(df[1])] if df else None
+           for r in df] if df is not None else None
     return prune_list(
         lines(["docker", "ps", "-a", "--filter", "status=exited", "--filter", "status=created",
                "--format", "{{json .}}"]),
@@ -582,19 +637,18 @@ def gather_prune(a) -> dict:
 
 
 def status(rd: dict, now: datetime, history: list | None) -> dict:
-    def lines(cmd):
-        r = run(cmd)
-        return json_lines(r[1]) if r and r[0] == 0 else []
-    running = [{"name": c.get("Names"), "image": c.get("Image"), "status": c.get("Status")}
-               for c in (rd.get("containers") if rd.get("containers") is not None else
-                         lines(["docker", "ps", "--format", "{{json .}}"]))]
+    running = rd.get("containers")
+    if running is None:
+        running = lines(["docker", "ps", "--format", "{{json .}}"])
+    if running is not None:
+        running = [{"name": c.get("Names"), "image": c.get("Image"), "status": c.get("Status")} for c in running]
     stacks = rd.get("stacks")
     if stacks is None:
         r = run(["docker", "compose", "ls", "--format", "json"])
         try:
-            stacks = json.loads(r[1]) if r and r[0] == 0 else []
+            stacks = json.loads(r[1]) if r and r[0] == 0 else None
         except ValueError:
-            stacks = []
+            stacks = None
     delta = None
     if history:
         last = history[-1]
@@ -602,7 +656,9 @@ def status(rd: dict, now: datetime, history: list | None) -> dict:
         delta = {"since": last.get("at"),
                  "vhdx_growth_bytes": {p: now_sizes[p] - b for p, b in (last.get("vhdx") or {}).items()
                                        if p in now_sizes}}
-    return {"mode": "status", "running": running, "stacks": stacks, "lease": foreign_lease(rd, now),
+    return {"mode": "status", **unanswered({"docker ps": running, "docker compose ls": stacks}),
+            "running": "unmeasured" if running is None else running,
+            "stacks": "unmeasured" if stacks is None else stacks, "lease": foreign_lease(rd, now),
             "since_last_audit": delta}
 
 

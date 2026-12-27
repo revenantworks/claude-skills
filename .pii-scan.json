@@ -1,5 +1,5 @@
 {
-  "_comment": "Scan policy for tools/pii_scan.py and shieldwarden's shield_scan.py (--config). Accept a deliberate hit by rule and file, only where the file must hold the shape: a test fixture, a detector's own pattern, an eval prompt, or a doc naming a red flag. Never add a real value here.",
+  "_comment": "Scan policy for tools/pii_scan.py and shieldwarden's shield_scan.py (--config). Accept a deliberate hit by rule and file, only where the file must hold the shape: a test fixture, a detector's own pattern, an eval prompt, or a doc naming a red flag. A hit that stands only in a past commit is accepted by rule and commit: only pii_scan.py reads that form, shield_scan.py needs a file as well. Never add a real value here.",
   "accepted": [
     {"rule": "drive-path", "file": "packs/warden/skills/revenantworks-warden-gatewarden/scripts/test_hooks.py"},
     {"rule": "drive-path", "file": "packs/localops/skills/revenantworks-localops-hypervrunner/scripts/test_hypervrunner.py"},
@@ -25,6 +25,12 @@
     {"rule": "pipe-to-shell", "file": "packs/warden/skills/revenantworks-warden-gatewarden/references/hooks.md"},
     {"rule": "pipe-to-shell", "file": "packs/localops/skills/revenantworks-localops-lmstudiorunner/references/api-surface.md"},
 
-    {"rule": "secret-in-log", "file": "packs/warden/skills/revenantworks-warden-keywarden/scripts/test_keywarden.py"}
+    {"rule": "secret-in-log", "file": "packs/warden/skills/revenantworks-warden-keywarden/scripts/test_keywarden.py"},
+
+    {"rule": "generic-api-key", "commit": "994eb6b"},
+    {"rule": "email-address", "commit": "7a4c82b"},
+    {"rule": "email-address", "commit": "5caed2f"},
+    {"rule": "email-address", "commit": "bfb6092"},
+    {"rule": "owner-name", "commit": "bb7167d", "file": "packs/scribe/skills/revenantworks-scribe-filmscribe/assets/three/film.js", "line": 529}
   ]
 }

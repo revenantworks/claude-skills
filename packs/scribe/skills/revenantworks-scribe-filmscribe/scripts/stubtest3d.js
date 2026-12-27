@@ -32,5 +32,5 @@ eval(js);
  // hotspots: open every one (and its slider ends); the series shelf builds in both places
  const hc=window.HOTCHECK?window.HOTCHECK():{ok:0};console.log('hot',JSON.stringify(hc));if(Object.keys(hc).length>1)errs.push('hotspot check: '+JSON.stringify(hc));
  if(els['#shelf'])console.log('shelf',els['#shelf'].children.length,'mshelf',els['#mshelf'].children.length);
- console.log('errors',errs.length);
-})().catch(e=>{console.log('FAIL',e.stack)});
+ console.log('errors',errs.length);if(errs.length){console.log(errs.join('\n'));process.exitCode=1;}
+})().catch(e=>{console.log('FAIL',e.stack);process.exitCode=1;});

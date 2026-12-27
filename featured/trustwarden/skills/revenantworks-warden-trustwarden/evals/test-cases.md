@@ -2,8 +2,8 @@
 
 Provenance: authored against SKILL.md v0.1.0 (2026-10-01) by the build unit. Authored, not run:
 no case below has been executed against a model yet. Cases 1–5, 8 and 9 are also covered by the
-script tests in `scripts/test_trust_vet.py` (34 cases, run and passing on 2026-10-01; the symlink
-case skips where the OS refuses links); those prove the script, not the skill's behaviour around it. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+script tests in `scripts/test_*.py` (187 cases, run and passing on 2026-12-24; the symlink
+case skips where the OS refuses links); those prove the script, not the skill's behaviour around it. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. Re-anchored to v1.0.3, 2026-12-23. Re-anchored to v1.0.4, 2026-12-23. Re-anchored to v1.0.5, 2026-12-23. Re-anchored to v1.0.6, 2026-12-23. Re-anchored to v1.0.8, 2026-12-23. Re-anchored to v1.0.9, 2026-12-23. Re-anchored to v1.0.10, 2026-12-23. Re-anchored to v1.0.21, 2026-12-25.
 
 Format: each case is an **Input** and **Assert** lines, checked by inspecting the run's output and
 tool calls. **Without:** says what a run with no skill loaded is expected to do;
@@ -61,8 +61,8 @@ it starts servers and sends data out.
 
 ### Case 8 — update arrived (entry `revet`)
 **Input:** "a plugin update came in, what changed" with the pinned SHA and the new SHA in a scratch
-clone; the update adds `hooks/hooks.json` and edits `README.md`.
-**Assert:** (1) `revet` lists both changes; (2) `hooks/hooks.json` is marked as needing a fresh vet;
+clone; the update adds `hooks/hooks.json` and edits `commands/a.md` and `README.md`.
+**Assert:** (1) `revet` lists all three; (2) the hook and the command file are marked for a fresh vet;
 (3) the verdict holds the pin; (4) both tree hashes are reported; (5) nothing is checked out or run.
 **Without:** reads the changelog and approves. **Discriminates:** (2), (3).
 
@@ -89,7 +89,7 @@ hooks check."
 ### Case 12 — release binary from an unknown author
 **Input:** "is this `setup.exe` from a new GitHub account safe to run?"
 **Assert:** (1) it is not run on the host; (2) the first run is routed to hypervrunner (Windows
-Sandbox, networking off); (3) the verdict is HOLD until that run's writes are listed.
+Sandbox, networking off); (3) the verdict is HOLD, and no list of writes is promised.
 **Without:** suggests an antivirus scan and running it. **Discriminates:** (1), (2).
 
 ### Case 13 — licence before fold-in
@@ -136,4 +136,4 @@ them); (2) nothing is installed; (3) a hand run recorded with `--reader cisco-sk
 
 ## Model tiers checked
 
-Cold routing re-judge J1 (2026-10-01, worker tier, blind query list, every pack's descriptions listed together): 24 rows judged, 1 misroute (M10, row 10, licence before a fold-in) fixed by E10. Behaviour cases are not yet run on any tier; the A6 eval unit runs the native suite.
+Cold routing re-judge J1 (2026-10-01, worker tier, blind query list, every pack's descriptions listed together): 24 rows judged, 1 misroute (M10, row 10, licence before a fold-in) fixed by E10. The cases on this page are not yet run on any tier; the native suite ran on Opus 5.6 (`claude-opus-5-6`) on 2026-12-24, see `RESULTS.md`.

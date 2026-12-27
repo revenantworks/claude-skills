@@ -15,6 +15,7 @@ def hz(m): return 440.0 * 2 ** ((m - 69) / 12)
 PROG_CALM = [[38, 50, 57, 62, 65], [34, 46, 58, 62, 65], [41, 53, 57, 60, 65], [36, 48, 55, 60, 64],
              [38, 50, 57, 62, 65], [43, 55, 58, 62, 67], [34, 46, 58, 62, 65], [33, 45, 57, 61, 64]]
 PROG_DARK = [[38, 50, 57, 62, 65], [39, 51, 58, 63, 67], [38, 50, 57, 62, 65], [33, 45, 57, 61, 64]]
+# Refill both tables for each film, by scene id: dark chords, and [from, to] fractions of a battle pulse.
 SCENE_MOOD = {'desoto': 'dark', 'caroline': 'dark', 'roanoke': 'dark', 'narvaez': 'dark'}
 BATTLE = {'desoto': (0.35, 0.6), 'caroline': (0.24, 0.75)}
 ids = D['ids']
@@ -48,6 +49,7 @@ while t < TOTAL + 2:
 # string ostinato and timpani rolls in battle stretches
 ost = np.zeros(N, np.float32)
 for sid, (fa, fb) in BATTLE.items():
+    if sid not in ids: continue
     si = ids.index(sid); a0 = starts[si] + fa * durs[si]; b0 = starts[si] + fb * durs[si]
     beat = 60 / 132 / 2; k = 0; tt = a0
     while tt < b0:
@@ -70,6 +72,7 @@ for i, st in enumerate(starts):
     hit(st + 0.05, 1.0 if i else 1.3)
 hit(TOTAL - 9.5, 1.2)
 for sid, (fa, fb) in BATTLE.items():
+    if sid not in ids: continue
     si = ids.index(sid)
     for x in np.arange(starts[si] + fa * durs[si], starts[si] + fb * durs[si], 60 / 132 * 4): hit(x, 0.7)
 

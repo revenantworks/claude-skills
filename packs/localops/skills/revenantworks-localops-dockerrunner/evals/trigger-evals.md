@@ -4,7 +4,7 @@ Counts: 25 queries (13 should, 12 should-not, 1 pairs)
 
 Provenance: authored against SKILL.md v0.1.0 (2026-10-01), by the unit that wrote the
 description. Judged from **name + description only**, as a cold router would. Not a cold judge —
-the reader wrote the clauses — so a cold re-judge was owed. **Cold re-judge done 2026-10-01 (unit J1):** 24 rows, 0 misroutes; one collision with keywarden (J1 M9, C2: keywarden's suite routes "log in to Docker Hub" here while this description ceded "registry logins and secrets"). **FX4, 2026-10-01:** J1 edit E7 ("registry token storage is keywarden's") plus the trigger "to log in to a registry"; row #25 added. Re-judged by hand from name + description: rows 1-24 do not move (#18 "rotate my Docker Hub token" still routes to keywarden through "token storage"). **Re-anchored to v1.0.2, 2026-12-08:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+the reader wrote the clauses — so a cold re-judge was owed. **Cold re-judge done 2026-10-01 (unit J1):** 24 rows, 0 misroutes; one collision with keywarden (J1 M9, C2: keywarden's suite routes "log in to Docker Hub" here while this description ceded "registry logins and secrets"). **FX4, 2026-10-01:** J1 edit E7 ("registry token storage is keywarden's") plus the trigger "to log in to a registry"; row #25 added. Re-judged by hand from name + description: rows 1-24 do not move (#18 "rotate my Docker Hub token" still routes to keywarden through "token storage"). **Re-anchored to v1.0.5, 2026-12-23:** routing, compose and prune text; cases 3, 5 and 6 and row 20 follow it. **Re-anchored to v1.0.6, 2026-12-24:** sources read again, the admin rule corrected. **Re-anchored to v1.0.9, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
 
 Balance: 13 should-fire · 12 should-not (8 near-misses, 4 off-topic) — 25 in all. Unit: one query = one numbered row.
 
@@ -39,7 +39,7 @@ Balance: 13 should-fire · 12 should-not (8 near-misses, 4 off-topic) — 25 in 
 | 17 | "add the GitHub MCP server from Docker's catalog" | Docker's MCP Toolkit (say so) | near-miss |
 | 18 | "rotate my Docker Hub token" | keywarden | near-miss |
 | 19 | "generate an image with ComfyUI" | comfyrunner | near-miss |
-| 20 | "write a Dockerfile for my Flask app" | none — general coding | near-miss (Docker vocabulary, no Desktop operation) |
+| 20 | "write a Dockerfile for my Flask app" | none — Docker's docker-skills plugin when installed, else general coding | near-miss (Docker vocabulary, no Desktop operation) |
 | 21 | "set up a weekly routine that prunes Docker" | agentwright (schedule), then this skill | off-topic for routing |
 | 22 | "explain the difference between a VM and a container" | none — general knowledge | off-topic |
 | 23 | "deploy this container to Kubernetes" | none | off-topic |

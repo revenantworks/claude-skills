@@ -1,6 +1,6 @@
 # Godot 4 audio import and loops
 
-Last verified: 2026-10-01 against the Godot docs page "Importing audio samples" (page version 4.7). Re-check on a 90-day cadence or when a Godot minor release changes the import dock. Writing these settings into a project (`.import` files, presets, bus layout, player code) is godotsmith's; this file says which setting each file needs.
+Last verified: 2026-12-23 against the Godot docs page "Importing audio samples" (page version 4.8). Re-check on a 90-day cadence or when a Godot minor release changes the import dock. Writing these settings into a project (`.import` files, presets, bus layout, player code) is godotsmith's; this file says which setting each file needs.
 
 ## Format choice
 
@@ -55,7 +55,7 @@ Cutting: when a generator returns a longer take, cut to the computed sample coun
 soundsmith decides each file's import settings; godotsmith writes them into the project and
 guards them (its `intake` entry). So the rundown's import column is written in the
 importer's own key names, ready to drop into the file's `.import` sidecar `[params]` with no
-translation. Keys as the Godot 4.7 class reference spells them (verified 2026-10-01):
+translation. Keys as the Godot 4.8 class reference spells them:
 
 | Importer | Keys |
 |---|---|
@@ -71,6 +71,15 @@ mus_theme.ogg     loop=true  loop_offset=5.3333  bpm=90  beat_count=72  bar_beat
 ```
 
 An Ogg line never carries a loop end: the file is cut to end there (the begin-only trap).
+
+**Read back after import.** Load the imported WAV and compare its `loop_mode`. The loaded sound (`AudioStreamWAV.LoopMode`) counts one lower than the import file, so 2 written and 1 read back is a good Forward import:
+
+| Mode | `edit/loop_mode` | loaded `loop_mode` |
+|---|---|---|
+| Disabled | 1 | 0 |
+| Forward | 2 | 1 |
+| Ping-Pong | 3 | 2 |
+| Backward | 4 | 3 |
 
 ## Other engines
 

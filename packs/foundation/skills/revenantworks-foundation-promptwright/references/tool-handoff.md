@@ -2,6 +2,8 @@
 
 **Read this file when:** after an Optimize run, or on request, the user wants the prompt tested or optimized by an external tool. promptwright **emits text only**. It never installs, runs or calls these tools, and the core job never depends on them.
 
+**In Claude Code, native first.** When the prompt lives in a project, name `/claude-api build-eval` (builds the eval) and then `/claude-api hillclimb` (improves the prompt against it, round by round): bundled, nothing to install. The configs below are for other vendors, red-team packs and other surfaces.
+
 **Keys.** Every emitted file references API keys as environment variables only (`ANTHROPIC_API_KEY` and the like). Never write a key, a placeholder that looks like a key, or an inline key example into an emitted file, even where a tool's own quick start shows one.
 
 ---

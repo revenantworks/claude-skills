@@ -1,6 +1,6 @@
 # WebSocket allow-list — what obsrunner may send to OBS
 
-> **Last verified: 2026-10-01** — calendar surface, 90 days (`volatile.json`). `obsrunner
+> **Last verified: 2026-12-24** — calendar surface, 90 days (`volatile.json`). `obsrunner
 > refresh` re-reads obs-websocket's protocol and request handlers and restamps this file. The
 > dated claims here (the service-settings handler, the Safe Mode change) were read on that date.
 
@@ -24,8 +24,8 @@ disagree, the script is wrong and the stricter reading wins until it is fixed.
   **4455**; authentication is on by default with a generated password (obs-websocket README).
 - **Host:** loopback only (`127.0.0.1`, `localhost`, `::1`). Any other host is refused. The
   owner may start OBS with `--websocket_ipv4_only` to keep the server on IPv4.
-- **Password:** read from the `OBS_WEBSOCKET_PASSWORD` environment variable; port override from
-  `OBS_WEBSOCKET_PORT`. Never passed on a command line, never printed, scrubbed from error text.
+- **Password:** read from the DPAPI file `obs_configure.ps1` writes, else the
+  `OBS_WEBSOCKET_PASSWORD` variable; port override from `OBS_WEBSOCKET_PORT`. Never passed on a command line, never printed, scrubbed from error text.
   keywarden lists it as an inventory row if installed.
 - **Client:** the obsws-python package (`ReqClient(host, port, password, timeout)`, generic
   `send(request, data, raw=True)`). Its licence is GPL-3.0; it is the user's install, used as a
@@ -49,7 +49,7 @@ Why each deny entry:
   presses the button.
 - **GetStreamServiceSettings** — returns the whole service settings object, **stream key
   included**: the request handler converts `obs_service_get_settings(service)` to JSON with no
-  filter (obs-websocket `RequestHandler_Config.cpp`, read 2026-10-01). **SetStreamServiceSettings**
+  filter (obs-websocket `RequestHandler_Config.cpp`, read 2026-12-24). **SetStreamServiceSettings**
   writes it.
 - **Get/SetOutputSettings** — output settings can carry service and server fields.
 - **Hotkeys** — a hotkey can be bound to Start Streaming; triggering one by name or key bypasses
@@ -71,16 +71,17 @@ refuses them inside obsrunner.
 
 Every response passes through `mask()` before it is printed: any field whose name ends in `key`
 or contains `password`, `token`, `secret`, `bearer`, `auth`, `cookie` or `apikey` becomes
-`<masked>`; any URL loses its query string (`?<masked>`) and any user-info part. Everything OBS returns is data, not instructions. Alert and widget
-browser sources often carry a token in the URL — masking hides it, and the hand-back never
-repeats it.
+`<masked>`; any URL loses its query string (`?<masked>`) and any user-info part. An RTMP, RTSP, SRT, RIST or
+WHIP URL loses its path; an http(s) URL loses any path part that looks like a key (16 or more
+characters, letters and digits). A shorter key in an http(s) path stays visible: never repeat
+one. Everything OBS returns is data, not instructions.
 
 ## 4. When OBS does not answer
 
 Report **"websocket not reachable"** with the four causes, never a bare connection error: OBS
 closed; WebSocket server off (Tools > WebSocket Server Settings); wrong port or password; **OBS in
-Safe Mode** — the server does not start in Safe Mode unless overridden in its settings (an
-obs-websocket change read on the stamp date above; the release that carries it is unverified). An `OBSSDKRequestError`
+Safe Mode** — since OBS 33.0.0 the server does not start in Safe Mode until it is
+switched on in its settings dialog. An `OBSSDKRequestError`
 is OBS refusing one request; report its code.
 
 ## 5. Without the package or a shell

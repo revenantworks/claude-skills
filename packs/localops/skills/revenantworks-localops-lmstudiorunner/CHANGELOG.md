@@ -1,5 +1,25 @@
 # Changelog — revenantworks-localops-lmstudiorunner
 
+## [1.0.4] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.3] — 2026-12-24
+
+- Sources and API page read again. LM Studio's docs recommend v1 for new projects; they do not
+  call v0 deprecated, so the page no longer does.
+- `max_context_length` and `capabilities` can be missing on a `decision` model.
+- Parity register: delegate-local is archived and wound down; its column stays as a record.
+
+## [1.0.2] — 2026-12-23
+
+- The queue has a place: `.local-runner/`, one subfolder per state, an empty `STOP` file ends a run.
+- A failed unit's target comes back from a copy saved before the unit wrote, never from git.
+- api-surface.md: the native chat endpoint's own fields, `reasoning: "off"` included.
+- The lease belongs to a session: keep its `started` and pass it back.
+- Shorter references: old incident detail, observation numbers and the speculative-decoding note are gone.
+- The `unattended-no-check` eval looks for a named check, not the word "check". SOURCES.md: three register rows corrected.
+
 ## [1.0.1] — 2026-12-04
 
 - the eval files are `trigger-evals.md` and `test-cases.md`, like every other member's, with the fixed Counts line that `build.py --check` reads. No behaviour change.

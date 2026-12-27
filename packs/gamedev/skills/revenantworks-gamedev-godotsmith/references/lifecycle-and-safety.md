@@ -51,23 +51,22 @@ from before the input.
 
 ## 3. Signal lifetime
 
-**A method-reference connection auto-disconnects when its owning node is freed. A lambda or
-closure connection does not.** This asymmetry is invisible at the call site — both look like
-"connecting a signal" — so a reviewer checking that a connection happens in the right place
-will pass code that crashes on teardown.
+**A method-reference connection auto-disconnects when its owning node is freed. A lambda that
+does not use `self` is not tied to any node, so it stays connected after the node is gone.**
+Both look the same at the call site, so check which kind each connection is.
 
-A closure connection must be disconnected explicitly when the node exits the tree, or made
-one-shot. Otherwise the callback holds a live reference into a freed node and fires on the
-next emission.
+Disconnect such a lambda when the node exits the tree, or make it one-shot. Otherwise it fires
+on the next emission with whatever freed node it captured.
 
-**In C#, always disconnect in the exit-tree hook.** GDScript's connections are reference-
-counted in a way C# events are not, so the language you are in changes the rule.
+**In C#, a custom signal connected with `+=`, or a lambda that captures variables, is not
+disconnected for you:** remove it in `_ExitTree`.
 
 ## 4. Overriding engine virtuals
 
-**Call the base implementation first when overriding an engine virtual** — ready, process,
-physics process, input. The engine does real setup in those, and an override that silently
-replaces it produces a node that is subtly not initialised, with no error anywhere.
+**Call super() first when the parent is another script that defines the same callback**
+(`_ready`, `_process`, `_physics_process`, `_input`). Godot 4 does not run the parent script's
+version for you. A script that extends an engine class directly has nothing to call: `super()`
+there is a parse error. In C#, call `base._Ready()` only when the base is your own class.
 
 **A private helper never reuses a name the base class declares** (observation 0549). GDScript
 marks private helpers and engine virtuals with the same leading underscore, so a helper named

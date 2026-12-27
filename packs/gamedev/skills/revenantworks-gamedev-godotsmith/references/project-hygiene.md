@@ -28,12 +28,10 @@ failures make it the cheapest step in the chain:
 - **An unimported file is invisible.** Godot's headless tooling does not say "unimported" —
   it reports the symbol as not found, which reads exactly like a typo or a missing class, and
   sends the reader hunting in the code.
-- **The import is the only tool that reports a parse or type-inference error.** `var x := cx
-  + d.x` inside a loop over an untyped `[Vector2i(...), ...]` literal fails inference; gdlint
-  passes it clean, because a linter never reaches a parse error, and GUT drops the script
-  silently so the suite reports green over a file it could not read. Only the import prints
-  it. A brief that runs the import "when a script is added" leaves that whole class to the
-  silent drop — and it bit one implementer twice in a single wave.
+- **The import reports parse errors that lint and the suite do not;** `--parse-all`
+  (`ci-guards.md` section 6) is the check that covers every file. `var x := cx + d.x` inside a
+  loop over an untyped `[Vector2i(...), ...]` literal fails inference; gdlint passes it clean and
+  GUT drops the script silently, so the suite is green over a file it could not read.
 
 Each tool in the chain sees a different class of error: the linter sees style, the import
 sees parse and inference, the suite sees behaviour, and the chain is only as complete as its
@@ -41,7 +39,7 @@ weakest gap. In CI the import is its own step before the first test run, not an 
 
 ## 2. What is committed and what is not
 
-Three rules that are easy to get backwards:
+Four rules that are easy to get backwards:
 
 - **Commit the import metadata and the resource identifier sidecars.** They are part of the
   project's identity; a checkout without them re-derives different ones.
@@ -80,7 +78,8 @@ corrupt the sections it does not touch. A hand-written nested edit can, silently
 
 **Check a new global class name against the engine's own built-in type names before using
 it.** A collision does not necessarily error. It shadows, and the failure appears somewhere
-that looks unrelated to the name you chose.
+that looks unrelated to the name you chose. Inner enums, classes and constants count too: an
+enum named `Theme` broke every typed use of the engine's `Theme`.
 
 The same check applies to autoload names, which live in the same global namespace as far as
 most code is concerned.
@@ -109,11 +108,7 @@ broken test runner rather than a line-ending problem. It is the archetypal failu
 
 **Detect or parameterise the platform-specific runner extension** rather than hardcoding one.
 
-**Scripted edits read each file's own line ending before writing**, and **assert their match
-count before writing**. Endings are a per-file property, not a per-repo one: five files in
-one directory of a real project carried three different answers. A replace that finds nothing
-returns the original bytes and exits zero, so without a count assertion the script reports
-success and changes nothing.
+**Scripted edits:** line endings and match counts are `gdscript-invariants.md` section 6.
 
 ## 7. Secrets and writable paths
 
@@ -174,6 +169,9 @@ reference spells them:
 Ogg Vorbis has a loop offset and no loop end; the file itself must end at the loop end
 (soundsmith's begin-only rule). Never "fix" that with an import key.
 
+After the import, load the WAV and read its `loop_mode`: the loaded sound counts one lower than the
+import file, so Forward is 2 in the file and 1 when read back.
+
 **Write the texture import to the render precondition.** Pixel-art textures import
 lossless with no mipmaps for 2D; the filter is set by the project default or per node, not
 in the texture. Commit every `.import` sidecar (section 2).
@@ -183,3 +181,19 @@ first (section 1). `godotsmith guard` turns each intake claim into a CI check th
 build: every rundown file's sidecar carries the rundown's keys, and the precondition values
 in the table above hold (C5). Exact where the number moves rarely (the asset count); the
 check reads the sidecars and `project.godot`, never a list somebody typed.
+
+**Count the drawn frames of an animated sprite.** For each animation in the `SpriteFrames`
+(`get_animation_names()`), count the frames that hold at least one drawn pixel
+(`get_frame_texture(anim, idx).get_image()`, then `is_invisible()` is false) and compare that count
+with the promised number; `get_frame_count(anim)` counts the empty frames too. An empty frame (no
+texture, or no drawn pixel) passes only when it is declared, such as a clear frame at the end; a
+texture whose image comes back `null` is UNMEASURED. A labelled cell with no drawn pixel in a
+showcase picture fails too.
+
+**A compressed sheet hides its empty frames** (run without a window on Godot 4.8). `is_invisible()`
+is false for an empty picture that is VRAM-compressed, and an `AtlasTexture` frame of such a sheet
+comes back blank at the size of its region, whatever the sheet shows, with `Cannot blit_rect in
+compressed image formats` in the output and exit code 0. So when `is_compressed()` is true, unpack a
+copy of the whole sheet and cut that: `sheet.get_image().duplicate()`, `decompress()`, then
+`get_region(region)`. A lossless sheet needs none of this. Plant one empty frame first; the count is
+believed once it reports that frame.

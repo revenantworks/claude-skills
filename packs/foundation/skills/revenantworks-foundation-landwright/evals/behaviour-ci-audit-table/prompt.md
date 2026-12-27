@@ -1,5 +1,5 @@
 ---
-description: Behaviour - ci audit: a measured step table and ranked cuts (ci-speed C2, C3, C5, C6, test case 19).
+description: "Behaviour - ci audit: a measured step table and ranked cuts (ci-speed C2, C3, C5, C6, test case 19)."
 tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -46,8 +46,8 @@ Run all five, in order, before a draft goes out. Where a code tool exists, the p
 ```
 [ ] 1. Codepoints (H1, H2, under the active switch)
        dashes:  [\u2012\u2013\u2014\u2015\u2212]
-       emoji:   [\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]
-       codes:   :[a-z0-9_+\-]+:        (a shortcode the platform renders)
+       emoji:   [\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{231A}\u{231B}\u{2139}\u{23E9}-\u{23FA}\u{25B6}\u{25C0}\u{FE0F}]
+       codes:   (?<!\d):[a-z0-9_+\-]+:(?!\d)|:[a-z_+\-][a-z0-9_+\-]*:   (a rendered shortcode; not 1:02:33)
 [ ] 2. Claim check against the source: every claim traces with the same
        subject, object, scope and modality; all seven moves, not a word diff.
 [ ] 3. Ceiling and required structure from the channel profile.
@@ -125,7 +125,7 @@ Three tiers. H1 and H2 settle on a codepoint scan. H5 and H7 have an exact-match
 
 ### What replaces a tell
 
-Subtraction alone leaves dead prose. Name the actor, use the specific verb, insert the number where an adjective was working, take a position and stop. On actorless source text, contractions are often unreachable (they live on subject-verb pairs the freeze forbids inventing); none is then a pass.
+On actorless source text, contractions are often unreachable (they live on subject-verb pairs the freeze forbids inventing); none is then a pass.
 
 ## Where humanize yields
 

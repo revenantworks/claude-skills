@@ -83,13 +83,14 @@ class CreateMarksTests(unittest.TestCase):
     def test_every_vm_gets_the_marker_and_its_disk_goes_in_the_skill_folder(self):
         joined = "; ".join(vmctl.build_create_steps("V", 4, 64, disk_root="D:\\hv"))
         self.assertIn("Join-Path 'D:\\hv' ('V' + '.vhdx')", joined)
-        self.assertIn("Set-VM -Name 'V' -Notes 'hypervrunner:own'", joined)
+        self.assertIn("Set-VM -VM $v -Notes 'hypervrunner:own'", joined)
         self.assertNotIn("VirtualHardDiskPath", joined)
         cr = "; ".join(vmctl.build_create_steps("C", 4, 64, cleanroom=True, disk_root="D:\\hv"))
         self.assertIn("'hypervrunner:own hypervrunner:cleanroom golden=golden'", cr)
 
     def test_plan_create_ephemeral_carries_a_run_id(self):
         with mock.patch.object(vmctl, "preflight", return_value={"verdict": "go"}), \
+                mock.patch.object(vmctl, "name_taken", return_value=False), \
                 mock.patch("builtins.print") as out:
             self.assertEqual(vmctl.main(["plan-create", "--name", "E", "--memory-gb", "2", "--ephemeral"]), 0)
         plan = json.loads(out.call_args[0][0])

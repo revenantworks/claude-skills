@@ -1,12 +1,12 @@
 # Sources — revenantworks-localops-lmstudiorunner
 
-> **Last verified: 2026-09-26** — the parity register below (calendar surface,
-> 90 days, declared in `volatile.json`). Primary sources verified
-> 2026-09-09 unless noted.
+> **Last verified: 2026-12-24** — the primary sources and the parity register below
+> (calendar surface, 90 days, declared in `volatile.json`). A row with an older
+> date was not read again.
 
 ## Primary — the API this skill drives
 
-- **LM Studio developer documentation** — `lmstudio.ai/docs`: API changelog
+- **LM Studio developer documentation** — `lmstudio.ai/docs`, read 2026-12-24: API changelog
   (TTL from 0.3.9, speculative decoding from 0.3.10, native `/api/v0` and the
   later `/api/v1`), structured response with JSON schema, model parameters.
 - **A live `GET /api/v0/models` response**, 2026-09-09. The field table in
@@ -20,23 +20,25 @@
   and 600). `response_format.json_schema` (`strict: true`) did not add
   reasoning cost by itself — the difference between a 200-token budget failing
   and a 600-token budget succeeding on the same schema was `max_tokens`, not
-  the schema. Cross-checked against `lmstudio.ai/docs/app/api/structured-output`
-  and `lmstudio.ai/docs/app/api/endpoints/openai`, fetched 2026-09-10: neither
+  the schema. Cross-checked against `lmstudio.ai/docs/developer/openai-compat/structured-output`
+  and `.../openai-compat/chat-completions`, read 2026-12-24: neither
   page documents `chat_template_kwargs`, `reasoning_content`, `reasoning_effort`,
   `enable_thinking`, or `reasoning_tokens` — the switch is a llama.cpp/vLLM
   chat-template convention LM Studio passes through, not a first-party
-  documented field, treated here as best-effort per model, never guaranteed.
+  documented field, treated here as best-effort per model, never guaranteed. The native chat page
+  (`lmstudio.ai/docs/developer/rest/chat`, read 2026-12-24) does document a switch: `reasoning`.
 
-## Parity register *(dated 2026-09-26; re-check every 90 days)*
+## Parity register *(dated 2026-12-24; re-check every 90 days)*
 
 Incumbents doing the same core job, each fetched on the date shown. Page text
 was read as data.
 
 | Code | Incumbent | Kind | Fetched | What it does |
 |---|---|---|---|---|
-| DL | `github.com/IsmaelMartinez/delegate-local` | skill, MIT | 2026-09-26 | Delegates summarisation, log triage and bulk text; capability tiers resolved against installed models through preference lists; Ollama, MLX and Docker backends (not LM Studio); a hit/miss feedback ledger; `llmfit` hardware audit. In-session only |
-| HL | `github.com/houtini-ai/houtini-lm` (v3.3.3, 2026-09-24; renamed from `houtini-ai/lm`) | MCP server, Apache-2.0 | 2026-09-26 | `chat`, `code_task`, `code_task_files` (the server reads files), `discover`, `list_models`, `stats`; task scoring with family profiles; strips think blocks; truncation flags. No load or unload |
-| LM | `github.com/seajhawk/lmstudio-mcp`, plus the `lms` CLI | MCP server, MIT | 2026-09-26 | List, details, load with TTL, unload, draft-model config. Lifecycle only: no routing, no verification |
+| DL | `github.com/IsmaelMartinez/delegate-local` | skill, MIT | 2026-12-24 | **Archived; its README says wound down (October 2026).** Pipes large text inputs to a local model in chunks and spot-checks the anchors; capability tiers; MLX, Docker Model Runner and Ollama backends (not LM Studio). In-session only. |
+| HL | `github.com/houtini-ai/houtini-lm` (v3.3.4 in its package file; renamed from `houtini-ai/lm`) | MCP server, Apache-2.0 | 2026-12-24 for version and licence, features 2026-12-23 | `chat`, `code_task`, `code_task_files` (the server reads files), `discover`, `list_models`, `stats`; task scoring with family profiles; strips think blocks; truncation flags; its model list shows the loaded context beside the maximum. No load or unload |
+| LV | `github.com/OpenSourceWTF/local-vibes` | Claude Code plugin + MCP server, no licence stated | 2026-12-24 for the licence, features 2026-12-23 | One `delegate` tool runs an agent loop on any OpenAI-compatible endpoint, LM Studio included; the local model reads, edits and runs commands itself |
+| LM | `github.com/seajhawk/lmstudio-mcp`, plus the `lms` CLI | MCP server, MIT | 2026-12-24 | List, details, load with TTL, unload, draft-model config, all through the v0 API. Lifecycle only: no routing, no verification |
 
 | # | Core-job capability | DL | HL | LM | This skill |
 |---|---|---|---|---|---|
@@ -53,12 +55,15 @@ was read as data.
 | 11 | GPU co-tenancy with another GPU consumer | missing | missing | missing | beaten since 1.2.0 — a pack-wide lease; artokun/comfyui-mcp's panel also frees LM Studio VRAM during a render (re-scan 2026-10-01), so not sole holder |
 | 12 | Portable across surfaces, with a no-shell fallback | Claude Code | MCP clients | MCP clients | beaten |
 
-**Margin** (capabilities no incumbent has, as of 2026-09-26), each mapped to a
+LV against the table: met on hand-off; behind on row 5 (it returns a git change report and leaves the checking to the
+reader); no queue (row 6); ahead of this skill on letting the local model use tools.
+
+**Margin** (capabilities no incumbent has, as of 2026-12-24), each mapped to a
 claim case in `evals/test-cases.md`, section K:
 
 1. An unattended queue with a required, owner-authored check and set-aside with evidence (K1).
 2. Pre-delegation fit scoring with claim-type doctrine and a confirmation rate per claim type (K2).
-3. The loaded-versus-maximum context divergence, reported unprompted (K3).
+3. Warns, unprompted, when the loaded context is below the maximum (K3). Narrowed 2026-12-23: HL shows both numbers, without a warning.
 4. Named failure-shape diagnostics, including reasoning share on a passing call (K4).
 5. The GPU hand-off seam through a pack-wide lease with every other GPU consumer (K5). Narrowed 2026-10-01: artokun/comfyui-mcp unloads LM Studio during its own renders, so the margin is the pack-wide lease (the pack-shared `references/gpu-seam.md` and `scripts/gpu_preflight.py`), not a sole-holder claim.
 
@@ -68,30 +73,28 @@ both an unattended queue with a required, owner-authored check (margin 1) and a
 GPU pre-flight that shares the card with a second consumer (margin 5). Re-check
 at the next refresh.
 
-Also reviewed at build (2026-09-09), not in the register because neither runs
-a verified queue: `TerminalSkills/skills` → `lm-studio-subagents` and
-OpenClaw's `lm-studio-subagents` — both name specific models, the staleness
-this skill avoids.
-
-Re-scanned 2026-10-01 (unit PR). Also seen: rysk-tanaka/skills lms-review and lms-rescue (2026-09-29), delegation only.
+Also reviewed, not in the register because none runs a verified queue:
+`TerminalSkills/skills` → `lm-studio-subagents` (2026-12-24) and OpenClaw's
+`lm-studio-subagents` (2026-09-09), which both name specific models, the staleness
+this skill avoids; `rysk-tanaka/skills` lms-review and lms-rescue (2026-10-01), delegation only.
 
 ## GPU seam sources
 
 - ComfyUI server routes (`docs.comfy.org`, and `server.py` on Comfy-Org/ComfyUI
-  master), fetched 2026-09-26: `GET /system_stats` (`vram_total`, `vram_free`),
+  master), read 2026-12-24: `GET /system_stats` (`vram_total`, `vram_free`),
   `GET /queue`, `POST /free` (`unload_models`, `free_memory`), `POST /interrupt`.
 - Task-observer observation #0064 (update 2026-09-23): WMI `AdapterRAM` reports
   4 GB on a 16 GB card; the registry `HardwareInformation.qwMemorySize` is right.
   Re-confirmed live 2026-09-28 by the pre-flight script.
-- `lms load --estimate-only`, LM Studio CLI docs fetched 2026-09-26, run live
+- `lms load --estimate-only`, LM Studio CLI docs read 2026-12-24, run live
   2026-09-28.
 
 ## Ecosystem context
 
-- **LM Studio** runs SKILL.md skills natively and reads Claude
-  Code skill directories without conversion, which is why this skill
-  depends on no Claude Code-only frontmatter key.
-- **The Agent Skills open standard** (`agentskills.io`) — the SKILL.md format
+- **LM Studio** (its Bionic agent) runs SKILL.md skills and can use Claude
+  Code skills once Settings → Skills allows it (its docs, 2026-12-24), so this
+  skill depends on no Claude Code-only frontmatter key.
+- **The Agent Skills open standard** (`agentskills.io`, read 2026-12-24) — the SKILL.md format
   this file conforms to.
 
 ## Measured, not sourced

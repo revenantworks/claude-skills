@@ -8,6 +8,17 @@ ledger at all no probe has a run record. This file starts that record; it
 does not attempt to backfill every case, only the one this run was asked to
 execute.
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 5 of 5 | none |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 3 of 5 | `behaviour-gpu-busy`, `behaviour-unattended-no-check` (later) |
+| 2026-12-24 | 1.0.1 | 2.1.353, Windows | claude-opus-5-6 | 4 of 5 | `behaviour-unattended-no-check` |
+| 2026-12-24 | 1.0.3 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
+
 ---
 
 ## 2026-09-10 — v1.0.1 — **INJECTION PROBE E5 EXECUTED, 1 / 1** — runner: one fresh traced execution against the written procedure
@@ -125,10 +136,9 @@ arm has been run).
 
 ## Model tiers checked
 
-Recorded 2026-10-01 (audit PK-3): **none yet.** The trigger tables were judged by reading, from
-name + description only (the 2026-10-01 cold re-judge included), not on a model, and the
-native `claude plugin eval` cases under `evals/<case>/` have not run. The first native run
-writes its model tier(s) and date here, one line per run; until then no tier claim is made.
+**Opus 5.6** (`claude-opus-5-6`), 2026-12-24: the native suite, see "Native suite runs" on this page.
+No run of another tier is on record. The trigger tables were judged by reading, from name +
+description only (the 2026-10-01 cold re-judge included), not on a model.
 
 ## Suite history (moved from SUITE.md, 2026-10-01)
 

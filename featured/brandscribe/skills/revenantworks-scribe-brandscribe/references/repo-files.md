@@ -5,7 +5,7 @@ the target is a repo's `VOICE.md`. Every export is cut from one definition versi
 version, and is written into a target only at the gate. The definition stays the only source of
 truth; an export never writes back.
 
-**Last verified: 2026-10-01** (DESIGN.md README and repository metadata; Vale substitution docs).
+**Last verified: 2026-12-23** (DESIGN.md `docs/spec.md`; DTCG Format and Color Modules 2025.10; Vale substitution docs).
 
 ## Contents
 
@@ -22,18 +22,20 @@ An open format (Apache-2.0, google-labs-code/design.md, status **alpha**: the sp
 changes) for describing a visual identity to coding agents. One Markdown file at the target repo's
 root: YAML front matter, then prose sections.
 
-**Front matter** (verified 2026-10-01): `version` (optional, currently `alpha`) · `name` (required)
-· `description` · `colors` (hex, `rgb()`, `oklch()`) · `typography` (objects with `fontFamily`,
-`fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`) · `rounded` (scale levels to dimensions) ·
-`spacing` · `components` (only those the definition names). References use `{path.to.token}`.
+**Front matter**: `version` (optional, currently `alpha`) · `name` (required) · `description` ·
+`colors` (hex, `rgb()`, `oklch()`; optional `light` and `dark` groups) · `typography` (objects with
+`fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`) · `rounded` (scale levels to
+dimensions) · `spacing` · `motion` (`duration`, `delay`, `timingFunction`) · `components` (only those
+the definition names) · `omitted` (sections left out on purpose). References use `{path.to.token}`.
 
 **Sections**, `##` headings, in this order when present: Overview · Colors · Typography · Layout ·
-Elevation & Depth · Shapes · Components · Do's and Don'ts. Duplicate headings are rejected; unknown
-sections are kept.
+Elevation & Depth · Shapes · Motion & Micro-interaction · Voice & Content Strategy · Components ·
+Do's and Don'ts. Duplicate headings are rejected; unknown sections are kept.
 
-**Mapping.** Colour roles → `colors` (primary theme values; other themes described in Colors prose);
+**Mapping.** Colour roles → `colors` (roles that change by theme in the `light` and `dark` groups);
 type roles → `typography`; spacing and radius → `spacing` and `rounded`; the accessibility floor and
-mark misuse → Do's and Don'ts; voice is not part of this format and goes to `VOICE.md`. Add a comment
+mark misuse → Do's and Don'ts; a short voice summary goes to Voice & Content Strategy and points at
+`VOICE.md` for the full voice. A section the definition says nothing about goes in `omitted`. Add a comment
 line under the front matter naming `brandscribe`, the slug and version.
 
 **Check**: if the user's repo already has the format's own CLI, its `lint` output is evidence to
@@ -78,9 +80,11 @@ instruction that names a device only the source brand has leaves the builder gue
 For tools outside claude.ai (token pipelines, design-tool plugins) that read the W3C Design Tokens
 format. Always a **second, optional file** (`tokens.dtcg.json`), never the Design System's
 `tokens.json`. Nested groups per family; each token `{"$type", "$value", "$description"}`, `$type`
-one of `color`, `dimension`, `fontFamily`, `fontWeight`, `duration`, `number`; aliases
-`"{group.token}"`; provenance at the root as `"$extensions": {"brandscribe": {"definition":
-"<slug> v<version>", "exported": "<date>"}}`. Cut in the same run as `tokens.json` when both are
+one of `color`, `dimension`, `fontFamily`, `fontWeight`, `duration`, `number`; a `dimension` or
+`duration` value is an object, `{"value": 16, "unit": "px"}`; so is a `color` value, never a bare hex
+string: `{"colorSpace": "srgb", "components": [0.06, 0.43, 0.43], "hex": "#0f6e6e"}` (`alpha` and
+`hex` are optional); aliases `"{group.token}"`; provenance at the root as `"$extensions":
+{"brandscribe": {"definition": "<slug> v<version>", "exported": "<date>"}}`. Cut in the same run as `tokens.json` when both are
 asked, so they never disagree.
 
 ## 5. Vale style (lexicon as lint rules)

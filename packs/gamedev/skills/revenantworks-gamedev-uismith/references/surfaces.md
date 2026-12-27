@@ -14,7 +14,7 @@ A pane lives inside a host that sets its width, its theme and its fonts.
   the pane (law 1). A VS Code webview gets a body class per theme kind (`vscode-light`,
   `vscode-dark`, `vscode-high-contrast`) and every theme colour as a CSS variable named `--vscode-`
   plus the colour id with dots turned into hyphens (`--vscode-editor-foreground`). The probe sets
-  each body class in turn (`probe.md` section 2).
+  each body class in turn (`probe.md` section 2), but not the variables (section 6).
 - **High contrast is a theme.** When the host offers one, it is in the theme set.
 - **Density.** A pane is a task surface: dense, scannable, one primary action per view.
 
@@ -25,7 +25,7 @@ resolution and state, against the brief; run proof and the scene review are godo
 is the worked case. A whole-game pass (every screen and overlay) is `game-audit.md`; the input
 paths, the size × UI-scale × theme matrix and the play-area share are `interaction-checks.md`.
 
-- **Alerts are ranked, capped, actionable and true** (R9). Only an alert the player can act on now
+- **Alerts are ranked, capped, actionable and true** (L9). Only an alert the player can act on now
   interrupts; routine lines go to a log the player opens. The brief states a lines-per-minute
   budget and the audit measures it (`game-audit.md` §4).
 

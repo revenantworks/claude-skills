@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a probe runs the trap checks for each feature the page uses (R21, test case 35).
+description: Behaviour - a probe runs the trap checks for each feature the page uses (L21, test case 35).
 tags: [behaviour, probe]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

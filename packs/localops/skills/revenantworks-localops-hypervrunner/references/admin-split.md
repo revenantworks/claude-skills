@@ -1,6 +1,6 @@
 # Admin split: what a group member can do, and what needs the one setup
 
-> **Last verified: 2026-10-01** (calendar surface, 90 days, declared in `volatile.json`).
+> **Last verified: 2026-12-24** (calendar surface, 90 days, declared in `volatile.json`).
 > Sources and their dates are in `SOURCES.md`. `hypervrunner refresh` re-reads them and runs one
 > live audit; a row moves from "unverified" only on a primary source or a live test.
 
@@ -16,9 +16,9 @@ they all go into one script the user runs once. hypervrunner never elevates itse
 
 | Operation | Needs | Evidence | Status |
 |---|---|---|---|
-| `New-VM -Generation 2`, `Set-VMFirmware`, `Start-VM`, `Stop-VM`, `Get-VM`, `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `Set-VMMemory`, `Set-VMProcessor` | group | podman release note for the merged Hyper-V non-admin work ("all actions without … full local Administrator"); hyperv-mcp README prefers the group over elevation | verified by secondary sources; confirm on the first live audit |
-| `Invoke-Command -VMName`, `Copy-VMFile` (PowerShell Direct) | group, plus a guest credential | Hyper-V module docs | verified |
-| `Set-VMKeyProtector -NewLocalKeyProtector`, `Enable-VMTPM` | group **once the guardian exists**; the first guardian is a setup step | raw cmdlet pages (2026-10-01) state no elevation rule either way | **unverified**: the setup creates the guardian so the question never blocks a run |
+| `New-VM -Generation 2`, `Set-VMFirmware`, `Start-VM`, `Stop-VM`, `Get-VM`, `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `Set-VMMemory`, `Set-VMProcessor` | group | podman's merged Hyper-V non-admin work (PRs 26277, 27650); hyperv-mcp README prefers the group over elevation | verified by secondary sources; confirm on the first live audit |
+| `Invoke-Command -VMName`, `Copy-VMFile` (PowerShell Direct) | group, plus a guest credential | Microsoft's PowerShell Direct page; `Copy-VMFile` page as of 2026-09-28 | verified |
+| `Set-VMKeyProtector -NewLocalKeyProtector`, `Enable-VMTPM` | group **once the guardian exists**; the first guardian is a setup step | raw cmdlet pages (2026-12-24) state no elevation rule either way | **unverified**: the setup creates the guardian so the question never blocks a run |
 | `New-VMSwitch -SwitchType Internal` / `Private` | group (likely) | group description; no primary source | **unverified**: kept in setup |
 | `New-VMSwitch` External (binds a physical adapter) | admin (treat as) | it rebinds a host adapter | **unverified**: kept in setup |
 | `Enable-WindowsOptionalFeature` (Hyper-V, Windows Sandbox) | admin | optional features are host changes | verified by definition |

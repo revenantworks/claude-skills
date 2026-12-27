@@ -1,5 +1,31 @@
 # Changelog — revenantworks-scribe-commscribe
 
+## [1.0.8] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.7] — 2026-12-24
+
+- eval check of the voice diff: the approval question is known by its three choices, not by the words before them
+
+## [1.0.6] — 2026-12-24
+
+- SOURCES.md: the parity register read again; two issue citations and one quote no longer matched their source
+
+## [1.0.5] — 2026-12-23
+
+- humanize.md: the emoji pattern finds the clock, hourglass, watch, info and play signs; the shortcode pattern no longer flags a time such as 1:02:33
+- retell.md: no dash in the title; test T19 leaves out CHANGELOG.md
+- references/mods.md removed: no mod serves this skill
+- SOURCES.md: humanizer and myvoice re-read on 2026-12-23, three parity marks corrected, aihxp/humanizer added
+
+## [1.0.4] — 2026-12-23
+
+- Cadence mode starts from the accounts held, names what each item waits for, and re-dates or withdraws items when the release moves
+- Store pages: the AI disclosure field is named, and every sentence about media, licence or AI use is re-read when an asset changes
+- Fact move 6 also covers a claim that changes strength ("avoid" becomes "must not")
+- SKILL.md: the local helpers section is one line; `references/handoffs.md` holds the rest
+
 ## [1.0.3] — 2026-12-10
 
 - references/pack.md: filmscribe joins the roster with its commscribe seam

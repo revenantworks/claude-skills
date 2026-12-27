@@ -49,7 +49,8 @@ with `##` and holds a version-shaped token (`## 1.2.3`, `## [1.2.3]`, `## 1.2.3 
 as a version header. A date inside a bullet is text, never a header. Compare versions numerically
 segment by segment, never as strings.
 
-- New versions are those above the ledger's `last_version`, in order.
+- New versions are those above the ledger's `last_version`, in order; that version must itself be in
+  the text, or the read was cut.
 - Each new version gets `first_seen` = today, unless the releases feed (O2) carries a timestamp for
   that tag: then the release date is used and the row says `released` instead of `first seen`.
 - `since <version>` lists every version above the one given; `since <date>` uses the first-seen and
@@ -59,8 +60,8 @@ segment by segment, never as strings.
 
 ## 3. Docs page-set diff
 
-Fetch `llms.txt` (O4, O5). Keep the list of page paths (language variants dropped). Compare with the
-ledger: **added** and **removed** pages are listed by path. A removed page whose topic still appears
+Fetch `llms.txt` (O4, O5). Keep the list of page paths (language variants dropped). Compare only a listing
+read to its end. Compare with the ledger: **added** and **removed** pages are listed by path. A removed page whose topic still appears
 in this setup's files is a Breaking candidate. An added or removed page with no matching changelog
 or release-note line is an **undocumented-change candidate** and is reported as such, never as a
 confirmed change.
@@ -72,7 +73,7 @@ and the report counts what the second opinion added.
 ## 4. Watched-page fingerprints
 
 Watched pages: the docs pages this setup depends on (hooks, permissions, settings, plugins, plugin
-evals, skills, subagents, workflows, and any page named in `relevance-map.md` §1 for a file here),
+evals, skills, subagents, workflows, commands, and any page named in `relevance-map.md` §1 for a file here),
 plus the O11 safety pages. For each, store its heading outline and line count. With a shell, also
 store a SHA-256 of the raw `.md` (any sha256 tool); without one, the outline is the fingerprint. A
 fetch tool's rendering is not byte-stable, so a hash is taken only from a raw download.

@@ -3,7 +3,7 @@
 Provenance: derived from SKILL.md v0.1.0 and scripts/duck_run.py as built 2026-10-01. Status:
 authored, not run as model cases. The script-level asserts are also unit tests
 (`scripts/test_duck_run.py`, named per case); those ran 2026-10-01 with the engine tests
-skipped because the duckdb package was not installed. **Re-anchored to v1.0.0, 2026-10-01:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+skipped because the duckdb package was not installed. **Re-anchored to v1.0.2, 2026-12-23:** version table and parity register refreshed; suite content unchanged. **Re-anchored to v1.0.3, 2026-12-24:** sources read again, the 2.0.1 yaml build confirmed. **Re-anchored to v1.0.4, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
 
 Fifteen cases (unit: one `## TC-` heading). Each is an Input plus mechanical Assert lines; `Without:` is what a run with
 no skill loaded is expected to do, and `Discriminates:` is the assert that run fails.

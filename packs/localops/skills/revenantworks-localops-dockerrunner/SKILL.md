@@ -4,7 +4,7 @@ description: Runs Docker Desktop and its WSL2 layer, checking RAM and disk befor
 license: Apache-2.0
 compatibility: Requires Docker Desktop on the WSL2 backend (Windows 10/11) and the docker CLI on PATH. Optional, declared - Python 3 for scripts/docker_preflight.py and wslconfig_plan.py (stdlib only), plus the wsl and tasklist commands. Without a shell it hands over the read commands and marks each check NOT-RUN. No packages, no cloud network. Reads the localops lease and gpu-config.json, never writes them. Siblings are named, never required.
 metadata:
-  version: "1.0.2"
+  version: "1.0.9"
   profile: standard
   pack: localops
   brand: revenantworks
@@ -49,7 +49,7 @@ The line is **who is watching when it runs**, never how big the job is.
 `docker_preflight.py --mode check --need-ram-gb N --need-disk-gb N --run <mode>`. It fails the job when:
 
 - the engine does not answer, the backend is not WSL2, or the context is not the local engine;
-- the job needs more than the **WSL cap** (`.wslconfig` `memory`, default 50% of RAM);
+- the job plus what the running containers already use passes the **WSL cap** (`.wslconfig` `memory`, default 50% of RAM); a VM that is already full is `ask` interactive and a stated reason unattended, since part of it may be cache;
 - `need + the lease holder's RAM estimate + headroom` exceeds the RAM available now — a held lease with no RAM figure is `ask` interactive, `refuse` unattended;
 - `need + headroom` exceeds the free disk beside Docker's VHDX, or the VHDX would pass `defaultVhdSize`.
 
@@ -57,15 +57,15 @@ Headroom is the user's number (`gpu-config.json`, key `docker`). Absent, the scr
 
 ## 3. The WSL memory cap
 
-The user's rule: **about a third of installed RAM**. The audit reads the real figure first and proposes `floor(RAM ÷ 3)` GB. `wslconfig_plan.py --memory-gb N` writes `.wslconfig.proposed` beside the original, keeps every other line and the line ending, and re-reads its own output before writing. Show its diff, then hand over its `owner_command` — one line that backs up the original, copies the proposal in and runs `wsl --shutdown` — with its warning: **that stops every distro and every running container.** Never edit `.wslconfig` in place, and never tell the user to add the line by hand: without a shell, hand over the `wslconfig_plan.py` command and the same owner command shape.
+The user's rule: **about a third of installed RAM**. The audit reads the real figure first and proposes `floor(RAM ÷ 3)` GB. `wslconfig_plan.py --memory-gb N` writes `.wslconfig.proposed` beside the original, keeps every other line and the line ending, and re-reads its own output before writing. Show its diff, then hand over its `owner_command` — one line that backs up the original, copies the proposal in and runs `wsl --shutdown` — with its warning: **that stops every distro and every running container.** Never edit `.wslconfig` in place or tell the user to add the line by hand. Without a shell, one answer gives the proposed file as text and the copy line (commands.md, section 6), also when nothing is to change yet.
 
 ## 4. up and down — the plan first
 
-Show `docker compose -f <file> config`, flag what needs a second look (a bind mount of the user profile or a drive root, `docker.sock` mounted into a service, `privileged`, a floating tag), then `up -d` on the user's yes and `ps` to show what started (commands.md). `down` never takes `-v` or `--rmi`. **Never mount `docker.sock` into a third-party container.**
+Show `docker compose -f <file> config --no-interpolate --no-env-resolution`, never the plain `config` (it prints the values from `.env`), flag what needs a second look (a bind mount of the user profile or a drive root, `docker.sock` mounted into a service, `privileged`, a floating tag), then `up -d` on the user's yes and `ps` to show what started (commands.md). `down` never takes `-v` or `--rmi`. **Never mount `docker.sock` into a third-party container.**
 
 ## 5. prune — a dry list, then one owner command
 
-`docker_preflight.py --mode prune-list` lists stopped containers, dangling images, the build cache and dangling volumes, and builds **one command that removes exactly the listed IDs**. Show the list; the user runs the command. **Volumes are never pruned by default:** one enters the command only when the user names it (`--volumes a,b`) and no container uses it. Never offer `system prune -a`, `--volumes`, `volume prune` or `compose down -v`.
+`docker_preflight.py --mode prune-list` lists stopped containers, dangling images, the build cache and dangling volumes, and builds **one command that removes the listed containers and images by ID and clears the unused build cache**. Show the list; the user runs the command. **Volumes are never pruned by default:** one enters the command only when the user names it (`--volumes a,b`) and no container uses it; "volumes too" names none, so ask which. Never offer `system prune -a`, `--volumes`, `volume prune` or `compose down -v`.
 
 Then **reclaim**: report the VHDX size again, say that the host got nothing back yet if so, and hand the user one compaction route from `disk-reclaim.md`. Compaction needs an elevated shell, so the user runs it; the skill never elevates.
 
@@ -75,7 +75,7 @@ Re-read what changed: `ps` after `up`, the audit after a cap change, `df` and th
 
 ## Entry points
 
-- **`dockerrunner audit`** — the full read in step 1, plus findings (no cap set, cap above half of RAM, `autoMemoryReclaim` disabled, sparse VHD off, low disk, and what keeps the engine busy: a container up a day or more with its restart policy, Desktop starting at sign-in, Resource Saver off). Changes nothing. A running container keeps Resource Saver from ever starting, so the audit names it, not only the memory it costs (observation 0667).
+- **`dockerrunner audit`** — the full read in step 1, plus findings (no cap set, cap above half of RAM, `autoMemoryReclaim` disabled, sparse VHD off, low disk, and what keeps the engine busy: a container up a day or more with its restart policy, Desktop starting at sign-in, Resource Saver off). Changes nothing. A running container keeps Resource Saver from ever starting, so the audit names it.
 - **`dockerrunner check`** — step 2 for a stated job; pass or fail with reasons.
 - **`dockerrunner up <file>` / `down <file>`** — step 4.
 - **`dockerrunner prune`** — step 5; the list and the user's one command.
@@ -88,10 +88,10 @@ Bare invocation ("dockerrunner"): at most four sentences — what it does, the e
 
 ## Behavior notes
 
-**Model invocation is required** — recognising a Docker or WSL request before a container starts or a disk fills is the job. Every side effect stays gated in the run: `up -d` waits for the user's yes, and destructive steps go to the user as one command.
+**Model invocation is required** — recognising a Docker or WSL request before a container starts or a disk fills is the job. Every side effect stays gated in the run: `up -d` waits for the user's yes.
 
-**It never commits, pushes, sends or elevates.** Destructive steps — a prune, a volume removal, `wsl --shutdown`, a VHDX compaction, a distro export or removal — go to the user as one command, never run by the skill. It never runs `wsl --unregister`.
+**It never commits, pushes, sends or elevates.** Destructive steps (a prune, a volume or distro removal, `wsl --shutdown`, a compaction) go to the user as one command; the skill runs none.
 
 **Without a shell** it hands the read commands as one block (commands.md, "Working without a shell") and marks every check NOT-RUN; an unattended run with a NOT-RUN check refuses.
 
-**Routing.** Docker Model Runner and every local LLM are lmstudiorunner's, even inside Docker. Image, video and audio generation is comfyrunner's. Virtual machines, Hyper-V and a sandbox for an untrusted download are hypervrunner's, Docker's own sandboxes included. A database as a container is not the default: data questions over repo files are duckrunner's. MCP servers from Docker's catalog belong to Docker's MCP Toolkit — dockerrunner reports whether it is present and never drives it; which permissions a server gets is gatewarden's. A registry login runs here: `docker login` goes to the user as one command, and the user types the password or token, so it never passes through Claude. Storing, listing and rotating that token are keywarden's; vetting an image before a pull is trustwarden's. The schedule and kill switch around an unattended run are agentwright's. An uninstalled sibling is named, never a blocker.
+**Routing.** Docker Model Runner and every local LLM are lmstudiorunner's, even inside Docker. Image, video and audio generation is comfyrunner's. Virtual machines, Hyper-V and a sandbox for an untrusted download are hypervrunner's. Docker Sandboxes (`sbx`) belong to Docker's own docker-skills plugin: name it and stop. Writing or reviewing a Dockerfile or compose file is that plugin's when installed, otherwise ordinary coding work; this skill only brings the stack up. The plugin registers a remote docs server, so trustwarden checks it before an install. A database as a container is not the default: data questions over repo files are duckrunner's. MCP servers from Docker's catalog belong to Docker's MCP Toolkit — dockerrunner reports whether it is present and never drives it; which permissions a server gets is gatewarden's. A registry login runs here: `docker login` goes to the user as one command, and the user types the password or token, so it never passes through Claude. Storing, listing and rotating that token are keywarden's; vetting an image before a pull is trustwarden's. The schedule and kill switch around an unattended run are agentwright's. An uninstalled sibling is named, never a blocker.

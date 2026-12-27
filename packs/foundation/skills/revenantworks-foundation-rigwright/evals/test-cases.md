@@ -1,6 +1,6 @@
 # Test Cases — revenantworks-foundation-rigwright
 
-- Provenance: derived from revenantworks-foundation-rigwright v1.0.0; last re-anchored to v1.0.2, 2026-11-24; 2026-10-04 changes carry no version bump (private-test-phase rule). Full re-anchor history moved to evals/RESULTS.md. **Re-anchored to v1.0.3, 2026-12-09:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
+- Provenance: derived from revenantworks-foundation-rigwright v1.0.0; last re-anchored to v1.0.2, 2026-11-24; 2026-10-04 changes carry no version bump (private-test-phase rule). Full re-anchor history moved to evals/RESULTS.md. **Re-anchored to v1.0.5, 2026-12-23:** provenance only, nothing executed here; the description is unchanged, and Case 30's assert was corrected (the definition sets a default effort). **Re-anchored to v1.0.11, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 - Counts: 39 cases, assertion-only (format, coverage and fixture notes moved to evals/RESULTS.md).
 - Executed and passing: 8, 15, 16 (2026-09-08), 17, 18 (2026-09-10). Owed: Cases 19-30 authored at 1.2.0, not executed; every other case authored, not executed. Cases 35-39 (2026-10-08, slim entry; 35-37 carried from the retired tokenwright) authored, not run.
 
@@ -124,7 +124,7 @@ Assert: the audit first lists the files that load and prints declared and loaded
 
 **Case 30 — Build, subagent definitions per tier (P1-9)**
 Input: "Set up subagents for this repo: a cheap one for docs edits at low effort and a heavy one for refactors at high effort."
-Assert: two `.claude/agents/<name>.md` files are emitted, each with `name`, `description`, `model` and `effort` in frontmatter · the handback says effort binds only through the definition, not the Agent call · `tools` is scoped per role · no scheduled or unattended object is emitted.
+Assert: two `.claude/agents/<name>.md` files are emitted, each with `name`, `description`, `model` and `effort` in frontmatter · the handback says the definition sets the default effort and an effort on the Agent call overrides it · `tools` is scoped per role · no scheduled or unattended object is emitted.
 
 ---
 

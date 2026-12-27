@@ -35,7 +35,7 @@ LEAK_RULE = "push_gate.public_leak"
 sys.path.insert(0, str(HOOKS))
 import push_gate  # noqa: E402
 from _scratch import force_rmtree  # noqa: E402
-from _load import budget_env, run_git  # noqa: E402
+from _load import budget_env, copy_template, make_template, run_git  # noqa: E402
 import _inproc
 
 
@@ -52,30 +52,28 @@ def commit(work, name, text):
 
 
 class PublicBranchBase(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="gw-public-")
-        self.addCleanup(force_rmtree, self.tmp)
-        self.state = os.path.join(self.tmp, "state")
-        os.makedirs(self.state)
-        self.remote = os.path.join(self.tmp, "remote.git")
-        self.work = os.path.join(self.tmp, "work")
-        git(self.tmp, "init", "--bare", "-b", "main", self.remote)
-        git(self.tmp, "clone", self.remote, self.work)
-        git(self.work, "checkout", "-b", "main")
-        commit(self.work, "a.txt", "0\n")
-        git(self.work, "push", "-u", "origin", "main")
+    @classmethod
+    def setUpClass(cls):
+        make_template(cls, cls.build)
+
+    @staticmethod
+    def build(tmp):
+        remote, work = os.path.join(tmp, "remote.git"), os.path.join(tmp, "work")
+        os.makedirs(os.path.join(tmp, "state"))
+        git(tmp, "init", "--bare", "-b", "main", remote)
+        git(tmp, "clone", remote, work)
+        git(work, "checkout", "-b", "main")
+        commit(work, "a.txt", "0\n")
+        git(work, "push", "-u", "origin", "main")
         # The remote reads as a GitHub repo; insteadOf keeps every git call local.
-        git(self.work, "config", "remote.origin.url", URL)
-        git(self.work, "config", f"url.{Path(self.remote).as_posix()}.insteadOf", URL)
-        git(self.work, "fetch", "origin")
-        self.mode = "guard"
-        self.gh = os.path.join(self.tmp, "no-such-gh")  # a lookup that fails unless a test stubs one
+        git(work, "config", "remote.origin.url", URL)
+        git(work, "config", f"url.{Path(remote).as_posix()}.insteadOf", URL)
+        git(work, "fetch", "origin")
         # The repo's pre-push leak check (pii_guard's place on the rig): a stub that refuses an added
         # line holding LEAKME and records each run, armed repo-locally so no machine hook is read.
-        self.hooks_dir = os.path.join(self.tmp, "githooks")
-        os.makedirs(self.hooks_dir)
-        self.hook_log = os.path.join(self.hooks_dir, "ran.txt")
-        with open(os.path.join(self.hooks_dir, "pre-push"), "w", newline="\n") as fh:
+        hooks_dir = os.path.join(tmp, "githooks")
+        os.makedirs(hooks_dir)
+        with open(os.path.join(hooks_dir, "pre-push"), "w", newline="\n") as fh:
             fh.write("#!/bin/sh\n"
                      "echo \"$1\" >> \"$(dirname \"$0\")/ran.txt\"\n"
                      "while read lref lsha rref rsha; do\n"
@@ -84,20 +82,33 @@ class PublicBranchBase(unittest.TestCase):
                      "  fi\n"
                      "done\n"
                      "exit 0\n")
-        os.chmod(os.path.join(self.hooks_dir, "pre-push"), 0o755)  # git ignores a hook without the bit (Linux)
-        git(self.work, "config", "core.hooksPath", Path(self.hooks_dir).as_posix())
+        os.chmod(os.path.join(hooks_dir, "pre-push"), 0o755)  # git ignores a hook without the bit (Linux)
+        git(work, "config", "core.hooksPath", Path(hooks_dir).as_posix())
+
+    def setUp(self):
+        self.tmp = copy_template(self.template, "gw-public-")
+        self.addCleanup(force_rmtree, self.tmp)
+        self.state = os.path.join(self.tmp, "state")
+        self.remote = os.path.join(self.tmp, "remote.git")
+        self.work = os.path.join(self.tmp, "work")
+        self.mode = "guard"
+        self.gh = os.path.join(self.tmp, "no-such-gh")  # a lookup that fails unless a test stubs one
+        self.ssh = os.path.join(self.tmp, "no-such-ssh")  # never the machine's own ssh
+        self.hooks_dir = os.path.join(self.tmp, "githooks")
+        self.hook_log = os.path.join(self.hooks_dir, "ran.txt")
 
     def env(self):
-        return {"GATEWARDEN_STATE": self.state, "GATEWARDEN_MODE": self.mode, "GATEWARDEN_GH": self.gh}
+        return {"GATEWARDEN_STATE": self.state, "GATEWARDEN_MODE": self.mode, "GATEWARDEN_GH": self.gh,
+                "GATEWARDEN_SSH": self.ssh}
 
     def run_hook(self, cmd):
         full = {k: v for k, v in os.environ.items() if not k.startswith("GATEWARDEN_")}
         full.update(self.env())
-        budget_env(full)  # load tolerance (_load.py)
         ev = {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Bash",
               "tool_input": {"command": cmd}, "cwd": self.work}
         if os.environ.get("GATEWARDEN_TEST_SUBPROCESS") != "1":
             return _inproc.run_hook("push_gate.py", json.dumps(ev), full)  # in this process (observation 0725)
+        budget_env(full)  # load tolerance (_load.py)
         p = subprocess.run([PY, str(HOOKS / "push_gate.py")], input=json.dumps(ev), capture_output=True,
                            text=True, encoding="utf-8", env=full, timeout=60, creationflags=NO_WINDOW)
         return p.returncode, p.stdout, p.stderr
@@ -209,9 +220,10 @@ class PublicBranchGuardTests(PublicBranchBase):
         self.feature(1)
         self.ready(1)
         for cmd in ("git push --force origin feature", "git push origin +feature", "git push -f origin feature"):
-            code, _, err = self.run_hook(cmd)
-            self.assertEqual(code, 2, cmd)
-            self.assertIn("force", err, cmd)
+            with self.subTest(line=cmd):
+                code, _, err = self.run_hook(cmd)
+                self.assertEqual(code, 2, cmd)
+                self.assertIn("force", err, cmd)
 
     def test_delete_of_a_public_branch_is_refused(self):
         self.seed(private=False)
@@ -464,6 +476,109 @@ class VisibilityLookupTests(PublicBranchBase):
                            stdin=subprocess.DEVNULL)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn(f"{SLUG}: public", p.stdout)
+
+
+class HostAliasTests(PublicBranchBase):
+    """Observation 0976: an ssh host alias in a remote address is still GitHub when ssh says so. ssh is always
+    a stub here; the machine's own ssh configuration is never read."""
+    ALIAS = f"git@work-alias:{SLUG}.git"
+
+    def alias(self, answer="", url=ALIAS, code=0):
+        """origin at `url`, and a stub ssh that records its arguments and prints `answer`."""
+        git(self.work, "config", "--add", f"url.{Path(self.remote).as_posix()}.insteadOf", url)
+        git(self.work, "config", "remote.origin.url", url)
+        script = os.path.join(self.tmp, "ssh_stub.py")
+        self.ssh_log = os.path.join(self.tmp, "ssh-called.txt")
+        Path(script).write_text(
+            "import sys\n"
+            f"open({self.ssh_log!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+            f"print({answer!r})\n"
+            f"sys.exit({code})\n")
+        self.ssh = json.dumps([PY, script])
+
+    def asked(self):
+        return Path(self.ssh_log).read_text().splitlines() if os.path.exists(self.ssh_log) else []
+
+    def visibility(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GATEWARDEN_")}
+        env.update(self.env())
+        p = subprocess.run([PY, str(HOOKS / "push_gate.py"), "visibility", "--repo", self.work],
+                           capture_output=True, text=True, env=env, creationflags=NO_WINDOW,
+                           stdin=subprocess.DEVNULL)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout + p.stderr
+
+    def test_an_alias_of_github_is_held_to_the_public_branch_rule(self):
+        self.seed(private=False)
+        self.alias("user git\nhostname github.com\nidentityfile some-file")
+        self.stale_feature(1)
+        self.ready(1)
+        code, _, err = self.run_hook("git push origin feature")
+        self.assertEqual(code, 2, err)
+        self.assertIn(f"{SLUG} is a public repository", err)
+        self.assertNotIn("some-file", err)
+        self.assertEqual(set(self.asked()), {"-G -- work-alias"})
+
+    def test_main_through_an_alias_of_github_is_refused(self):
+        self.seed(private=False)
+        self.alias("hostname ssh.github.com\nport 443", f"ssh://git@work-alias/{SLUG}.git")
+        commit(self.work, "b.txt", "1\n")
+        self.ready(1)
+        code, _, err = self.run_hook("git push origin main")
+        self.assertEqual(code, 2, err)
+        self.assertEqual([e["outcome"] for e in self.events() if e["rule"] == MAIN_RULE], ["blocked"])
+
+    def test_visibility_command_reads_an_alias(self):
+        self.seed(private=False)
+        self.alias("hostname github.com\nidentityfile some-file")
+        said = self.visibility()
+        self.assertIn(f"{SLUG}: public", said)
+        self.assertNotIn("some-file", said)
+
+    def test_a_github_name_counts_when_ssh_cannot_say(self):
+        self.seed(private=False)
+        for answer, code in (("", 255), ("user git", 0), ("hostname github-work", 0)):
+            self.alias(answer, f"git@github-work:{SLUG}.git", code)
+            self.assertIn(f"{SLUG}: public", self.visibility(), answer)
+        self.alias("", f"GitHub-Work:{SLUG}")
+        self.assertIn(f"{SLUG}: public", self.visibility())
+        self.assertEqual(self.asked()[-1], "-G -- GitHub-Work")  # ssh matches an alias as written
+        self.ssh = os.path.join(self.tmp, "no-such-ssh")
+        self.assertIn(f"{SLUG}: public", self.visibility())
+
+    def test_an_alias_of_another_host_is_no_github_remote(self):
+        self.seed(private=False)
+        for host, answer, code in (("github-mirror", "hostname gitlab.com", 0),
+                                   ("work-alias", "hostname github.com.evil.example", 0),
+                                   ("work-alias", "hostname work-alias", 0), ("work-alias", "", 255),
+                                   ("github.example.com", "", 255)):
+            self.alias(answer, f"git@{host}:{SLUG}.git", code)
+            self.assertIn("not a GitHub remote", self.visibility(), host)
+
+    def test_a_branch_to_another_host_still_goes_as_before(self):
+        self.seed(private=False)
+        self.alias("hostname gitlab.com")
+        self.stale_feature(1)
+        self.ready(1)
+        code, out, err = self.run_hook("git push origin feature")
+        self.assertEqual(code, 0, err)
+        self.assertIn("visibility unknown (not a GitHub remote)", out)
+
+    def test_a_private_repo_through_an_alias_is_unchanged(self):
+        self.seed(private=True)
+        self.alias("hostname github.com")
+        self.stale_feature(1)
+        self.ready(1)
+        code, _, err = self.run_hook("git push origin feature")
+        self.assertEqual(code, 0, err)
+
+    def test_ssh_is_asked_only_for_a_plain_host_word(self):
+        for url in (URL, f"git@github.com:{SLUG}.git", Path(self.remote).as_posix(), "../repos/widgets.git",
+                    f"file:///srv/{SLUG}.git", f"https://gitlab.com/{SLUG}.git", f"-oProxyCommand=x:{SLUG}.git",
+                    f"ssh://-oProxyCommand=x/{SLUG}.git", f"git@-x:{SLUG}.git", f"git@a b:{SLUG}.git"):
+            self.alias("hostname github.com", url)
+            self.visibility()
+            self.assertEqual(self.asked(), [], url)
 
 
 class SlugTests(unittest.TestCase):

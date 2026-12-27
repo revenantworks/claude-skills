@@ -38,7 +38,7 @@ native:       <w>x<h> px            # the sprite's real pixel size
 grid:         <cell> px
 directions:   <1 | 4 | 8>              # 8 for a sprite on a 3D-band billboard
 palette:      [#rrggbb, #rrggbb, …]  # ordered: darkest to lightest
-palette_source: <record and section>  # where every hex above was read; a runner refuses a palette without it
+palette_source: <record and section>  # where every hex above was read; the script and a runner refuse a palette without it
 count:        <n>                    # len(palette); the snap enforces it
 owner_slot:   <index into palette>
 dominant:     <value 0-100>          # target dominant value after snap
@@ -61,7 +61,7 @@ pass every line of the near, mid, and far checklists attached.
 Canvas. <grid> px grid. Person <h> px tall; building at least <2h> wide; animal under <h> tall.
 Top-down / three-quarter view at <angle>. No anti-aliasing against transparency.
 
-Value. Dominant value at <70+ | 15−>. Shadow = base − 15 to 20; highlight = base + 10 to 15.
+Value. Dominant value at <v: 70+ and 25 above the lighter check terrain | 15− and 25 below the darker>. Shadow = base − 15 to 20; highlight = base + 10 to 15.
 Highlights cover no more than a tenth of the sprite. Six to twelve colors per asset.
 
 Owner color. One slot, hue only, value <v> ± 5, at most a fifth of the sprite's pixels.
@@ -88,7 +88,7 @@ For a generator that obeys stated counts, sizes and colours (a sprite service wi
 ```
 Pixel art sprite, <w>x<h> pixels, <top-down | three-quarter> view, of <asset class> <doing activity>.
 Flat colors, exactly <n> colors: base <#hex>, shadow <#hex>, highlight <#hex>, owner accent <#hex>.
-Dominant value light (above 70 of 100) so it reads on dark terrain. Silhouette: <shape word>,
+Dominant value <light, above v | dark, below v> of 100 so it reads on <the check terrains>. Silhouette: <shape word>,
 <pose word>. One-pixel outline in <#hex>. Transparent background. Crisp pixels, no smoothing.
 Negative: no gradients, no anti-aliasing, no drop shadow, no text, no background scene, no
 dithering, no extra colors.
@@ -108,7 +108,7 @@ A diffusion model (a Stable Diffusion checkpoint with a pixel-art LoRA, for exam
 
 ```
 <the LoRA's own style words>, pixel art, <top-down | three-quarter> view, <asset class> <doing activity>,
-silhouette <shape word>, <pose word>, simple, flat colors, limited palette, light high-contrast subject,
+silhouette <shape word>, <pose word>, simple, flat colors, limited palette, <light | dark> high-contrast subject,
 plain light grey background
 Negative: <the LoRA's own negatives>, 3d render, realistic, gradient, soft shading, blurry,
 anti-aliased, text, background scene, drop shadow, cast shadow
@@ -121,7 +121,7 @@ Name colours with plain colour words, never food names: a distilled model draws 
 **Post-process contract** — the runner does these, in this order, on every candidate:
 
 1. **Native grid.** Generation size = native size × one integer factor (the model's own), inside the model's single-pass limit. A subject that does not fill the frame is cropped, never resampled.
-1b. **Flatten.** A flood fill from the four corners turns the near-flat ground (it drifts a level or two per channel, never the exact key) into the exact key colour, within a stated tolerance. A step that compares against an exact value needs an input step that produces that value; without this one, step 4 keys out nothing.
+1b. **Flatten.** A flood fill from the corners turns the near-flat ground (it drifts a level or two per channel, never the exact key) into the exact key colour, within a stated tolerance. Without this step, step 4 keys out nothing. A corner unlike the ground is left alone and fails the pre-screen: the subject touches it, or the ground drifts past the tolerance (then raise `--flatten-tol`).
 2. **Downscale.** Nearest-neighbour, integer factor only, then re-detect the grid (a LoRA's cell grid is approximate). Any bilinear or bicubic step fails the asset.
 3. **Palette snap.** Quantize to the spec block's exact palette, count included. The value-gap check runs after the snap, on the snapped colours.
 4. **Key out.** Remove the flat key colour after the snap. Transparency is made here, never asked for. A cutout of a dark subject from a dark render (no flat key) uses a segmentation model or a re-render on a flat chroma ground, never a brightness key: the subject and the ground share a value range, so any threshold leaks into the body or keeps the floor.

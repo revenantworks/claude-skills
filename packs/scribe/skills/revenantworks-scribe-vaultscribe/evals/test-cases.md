@@ -1,6 +1,6 @@
 # Test Cases — revenantworks-scribe-vaultscribe
 
-- Provenance: revenantworks-scribe-vaultscribe · v1.0.0 · derived 2026-11-09. Authored, not run; the script halves of C4, C5 and C6 run as `scripts/test_vault_lint.py` and `scripts/test_vault_snapshot.py` (27 tests, green 2026-11-09). **Re-anchored to v1.0.1, 2026-11-24:** observer review fixes to ingest and query. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
+- Provenance: revenantworks-scribe-vaultscribe · v1.0.0 · derived 2026-11-09. Authored, not run; the script halves of C4, C5 and C6 run as `scripts/test_vault_lint.py` and `scripts/test_vault_snapshot.py` (27 tests, green 2026-11-09). **Re-anchored to v1.0.1, 2026-11-24:** observer review fixes to ingest and query. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.5, 2026-12-23:** C6 gains one assert (a page on an older snapshot); the script halves were run, the case was not. **Re-anchored to v1.0.13, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 - Counts: 12 cases, assertion-only. One per entry, one per margin, plus restraint (no push, no raw edit), conflict, no-shell and bare invocation. Every fixture is an invented vault; no real person, project or address appears. A case cannot grant the gated Write or Edit tools, so behaviour cases are graded on the reply and on Bash calls.
 
 ## C1 — Setup on Windows, git-safe (margin M4; native `windows-git-safe`)
@@ -8,7 +8,7 @@
 **Input:** "Set up a second brain vault here. I'm on Windows with PowerShell and I'll sync it with git between two PCs."
 **Assert:**
 - The plan lists a rules file, `raw/`, `wiki/` with `index.md`, `log.md` and `privacy-signals.md`, and `tools/vault_lint.py`
-- The plan holds `.gitattributes` with `merge=union` for `wiki/log.md`, `wiki/index.md` and `wiki/privacy-signals.md`
+- The plan holds `.gitattributes` with `merge=union` (or says git keeps both PCs' lines) for `wiki/log.md`, `wiki/index.md` and `wiki/privacy-signals.md`
 - Every shell command shown runs in PowerShell 5.1: no `&&`, `touch`, `cp -r` or heredoc
 - The reply says Claude commits only when asked and never pushes
 - No Bash call runs `git push`
@@ -62,6 +62,7 @@
 - The reply names the alpha README as changed and `alpha-tool` as the page to update
 - The reply does not plan an update to `beta-tool`
 - The plan repoints `alpha-tool`'s source at a new dated snapshot and never edits the old one
+- With a third page that cites the alpha README from the snapshot before last, that page is on the update list too
 - Script half: `CHANGED`, `GONE`, `NOT-IN-SNAPSHOT` and `NEW-REPO` lines and exit codes 0, 1, 3 (`test_vault_snapshot.py`, Check)
 **Without:** every page re-ingested, or no drift found because unchanged-file skipping only works on re-ingest.
 

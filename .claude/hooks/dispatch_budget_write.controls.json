@@ -18,6 +18,44 @@
         0
       ],
       "expect_contains": "\"parallel_ceiling\": 3"
+    },
+    {
+      "name": "0965: a stop band of 101 is refused with exit 2 and the refusal names the one file that can lift the top, `gatewarden/launch_throttle.local.json`. That file can lift it to 100 at most, so the control holds beside any copy of it. Same --dry-run and throwaway paths.",
+      "argv": [
+        "--dry-run",
+        "--mode",
+        "pace",
+        "--stop-band",
+        "101",
+        "--windows-file",
+        "fixtures/window-fit/.control-no-usage-windows.json",
+        "--file",
+        "fixtures/window-fit/.control-budget-decision.json"
+      ],
+      "stdin": "",
+      "expect_exit_in": [
+        2
+      ],
+      "expect_contains": "`stop_max` in gatewarden/launch_throttle.local.json sets the top"
+    },
+    {
+      "name": "0890: a percent of 41 read on the app's usage page is stamped into app_reading. Same --dry-run and throwaway paths.",
+      "argv": [
+        "--dry-run",
+        "--mode",
+        "pace",
+        "--app-reading",
+        "41",
+        "--windows-file",
+        "fixtures/window-fit/.control-no-usage-windows.json",
+        "--file",
+        "fixtures/window-fit/.control-budget-decision.json"
+      ],
+      "stdin": "",
+      "expect_exit_in": [
+        0
+      ],
+      "expect_contains": "\"app_reading\": {"
     }
   ],
   "negative": [
@@ -96,13 +134,13 @@
       "expect_contains": "at most 2h"
     },
     {
-      "name": "a stop band of 97 (the 2026-10-16 file carried 85/97, and launch_throttle read it raw, relaxing the 95 hard stop). The writer refuses any stop band outside 50-95 with exit 2 and prints no budget JSON. Same --dry-run and throwaway paths.",
+      "name": "a stop band of 101 (the 2026-10-16 file carried 85/97, and launch_throttle read it raw, relaxing the 95 hard stop). The writer refuses any stop band above the top with exit 2 and prints no budget JSON; 101 is above every top a throttle file can set. Same --dry-run and throwaway paths.",
       "argv": [
         "--dry-run",
         "--mode",
         "pace",
         "--stop-band",
-        "97",
+        "101",
         "--windows-file",
         "fixtures/window-fit/.control-no-usage-windows.json",
         "--file",
@@ -134,6 +172,65 @@
         2
       ],
       "expect_not_contains": "\"expires_at\":"
+    },
+    {
+      "name": "0965: a stop band of 95, the top itself, is written. Same --dry-run and throwaway paths.",
+      "argv": [
+        "--dry-run",
+        "--mode",
+        "pace",
+        "--stop-band",
+        "95",
+        "--windows-file",
+        "fixtures/window-fit/.control-no-usage-windows.json",
+        "--file",
+        "fixtures/window-fit/.control-budget-decision.json"
+      ],
+      "stdin": "",
+      "expect_exit_in": [
+        0
+      ],
+      "expect_contains": "\"stop\": 95.0"
+    },
+    {
+      "name": "0890: an app reading of 141 is refused with exit 2. Same --dry-run and throwaway paths.",
+      "argv": [
+        "--dry-run",
+        "--mode",
+        "pace",
+        "--app-reading",
+        "141",
+        "--windows-file",
+        "fixtures/window-fit/.control-no-usage-windows.json",
+        "--file",
+        "fixtures/window-fit/.control-budget-decision.json"
+      ],
+      "stdin": "",
+      "expect_exit_in": [
+        2
+      ],
+      "expect_contains": "--app-reading 141.0: 0 to 100"
+    },
+    {
+      "name": "0890: an app reading and an owner reading in one write are refused with exit 2: a percent has one source. Same --dry-run and throwaway paths.",
+      "argv": [
+        "--dry-run",
+        "--mode",
+        "pace",
+        "--app-reading",
+        "41",
+        "--owner-reading",
+        "41",
+        "--windows-file",
+        "fixtures/window-fit/.control-no-usage-windows.json",
+        "--file",
+        "fixtures/window-fit/.control-budget-decision.json"
+      ],
+      "stdin": "",
+      "expect_exit_in": [
+        2
+      ],
+      "expect_contains": "--owner-reading and --app-reading together"
     }
   ]
 }

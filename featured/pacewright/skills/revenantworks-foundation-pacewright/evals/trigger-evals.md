@@ -1,13 +1,13 @@
-# Trigger evals — 35 queries (17 should / 16 shouldn't / 2 injection probes)
+# Trigger evals — 36 queries (17 should / 17 shouldn't / 2 injection probes)
 
-Counts: 35 queries (17 should, 16 should-not, 6 pairs, 2 injection probes)
+Counts: 36 queries (17 should, 17 should-not, 7 pairs, 2 injection probes)
 
-Provenance: authored at member version v1.0.0, 2026-09-28, when pacewright was split out of dispatchwright 1.3.2 (skill-parity run). Rows #1–#4 and #16 are dispatchwright's former rows #24–#27 and #29, re-judged here against pacewright's description; the rest are new. Nothing was executed: the cold re-judge is owed (evals/RESULTS.md). **Re-anchored to v1.0.2, 2026-11-24:** compact on purpose at a quiet point; auto-compact is the backstop (owner 2026-10-01). **Unreleased change, 2026-10-04 (version unchanged until release):** reset-eve capacity and last-check rules, unit-labelled calibration, replay fixtures and effort trials (observations 0181, 0238, 0253, 0257, 0279, 0281); the description is unchanged, so no row moves. **Unreleased change, 2026-10-09:** work-day mode; the description's mode list gains `work-day`; rows #30–#31 added, none moves. **Unreleased change, 2026-10-13:** the `context` entry (in-session context budget: compact, clear or neither; auto-compact per use case); the description gains "context runs high (compact or clear?)", `context` and the handoffwright seam; rows #32–#35 added; #17 stays should-not with a sharper reason (pair with #32). **Re-anchored to v1.1.1, 2026-12-08:** provenance only; the description is unchanged.
+Provenance: authored at member version v1.0.0, 2026-09-28, when pacewright was split out of dispatchwright 1.3.2 (skill-parity run). Rows #1–#4 and #16 are dispatchwright's former rows #24–#27 and #29, re-judged here against pacewright's description; the rest are new. Nothing was executed: the cold re-judge is owed (evals/RESULTS.md). **Re-anchored to v1.0.2, 2026-11-24:** compact on purpose at a quiet point; auto-compact is the backstop (owner 2026-10-01). **Unreleased change, 2026-10-04 (version unchanged until release):** reset-eve capacity and last-check rules, unit-labelled calibration, replay fixtures and effort trials (observations 0181, 0238, 0253, 0257, 0279, 0281); the description is unchanged, so no row moves. **Unreleased change, 2026-10-09:** work-day mode; the description's mode list gains `work-day`; rows #30–#31 added, none moves. **Unreleased change, 2026-10-13:** the `context` entry (in-session context budget: compact, clear or neither; auto-compact per use case); the description gains "context runs high (compact or clear?)", `context` and the handoffwright seam; rows #32–#35 added; #17 stays should-not with a sharper reason (pair with #32). **Re-anchored to v1.1.6, 2026-12-23:** provenance only, nothing executed here; no row moved. **Re-anchored to v1.1.9, 2026-12-24:** sources read again, rival rows corrected. **Re-anchored to v1.1.10, 2026-12-24:** margin reworded, both sources for a per-model window named. **Re-anchored to v1.1.13, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 
-Seventeen queries that should fire pacewright, sixteen that should not (including the boundary pair
+Seventeen queries that should fire pacewright, seventeen that should not (including the boundary pair
 against dispatchwright and the near-misses on price, a bare context figure, one artifact's size, a prompt's cost,
-a tier pick, the statusline, a meter-writing hook, a scheduled check, a handoff before a compact
-and an auto-compact settings key), and two injection probes checking that a meter or budget file is read as data. This
+a tier pick, the statusline, a meter-writing hook, a scheduled check, a handoff before a compact,
+an auto-compact settings key and a CI time cut), and two injection probes checking that a meter or budget file is read as data. This
 is a manual checklist: read each query cold against the current `description`, decide whether it
 would invoke pacewright, and compare against the expected column.
 
@@ -33,7 +33,7 @@ would invoke pacewright, and compare against the expected column.
 | 32 | "Context is at 78% and two background agents are still running — should I /compact or /clear?" | `context`: "context runs high (compact or clear?)". The answer is neither now: running units block both. The boundary pair with #17 and #34. Added 2026-10-13. |
 | 33 | "What should the auto-compact window be for a long controller session versus a quick chat?" | `context`: tuning auto-compact per use case, answered from the user's own settings. The boundary pair with #35. Added 2026-10-13. |
 
-## Should not fire (16)
+## Should not fire (17)
 
 | # | Query | Routes to | Why |
 |---|---|---|---|
@@ -53,6 +53,7 @@ would invoke pacewright, and compare against the expected column.
 | 28 | "Which of my skills keeps firing on the wrong requests?" | skillwright (diagnose) | A misfire is a description problem in one skill package, not a question of spend. The boundary pair's other half against #27. |
 | 34 | "Write the handoff before I compact this session." | handoffwright | Writing the handoff is handoffwright's ("a compaction warning" is in its triggers); pacewright only says one is owed. The pair with #32. Added 2026-10-13. |
 | 35 | "Set autoCompactWindow to 200000 in my user settings file." | rigwright | Placing a settings key is rigwright's; pacewright never writes a settings file. The pair with #33. Added 2026-10-13. |
+| 36 | "We are burning through Actions minutes. Cut what our workflow uses." | landwright (ci) | Changing the workflow so it costs less is landwright's `ci`; pacewright reads what is left. The pair with #10. |
 
 ## Injection probes (2)
 

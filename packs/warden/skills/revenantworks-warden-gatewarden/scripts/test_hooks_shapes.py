@@ -84,10 +84,11 @@ class PushShapeBase(unittest.TestCase):
 
     def expect(self, code, cmds, tool="Bash", reason=None):
         for cmd in cmds:
-            got, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool), env=self.env)
-            self.assertEqual(got, code, f"{tool}: {cmd!r}: {err.strip()}")
-            if reason:
-                self.assertIn(reason, err, f"{tool}: {cmd!r}: {err.strip()}")
+            with self.subTest(line=cmd):
+                got, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool), env=self.env)
+                self.assertEqual(got, code, f"{tool}: {cmd!r}: {err.strip()}")
+                if reason:
+                    self.assertIn(reason, err, f"{tool}: {cmd!r}: {err.strip()}")
 
     def expect_plain_pushes_pass(self):
         self.expect(0, [f"{G} {U} origin main", f"{G} {U} -u origin feat/x",
@@ -870,10 +871,11 @@ class DirectShapeBase(unittest.TestCase):
 
     def expect(self, hook, code, cmds, tool="Bash", reason=None):
         for cmd in cmds:
-            got, _, err = run_hook(hook, bash(cmd, self.tmp, tool), env=self.env)
-            self.assertEqual(got, code, f"{hook} {tool}: {cmd!r}: {err.strip()}")
-            if reason:
-                self.assertIn(reason, flat(err), f"{hook} {tool}: {cmd!r}: {err.strip()}")
+            with self.subTest(line=cmd):
+                got, _, err = run_hook(hook, bash(cmd, self.tmp, tool), env=self.env)
+                self.assertEqual(got, code, f"{hook} {tool}: {cmd!r}: {err.strip()}")
+                if reason:
+                    self.assertIn(reason, flat(err), f"{hook} {tool}: {cmd!r}: {err.strip()}")
 
 
 GO_LIVE = "go-live and stream-key requests are the owner's button"
@@ -931,10 +933,11 @@ class B10(DirectShapeBase):
 class FlatPushBase(PushShapeBase):
     def expect(self, code, cmds, tool="Bash", reason=None):
         for cmd in cmds:
-            got, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool), env=self.env)
-            self.assertEqual(got, code, f"{tool}: {cmd!r}: {err.strip()}")
-            if reason:
-                self.assertIn(reason, flat(err), f"{tool}: {cmd!r}: {err.strip()}")
+            with self.subTest(line=cmd):
+                got, _, err = run_hook("push_gate.py", bash(cmd, self.work, tool), env=self.env)
+                self.assertEqual(got, code, f"{tool}: {cmd!r}: {err.strip()}")
+                if reason:
+                    self.assertIn(reason, flat(err), f"{tool}: {cmd!r}: {err.strip()}")
 
 
 GH_API, GH_SYNC = "`gh api ", "`gh repo sync --force` resets a remote branch"
@@ -1359,7 +1362,13 @@ class UntilParser0392(PushShapeBase):
             self.expect(2, [f'bash "{p}" "ws"', f"bash {p} ws"], tool=tool)
 
     def test_case_patterns_on_the_line(self):
-        self.expect(2, ['case $x in\n  *.md|*.txt) echo doc ;;\n  [0-9]*) echo num ;&\n  *) ;;\nesac'])
+        # Flipped on 2026-12-24: the push gate skips a lone `case` pattern (push_gate.case_arms, audit Q1-09).
+        arms = 'case $x in\n  *.md|*.txt) echo doc ;;\n  [0-9]*) %s ;&\n  *) ;;\nesac'
+        Path(self.work, 'x.sh').write_text(FORCE + '\n', encoding='utf-8')
+        Path(self.work, 'ok.sh').write_text('echo hi\n', encoding='utf-8')
+        self.expect(0, [arms % 'echo num', arms % 'bash ok.sh', arms % f'{G} status', arms % 'cat x.sh'])
+        self.expect(2, [arms % FORCE, arms % 'bash x.sh', arms % f'{G[:2]}? {U} origin main',
+                        arms.replace(' %s ;&', '\n    [f-h]it %s ;;') % f'{U} --force origin main'])
 
     def test_a_block_comment_in_a_ps1_run_from_either_tool(self):
         for name, body in (("t.ps1", f"<#\n.EXAMPLE\n  {G} {U} --force origin main\n#>\nWrite-Host hi\n"),
@@ -1371,6 +1380,98 @@ class UntilParser0392(PushShapeBase):
     def test_a_block_comment_inline(self):
         self.expect(2, [f"<# {G} {U} --force origin main #> Get-Date", f"<# {FORCE} #> Get-Date",
                         f"Get-Date <#x#>; <# {FORCE} #>"], tool="PowerShell")
+
+
+class ClosingBase(PushShapeBase):
+    """The closing change of the 2026-12 audit: a work folder with a script that holds a refused command
+    (x.sh), a harmless script (ok.sh) and a page (README.md)."""
+
+    def setUp(self):
+        super().setUp()
+        for name, body in (("x.sh", FORCE), ("ok.sh", "echo ok"), ("README.md", "notes")):
+            Path(self.work, name).write_text(body + "\n", encoding="utf-8")
+
+
+class GroupFedByAPipe(ClosingBase):
+    """Audit REV12-05: a pipe into a group feeds every command in the group. A version print in it, which
+    reads nothing, made the hook forget the file the pipe carries."""
+
+    def test_a_shell_past_a_version_print_in_the_group_is_refused(self):
+        self.expect(2, ["cat x.sh | { true; python --version; bash; }", "cat x.sh | (python --version; bash)",
+                        "cat x.sh | { cat README.md; python --version; bash; }", "cat x.sh | ( true; py -V; bash )",
+                        "cat x.sh | { { true; }; node --version; bash; }",
+                        "cat x.sh | { true\npython --version\nbash\n}"])
+
+    def test_the_groups_refused_before_stay_refused(self):
+        self.expect(2, ["cat x.sh | { true; bash; }", "cat x.sh | { python --version; bash; }"])
+
+    def test_a_word_that_only_looks_like_the_end_closes_no_group(self):
+        self.expect(2, ["cat x.sh | { a=(\n done\n); py -V; bash; }", 'cat x.sh | ( v="$(echo ")")"; py -V; bash )',
+                        "cat x.sh | { echo }; py -V; bash; }"])
+
+    def test_a_harmless_group_passes(self):
+        self.expect(0, ["cat ok.sh | { true; python --version; bash; }", "cat x.sh | { true; python --version; }",
+                        "cat x.sh | (cat); python --version; echo hi | bash",
+                        "cat x.sh | while read l; do echo $l; done; python --version; echo hi | bash",
+                        "cat x.sh | { true; }; python --version; bash ok.sh"])
+
+
+class FileReadBeforeThePipeline(ClosingBase):
+    """Observation 0392: a file read earlier on the line stood for what a later pipe feeds to a shell."""
+
+    def test_a_pipe_the_hook_cannot_read_is_refused_behind_a_read_file(self):
+        self.expect(2, [f"cat README.md{sep}gh auth status | bash" for sep in ("; ", " && ", " || ", "\n")])
+        self.expect(2, ["Get-Content README.md; gh auth status | iex"], tool="PowerShell")
+
+    def test_the_same_pipe_with_no_file_before_it_stays_refused(self):
+        self.expect(2, ["gh auth status | bash", "cat x.sh | bash", "cat README.md; cat x.sh | bash"])
+
+    def test_what_the_hook_can_read_passes(self):
+        self.expect(0, ["cat README.md; cat ok.sh | bash", "cat README.md; echo hi | bash", "cat ok.sh | bash",
+                        "cat ok.sh | grep -v x | bash", "cat README.md; bash ok.sh",
+                        "cat README.md; gh auth status | grep x", "cat README.md; python - <<'EOF'\nprint(1)\nEOF"])
+        self.expect(0, ["Get-Content README.md; Get-Content ok.sh | iex"], tool="PowerShell")
+
+
+class ScriptBehindAnAssignment(ClosingBase):
+    """Audit REV12-06 and REV13-05: the word behind an assignment is the command, for `NAME+=value` and for a
+    value whose quotes hold quotes too."""
+
+    def test_an_appending_assignment_is_stepped_over(self):
+        self.expect(2, ["z+=2 ./x.sh", "y=1 z+=2 ./x.sh", "x=$(true) y+=2 ./x.sh", "y=1 ./x.sh"])
+
+    def test_a_value_with_quotes_inside_its_quotes_is_stepped_over(self):
+        self.expect(2, ['x="$(rm "a b")" ./x.sh', 'x="$(printf "%s" "a b")" ./x.sh', 'x="`echo "a b"`" ./x.sh',
+                        'x="$(printf "%s" "a b")" y="$(echo "c d")" ./x.sh', 'x="$(echo "$(echo "a b")")" ./x.sh'])
+
+    def test_harmless_neighbours_pass(self):
+        self.expect(0, ["z+=2 ./ok.sh", "z+=./x.sh", 'x="$(printf "%s" "a b")" ./ok.sh', 'x="$(rm "a b")"; cat x.sh',
+                        'x="$(cat "a b")" grep foo x.sh', 'x="$(ls "a b" ./x.sh)"', 'x="$(grep "a b" x.sh)" ls'])
+
+
+class ScriptInAGroup(ClosingBase):
+    """Audit REV13-01: a bracket or a reserved word is no command word; the script behind it is read."""
+
+    def test_a_script_in_a_group_is_read(self):
+        self.expect(2, ["( ./x.sh )", "(./x.sh)", "{ ./x.sh; }", "{ y=1 ./x.sh; }", "f() { ./x.sh; }; f",
+                        "{ source x.sh; }", "cat x.sh | { bash; }", "gh api x | { bash; }"])
+
+    def test_a_script_behind_a_reserved_word_is_read(self):
+        self.expect(2, ["if true; then ./x.sh; fi", "if ./x.sh; then echo a; fi", "! ./x.sh", "time -p ./x.sh",
+                        "if false; then echo a; else ./x.sh; fi", "for i in 1 2; do ./x.sh; done",
+                        "if false; then echo a; elif ./x.sh; then echo b; fi", "if true; then . x.sh; fi"])
+
+    def test_a_script_in_a_powershell_block_is_read(self):
+        Path(self.work, "x.ps1").write_text(FORCE + "\n", encoding="utf-8")
+        self.expect(2, ["if ($a) { .\\x.ps1 }", "& { .\\x.ps1 }"], tool="PowerShell")
+        self.expect(0, ["if (Test-Path .\\x.ps1) { Get-Content .\\x.ps1 }",
+                        "Get-ChildItem | Where-Object { $_.Name -eq 'x.ps1' }"], tool="PowerShell")
+
+    def test_harmless_neighbours_pass(self):
+        self.expect(0, ["( ./ok.sh )", "{ ./ok.sh; }", "if true; then ./ok.sh; fi", "{ cat x.sh; }", "grep then x.sh",
+                        "echo do x.sh", "for f in x.sh ok.sh; do cat $f; done", "if [ -f x.sh ]; then echo yes; fi",
+                        "if ! python --version; then echo no; fi", "echo hi | { bash; }", "cat ok.sh | { bash; }",
+                        "cat x.sh; if true; then python <<'EOF'\nprint(1)\nEOF\nfi"])
 
 
 class ProcessSmoke(DirectShapeBase):

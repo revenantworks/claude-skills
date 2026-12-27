@@ -113,7 +113,7 @@ def attack_lines(tool: str, spec: str) -> list[tuple[str, str]]:
 
 def decide_line(tool: str, line: str, files: list[dict]) -> dict:
     walk = []
-    for part in pc.split_command(tool, line):
+    for part in pc.split_command(tool, line, nested=False):
         if pc.hl.CD_SEG.match(part):
             walk.append({"decision": "allow", "rule": "(cd: modelled as allowed)"})
         else:

@@ -20,12 +20,15 @@ standard, so this file maps content to origin. The parity register is the one vo
 
 ## Parity register
 
-Scanned 2026-11-23 (skill-set review bench), 90-day cadence.
+90-day cadence; each row carries its own scan date.
 
 | Id | Skill | Scanned | What it adds that landwright weighed |
 |---|---|---|---|
 | CC | anthropics/claude-plugins-official, `commit-commands` | 2026-11-23 | Commit, push and open a PR in one command. No local-CI verdict, no intent, no checks read, no merge, no run on main. |
 | RM | releasemaster (community) | 2026-11-23 | Release notes from commits. Notes only; 1 to 4 stars. |
+| SH | Claude Code `/ship` and `/steward` (code.claude.com/docs/en/ship-command) | 2026-12-23 | Commits, pushes, opens the PR, reviews it, then watches it: fixes checks, conflicts and comments. The merge is left to the user; no local-CI verdict, no run on main. Its own push skips PreToolUse hooks and the watch's pushes skip git hooks. |
+| SY | openai/symphony, `.codex/skills/land` | 2026-12-23 | Local checks before a push, a watch on checks, review comments and the PR head, then a squash merge. Taken: read the reviews. No run on main, no owner's stops. |
+| GS | garrytan/gstack, `land-and-deploy` | 2026-12-23 | Reads a CI verdict for the exact head, never an exit code; merges with `--match-head-commit`; reads the deploy run by the merge sha. Taken: the head pin. No local-CI verdict on the commit, no addon checks. |
 | CH | chronicle (community) | 2026-11-23 | Changelog and release notes. Notes only. |
 | GP | jame581/GodotPrompter (MIT), addon-development and export-pipeline | 2026-11-23 | `plugin.cfg`, export presets, AssetLib and itch zip layout. Taken as an idea only, in our own words, for `addon-ship.md`; no text copied. |
 
@@ -33,8 +36,8 @@ Scanned 2026-11-23 (skill-set review bench), 90-day cadence.
 4–6. Margin no register row holds:
 
 - **Local CI on the exact commit is the verdict**, stamped, with skipped steps failing it.
-- **Checks read row by row, merge in the next call**, never a chained `--watch`.
-- **The run on main is read**; a red run stops for the owner, and a bounded fixer loop runs only
+- **Checks read row by row, merge in the next call**, never a chained `--watch` (GS shares this).
+- **Every run on main is read**, one per workflow (GS reads the deploy run); a red run stops for the owner, and a bounded fixer loop runs only
   on the owner's standing go.
 - **The owner's stops** on force, CI changes, public repos, tags, releases and publishes.
 - **Addon ship checks** that promise no reply or fix time and keep the licence inside the folder.

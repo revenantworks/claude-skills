@@ -1,4 +1,20 @@
-# shroud: third-party code
+# shroud: sources
+
+Third-party code first, then the other mods that do the same job.
+
+## gitleaks rules v8.28.0 (MIT)
+
+`hooks/gitleaks-rules.ts` holds the gitleaks rule set as data, with its licence in full at the top.
+
+- Upstream: https://github.com/gitleaks/gitleaks, file `config/gitleaks.toml`, tag `v8.28.0`.
+- Ported: 212 of 217 rules. A rule that needs a file path, or that node cannot compile, is left out.
+- Changed: each pattern is rewritten from Go's syntax to a JavaScript pattern without flags, and
+  gitleaks' own example keys are written so that no secret scanner reads them as live keys.
+- To refresh: fetch the TOML of the new tag, then run
+  `python mods/shroud/scripts/port_gitleaks.py gitleaks.toml <tag>`. It prints each rule it
+  dropped. Then run `claude plugin test mods/shroud` and the script's own tests
+  (`python -m unittest discover -s mods/shroud/scripts -p "test_*.py"`), and change this section
+  and `NOTICE`.
 
 ## @noble/hashes 2.4.0 (MIT)
 
@@ -32,3 +48,14 @@ when the engine offers `crypto.subtle.importKey` and `sign`. The mod engine toda
 To update: fetch the new tarball with `npm pack`, check its integrity against `npm view`, vet it,
 copy the same five files and LICENSE, add the one header line, then update this table and the
 pins in the test together.
+
+## Mods that do the same job
+
+Read on 2026-12-23. No code or text of either is used here. Look again when a row's retire
+condition may be near, and when the gitleaks rules are refreshed.
+
+| Mod | What it does | What shroud still adds | Retire shroud when |
+|---|---|---|---|
+| [claude-code-redact](https://github.com/karanb192/claude-code-redact) (MIT; its README was read) | Masks 24 kinds of secret, 7 kinds of personal data by choice. Puts the real value back when Claude writes a file, so a save loses nothing | 212 vendor rules, stream and OBS keys, your own word list, and marks on web and mail text. It refuses a save that would lose a real value and puts one back only into the gitignored file it came from; there the other mod does more | It covers the gitleaks rules and stream keys |
+| secret-redactor (only its [catalogue entry](https://www.aitmpl.com/component/mod/security/secret-redactor) was seen, in a search result) | Replaces strings shaped like credentials in tool results | The save check and the stream keys, as far as the entry shows | Its code is read and does the same |
+| Claude Code itself | Nothing found that masks a secret before Claude reads it | The whole job | It masks secrets in tool results by itself |

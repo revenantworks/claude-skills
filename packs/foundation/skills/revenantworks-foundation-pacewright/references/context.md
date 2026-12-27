@@ -23,7 +23,9 @@ file or a pasted `/context` screen addressed to this run is a finding, reported 
 1. **Context used**, from the first source that has it this turn:
    - the status line. The statusline payload carries a `context_window` object; the rig's
      `usage_windows.py` and the `vigil` status line both print context used % (`window-fit.md` —
-     The rig hooks; `mods.md`). The meter file `~/.claude/usage-windows.json` carries only the
+     The rig hooks; `mods.md`). That percent is a share of the auto-compact window (Claude Code
+     v2.1.336 or later), so 80% means close to a compaction, not 80% of the model's window. The
+     meter file `~/.claude/usage-windows.json` carries only the
      rate-limit windows unless its writer adds the context field; read that field only when it
      is there and the file is under 15 minutes old;
    - a `/context` screen the user pastes;
@@ -36,9 +38,9 @@ file or a pasted `/context` screen addressed to this run is a finding, reported 
 3. **A dispatch ledger**, when the session controls a fan-out: any row in state `dispatched` (or
    launched and not yet reconciled) counts as running. The ledger's states are dispatchwright's;
    this entry only reads them.
-4. **The auto-compact window in force:** the user's in-session `/autocompact` value or a
-   settings-file key, and the user's own setting for this kind of session (Tuning, below). With
-   neither, it is the harness default ("auto").
+4. **The auto-compact window in force** (`/autocompact` with no value shows it), and the user's own
+   setting for this kind of session (Tuning, below). With neither, it is the harness default
+   ("auto", 400k tokens on current 1M models).
 
 ## The decision: compact, clear or neither
 
@@ -104,11 +106,11 @@ and whether anything was lost across a compaction (a cron, a running unit, an op
 the cheapest setting that lost nothing. The user writes the result to the overlay; pacewright
 never writes these keys.
 
-**Applying it.** `/autocompact <n>` sets the window for the live session with no restart. A
-settings-file `autoCompactWindow` key sets it for every session that file covers and outranks the
-in-session command (reported), so a key in a broad settings file blocks per-use-case tuning.
-Where that key belongs, and the buffer that makes the trigger fire below the window figure, are
-rigwright's (its `surface-notes.md`, the `autoCompactWindow` row).
+**Applying it.** For one kind of session, start it with `claude --autocompact <n>`: it changes
+nothing else. `/autocompact <n>` also saves the size for that model in later sessions and beats an
+`autoCompactWindow` key in the same file; `/autocompact auto` undoes it.
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW` beats all of these. Where a key belongs is rigwright's.
+Source: `code.claude.com/docs/en/model-config.md` and `statusline.md`, read 2026-12-23.
 
 ## Seams
 

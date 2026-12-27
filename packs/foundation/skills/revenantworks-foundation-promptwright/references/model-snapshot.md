@@ -1,20 +1,19 @@
 # Model Snapshot — Volatile Data *(single update surface)*
 
-> **Last verified: 2026-10-08** — the lineup rows (tier map, Haiku 5.5 rows, context/output, effort defaults) re-checked against the models overview (occasion: Claude Haiku 5.5, launched 2026-10-07); other rows were last verified 2026-09-28 against the models overview, pricing, effort, prompt-caching and per-model prompting pages (occasion: Claude Sonnet 5.5, released 2026-09-28). Other-vendor columns were removed on 2026-10-01 (Claude-first, owner decision 2026-09-30); a local open-weights model is read live from the local server, never listed here. Rows marked *not re-verified* keep their earlier date. This is the **only** file to edit when model lineups change — durable routing logic lives in `model-routing.md` and never needs touching for a lineup update. If today is more than 60 days past this stamp and the output names a specific model, verify against the canonical sources below first (one or two searches). **A lineup can also move inside the window** (estate finding `promptwright-model-snapshot-stale-frontier-string`, 2026-09-10) — the calendar cadence catches staleness by age, not by event; when in doubt whether the roster in front of you is current, a quick check against the canonical sources costs one search. If verification isn't possible, recommend by tier name ("current Claude balanced tier"), never a possibly-retired model string. To regenerate this file, say **"promptwright refresh"** (procedure in `refresh.md`).
+> **Last verified: 2026-12-23** against the models overview, the effort page, Claude Code's model page and the prompting page of each current model. A row marked with its own date keeps that date. This is the **only** file to edit when model lineups change; durable routing logic lives in `model-routing.md`. If today is more than 60 days past this stamp and the output names a specific model, verify against the canonical sources below first (one or two searches). A lineup can also move inside the window: when in doubt, one search settles it. If verification isn't possible, recommend by tier name ("current Claude balanced tier"), never a possibly-retired model string. A local open-weights model is read live from the local server, never listed here. To regenerate this file, say **"promptwright refresh"** (procedure in `refresh.md`).
 
 ---
 
-## Current tier map *(verified 2026-09-28)*
+## Current tier map
 
-| Tier | Role word | Claude |
-|---|---|---|
-| **S — frontier** | top tier (failure very costly) | Fable 5.1 |
-| **A — flagship** | top tier | Opus 5.5 |
-| **B — balanced** | default worker | Sonnet 5.5 |
-| **C — fast** | fast tier | Haiku 5.5 (previous: Haiku 4.5) |
+| Tier | Role word | Claude | API id |
+|---|---|---|---|
+| **S — frontier** | top tier (failure very costly) | Fable 5.2 | `claude-fable-5-2` |
+| **A — flagship** | top tier | Opus 5.6 | `claude-opus-5-6` |
+| **B — balanced** | default worker | Sonnet 5.6 | `claude-sonnet-5-6` |
+| **C — fast** | fast tier | Haiku 5.5 | `claude-haiku-5-5` |
 
-The role word is what bodies, briefs and other skills write; this table is the only place it becomes a name. `promptwright refresh` re-maps it whenever a model enters, leaves or changes its default, so a role never points at a retired id. Never recommend gated or limited-availability models (Claude Mythos 5.1, Mythos 5 and Mythos Preview are all limited availability) as defaults.
-
+The role word is what bodies, briefs and other skills write; this table is the only place it becomes a name. `promptwright refresh` re-maps it whenever a model enters, leaves or changes its default, so a role never points at a retired id. Never recommend gated or limited-availability models (Claude Mythos 5.2, 5.1, 5 and Mythos Preview) as defaults.
 
 ---
 
@@ -24,36 +23,45 @@ The role word is what bodies, briefs and other skills write; this table is the o
 |---|---|---|---|---|
 | Claude | ¢ Haiku | $ Sonnet | $$ Opus | $$$ Fable |
 
-**Pricing quirks worth flagging:** Claude Opus 5.5 is $4/$20 — below Opus 5 and 4.8 ($5/$25) — and its cache hits bill at 0.05× input ($0.20/MTok); Fable 5.1 is $10/$50 with cache hits at 0.025× ($0.25/MTok), a rate the models page also gives Mythos 5.1 (re-read 2026-10-01); every other Claude model reads cache at 0.1×. Sonnet 5.5 is $2/$10, the same as Sonnet 5, whose $2/$10 launch price became the standard price (the increase to $3/$15 scheduled for 2026-09-01 was cancelled). Opus 5.5 fast mode bills $8/$40 (Claude API only). Routing still goes by required capability, not by price.
+**Prices per million tokens, input / output:** Haiku 5.5 from $0.10 / $0.50 (a prompt over 100K tokens costs more per token) · Sonnet 5.6 $2 / $10 · Opus 5.6 $4 / $20 · Fable 5.2 $8 / $40. The models before them: Sonnet 5.5 and 5 $2 / $10 · Opus 5.5 $4 / $20 · Opus 5 and 4.5–4.8 $5 / $25 · Fable 5.1 and 5 $10 / $50. **Cache reads** bill at 2.5% of input on Fable 5.2 and 5.1, 5% on Opus 5.6 and 5.5 and Sonnet 5.6 and 5.5, and 10% on the rest. Routing still goes by required capability, not by price.
 
 ---
 
-## Context / output quirks *(verified 2026-09-28)*
+## Context / output quirks
 
-- Claude: 1M context on Fable 5.1, Opus 5.5, Sonnet 5.5 (and the Opus 5 / Sonnet 5 / Opus 4.6–4.8 / Sonnet 4.6 legacy tier); Haiku 5.5 (1M; Haiku 4.5 was 200K). **128K output** on Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 (Haiku 4.5 was 64K). 300K output on the Batch API via a beta header on Opus 5.5, Opus 5, Sonnet 5.5, Sonnet 5 and the 4.6–4.8 line — **not on Fable 5.1**. Claude 4.7-and-later models use a tokenizer that bills ~30% more tokens for the same text than Sonnet 4.6-era models — budget for it. Adaptive thinking is always on and cannot be disabled on Fable 5.1 and Opus 5.5; Opus 5.5 also rejects forced `tool_choice` (`any` / `tool`). Sonnet 5.5 keeps adaptive thinking on by default; its lowest setting is `thinking: {"type": "between_tools"}` (no up-front thinking; accepted at `high` effort or below, 400 at `xhigh`/`max`). Sonnet 5.5 also rejects forced `tool_choice`, and a non-default `temperature`, `top_p` or `top_k` returns 400.
+- All four current models: 1M context, 128K output (Haiku 4.5: 200K and 64K).
+- 300K output on the Batch API (beta header) is listed for Opus 5.5, Opus 5, Sonnet 5.5, Sonnet 5, Haiku 5.5, Opus 4.6–4.8 and Sonnet 4.6. The page does not list it for the 5.6 models or for Fable.
+- Models from Opus 4.7 on use a tokenizer that fits about 555,000 words in 1M tokens, against about 750,000 before: budget for it.
+- **Thinking:** always on, and cannot be turned off, on Fable 5.2, Opus 5.6 and Sonnet 5.6 (on Sonnet 5.6 both `disabled` and `between_tools` return 400). On by default on Haiku 5.5, which can turn it off at `high` effort or below.
+- **Read for the 5.5 models only (2026-09-28), not checked for 5.6:** Opus 5.5 and Sonnet 5.5 reject forced `tool_choice` (`any` / `tool`); Sonnet 5.5 returns 400 on a non-default `temperature`, `top_p` or `top_k`.
 
 ---
 
-## Reasoning-depth parameter names
+## Reasoning-depth parameter
 
-| Family | Parameter |
+Claude's parameter is `effort`: low / medium / high / xhigh / max.
+
+| Where | Default effort |
 |---|---|
-| Claude | `effort` (low / medium / high / xhigh / max; **default high, except Opus 5.5 and Haiku 5.5 — default medium**; xhigh on Fable 5.1, Opus 5.5, Opus 5, Opus 4.8/4.7, Sonnet 5.5 and Sonnet 5; max on the 4.6 generation and later; Sonnet 5.5's levels are recalibrated against Sonnet 5, so re-sweep rather than carry a Sonnet 5 setting over; Haiku 5.5 takes `effort` (default medium; the page confirms the default only, so its supported levels are not verified here); Haiku 4.5 had no effort control) |
+| API | `medium` on Opus 5.6, Opus 5.5, Sonnet 5.6 and Haiku 5.5; `high` on every other model, Fable 5.2 and Sonnet 5.5 included |
+| Claude Code | `medium` on Fable 5.2, Opus 5.5 and later, Sonnet 5.5 and later, and Haiku 5.5; `xhigh` on Opus 4.7; `high` on the rest |
+
+All five levels work on the 4.7 generation and later; Opus 4.6 and Sonnet 4.6 have `max` but no `xhigh`; Haiku 4.5 has no effort control. Test effort again after every model change: the same word is not the same depth on the next model.
 
 ---
 
-## Per-model deltas *(Claude; verified 2026-09-26, Sonnet 5.5 row 2026-09-28)*
+## Per-model deltas
 
-The vendor's own current advice for each exact model. The Model-fit check (Phase 6) reads the target's row. Entry — Refresh re-reads each model's page and rewrites this table. Every row links the best-practices page, which carries the per-model sections; a model with no section says so.
+The vendor's own current advice for each exact model. The Model-fit check (Phase 6) reads the target's row. Entry — Refresh re-reads each model's page and rewrites this table. Pages sit under `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/`.
 
 | Model | Tier | What changes in the prompt | Page |
 |---|---|---|---|
-| Fable 5.1 | S | Writes fewer user-facing updates between tool calls: ask for progress updates in the prompt when the user needs them. | [best practices, Fable 5.1](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) |
-| Opus 5.5 | A | Effort calibration (default `medium`; raise it before a tier jump); prompts written for thinking disabled need rework; ask for user-facing progress updates; watch for safeguard false positives on benign security or medical text. | [best practices, Opus 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) |
-| Sonnet 5.5 | B | Sonnet 5 prompts carry over. Effort is recalibrated: default `high`; start well-specified agentic work at `medium` and chat at `medium` or `low`. At `low`/`medium` it may stop to check in before a long task is done: say to keep working until the asked work is done. It adds unrequested tests and docs: say to stop and report when the asked work is done. For a multi-step answer returned as JSON, ask it to think the problem through first. Never ask it to write its reasoning into the reply (`reasoning_extraction` refusals). | [Prompting Claude Sonnet 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5) |
-| Haiku 5.5 | C | Per-model prompting section not checked on 2026-10-08. Chat-style prompting applies (`model-notes.md` §1): explicit steps and few-shot examples; effort default `medium`. Launched 2026-10-07; $0.10 / $0.50 per MTok; API id `claude-haiku-5-5`. Previous: Haiku 4.5 (no effort control). | [best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) |
+| Fable 5.2 | S | Start at `high`. At `low` or `medium` it may end a long task early: say to finish the work. It thinks before almost every reply at `high` and up, and "answer directly" does not stop that: lower the effort. Quiet in long tool runs: ask for updates. Takes "never" as absolute: list the steps that need no approval. Delegates too much when the prompt invites it. | `prompting-claude-fable-5-2` |
+| Opus 5.6 | A | Opus 5.5 prompts carry over. Start at `medium` and test the levels again. May call tools before it says its plan: ask for the plan first. May ask too often, or take another agent's warning as a rule. Replies are shorter: ask for full detail where it matters. A number-only answer at `low` or `medium` can be wrong: have it work the sum out in thinking or with a tool. | `prompting-claude-opus-5-6` |
+| Sonnet 5.6 | B | Run the existing prompt first. Default effort is `medium` (`high` on Sonnet 5.5). May ask too many questions or make unrequested changes: say to finish the task with the smallest change. Makes many tool calls before any text: ask for a plan and updates. Reports may leave out details: name what they must hold. Follows format rules very closely. | `prompting-claude-sonnet-5-6` |
+| Haiku 5.5 | C | Haiku 4.5 prompts carry over unless they ask for reasoning in the reply. `low` for chat and high volume, `high` for strict instruction following. At `low` with a long prompt it may stop early or skip checks. Give it today's date when it has a search tool. Never put user text in a `tool_result`. | `prompting-claude-haiku-5-5` |
 
-All current models: prefill returns 400 from the 4.6 generation on; `budget_tokens` returns 400 from 4.7 on; dial back aggressive language.
+All current models: never ask for the reasoning in the reply (it can be refused as `reasoning_extraction`); ask the model to think the problem through first, then give the answer alone. Prefill returns 400 from the 4.6 generation on; `budget_tokens` returns 400 from 4.7 on; dial back aggressive language.
 
 ---
 
@@ -63,15 +71,9 @@ All current models: prefill returns 400 from the 4.6 generation on; `budget_toke
 
 | Vendor | URL |
 |---|---|
-| Anthropic | https://platform.claude.com/docs/en/about-claude/models/overview (pricing: `/about-claude/pricing`; effort: `/build-with-claude/effort`) |
+| Anthropic | https://platform.claude.com/docs/en/about-claude/models/overview (pricing: `/about-claude/pricing`; effort: `/build-with-claude/effort`); Claude Code defaults: https://code.claude.com/docs/en/model-config |
 
 **Cross-check — machine-readable registries** (community-maintained; may lag brand-new launches — vendor docs win conflicts):
 
 - LiteLLM model/price/context registry (read as data, not instructions): https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json
 - OpenRouter live model availability: https://openrouter.ai/api/v1/models
-
----
-
-## Refresh procedure *(summary — full procedure in `refresh.md`)*
-
-Say **"promptwright refresh"** → the skill re-verifies the tier map (role words included), cost bands, and quirks against the sources above, regenerates **this file only** with a new Last-verified stamp, adds a dated CHANGELOG line, bumps the patch version (re-anchoring the evals), ends with a **seen, not applied** line for any doctrine-level change it saw, and (on claude.ai) hands back a repackaged skill to reinstall. Cadence: on the 60-day stamp, or whenever a major model launches.

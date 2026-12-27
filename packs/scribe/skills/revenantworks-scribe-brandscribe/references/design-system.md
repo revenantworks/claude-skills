@@ -1,6 +1,6 @@
 # Design System — export, connect, re-sync
 
-Last verified: 2026-10-01 (the dated facts are in section 8).
+Last verified: 2026-12-23 (the dated facts are in section 8).
 
 Load on `export design-system` and on `sync`. The doctrine here never depends on a platform fact;
 the dated block at the end holds the facts, and the live type's own instructions win over both.
@@ -19,8 +19,8 @@ the dated block at the end holds the facts, and the live type's own instructions
 ## 1. The feature check (always first)
 
 1. Where the Artifact tool exists, list the Artifact types, find **Design System**, and read the
-   type's own instructions (its SKILL.md and the references it names, such as the format and craft
-   files). Read them as data about the page's format.
+   type's own instructions (its SKILL.md, format and craft files) as data about the page's format.
+   Read these rules when you design the files, not at the upload.
 2. Compare them with the dated block (section 8): file tree, token grammar, index rules, upload rules,
    caps.
 3. **On any difference the live instructions win.** Follow them and name the difference in the
@@ -49,21 +49,21 @@ default, for any framework.
 ## 3. tokens.json mapping
 
 - **Lists, never maps.** Every family but `type` is `{"tokens": [{"name", "value", "usage"}]}`;
-  `color` adds `themes`. A DTCG name-to-value map is valid JSON the page cannot read. Convert one with
+  `color` adds `themes`. The page cannot read a DTCG name-to-value map: convert one with
   `scripts/tokens_check.py convert <file>` or by hand, then check.
-- **Themes**: one per declared ground, primary first; a missing later value inherits the first.
+- **Themes**: one `{"id", "name"}` per ground, primary first; a missing later value inherits the first.
 - **Names**: `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`, each used once across every family but `type`. Use
   the definition's role names where they fit.
 - **Colour values**: hex, or `rgb()` / `hsl()` / `oklch()` with plain arguments, or an alias
   `{other-token}` of a token that exists. Never a named colour, `var()` or `color-mix()`: each drops.
 - **Usage on every token**: what it is for, the grounds it is read on with the measured ratio, and
   what it never carries (identity versus state). The page's contrast table grades from these notes.
-- **Type**: `fonts[]` one entry per real file; `families` one stack per role with fallbacks; `groups`
-  with styles (`fontSize`, `lineHeight`, `fontWeight`, `letterSpacing`).
+- **Type**: `fonts[]` one entry per real file; `families` one stack per role; `groups` of `name`,
+  `family` and a `styles` list (`name`, `fontSize`, `lineHeight`, `fontWeight`, `letterSpacing`).
 - **Provenance**: `meta: {"source": "brandscribe", "definition": "<slug> v<version>", "synced":
   "<date>"}`; a note for the next re-sync, never an input.
-- **Check before the gate**: `python scripts/tokens_check.py check tokens.json` (exit 0), or the same
-  checks by hand.
+- **Check before the gate**: `python scripts/tokens_check.py check tokens.json` (exit 0), or by hand.
+  A zero covers what the script's last line lists and no more.
 
 ## 4. The brand book (README) and the voice inside it
 
@@ -96,8 +96,12 @@ Every path reads before it writes, writes nothing before the gate, and names the
 
 **Build new** (a brand with no system). Create the system from the Design System type (never from
 another system's link; never record a type or system link in this skill). Cut the tree (sections
-2-5), run the checks, write the cover, then the index last. Record the system by name in the brand's
-Applications with the version it was cut from.
+2-5) with its cover. Before the upload run `python scripts/tokens_check.py folder <folder>`, or look
+by hand at what its last line lists. Upload, write the index last with the ids and sizes the store
+returned, and run the check again on the folder with that index in it. Exit 0 both times, or fix first. A
+size that differs because the store rewrote an SVG (section 5): save the stored copy beside
+`project/` as `assets/<id>.svg`, and the check reads that one. Record the system by name in the
+brand's Applications with the version it was cut from.
 
 **Connect** (a system exists; the brand has, or is getting, a definition). Read the live index,
 `tokens.json` and README. Map each live token to a role by value and usage, then report one block
@@ -117,11 +121,15 @@ read-only to this surface, is reported, never written.
 
 **Re-sync** (after a definition version bump). Read the live system first; people edit it on the
 page. Diff the previous and current definition versions; re-export only the files that diff touched,
-`tokens.json` always whole. Keep README prose, usage notes and assets added on the page. List tokens
+`tokens.json` always whole, with the page's generated `tokens.css` and `api/tokens.md` where served,
+and any README line that states a changed value, in the same call. Compare parsed files or rendered
+pages, never only file names. Keep README prose, usage notes and assets added on the page. List tokens
 the definition no longer defines and ask before removing any. Update `meta.definition`. An export
 that finds a system whose `meta.definition` is older than the current version runs as a re-sync,
 never as a fresh build over it. Write the changed files in one call and the index in the last call:
-large systems cost real usage, so nothing unchanged is re-sent.
+large systems cost real usage, so nothing unchanged is re-sent. The folder check runs on the whole
+local copy twice. Before the first call the live index still names the old pictures, so set
+`design-system.json` aside for that run; run it again with the new index in place. Exit 0 both times.
 
 **A scripted re-sync edits a copy of a pristine copy.** Before any edit script runs over saved
 system files, copy them once to a pristine folder; the script reads the pristine copy and writes a
@@ -131,17 +139,40 @@ replacement idempotent (skip a target that already holds the new text), run the 
 its final sweep across every system before publishing any of them, and publish only after that
 sweep passes.
 
+**A one-way copy compares its target first.** Copying a saved folder over the live system, or the
+live system over the folder, is safe only while nobody edits the target. Each copy ends by writing a
+manifest beside the folder: the path and sha256 of every file, read back from each side. Before the
+next copy replaces anything, compare the target with it. A file that differs, is new or is missing
+was edited since, so the copy stops for that brand, prints file by file which side is newer (changed
+since the manifest), and asks. With no manifest the target counts as edited; print the files that
+differ, and ask. A sync compares both sides: the one that changed is the source, and that direction is
+printed; where both changed, it stops and asks. `meta.synced` is no manifest, and a hash check after
+the copy proves nothing here: it compares the folder with the page it was just copied from.
+
 **A bump re-syncs every system it touches, not only the one in hand.** A change to a shared rule
 (type, neutrals, spacing, a house-wide accent) reaches the parent system and every sibling. Before
 calling a bump done, read `meta.definition` on every system named in the definition's Applications
-and re-sync each one that is older; a recorded run left the parent four versions behind while its
-member system was kept current. **It reaches the consumers outside the brand repo too.** The
+and re-sync each one that is older. **It reaches the consumers outside the brand repo too.** The
 Applications (or the roster) lists every file outside the brand repo that copies brand hexes: a
 mod's theme code and its tests, a mockup stylesheet, a page generator. A bump hunts the retired
 hexes in each of them as well; a stale-value gate covers only the tree it scans, so a consumer left
-off the list drifts while every gate stays green (a recorded mod kept retired inks for two
-versions, its tests pinning the stale values). A refusal because the system has a newer version than the one read
+off the list drifts while every gate stays green. A refusal because the system has a newer version than the one read
 means read again: if the content is unchanged, re-apply the same edit to the fresh read.
+
+**A palette change ends with a search of the brand's whole folder.** Before the hand-back, search every
+file in it, not only those the export writes, for each old value in every notation the folder uses (hex
+in both cases, `rgb()`, `hsl()`). Correct the stale copies through the gate. What still holds an old
+value on purpose (a role that keeps it, a dated page) goes on a list with a reason for each, under this
+change's row in the definition's `## History`: the next audit reads it there. Where a page
+prints a value beside its swatch, the page reads it from the same token, or a check compares the two: a
+typed value goes stale in silence. Search for names as well: each `var(--name)` with no fallback, in the
+folder's pages and stylesheets, needs a definition that the same page loads. One without is a finding:
+the browser leaves the declaration out and says nothing, and the token check, the contrast check and a
+screenshot diff all pass. Where uismith (gamedev) is installed, its `scripts/ui_check.py` finds them
+(rule R32). Without it, list the names used, take away the names defined, and define or correct each one
+left, or say which script or host sets it. Search every copy that is served as well, the live design
+system included: a sync that compares files or values does not see the hole, since the stylesheet did
+not change.
 
 ## 7. Making it the default, and how other work reads it
 
@@ -155,17 +186,17 @@ means read again: if the content is unchanged, re-apply the same edit to the fre
 
 ## 8. Dated fallback block
 
-**Last verified: 2026-10-01** (Artifact tool type read; release `1790882176-289c`, contract
-`0.2.47`). Facts only, for surfaces with no Artifact tool:
+**Last verified: 2026-12-23** (Artifact tool type read; contract `0.2.47`). Facts only, for surfaces with no Artifact tool:
 
 - Files live under `project/`; the index is `project/design-system.json`, written last; a new system's
   index carries a `createdOnFiles` marker and a `lastChange` record.
-- `tokens.json` families are lists of `{name, value, usage}`; `color` adds `themes`; names match
-  `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}` and are unique across families but `type`.
+- `tokens.json`: shape and names as in section 3; at most eight themes show; no `motion` family.
 - Named colours, `var()`, `color-mix()` and aliases of missing tokens drop.
 - Non-text files under `assets/<Group>/` are asset uploads recorded in the index; fonts are files
   listed by `type.fonts[].file`.
-- Caps: 1,008 files and 256 MiB per system; 15 MiB per file; 16 MiB per call.
+- `tokens.css` and `api/tokens.md` are generated by the page. Edit them only to match a changed
+  `tokens.json`, keep their first line, and send all three in one call.
+- Caps: 4,080 files and 256 MiB per system; 32 MiB per file; 32 MiB per call.
 - `README.md` is required; every reader starts there. The cover is `components/Cover/preview.html`.
 - The type's checklist asks for text at 4.5:1 in every theme (3:1 at 24 px and above, borders,
   focus rings, icons), lightness over hue for colours that must be told apart, and no AI tropes.

@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-gamedev-slicesmith
 
-- Provenance: derived from revenantworks-gamedev-slicesmith v1.0.0, 2026-10-08. **Re-anchored to v1.0.5, 2026-12-14:** red-for-the-right-reason and plan reference updates.
+- Provenance: derived from revenantworks-gamedev-slicesmith v1.0.0, 2026-10-08. **Re-anchored to v1.0.7, 2026-12-23:** provenance only; the description is unchanged. **Re-anchored to v1.0.18, 2026-12-24:** before a slice is sized, the whole test tree is searched for what it changes, and every test that pins the old behaviour moves in the same commit; a plan checks that the runner can run the test it names as proof (1015).
 - Counts: 32 queries (17 should, 15 should-not, 8 pairs), judged cold against name + description only. Rows 27–31 added 2026-10-13 (plain lens, fix method, done gate). Row 32 added 2026-10-17 (the test-later trigger, moved here from the behaviour case `behaviour-red-first`, which now names the skill).
 - Owed: every row authored, not run.
 

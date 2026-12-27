@@ -58,12 +58,12 @@ same name.
   its figures by a second route (a head count from the roster and from births minus
   deaths, a store total from the ledger and from the store). Agreement is cheap evidence
   the probe reads what it says; disagreement is a probe bug found before anyone acts on it.
+- **A failure on one engine version only:** run one probe on both versions and compare before a
+  second code change.
 - **A bot that plays the game is part of the instrument** (observation 0617). Before a census
   bot's figure names a game fault or reaches the user, check one world's raw log against its
   table: a death in the log appears in the death column, a job count equals the people holding
-  that job. In one build a job share counted babies, a column read the row's want instead of
-  its holder, and a death column read 0 over 43 logged kills; two "game faults" and a design
-  call rested on it. Report the bot as the suspect first.
+  that job. Report the bot as the suspect first.
 - **A bit-equality probe proves its inputs can fail** (observation 0700). Inputs from the
   engine's ranged random call carry short mantissas, and two formulas that differ only in how
   many times they round agree on all of them: a million such inputs showed 0 mismatches

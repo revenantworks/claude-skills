@@ -140,7 +140,7 @@ BAB frames the task as a current → target transition with the Bridge carrying 
 
 ## Chain of Thought (CoT)
 
-Instruct the model to reason in explicit steps, separated from the final answer, and to self-verify before concluding.
+Tell the model what to think through before it answers, and to check the result before concluding.
 
 **Skeleton:**
 
@@ -150,13 +150,12 @@ You are a debugging assistant. A function returns the wrong total for some input
 <code>{{code}}</code>
 <failing_case>{{input_and_expected}}</failing_case>
 
-Work through this step by step in <reasoning> tags: trace the inputs, find where
-the value diverges, and identify the root cause. Then in <answer> tags give the
-fix and a one-line explanation. Before finishing, check the fix against the
-failing case.
+Think the problem through first: trace the inputs, find where the value diverges,
+identify the root cause, and check the fix against the failing case. Then, in
+<answer> tags only, give the fix and a one-line explanation.
 ```
 
-> **Target model note:** a native-reasoning model (the current flagship and frontier tiers — live lineup in `model-snapshot.md`) already thinks before answering. On those models, explicit "think step by step" framing is redundant or harmful. Reserve CoT scaffolding for non-reasoning / chat models or thinking-off deployments. See `model-notes.md`.
+> **Target model note:** every current Claude tier thinks before answering, so "think step by step" is redundant there. Reserve CoT scaffolding for local open-weights models and for older models with thinking off; never ask a current Claude model to write out its reasoning. See `model-notes.md`.
 
 *Research: Wei et al., 2022 — "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models."*
 
@@ -210,15 +209,13 @@ Cover these components; drop the ones a given task doesn't need:
 | Stop / exit conditions | What "done" looks like; what to do if it cannot finish (report blockers, don't loop) |
 | Output contract | What the agent returns at the end, in exactly what shape |
 
-**Confirm shared understanding, before building it in.** An implementation agent that starts changing things before its read of the task matches the caller's is the single most common source of thrown-away work — cheap to prevent, expensive to discover after the fact. Bake in an explicit checkpoint rather than relying on the model to volunteer one, before a change that is slow or costly to undo (a multi-file edit, a schema change, anything touching production or another person's work); a single-file fix or a fully-specified task can skip straight to acting.
+**Confirm shared understanding.** Before a change that is slow or costly to undo (many files, a schema, production, another person's work), the built agent states its read of the task in one or two lines. A single-file fix or a fully specified task skips it. Pick the form by who is on the other end when the agent is about to act:
 
-The checkpoint takes one of three forms — pick by **who is on the other end when the agent is about to act**, not by habit:
+- **Hold** — a person is there and can answer. State the plan, then wait for the reply.
+- **Assume** — nobody is there now, but someone reads the output later (a pull request, a report). State the plan as a named assumption ("assuming X, I'll…") and proceed.
+- **State, then proceed** — unattended, with no reader before the effect lands (a ticket-driven pipeline, a scheduled job). Write the read of the task to the log or report and go on. Never write "pausing for your input" when nothing pauses.
 
-- **Hold** — a person is present in real time and can answer before the agent commits (an interactive coding session, a chat-based assistant). State the plan, then wait for a reply or a timeout before writing anything.
-- **Assume** — nobody is present synchronously, but a person will read the output afterward and can act on a wrong call (a PR description, a report, a review comment). State the plan *as a named assumption* ("assuming X, I'll…") and proceed — the assumption is the thing a reader corrects, not a live gate.
-- **State, then proceed** — the agent runs unattended with no synchronous party and no reader positioned to intervene before the effect lands (a ticket-driven pipeline, a scheduled job). There is nothing to hold for and no one to address an assumption to; the checkpoint's only job is to make the agent's read of the task visible in its own output — a log line, a report field — so a wrong read is catchable on review rather than invisible. Do not write this form as if it were Hold ("pausing for your input…") when no pause actually happens; that overclaims a gate the agent isn't providing.
-
-Get this wrong in either direction and the checkpoint fails at its one job: **Hold** written for an unattended agent blocks forever on a reply that never comes; **State, then proceed** written for an interactive one lets a wrong read commit before the person watching ever sees it. Name which form a given build needs from the task's own interaction model — who reads or answers, and when — never default to one form without checking. Keep whichever form is chosen cheap — one or two lines, not a question list — so it earns its place against the Act vs. ask row rather than reintroducing the padding that row exists to avoid. This is a different layer from Phase 4: Phase 4 clarifies the request *promptwright* is building from; this component, once written into the prompt, makes the *built agent* do the same before it acts.
+The wrong form fails both ways: Hold blocks an unattended agent forever, and State, then proceed lets a wrong read land in front of the person watching.
 
 **Skeleton:**
 

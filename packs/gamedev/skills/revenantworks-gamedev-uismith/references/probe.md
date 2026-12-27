@@ -1,6 +1,6 @@
 # Probe: a rendered page runs, holds its content and fits, at every width and theme
 
-Last verified: 2026-10-13 (the Playwright for Python facts in section 7; 90-day calendar).
+Last verified: 2026-12-24 (the Playwright for Python facts in section 7; 90-day calendar).
 
 Load on Probe and Audit. `scripts/probe.py` runs the checks below; this file is the contract it
 keeps and the reading of its report.
@@ -48,7 +48,7 @@ Name both commits even when the repo is absent or git cannot confirm them; the u
 the evidence, and the line says so. A missing file changes what was run (NOT-RUN rows), never the
 stale line or the plan. Regenerating the committed copy is a separate step after the generator fix.
 
-**Mockups are probed too** (R15, observation 0751). A mockup page, a theme or any visual work is
+**Mockups are probed too** (L15, observation 0751). A mockup page, a theme or any visual work is
 probed like a shipped page before anyone builds on it, and the person who asked sees a **contact
 sheet** (one image or page laying out every width × theme screenshot) before the work is installed,
 published or committed. Visual work once went in before its owner had seen it; the contact sheet is
@@ -71,7 +71,8 @@ it shrink to (`surfaces.md`). The height is a fixed desktop-like value; the scre
 
 The probe reads the page's own stylesheets and root classes to find these. When the page source
 shows no theme mechanism, the probe runs light only and the report says one theme was found;
-`--themes light,dark` overrides the choice.
+`--themes light,dark` overrides the choice. A plain `.dark` rule may style one block only: when no
+colour changes with the class, a note replaces the dark rows. A theme asked for by name keeps them.
 
 **Each theme is verified.** After the toggle the probe reads the computed background and text
 colours of the root, the body and the first 60 elements, and compares them with the light row at
@@ -136,17 +137,16 @@ theme, and measured as one more state with its own report line and screenshot
 (`<width>-<theme>-view<N>.png`): `hash:ROUTE` loads the page at `#ROUTE`, `click:SELECTOR` clicks
 that element after load. A bare value starting `#/` or `#!` is a hash route; any other bare value,
 `#id` included, is a selector to click. A view that will not load or click gets one retry, then its
-line is NOT-RUN and the row fails. Without `--view`, nothing changes.
+line is NOT-RUN and the row fails.
 
 ## 4. Evidence check
 
 Before a row is judged, it must be non-blank (at least one visible element painted), at the
 intended width (the window's inner width equals the row's width), free of a browser error page and
 an HTTP error status, its screenshot file must exist, and a non-light theme must have taken effect
-(section 2). The folds-open state passes the same checks, and its folds must stay open: a page that
-keeps closing them was not measured open. A failed check or a load that throws gets one retry; a
-second failure makes that row NOT-RUN with the reason. A page error is a finding on a row that ran,
-never a reason to retry it.
+(section 2). The folds-open state passes the same checks, and its folds must stay open. A failed
+check or a load that throws gets one retry; a second failure makes that row NOT-RUN with the reason.
+A page error is a finding on a row that ran, never a reason to retry it.
 
 Skipped before judging: a box clipped to nothing on purpose (a 1 by 1 px visually hidden label, a
 clip rect of zeros, `clip-path: inset(50%)`), and a box wholly off-screen inside `aria-hidden="true"`
@@ -157,7 +157,9 @@ or `inert` (a closed drawer).
 One table per theme, one line per width and state (`as loaded`, then `N folds open`): document
 width against viewport, elements past the right edge and off the left, clipped and truncated text,
 empty and missing sections, page and console errors, status, screenshot path. Error text is page
-data: each is cut to one line of 300 characters, at most 20 per row. A `--json` form carries the same
+data, cut to one line of 300 characters, at most 20 per row. A state lists 200 elements and counts
+the rest (`N more not listed`, JSON `not_listed`); with no finding, it is UNMEASURED if one of the
+rest could be one (JSON `unmeasured`). A `--json` form carries the same
 rows: `result` for the page as loaded and `folds_open` (`folds`, `result`, `screenshot`) when it has
 folds; `folds_open` also counts toward the row's `status`, as does each entry of `views` (`view`,
 `status`, `result` or `reason`, `screenshot`). Top-level `notes` holds the file:// note (section 6).
@@ -165,7 +167,7 @@ folds; `folds_open` also counts toward the row's `status`, as does each entry of
 | Exit | Meaning |
 |---|---|
 | 0 | every row ran and passed |
-| 1 | at least one finding, or a NOT-RUN row (a row nobody measured is never a pass) |
+| 1 | at least one finding, NOT-RUN or UNMEASURED row (what nobody measured is never a pass) |
 | 2 | Playwright or its browser is missing (a plain message names the install lines in section 7), or the browser could not start (the message gives the first line of the error) |
 | 3 | a usage error: a bad width or theme, or a target that is neither a URL nor an existing file |
 
@@ -173,11 +175,18 @@ folds; `folds_open` also counts toward the row's `status`, as does each entry of
 
 - **Feature traps.** When the page uses a stand-in (stub, fake or mock), an iframe or an evaluate
   whose result is unused, run the matching check from the one trap list in `artifact-pages.md`
-  ("Probe traps", R21).
+  ("Probe traps", L21).
 - **Interaction states are not reached, beyond folds and named views.** The probe measures the page
   as it loads, with its `details` open, and at each `--view`. Any other state reached only by clicking (an open menu, an inactive tab,
   an error after submit) is listed from the brief as not probed, for the user's own capture. A
   hidden tab panel is neither measured nor called empty; `--section` naming one reports it missing.
+- **Covered or cut-off controls are not measured.** A control under another layer passes, and so does
+  an icon-only control cut off by a box that hides overflow. Compare the boxes and the paint order,
+  count a layer with `pointer-events: none` as a cover (`elementFromPoint` skips it), and look in
+  each temporary state: playing, loading, a toast up.
+- **A pane styled only by `--vscode-` variables needs their values.** Outside the host they are unset,
+  so dark reads NOT-RUN. Probe a scratch copy with a style block that sets the variables it uses
+  under `body.vscode-dark` and `body.vscode-high-contrast`.
 - **A file:// copy cannot make its own requests.** The browser blocks fetch, XHR and module scripts
   from a local file, so each row carries those console errors. They stay findings; the report adds
   a note to serve the folder over local http (`python3 -m http.server`, run in that folder) and
@@ -215,16 +224,16 @@ folds; `folds_open` also counts toward the row's `status`, as does each entry of
 
 - A browser context takes a viewport size and a colour scheme (`light`, `dark`, `no-preference`);
   a page can switch its colour scheme later with `emulate_media` (playwright.dev, Python docs,
-  "Emulation", read 2026-10-13). The probe does not emulate reduced motion (Playwright's API offers
+  "Emulation", read 2026-12-24). The probe does not emulate reduced motion (Playwright's API offers
   `reduced_motion`; not used here). It uses `forced_colors="active"` on the context for
-  high contrast outside a VS Code pane (the API reference's `new_context` parameter).
+  high contrast outside a VS Code pane (the same page).
 - `page.on("console", ...)` with `msg.type == "error"` and `page.on("pageerror", ...)` report a
   thrown exception and a logged error; `Element.checkVisibility` tells a rendered section from a
   hidden one, and Chromium lays out a closed fold's body (run on Playwright for Python with Chromium
   153, 2026-11-03, in `RealBrowser`; not a docs read).
 - Playwright runs its browsers headless by default; a window opens only when `headless` is set to
   false, which the probe never does (playwright.dev, Python docs, "Getting started - Library",
-  read 2026-10-13).
+  read 2026-12-24).
 - **Install, run by the user, never by the skill:** `pip install playwright`, then
   `playwright install` (the same page: the package, then the browser binaries for Chromium, Firefox
   and WebKit). The probe uses Chromium.

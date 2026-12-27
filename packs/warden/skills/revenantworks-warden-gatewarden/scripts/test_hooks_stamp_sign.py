@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 from _scratch import force_rmtree
-from test_hooks import HOOKS, NO_WINDOW, PY, _STATE, bash, git, run_hook
+from test_hooks import HOOKS, NO_WINDOW, PY, _STATE, bash, git, load_ci_stamp, run_hook
 
 
 class StampSignTests(unittest.TestCase):
@@ -173,6 +173,64 @@ class StampSignTests(unittest.TestCase):
         self.assertEqual(self.push()[0], 2, "head mismatch")
         os.remove(self.path("push-intent.json"))
         self.assertEqual(self.push()[0], 2, "no intent")
+
+    # ------------------------------------------------------------ the log of a run that is still going
+    def run_ci(self, *steps):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GATEWARDEN_", "PYTHONUNBUFFERED"))}
+        env["GATEWARDEN_STATE"] = _STATE
+        return subprocess.Popen([PY, str(HOOKS / "ci_stamp.py"), "run", "--repo", self.work, *steps],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                errors="replace", env=env, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+
+    def log(self):
+        try:
+            return Path(self.path("ci-last.log")).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+
+    def test_a_line_of_a_running_check_is_in_the_log_before_the_check_ends(self):
+        go = os.path.join(self.tmp, "go")
+        child = ("import os, time\nprint('first line')\nend = time.time() + 60\n"
+                 f"while not os.path.exists({go!r}) and time.time() < end: time.sleep(0.1)\n")
+        p = self.run_ci("--", PY, "-c", child)
+        try:
+            end = time.time() + 30
+            while "first line" not in self.log() and time.time() < end and p.poll() is None:
+                time.sleep(0.1)
+            seen, running = self.log(), p.poll() is None
+        finally:
+            Path(go).write_text("")
+            out = p.communicate(timeout=60)[0]
+        self.assertTrue(running, out)
+        self.assertIn("first line", seen)
+        self.assertEqual(p.returncode, 0, out)
+
+    def test_each_step_ends_with_its_exit_and_time_and_a_red_one_gives_no_stamp(self):
+        for name, body in (("green.py", "print('no newline', end='')\n"),
+                           ("red.py", "print('SKIP lint', end='')\nraise SystemExit(3)\n")):
+            Path(self.tmp, name).write_text(body)
+        fwd = Path(self.tmp).as_posix()
+        py = Path(PY).as_posix()
+        p = self.run_ci("--step", f'"{py}" "{fwd}/green.py"', "--step", f'"{py}" "{fwd}/red.py"')
+        out = p.communicate(timeout=60)[0]
+        self.assertEqual(p.returncode, 3, out)
+        self.assertFalse(os.path.exists(self.path("ci-pass.json")))
+        self.assertRegex(self.log(), r"(?m)^no newline$")
+        self.assertRegex(self.log(), r"(?m)^-- ci_stamp: \S.*green\.py: exit 0 in \d+ s$")
+        self.assertRegex(self.log(), r"(?m)^-- ci_stamp: \S.*red\.py: exit 3 in \d+ s$")
+        p = self.run_ci("--", PY, "-c", "print('unit: exit 0, 4 tests')")
+        out = p.communicate(timeout=60)[0]
+        self.assertEqual(p.returncode, 0, out)
+        self.assertRegex(self.log(), r"(?m)^-- ci_stamp: .*: exit 0 in \d+ s$")
+        self.assertEqual(json.loads(Path(self.path("ci-pass.json")).read_text())["steps_ran"], ["unit"])
+
+    def test_the_closing_line_is_no_step_and_no_missing_tool(self):
+        self.assertEqual(load_ci_stamp().step_record("-- ci_stamp: python all.py: exit 0 in 3 s\n"), ([], []))
+        # the step's own words stand in the line: a script named for a skip is not a skipped check
+        Path(self.tmp, "skip missing.py").write_text("print('ok')\n")
+        p = self.run_ci("--", PY, os.path.join(self.tmp, "skip missing.py"))
+        out = p.communicate(timeout=60)[0]
+        self.assertEqual(p.returncode, 0, out)
 
 
 if __name__ == "__main__":

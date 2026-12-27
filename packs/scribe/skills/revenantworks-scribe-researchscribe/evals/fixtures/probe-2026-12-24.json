@@ -1,0 +1,313 @@
+{
+ "probed": "2026-12-24",
+ "tool": "the fetch tool (WebFetch), one call per URL, no retry",
+ "note": "Refresh of the route table: one URL per first route, four avoid routes. OTHER = unreadable (a PDF's raw bytes; the store's home page).",
+ "rows": [
+  {
+   "id": 141,
+   "round": "refresh",
+   "set": "routes",
+   "family": "paper-arxiv",
+   "url": "https://arxiv.org/abs/2402.08021",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 142,
+   "round": "refresh",
+   "set": "routes",
+   "family": "paper-arxiv",
+   "url": "https://arxiv.org/pdf/2402.08021",
+   "outcome": "OTHER",
+   "tier": 1
+  },
+  {
+   "id": 143,
+   "round": "refresh",
+   "set": "routes",
+   "family": "paper-arxiv",
+   "url": "https://arxiv.org/html/2402.08021",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 144,
+   "round": "refresh",
+   "set": "routes",
+   "family": "paper-doi",
+   "url": "https://api.crossref.org/works/10.1145/3630106.3658996",
+   "outcome": "OK",
+   "tier": 2
+  },
+  {
+   "id": 145,
+   "round": "refresh",
+   "set": "routes",
+   "family": "biomedical",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7095418/",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 146,
+   "round": "refresh",
+   "set": "routes",
+   "family": "python-package",
+   "url": "https://pypi.org/project/obsws-python/",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 147,
+   "round": "refresh",
+   "set": "routes",
+   "family": "python-package",
+   "url": "https://raw.githubusercontent.com/aatikturk/obsws-python/main/LICENSE",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 148,
+   "round": "refresh",
+   "set": "routes",
+   "family": "github",
+   "url": "https://api.github.com/repos/rtk-ai/rtk/releases/latest",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 149,
+   "round": "refresh",
+   "set": "routes",
+   "family": "github",
+   "url": "https://github.com/obsproject/obs-studio/releases",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 150,
+   "round": "refresh",
+   "set": "routes",
+   "family": "vulnerability",
+   "url": "https://api.osv.dev/v1/vulns/GHSA-9wx4-h78v-vm56",
+   "outcome": "OK",
+   "tier": 2
+  },
+  {
+   "id": 151,
+   "round": "refresh",
+   "set": "routes",
+   "family": "vulnerability",
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2024-35195",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 152,
+   "round": "refresh",
+   "set": "routes",
+   "family": "standard-ietf",
+   "url": "https://www.rfc-editor.org/rfc/rfc9309.txt",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 153,
+   "round": "refresh",
+   "set": "routes",
+   "family": "standard-ietf",
+   "url": "https://datatracker.ietf.org/api/v1/doc/document/rfc9309/",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 154,
+   "round": "refresh",
+   "set": "routes",
+   "family": "us-gov-data",
+   "url": "https://www.bls.gov/news.release/cpi.nr0.htm",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 155,
+   "round": "refresh",
+   "set": "routes",
+   "family": "us-gov-data",
+   "url": "https://www.federalregister.gov/api/v1/documents.json?per_page=2&conditions[term]=robots",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 156,
+   "round": "refresh",
+   "set": "routes",
+   "family": "us-gov-data",
+   "url": "https://api.worldbank.org/v2/country/USA/indicator/SP.POP.TOTL?format=json&per_page=2",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 157,
+   "round": "refresh",
+   "set": "routes",
+   "family": "release-lifecycle",
+   "url": "https://endoflife.date/api/python.json",
+   "outcome": "OK",
+   "tier": 3
+  },
+  {
+   "id": 158,
+   "round": "refresh",
+   "set": "routes",
+   "family": "steam",
+   "url": "https://store.steampowered.com/api/appdetails?appids=620",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 159,
+   "round": "refresh",
+   "set": "routes",
+   "family": "steam",
+   "url": "https://store.steampowered.com/app/620/",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 160,
+   "round": "refresh",
+   "set": "routes",
+   "family": "steam",
+   "url": "https://store.steampowered.com/appreviews/620?json=1",
+   "outcome": "OTHER",
+   "tier": 1
+  },
+  {
+   "id": 161,
+   "round": "refresh",
+   "set": "routes",
+   "family": "encyclopedia",
+   "url": "https://en.wikipedia.org/wiki/Robots.txt",
+   "outcome": "OK",
+   "tier": 3
+  },
+  {
+   "id": 162,
+   "round": "refresh",
+   "set": "routes",
+   "family": "community",
+   "url": "https://forum.godotengine.org/latest.json",
+   "outcome": "OK",
+   "tier": 4
+  },
+  {
+   "id": 163,
+   "round": "refresh",
+   "set": "routes",
+   "family": "community",
+   "url": "https://hn.algolia.com/api/v1/search?query=robots.txt&hitsPerPage=2",
+   "outcome": "OK",
+   "tier": 4
+  },
+  {
+   "id": 164,
+   "round": "refresh",
+   "set": "routes",
+   "family": "product",
+   "url": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallTitle=Vacuum",
+   "outcome": "OK",
+   "tier": 2
+  },
+  {
+   "id": 165,
+   "round": "refresh",
+   "set": "routes",
+   "family": "product",
+   "url": "https://www.rtings.com/vacuum/reviews/best/robot-vacuums",
+   "outcome": "HTTP_404",
+   "tier": 3
+  },
+  {
+   "id": 166,
+   "round": "refresh",
+   "set": "routes",
+   "family": "product",
+   "url": "https://www.rtings.com/robot-vacuum/reviews",
+   "outcome": "OK",
+   "tier": 3
+  },
+  {
+   "id": 167,
+   "round": "refresh",
+   "set": "routes",
+   "family": "docs-site",
+   "url": "https://code.claude.com/docs/llms.txt",
+   "outcome": "OK",
+   "tier": 2
+  },
+  {
+   "id": 168,
+   "round": "refresh",
+   "set": "routes",
+   "family": "app-store",
+   "url": "https://itunes.apple.com/search?term=wine&entity=software&limit=8",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 169,
+   "round": "refresh",
+   "set": "routes",
+   "family": "domain-registry",
+   "url": "https://rdap.verisign.com/com/v1/domain/example.com",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 170,
+   "round": "refresh",
+   "set": "routes",
+   "family": "domain-registry",
+   "url": "https://pubapi.registry.google/rdap/domain/web.dev",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 171,
+   "round": "refresh",
+   "set": "routes",
+   "family": "biomedical",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/32015507/",
+   "outcome": "BOT_CHALLENGE",
+   "tier": 1
+  },
+  {
+   "id": 172,
+   "round": "refresh",
+   "set": "routes",
+   "family": "python-package",
+   "url": "https://pypi.org/pypi/requests/json",
+   "outcome": "OK",
+   "tier": 1
+  },
+  {
+   "id": 173,
+   "round": "refresh",
+   "set": "routes",
+   "family": "paper-arxiv",
+   "url": "https://api.openalex.org/works/doi:10.1145/3630106.3658996",
+   "outcome": "OK",
+   "tier": 3
+  },
+  {
+   "id": 174,
+   "round": "refresh",
+   "set": "routes",
+   "family": "community",
+   "url": "https://api.stackexchange.com/2.3/info?site=stackoverflow",
+   "outcome": "SITE_BLOCKED",
+   "tier": 4
+  }
+ ]
+}

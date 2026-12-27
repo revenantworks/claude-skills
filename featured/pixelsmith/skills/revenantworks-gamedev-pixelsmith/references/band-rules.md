@@ -11,13 +11,13 @@ Each band renders at a whole-number zoom with nearest-neighbour filtering. For 1
 Value = brightness with hue removed, 0–100: (0.30 R + 0.59 G + 0.11 B) / 2.55 on 0–255 channels.
 
 - **Terrain owns the middle:** every terrain pixel sits in 25–60. Terrains differ by hue and texture more than value.
-- **Assets own the ends:** a mobile unit's dominant value is ≥70 or ≤15; a building's is ≥70. Nothing decorative uses the ends.
+- **Assets own the ends:** a mobile unit's dominant value is ≥70 and at least 25 above the lightest terrain it sits on, or ≤15 and at least 25 below the darkest; a building takes the light end. Nothing decorative uses the ends.
 - **The gap:** an asset's dominant value differs from every terrain it can sit on by ≥25 (checked in `contrast.md`).
 - **Per material:** base, shadow (base −15 to −20), highlight (base +10 to +15). Shadows shift cool and highlights warm in hue; the value steps stay as stated. 6–12 colours per asset; more flatten the silhouette at mid.
 
 **Terrain tiles.** Texture stays within ±8 of the tile base (so inside 25–60, and no speckle in a mid block). A transition tile keeps each side's own values, never an invented middle. Decoration on its own layer follows the detail budget.
 
-**Animation.** Dominant value constant across frames within ±3, so a block does not flicker at mid. The brief states directions per class (4 or 8) and frames per activity; each frame is scored as its own silhouette (N1, N2).
+**Animation.** Dominant value constant across frames within ±3, so a block does not flicker at mid. The brief states directions per class (4 or 8) and frames per activity; each frame is scored as its own silhouette (N1, N2). In motion the classes still read apart: the scorecard's motion line (`look-test.md`).
 
 ## Near band — one asset is itself
 

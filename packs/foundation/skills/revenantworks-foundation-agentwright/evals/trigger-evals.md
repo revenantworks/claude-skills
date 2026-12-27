@@ -1,6 +1,6 @@
 # Trigger Evals — 36 queries (18 should / 18 shouldn't)
 
-- Provenance: derived from revenantworks-foundation-agentwright v1.0.0; last re-anchored to v1.0.5, 2026-12-14; 2026-10-04 changes carry no version bump (private-test-phase rule). Full re-anchor history moved to evals/RESULTS.md.
+- Provenance: derived from revenantworks-foundation-agentwright v1.0.0; last re-anchored to v1.0.20, 2026-12-24; 2026-10-04 changes carry no version bump (private-test-phase rule). Full re-anchor history moved to evals/RESULTS.md.
 - Counts: 36 queries (18 should, 18 should-not, 4 pairs), judged cold against name + description only (method notes moved to evals/RESULTS.md).
 - Owed: rows 15, 16, 24-26, 29 and 32 were re-judged by hand against the 2026-10-01 description (security scan moved to gatewarden, vendor targets cut, retired names re-pointed); the cold re-judge of every row is still owed, not claimed.
 
@@ -30,7 +30,7 @@
 | 22 | harden the ops spec for my inbox agent — caps, retries, kill switch | SHOULD |
 | 23 | agentwright refresh | SHOULD (platform-notes baseline maintenance — no spec run) |
 | 24 | my inbox agent has delete and send granted but only ever reads — check what it's actually allowed to do | SHOULD NOT (runtime tool-grant scope — gatewarden scan) |
-| 25 | is my scheduled agent leaking credentials? the API key is pasted into its instructions and its errors dump the whole payload | SHOULD NOT (runtime credentials exposure — gatewarden scan) |
+| 25 | is my scheduled agent leaking credentials? the API key is pasted into its instructions and its errors dump the whole payload | SHOULD NOT (a key pasted where it can be read is a leak — keywarden) |
 | 26 | security-scan this agent — here's its tool list and its retry policy | SHOULD NOT (runtime scan — gatewarden scan) |
 | 27 | audit how this skill package is built — is its SKILL.md structured to best practice | SHOULD NOT (the skill artifact, not an agent's runtime permissions — skillwright) |
 | 28 | scan my repo for hardcoded secrets and vulnerable dependencies | SHOULD NOT (code-level — security harness; the new security clause claims an agent's grants, not a codebase) |

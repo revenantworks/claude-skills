@@ -436,7 +436,8 @@ function sparkle() {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = fq; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.045, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 2.5); o.connect(g); g.connect(SND.sparkG); o.start(t); o.stop(t + 2.6);
 }
 const byId = id => SC.find(x => x.id === id);
-const CUES = [[byId('cold').t0 + byId('cold').k.bang, 1.2], [byId('inflation').t0 + byId('inflation').k.boom, .9], [byId('matter').t0 + byId('matter').k.ann, .55], [byId('forge').t0 + byId('forge').k.fuse, .5], [byId('next').t0 + .3, .5]];
+const CUES = [['cold', 'bang', 1.2], ['inflation', 'boom', .9], ['matter', 'ann', .55], ['forge', 'fuse', .5], ['next', .3, .5]] // [scene, key time or seconds, strength]; a scene this film lacks is skipped
+  .flatMap(([id, at, str]) => { const s = byId(id), x = s && (typeof at === 'number' ? at : s.k[at]); return x === undefined ? [] : [[s.t0 + x, str]]; });
 function audioFrame(t, playing) {
   if (!SND.ac) return; const ac = SND.ac, now = ac.currentTime, s = SC[sceneAt(t)], m = MOOD[s.id] || [.5, .5, .3];
   const on = playing && SND.music ? 1 : 0, fd = Math.min(1, t / 3, (TOTAL - t) / 4), duck = vo && !vo.paused ? .62 : 1;
@@ -750,7 +751,7 @@ function loop(now) {
 { const inp = $('#age'), out = $('#you');
   const sayYou = () => { const a = +inp.value; if (!(a > 0 && a < 130)) { out.textContent = ''; return; }
     const secs = a * 365.25 * 86400 / (13.8e9 * 365.25 * 86400 / (365.25 * 86400)); // a year of film = 13.8 billion years
-    out.innerHTML = `On the cosmic calendar your ${a} years take <b>${secs < .1 ? secs.toFixed(3) : secs.toFixed(2)} seconds</b>, the last blink before midnight on December 31. The hydrogen in your body is older: its nuclei formed in chapter ${byId('moments').n}, in the first second.`; };
+    out.innerHTML = `On the cosmic calendar your ${a} years take <b>${secs < .1 ? secs.toFixed(3) : secs.toFixed(2)} seconds</b>, the last blink before midnight on December 31.${byId('moments') ? ` The hydrogen in your body is older: its nuclei formed in chapter ${byId('moments').n}, in the first second.` : ''}`; };
   inp.addEventListener('input', sayYou); inp.addEventListener('keydown', e => e.stopPropagation()); }
 $('#again').addEventListener('click', e => { e.stopPropagation(); $('#end').classList.remove('on'); seek(0); setPlay(true); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (playing) setPlay(false); if (SND.ac && SND.ac.state === 'running') SND.ac.suspend(); });

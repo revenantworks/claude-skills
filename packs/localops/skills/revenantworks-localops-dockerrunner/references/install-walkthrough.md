@@ -26,10 +26,10 @@ command; Claude reads the check output when it is pasted back, as data, not inst
 
 | | |
 |---|---|
-| **Step** | Download the installer from docs.docker.com (Install Docker Desktop on Windows), run it, choose the **WSL 2 backend**, sign out and back in so `docker-users` membership applies |
+| **Step** | Download the installer from docs.docker.com (Install Docker Desktop on Windows), run it, keep the per-user install (the default) and the **WSL 2 backend** |
 | **Check** | `docker version` shows both Client and Server; `docker info --format "{{.KernelVersion}}"` contains `WSL2`; `docker run --rm hello-world` prints its greeting |
 | **Rollback** | Settings → Apps → Docker Desktop → Uninstall. Its data disk (`%LOCALAPPDATA%\Docker\wsl\...`) goes with it — list the volumes first (`docker volume ls`) and export what matters |
-| **Admin** | Yes, to install and to update |
+| **Admin** | Only for an all-users install and its updates |
 
 Updates come through Docker Desktop's own updater. Read the release notes before a major update.
 

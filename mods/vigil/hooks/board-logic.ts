@@ -208,7 +208,7 @@ export const healthFault = (feed: Feed): string | null => {
     if (p.caught > 0) return `${name} caught ${p.caught} hook error(s). Fix: /rw-vigil doctor, then restart Claude Code.`
   }
   const d = h.drift.find(x => x.state === 'differs')
-  if (d) return `Hook ${d.hook} differs from the shipped copy. Fix: reinstall the mod.`
+  if (d) return `Hook ${d.hook} differs from its pack's copy. Copy the hook again from its pack (gatewarden drift shows the difference).`
   return null
 }
 

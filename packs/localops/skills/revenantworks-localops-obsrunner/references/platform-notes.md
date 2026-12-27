@@ -1,6 +1,6 @@
 # Platform notes — specs, upload rules and policy pointers
 
-> **Last verified: 2026-10-01** — calendar surface, 90 days (`volatile.json`). Platform rules
+> **Last verified: 2026-12-24** (unread rows keep their date) — calendar surface, 90 days (`volatile.json`). Platform rules
 > change without notice: every figure here is a starting point, and the hand-back says "check
 > live" before the user relies on it. **Nothing here is legal advice.** No channel is named; the
 > platforms are named only as public tools whose docs were read.
@@ -19,16 +19,15 @@
 
 ## 1. Chapters
 
-A major video platform's chapter rules (help article on chapters, read 2026-10-01): the first
+A major video platform's chapter rules (chapters help, read 2026-12-24): the first
 chapter starts at 00:00; at least three chapters; each at least 10 seconds. `post chapters`
 applies all three and fails rather than ship a list the platform will ignore. The chapter words
 are commscribe's; obsrunner supplies the times.
 
 ## 2. Thumbnails and vertical video
 
-- Thumbnails (same platform's help, read 2026-10-01): JPG or PNG, 16:9 (9:16 for short-form),
-  at least 640 px wide; size limits differ between mobile and desktop upload, and custom
-  thumbnails need a verified account. Art from a frame grab is comfyrunner's; overlay type and
+- Thumbnails (same platform's help, read 2026-12-24): JPG or PNG, 16:9 and at least 640 px wide
+  (short-form: 9:16, at least 640 px high), up to 50 MB; custom thumbnails need a verified account. Art from a frame grab is comfyrunner's; overlay type and
   colour are brandscribe's.
 - Vertical clips: 1080x1920 (9:16). obsrunner uses one fixed crop box per segment, chosen by the
   owner.
@@ -38,10 +37,10 @@ are commscribe's; obsrunner supplies the times.
 - obsrunner writes an upload sheet; the user uploads by hand.
 - Why not automate it: the video platform's developer policies forbid automated uploads,
   comments or likes without the user's prior express consent, and forbid downloading or caching
-  platform audiovisual content without written approval. API projects made after 2020-07-28 that
-  have not passed an audit upload private-only (videos.insert docs and developer policies, read
-  2026-10-01). A streaming platform's developer agreement could not be read by the fetcher and is
-  **unverified**; read it by hand before any API mode is built.
+  platform audiovisual content without written approval. Since 2026-11-02
+  an unaudited API project's upload is no longer forced private; with no privacy set it goes
+  **public** (API revision history, developer policies, 2026-12-24). A streaming
+  platform's developer agreement is **unverified** (no text for the fetcher): read it by hand.
 - Uploads are the user's, from the upload sheet; no API upload mode is built (owner decision
   2026-10-01).
 
@@ -54,15 +53,15 @@ question, not the skill's.
 
 ## 5. Sponsorship disclosure
 
-For a sponsored stream, guidance summaries say: disclose in plain words ("Ad", "Sponsored"),
-spoken and on screen, repeated through a long stream. The primary regulator text was not read.
+For a sponsored stream the US regulator's endorsement guide (read 2026-12-24) says: plain words
+("Ad", "Sponsored by X"), best both spoken and on screen, repeated through the stream.
 obsrunner checks only that an on-screen disclosure source exists and is visible when the user
 flags a stream as sponsored; the wording is commscribe's.
 
 ## 6. Multistreaming
 
-Simulcasting rules differ by platform (quality parity, no redirecting viewers, rules about
-showing merged chat that changed in early 2026). **Read each platform's current rule live**
+Simulcasting rules differ by platform (quality parity, no redirecting viewers, merged chat; from
+secondary sources, 2026-10-01; the official page gave no text). **Read each platform's current rule live**
 before advising.
 
 ## 7. Chat moderation — out of scope

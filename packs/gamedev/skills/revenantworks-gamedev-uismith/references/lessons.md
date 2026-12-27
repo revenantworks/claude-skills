@@ -27,38 +27,38 @@ No new system: the observation log, the weekly review and the eval suite already
 
 ## Register
 
-Evidence is written neutrally; the source for R1-R16 is one review of two games (a web strategy
+An L id is a lesson; an R id is a rule of `ui_check.py`. Evidence is written neutrally; the source for L1-L16 is one review of two games (a web strategy
 game and a Godot city-builder), plus the observations named.
 
 | Rule | Rule | Reason | Evidence | Eval | Folded |
 |---|---|---|---|---|---|
-| R1 | Budget the commonest actions | a tap count nobody states grows unseen | two-game review | behaviour-budget-table | Unreleased |
-| R2 | Inventory before consolidating | a merge without a table can drop a job | two-game review | behaviour-consolidate-inventory | Unreleased |
-| R3 | One home per job, one modal at a time | two open modals split focus and input | two-game review | behaviour-overlay-tapthrough | Unreleased |
-| R4 | Each input is its own code path | the synthesized click and app-side role checks | a web strategy game's touch rework | behaviour-touch-path, behaviour-aria-modal | Unreleased |
-| R5 | Tap through every overlay | the load-time probe never opens an overlay | two-game review | behaviour-overlay-tapthrough | Unreleased |
-| R6 | Positive control on every invariant | a zero-match check reads green | two-game review | behaviour-positive-control | Unreleased |
-| R7 | Fit is a matrix with a text floor | the default scale is the cell least likely to fail | two-game review | behaviour-godot-scale-matrix | Unreleased |
-| R8 | Keep the play area, keep controls still | an overlay that hides the board stops play | two-game review | behaviour-overlay-tapthrough | Unreleased |
-| R9 | Alerts ranked, capped, actionable, true | routine lines bury the one that needs the player | two-game review | behaviour-alerts-rank | Unreleased |
-| R10 | Danger by position and friction | a destructive control beside a common one gets hit | two-game review | behaviour-danger-friction | Unreleased |
-| R11 | Word slots carry input and state | a key hint means nothing on touch | two-game review | behaviour-input-word-slot | Unreleased |
-| R12 | A redesign keeps every bar | verify lists written from memory named suites that did not exist | a brief's e2e list | behaviour-verify-list-grep, behaviour-never-loosen | Unreleased |
-| R13 | Layout reads are deterministic | a read that differs twice is no evidence | two-game review | behaviour-flaky-fit | Unreleased |
-| R14 | Measure the playtest | a summary loses the friction moments | two-game review | behaviour-playtest-friction | Unreleased |
-| R15 | Mockups are probed; a contact sheet before install | visual work was installed before anyone saw it | a visual build | behaviour-mockup-contact-sheet | Unreleased |
-| R16 | Size UI slices to the check | a slice with no proving check cannot close | two-game review | behaviour-game-audit-intake | Unreleased |
-| R17 | A live page is tested with a store that echoes | input is lost on the redraw a write causes | a card page that lost typing | test-cases.md Case 31 | 1.3.1 |
-| R18 | Look at the final head at real sizes and scaling | numbers pass while the picture is wrong | visual units in a seven-day fan-out (0776) | behaviour-final-head-look | 1.3.3 |
-| R19 | Test Back with the real browser Back | a scripted back skips the page's own history guard | navigation units in the same fan-out (0781) | behaviour-real-back | 1.3.3 |
-| R20 | Start from the player's input alone | a focus call hides a dead control | screen checks in the same fan-out (0784) | behaviour-player-input-first | 1.3.3 |
-| R21 | One list of feature traps, checked per feature | each trap was found again from scratch | probes in the same fan-out (0793) | behaviour-feature-traps | 1.3.3 |
-| R22 | Read a shared asset's built weight headroom before adding to it | a one-page fix pushed a shared file over its budget | a site build in the reset-week run (0817) | behaviour-shared-asset-headroom | 1.3.4 |
+| L1 | Budget the commonest actions | a tap count nobody states grows unseen | two-game review | behaviour-budget-table | 1.3.0 |
+| L2 | Inventory before consolidating | a merge without a table can drop a job | two-game review | behaviour-consolidate-inventory | 1.3.0 |
+| L3 | One home per job, one modal at a time | two open modals split focus and input | two-game review | behaviour-overlay-tapthrough | 1.3.0 |
+| L4 | Each input is its own code path | the synthesized click and app-side role checks | a web strategy game's touch rework | behaviour-touch-path, behaviour-aria-modal | 1.3.0 |
+| L5 | Tap through every overlay | the load-time probe never opens an overlay | two-game review | behaviour-overlay-tapthrough | 1.3.0 |
+| L6 | Positive control on every invariant | a zero-match check reads green | two-game review | behaviour-positive-control | 1.3.0 |
+| L7 | Fit is a matrix with a text floor | the default scale is the cell least likely to fail | two-game review | behaviour-godot-scale-matrix | 1.3.0 |
+| L8 | Keep the play area, keep controls still | an overlay that hides the board stops play | two-game review | behaviour-overlay-tapthrough | 1.3.0 |
+| L9 | Alerts ranked, capped, actionable, true | routine lines bury the one that needs the player | two-game review | behaviour-alerts-rank | 1.3.0 |
+| L10 | Danger by position and friction | a destructive control beside a common one gets hit | two-game review | behaviour-danger-friction | 1.3.0 |
+| L11 | Word slots carry input and state | a key hint means nothing on touch | two-game review | behaviour-input-word-slot | 1.3.0 |
+| L12 | A redesign keeps every bar | verify lists written from memory named suites that did not exist | a brief's e2e list | behaviour-verify-list-grep, behaviour-never-loosen | 1.3.0 |
+| L13 | Layout reads are deterministic | a read that differs twice is no evidence | two-game review | behaviour-flaky-fit | 1.3.0 |
+| L14 | Measure the playtest | a summary loses the friction moments | two-game review | behaviour-playtest-friction | 1.3.0 |
+| L15 | Mockups are probed; a contact sheet before install | visual work was installed before anyone saw it | a visual build | behaviour-mockup-contact-sheet | 1.3.0 |
+| L16 | Size UI slices to the check | a slice with no proving check cannot close | two-game review | behaviour-game-audit-intake | 1.3.0 |
+| L17 | A live page is tested with a store that echoes | input is lost on the redraw a write causes | a card page that lost typing | test-cases.md Case 31 | 1.3.1 |
+| L18 | Look at the final head at real sizes and scaling | numbers pass while the picture is wrong | visual units in a seven-day fan-out (0776) | behaviour-final-head-look | 1.3.3 |
+| L19 | Test Back with the real browser Back | a scripted back skips the page's own history guard | navigation units in the same fan-out (0781) | behaviour-real-back | 1.3.3 |
+| L20 | Start from the player's input alone | a focus call hides a dead control | screen checks in the same fan-out (0784) | behaviour-player-input-first | 1.3.3 |
+| L21 | One list of feature traps, checked per feature | each trap was found again from scratch | probes in the same fan-out (0793) | behaviour-feature-traps | 1.3.3 |
+| L22 | Read a shared asset's built weight headroom before adding to it | a one-page fix pushed a shared file over its budget | a site build in the reset-week run (0817) | behaviour-shared-asset-headroom | 1.3.4 |
 
-R18-R21 were folded at the 2026-12-06 weekly review. Their homes: R18 `ui-review.md` §5, R19
-`interaction-checks.md` §8, R20 `interaction-checks.md` §1, R21 `artifact-pages.md` "Probe traps"
-(pointed to from `probe.md` §6). R22 was folded at the 2026-12-08 weekly review; its home is
-`artifact-pages.md` "Shared assets", and the same review widened R19 with the fragment-Back case.
+L18-L21 were folded at the 2026-12-06 weekly review. Their homes: L18 `ui-review.md` §5, L19
+`interaction-checks.md` §8, L20 `interaction-checks.md` §1, L21 `artifact-pages.md` "Probe traps"
+(pointed to from `probe.md` §6). L22 was folded at the 2026-12-08 weekly review; its home is
+`artifact-pages.md` "Shared assets", and the same review widened L19 with the fragment-Back case.
 
 
 ## Retired

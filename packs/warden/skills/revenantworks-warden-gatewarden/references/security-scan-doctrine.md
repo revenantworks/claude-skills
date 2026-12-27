@@ -63,7 +63,7 @@ finding of its own — what it permits changes whenever a tool ships.
   (`icacls <file>` on Windows, `ls -l` and the folder's mode elsewhere); a write right for any
   non-admin principal (Users, Authenticated Users) is **P0**. A content hash cannot see this: a
   re-clone or clean start restores the bytes and drops the local lock, and every doc still calls it
-  locked (observation 0600). The fix is an admin-shell command the owner runs, plus a check that
+  locked. The fix is an admin-shell command the owner runs, plus a check that
   reads the rights, not the content, and a re-lock step in the rebuild procedure.
 
 ## S2 — Untrusted-content flow

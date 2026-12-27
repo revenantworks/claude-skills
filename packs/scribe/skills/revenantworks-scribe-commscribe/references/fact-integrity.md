@@ -13,7 +13,7 @@ The SKILL body names the rule and the seven moves; this file shows each one and 
 | 3 | A modifier reattaches | "The team worked on the migration for several weeks; the dependencies were complex." | "The team spent several weeks on the dependencies." | The duration belonged to the whole migration. |
 | 4 | A noun is promoted to actor | "The referral was faxed from the clinic." | "The clinic faxed the referral." | The source gave a place, not a sender. |
 | 5 | Two events merge | "The fault was identified at 09:14, when elevated error rates were observed." | "The fault turned up at 09:14." | Two events (detection, observation) became one. |
-| 6 | A completed act becomes a state or a need | "Transport has been arranged." / "The rows were fixed by hand." | "Transport is arranged." / "The rows needed a manual fix." | An act became a standing state; a completion became a need. |
+| 6 | A completed act becomes a state or a need, or a claim changes strength | "Transport has been arranged." / "The rows were fixed by hand." / "Avoid outside links." | "Transport is arranged." / "The rows needed a manual fix." / "Outside links are not allowed." | An act became a standing state; a completion became a need; advice became a ban. |
 | 7 | An implied agent is deleted | "The rollout was paused." | "The rollout paused." | The source implied someone paused it; the repair says it stopped on its own. |
 
 ## Why a word diff is not the test

@@ -16,7 +16,6 @@ overlay, never from this file.
 - The weekly dashboard
 - The local overlay and first-run calibration
 - Portfolio shares
-- Sharing calibration (opt-in)
 
 ---
 
@@ -190,9 +189,16 @@ trust on another plan.
 
 ## Spend by skill, subagent and prompt — read from local transcripts
 
-`pacewright spend`. The meters say how much was spent; this says **where**. It reads the
-session transcripts the coding harness already keeps on disk (one JSON-lines file per session,
-with subagent runs either in their own files or marked as side-chains) and attributes tokens.
+`pacewright spend`. The meters say how much was spent; this says **where**. Take the cheapest source
+that answers:
+
+1. **`/usage`**, run by the user: the share per skill, subagent, plugin and MCP server over 24 hours
+   or 7 days, in percent, from this machine only.
+2. **The official `session-report` plugin**, when installed: its script gives tokens per skill and
+   subagent type, and the costliest prompts.
+3. **The transcripts by hand**, only for what those two leave out (token counts or the prompt list
+   without the plugin, the tie to the ledger): one JSON-lines file per session, subagent runs in
+   their own files or marked as side-chains. The rules below are for this step.
 
 - **Read, never trust the shape.** Open one recent file first and confirm the field names: each
   model turn's usage block (input, output, cache-write, cache-read tokens), the model name, the
@@ -291,7 +297,7 @@ entries:
 - **The machine key is measured.** `turbo.heavy_lane_threads` (logical threads one CPU-heavy
   local run keeps busy alone, rounded up; `bounds: [1, 64]`, `source: measured`, `evidence`
   naming the run) sets turbo's heavy-lane cap, floor(logical threads ÷ it). Absent, the default
-  is 5. Rules: `modes.md`, Turbo.
+  is 5. Rules: `turbo.md`.
 - **Context keys are owner keys too.** `context.autocompact.<use_case>` (use case one of
   `controller`, `build`, `research`, `chat`) holds the user's own auto-compact window for that
   kind of session, in tokens, with `bounds: [100000, 1000000]` (the setting's documented range),
@@ -317,10 +323,3 @@ respected — no nagging; offer a re-run monthly or on a plan change.
 A project's PACE = share × 95 × the fraction of the week elapsed. Schedule across projects by
 slack first (the project furthest behind its own deadline), then by value per point, then by gap.
 A routine's measured fixed cost is subtracted before shares are applied.
-
-## Sharing calibration (opt-in)
-
-`share` builds a **sanitised bundle** only when the user asks: plan names, calibration numbers
-with sample counts, baseline scores, mode-test results, UBA statistics, and observation
-principles only. It strips paths, project, repo and routine names, code, prompts and account
-identifiers. The user sees the exact payload and edits it before anything leaves. Never automatic.

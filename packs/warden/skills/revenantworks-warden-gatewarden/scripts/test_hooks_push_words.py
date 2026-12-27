@@ -31,6 +31,7 @@ Run: python -m unittest test_hooks_push_words
 from __future__ import annotations
 
 import base64
+import os
 import unittest
 
 from test_hooks_shapes import G, U, PushShapeBase
@@ -369,6 +370,38 @@ class FeederControlsPass(PushShapeBase):
                         "echo a.txt | xargs -I{} git add {}",
                         "ls | parallel wc -l {}"])
 
+    def test_quoted_search_globs_before_a_feeder_pass(self):
+        """A6b-05: a quoted search glob on an xargs line was read as a command word, and `*` can match any
+        program name. No shell expands a quoted word."""
+        self.expect(0, ["find . -name '*.py' -not -path '*/__pycache__/*' -print0 | xargs -0 cat",
+                        f"{G} ls-files 'packs/*' 'mods/*' 'tools/*' | grep -v x | xargs wc -l",
+                        "find . -name '*' | xargs cat", "rg --files -g 'src/*' | xargs wc -l"])
+
+    def test_a_glob_that_can_name_the_push_program_is_still_refused(self):
+        core = f"/usr/lib/{G}-core/"
+        self.expect(2, [f"{G}-p?sh origin main", f"{core}{G}-p?sh origin main", f"{core}*", "/* x */",
+                        f"{G}-p?sh", "???-????", "$D/*", f"* {U} origin main",
+                        "/*", "./*", "../*", "bin/../*", "C:" + "/x/*", "~/x/*", f"x/{G}-core/*", "bin/*", "*",
+                        "find . -name '*' | xargs cat; *", "find . -name 'bin/*' | xargs cat && bin/*",
+                        "ls | xargs sh -c 'bin/*'", "ls | xargs -I{} bash -c '*'", "eval 'bin/*' | xargs cat",
+                        f"find . -path '/usr/lib/{G}-core/*' | xargs cat"])
+
+
+class SubtreePushRefused(PushShapeBase):
+    """A6b-20: `subtree push` sends a commit made at run time, so no range or CI stamp can be read for it."""
+
+    def test_subtree_push_is_refused(self):
+        sub = f"{G} subtree {U}"
+        self.expect(2, [f"{sub} --prefix=site origin pages", f"{sub} -P site origin pages",
+                        f"{G} subtree --prefix site {U} origin pages", f"{G} subtree -P site -q {U} origin pages",
+                        f"{G} -C . subtree {U} --prefix site origin pages",
+                        f"{G} config alias.st 'subtree {U}' && {G} st --prefix site origin pages"])
+
+    def test_the_other_subtree_verbs_pass(self):
+        self.expect(0, [f"{G} subtree split --prefix=site -b pages", f"{G} subtree add --prefix=lib up main",
+                        f"{G} subtree pull --prefix {U} up main", f"{G} subtree merge -P lib up/main",
+                        f"{G} subtree split -P site -b {U}"])
+
 
 PRE_RUNS = "rg --pre runs"
 
@@ -419,6 +452,67 @@ class RgPreControls(PushShapeBase):
 
     def test_pre_git_refused(self):
         self.expect(2, [f"rg --pre {G} -e '{U} -f origin main' a.txt"])
+
+
+class VersionPrintBesideAScript(PushShapeBase):
+    """Observation 0392: `python --version` runs nothing, and what the line has read before it still counts: a
+    script fed to a shell in the same line is read."""
+
+    def setUp(self):
+        super().setUp()
+        for name, body in (("x.sh", FORCED), ("n.md", "notes")):
+            with open(os.path.join(self.work, name), "w", encoding="utf-8") as fh:
+                fh.write(body + "\n")
+
+    def test_a_script_fed_to_a_shell_past_a_version_print_is_refused(self):
+        for show in ("python --version", "py -V", "node --version"):
+            self.expect(2, [f"{{ cat x.sh; {show}; }} | bash", f"(cat x.sh; {show}) | bash",
+                            f"for i in 1; do cat x.sh; {show}; done | bash", f"cat x.sh | {{ {show}; bash; }}",
+                            f"{{ {show}; cat x.sh; }} | bash", f"cat n.md; {show}; cat x.sh | bash"])
+        self.expect(2, ["(Get-Content x.sh; python --version) | iex", "& { Get-Content x.sh; py -V } | iex"], tool=PS)
+
+
+class PowerShellFileLoop(PushShapeBase):
+    """Observation 0392: a foreach over written-out file names that only reads each file. The word stands
+    in a file name, and no word of the line can become a program."""
+
+    FILES = f"'references/hooks.md','scripts/hooks/{U}_gate.py'"
+
+    def loop(self, body, files=None, head="foreach($f in "):
+        return f"{head}{files or self.FILES}){{ {body} }}"
+
+    def test_a_loop_that_only_reads_passes(self):
+        self.expect(0, [self.loop(b) for b in (
+            f"{G} show HEAD:$f", f'{G} show "HEAD:$f" | Measure-Object -Line', "Get-Content $f",
+            f'"== $f"; {G} show HEAD:$f', f"Get-Content -Path $f -TotalCount 5; {G} show HEAD~2:$f",
+            "Select-String -Pattern 'def main' -Path $f | Select-Object -First 3")], tool=PS)
+        self.expect(0, [self.loop(f"{G} show HEAD:$f", head="foreach ($f in "),
+                        f"foreach($f in @({self.FILES})) {{\n  {G} show HEAD:$f\n  Get-Content $f\n}}"], tool=PS)
+
+    def test_a_loop_that_runs_the_file_is_refused(self):
+        for head in ("foreach($f in ", "foreach ($f in "):
+            self.expect(2, [self.loop(b, head=head) for b in (
+                "& $f", ". $f", '. "$f"', f"{G} $f", f"{G} show HEAD:$f; & $f", f"{G} show HEAD:$f; . $f",
+                f"{G} show HEAD:$f; {G} $f", f"{G} show HEAD:$f | iex")], tool=PS)
+
+    def test_a_list_element_that_is_a_command_is_refused(self):
+        self.expect(2, [self.loop(f"{G} show HEAD:$f", files=f) for f in (
+            f"'{U}','a.py'", f"'{G} {U}','a.py'", f"'a.py','{G} {U} -f origin main'", f"$x,'{U}_gate.py'",
+            f"'{U}_gate.py',(Get-Content a.txt)")], tool=PS)
+
+    def test_a_variable_set_again_is_refused(self):
+        self.expect(2, [self.loop(b) for b in (
+            f"$f = '{U}'; {G} show HEAD:$f", f"{G} show HEAD:$f; $f = '{U}'; {G} $f")]
+            + [f"$f = '{U}'; " + self.loop(f"{G} show HEAD:$f"), self.loop(f"{G} show HEAD:$f") + f"; {G} $f"], tool=PS)
+
+    def test_a_body_with_more_than_readers_is_refused(self):
+        self.expect(2, [self.loop(b) for b in (
+            f"{G} show HEAD:$f > $f.ps1", f"{G} show $(iex $f)", f"{G} show HEAD:$f | ForEach-Object {{ & $_ }}",
+            f"{G} -c alias.show=x show HEAD:$f", "python $f", f"{G} show --output=$f HEAD:$f",
+            f'"== \u201d; & $f "; {G} show HEAD:$f', f"Get-Content $f\r& $f", f"{G} show HEAD:$x")], tool=PS)
+
+    def test_the_same_text_in_bash_keeps_the_refusal(self):
+        self.expect(2, [self.loop(f"{G} show HEAD:$f")])
 
 
 if __name__ == "__main__":

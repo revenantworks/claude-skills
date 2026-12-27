@@ -1,5 +1,76 @@
 # Changelog — revenantworks-scribe-researchscribe
 
+## [1.0.20] — 2026-12-24
+
+- a claim about a version records two values, the version it is about and the version of the source read; when they differ, the right tag is read or the claim is marked unverified
+- the project's own advisory is read beside the global record before "no fixed version is named" is written
+
+## [1.0.19] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.18] — 2026-12-24
+
+- "nobody answered" and "still open" count as absence claims and need the list that was searched
+
+## [1.0.17] — 2026-12-24
+
+- a searcher lane gets the house facts: what the user has set up or on hold
+
+## [1.0.16] — 2026-12-24
+
+- the unverified check takes the other right wordings
+
+## [1.0.15] — 2026-12-24
+
+- a blocked source always gets the filled capture request block; a bare ask for a paste is no answer
+
+## [1.0.14] — 2026-12-24
+
+- Two eval checks take more right wordings: a page that tries to steer assistants, and a version that is unverified. Case C29 names the fetch grant it needs.
+
+## [1.0.13] — 2026-12-24
+
+- description: names a literature review and a sourced market or trend report; tested beside Anthropic's deep-research skill
+
+## [1.0.12] — 2026-12-24
+
+- source pages and register read again: PyPI JSON and OpenAlex each read once, the arXiv PDF route is flaky, itch.io docs can be read; a new probe file; two test cases that shared a number are now C31 and C32
+
+## [1.0.11] — 2026-12-23
+
+- one same-host page that carries the deciding fact may be opened, in all three fetch rules and the workflow, with two native cases; an absence claim lists the places searched and the refuting reader takes it first; a search page with no result list is an attempt
+
+## [1.0.10] — 2026-12-23
+
+- description: Claude updates are scoutwright's and vaults vaultscribe's; suite rows for YouTube and X
+
+## [1.0.9] — 2026-12-23
+
+- the mods page names both things the mods refuse: a placeholder over a real secret, and a write of their own switch file
+
+## [1.0.8] — 2026-12-23
+
+- Every run loads less: the fetch rules, the local helpers and one anti-pattern are said once.
+- `references/verification.md`: the login rule names its one exception, a page the user asks for in
+  their own browser session; a sentence points at the two evidence tags again.
+- `references/research-mode.md` §7: a claim passed on keeps its tag and its strength.
+- `evals/test-cases.md`: the provenance line is whole again and says the description moved in 1.0.4.
+
+## [1.0.7] — 2026-12-23
+
+- `references/platform-facts.md` re-read 2026-12-23: the `fable` alias, the Ultra plan, the web search
+  price, workflows off by default on Pro; the issues it lists are closed without a fix seen.
+- The native `deep-research` skill is in the register (R5) and in the route table, with the same
+  stated size and yes as any fan-out.
+- `SOURCES.md`: R3's licence note and its claim cross-check mark corrected.
+- `references/hard-sources.md`: a row for venue rules pages that refuse the fetch tool.
+
+## [1.0.6] — 2026-12-23
+
+- `references/research-mode.md` §5: save the whole workflow result for the block log; the part it
+  named logged nothing. `scripts/block_log.py ingest` now takes either shape.
+
 ## [1.0.5] — 2026-12-10
 
 - references/pack.md: filmscribe joins the roster with its commscribe seam

@@ -15,6 +15,9 @@ Every field not given is kept from the existing file (meter_budgets, stop_bands
 and so on); the two stamps are always rewritten. `--owner-reading 93` records
 the owner's weekly reading with read_at = now, so the reset-eve line in
 dispatch_gate.py prefers it over a lagging meter file (observation 0350).
+`--app-reading 41` is the same for a percent this session read on the app's
+usage page: it goes to `app_reading`, so `owner_reading` stays the user's word
+(observation 0890). One write takes one of the two.
 `--target-pct` / `--target-at` carry the owner's goal (observation 0350);
 `--lane-rate` carries the measured points per lane-hour (observation 0349).
 
@@ -37,15 +40,16 @@ limit, so this writer refuses every turbo file that could stand for "no cap":
     for the night. The order is kept until the next 09:00 user-local.
   - Renewing turbo (the file already says turbo) is a check: it needs
     `--landed N` (rows landed since the last check) and a reading under 15
-    minutes old (`--owner-reading`, or a usage-windows file written in the last
-    15 minutes). Each renewal appends to `turbo_checks`; the second check in a
+    minutes old (`--owner-reading`, `--app-reading`, or a usage-windows file
+    written in the last 15 minutes). Each renewal appends to `turbo_checks`; the second check in a
     row with 0 landed writes `"mode": "normal"` instead and says so.
   - `top_tier_open` is false unless `--top-open --owner-word "<quote>"` is
     given on this write; the quote and the time go in beside it.
   - A key outside the schema is dropped and named on stderr (a field no reader
     enforces gives false comfort: `parallel_split`, 2026-10-19).
   - `stop_bands.stop` above 95 (or below 50) is refused, and a slow band above
-    the stop band; `--stop-band` / `--slow-band` set them.
+    the stop band; `--stop-band` / `--slow-band` set them. Only the user's own
+    `gatewarden/launch_throttle.local.json` (`stop_max`, 95 to 100) lifts the 95.
   - Every file carries `"writer": "dispatch_budget_write"` and
     `content_sha256`, the SHA-256 of the file's canonical JSON without that
     key. The ledger guard reads a turbo file without a valid stamp as no turbo.
@@ -62,6 +66,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -79,7 +84,10 @@ TURBO_MAX_TTL_SECONDS = 2 * 3600   # turbo: one check interval
 READING_MAX_AGE = 15 * 60   # a turbo renewal needs a reading this fresh
 OVERNIGHT_START_HOUR = 22   # pacewright modes.md, Overnight: 22:00-09:00 user-local
 OVERNIGHT_END_HOUR = 9
-STOP_RANGE = (50.0, 95.0)   # a file may tighten the stop band, never relax it
+STOP_RANGE = (50.0, 95.0)   # the band a file may set; only stop_max() lifts the top
+STOP_MAX_LIMIT = 100.0
+DEFAULT_STOP = 95.0         # what every reader uses when the file sets no stop
+STOP_MAX_FILE = Path(__file__).resolve().parent / "gatewarden" / "launch_throttle.local.json"   # a test points it elsewhere
 WRITER_ID = "dispatch_budget_write"
 STAMP_KEY = "content_sha256"
 ISO_FMT = "%Y-%m-%dT%H:%M:%SZ"
@@ -88,7 +96,7 @@ SCHEMA_KEYS = frozenset((
     "schema", "written_at", "expires_at", "mode", "basis", "spend_allowed_now", "parallel_ceiling",
     "unit_ceiling_tokens", "top_tier_open", "top_tier_owner_word", "top_tier_opened_at",
     "hosted_ci_allowed", "stop_bands", "meter_budgets", "target_pct", "target_at", "owner_reading",
-    "lane_pt_per_hour", "turbo_checks", "turbo_night_order", "writer", STAMP_KEY,
+    "app_reading", "lane_pt_per_hour", "turbo_checks", "turbo_night_order", "writer", STAMP_KEY,
     "stamp_format", "mac_alg", "mac"))
 # S8-02 (2026-12-18): a file that opens the top tier is signed with the hooks key through
 # gatewarden's signing door (hooklib.sign_stamp, F2), not only hashed: a plain SHA-256 is a stamp
@@ -167,6 +175,17 @@ def overnight_state(now: float) -> tuple[bool, float, float]:
     return inside, next_start, next_end
 
 
+def stop_max() -> float:
+    """The highest stop band this file may carry; the twin of dispatch_ledger_guard.stop_max."""
+    try:
+        v = json.loads(STOP_MAX_FILE.read_text(encoding="utf-8")).get("stop_max")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            return STOP_RANGE[1]
+        return min(max(float(v), STOP_RANGE[1]), STOP_MAX_LIMIT)
+    except Exception:
+        return STOP_RANGE[1]
+
+
 def content_hash(d: dict) -> str:
     """SHA-256 of the canonical JSON of `d` without its stamp key and its signature (the ledger
     guard repeats this). The signature covers the hash, so the hash cannot cover the signature."""
@@ -178,6 +197,8 @@ def fresh_reading(args: argparse.Namespace, now: float) -> str | None:
     """Where this write's fresh usage reading comes from, or None when it has none."""
     if args.owner_reading is not None:
         return "owner reading"
+    if args.app_reading is not None:
+        return "app reading"
     try:
         data = json.loads(windows_path(args.windows_file).read_text(encoding="utf-8"))
         ts = data.get("written_at")
@@ -257,16 +278,20 @@ def build(existing: dict, args: argparse.Namespace, now: float, notes: list | No
     if args.clear_target:
         d.pop("target_pct", None)
         d.pop("target_at", None)
-    if args.owner_reading is not None:
-        if not 0 <= args.owner_reading <= 100:
-            raise ValueError(f"--owner-reading {args.owner_reading}: 0 to 100")
-        d["owner_reading"] = {"weekly_pct": args.owner_reading, "read_at": _iso(now)}
+    if args.owner_reading is not None and args.app_reading is not None:
+        raise ValueError("--owner-reading and --app-reading together: give the one this percent came from")
+    for flag, key, pct in (("--owner-reading", "owner_reading", args.owner_reading),
+                           ("--app-reading", "app_reading", args.app_reading)):
+        if pct is not None:
+            if not 0 <= pct <= 100:
+                raise ValueError(f"{flag} {pct}: 0 to 100")
+            d[key] = {"weekly_pct": pct, "read_at": _iso(now)}
     if args.lane_rate is not None:
         if not 0 < args.lane_rate <= 10:
             raise ValueError(f"--lane-rate {args.lane_rate}: above 0 and at most 10 pt/h")
         d["lane_pt_per_hour"] = args.lane_rate
 
-    # Stop bands: a file may tighten them, never relax them (pacewright SKILL.md section 5).
+    # Stop bands: 50 to stop_max(), which only the user's own file lifts above 95 (pacewright section 5).
     bands = dict(d.get("stop_bands") or {}) if isinstance(d.get("stop_bands"), dict) else {}
     if args.stop_band is not None:
         bands["stop"] = args.stop_band
@@ -274,12 +299,14 @@ def build(existing: dict, args: argparse.Namespace, now: float, notes: list | No
         bands["slow"] = args.slow_band
     stop = bands.get("stop")
     if stop is not None:
-        if isinstance(stop, bool) or not isinstance(stop, (int, float)) or not STOP_RANGE[0] <= stop <= STOP_RANGE[1]:
-            raise ValueError(f"stop_bands.stop {stop!r}: 50 to 95; a file never relaxes the 95 stop "
-                             "(set --stop-band 95 or lower)")
+        top = stop_max()
+        if isinstance(stop, bool) or not isinstance(stop, (int, float)) or not STOP_RANGE[0] <= stop <= top:
+            raise ValueError(f"stop_bands.stop {stop!r}: 50 to {top:g}; `stop_max` in "
+                             f"{STOP_MAX_FILE.parent.name}/{STOP_MAX_FILE.name} sets the top "
+                             f"(set --stop-band {top:g} or lower)")
     slow = bands.get("slow")
     if slow is not None:
-        if isinstance(slow, bool) or not isinstance(slow, (int, float)) or not 0 < slow <= (stop if stop is not None else STOP_RANGE[1]):
+        if isinstance(slow, bool) or not isinstance(slow, (int, float)) or not 0 < slow <= (stop if stop is not None else DEFAULT_STOP):
             raise ValueError(f"stop_bands.slow {slow!r}: above 0 and at most the stop band")
     if bands:
         d["stop_bands"] = bands
@@ -327,7 +354,8 @@ def build(existing: dict, args: argparse.Namespace, now: float, notes: list | No
                 raise ValueError(f"--landed {args.landed}: 0 or more")
             source = fresh_reading(args, now)
             if source is None:
-                raise ValueError("renewing turbo needs a reading under 15 minutes old: --owner-reading <pct>, "
+                raise ValueError("renewing turbo needs a reading under 15 minutes old: --owner-reading <pct> "
+                                 "(the user's word), --app-reading <pct> (read on the app's usage page), "
                                  "or a usage-windows file written in the last 15 minutes")
             checks.append({"at": _iso(now), "landed": args.landed, "reading": source})
             checks = checks[-6:]
@@ -387,6 +415,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--target-at")
     p.add_argument("--clear-target", action="store_true")
     p.add_argument("--owner-reading", type=float)
+    p.add_argument("--app-reading", type=float)
     p.add_argument("--lane-rate", type=float)
     p.add_argument("--landed", type=int)
     p.add_argument("--top-open", action="store_true")
@@ -451,7 +480,9 @@ def selftest() -> int:
     # A daytime clock: 14:00 user-local today, so every turbo case below sits outside Overnight
     # whatever the machine's time zone.
     day = _local_at(time.time(), 14)
+    global STOP_MAX_FILE   # the selftest never reads the rig's own file
     with tempfile.TemporaryDirectory() as td:
+        STOP_MAX_FILE = Path(td) / "launch_throttle.local.json"
         f = Path(td) / "b.json"
         win = Path(td) / "windows.json"
         no_win = Path(td) / "no-windows.json"
@@ -484,6 +515,27 @@ def selftest() -> int:
             problems.append(f"owner_reading is not stamped from the clock: {dd.get('owner_reading')}")
         if dd.get("lane_pt_per_hour") != 0.22:
             problems.append("lane_pt_per_hour was not written")
+        # Observation 0890: a percent the session read on the app's usage page has its own flag and key.
+        app = Path(td) / "app.json"
+        owner_then = {"weekly_pct": 39, "read_at": "2026-10-07T15:00:00Z"}
+        app.write_text(json.dumps({"schema": 1, "mode": "pace", "owner_reading": owner_then}), encoding="utf-8")
+        for bad in (["--app-reading", "141"], ["--app-reading", "-1"], ["--app-reading", "nan"],
+                    ["--app-reading", "most"], ["--app-reading", "41", "--owner-reading", "41"]):
+            code, out, _ = quiet(["--file", str(app)] + bad, now=now)
+            if code != 2:
+                problems.append(f"0890: {' '.join(bad)} was accepted (exit {code}: {out[:160]})")
+        if "app_reading" in load(app):
+            problems.append("0890: a refused --app-reading still wrote the file")
+        code, out, err = quiet(["--file", str(app), "--app-reading", "41"], now=now)
+        d = load(app)
+        if code != 0 or d.get("app_reading") != {"weekly_pct": 41, "read_at": "2026-10-07T16:24:00Z"}:
+            problems.append(f"0890: --app-reading 41 was not stamped from the clock (exit {code}: "
+                            f"{(out + err)[:160]}; {d.get('app_reading')})")
+        if d.get("owner_reading") != owner_then:
+            problems.append(f"0890: --app-reading changed owner_reading to {d.get('owner_reading')}")
+        code, out, err = quiet(["--file", str(app)], now=now + 60)
+        if code != 0 or load(app).get("app_reading") != d.get("app_reading") or "app_reading" in err:
+            problems.append(f"0890: the next plain write did not keep app_reading as it was (exit {code}: {err[:160]})")
         if json.loads(f.read_text(encoding="utf-8")).get("target_pct") is not None:
             problems.append("--dry-run wrote the file")
         for label, extra in (("a past target", ["--target-pct", "98", "--target-at", "2026-10-07T10:00:00Z"]),
@@ -563,6 +615,19 @@ def selftest() -> int:
         if code != 0 or [c.get("landed") for c in d.get("turbo_checks", [])] != [2]:
             problems.append(f"R4 control: a renewal with --landed and a 2-minute-old reading failed "
                             f"(exit {code}: {out[:160]}; checks {d.get('turbo_checks')})")
+        # Observation 0890: the app's page renews turbo as the user's word does, and names itself. The
+        # kept reading is not a new one: a later renewal needs its own.
+        kept = t.read_text(encoding="utf-8")
+        code, out, err = turbo(["--mode", "turbo", "--ttl", "2h", "--landed", "1", "--app-reading", "41"],
+                               now_=day + 900)
+        d = load(t)
+        if code != 0 or (d.get("turbo_checks") or [{}])[-1].get("reading") != "app reading" or "owner_reading" in d:
+            problems.append(f"0890: --app-reading 41 did not renew turbo as an app reading (exit {code}: "
+                            f"{(out + err)[:160]}; checks {d.get('turbo_checks')})")
+        code, out, _ = turbo(["--mode", "turbo", "--ttl", "2h", "--landed", "1"], now_=day + 900 + 1200)
+        if code != 2 or "--app-reading" not in out:
+            problems.append(f"0890: a 20-minute-old app reading in the file renewed turbo (exit {code}: {out[:200]})")
+        t.write_text(kept, encoding="utf-8")
         turbo(["--mode", "turbo", "--ttl", "2h", "--landed", "0", "--owner-reading", "45"], now_=day + 1200)
         code, out, err = turbo(["--mode", "turbo", "--ttl", "2h", "--landed", "0", "--owner-reading", "50"],
                                now_=day + 1800)
@@ -602,6 +667,12 @@ def selftest() -> int:
         dd = json.loads(out) if code == 0 else {}
         if (dd.get("stop_bands") or {}).get("stop") != 95:
             problems.append(f"R7 control: --stop-band 95 did not repair the file (exit {code}: {out[:160]})")
+        for local, code_97 in (('{"stop_max": 98}', 0), ('{"stop_max": "98"}', 2), ('{"stop_max": true}', 2)):
+            STOP_MAX_FILE.write_text(local, encoding="utf-8")
+            code, out, _ = turbo(["--mode", "pace", "--dry-run"])
+            if code != code_97:
+                problems.append(f"R7: a stop band of 97 with the local file {local} gave exit {code}: {out[:160]}")
+        STOP_MAX_FILE.unlink()
         code, _, _ = turbo(["--mode", "pace", "--stop-band", "90", "--slow-band", "92", "--dry-run"])
         if code != 2:
             problems.append(f"R7: a slow band above the stop band was accepted (exit {code})")
@@ -660,7 +731,7 @@ def selftest() -> int:
             print(f"DISPATCH_BUDGET_WRITE SELFTEST FAIL: {p}")
         return 2
     print("dispatch_budget_write selftest: OK (clock stamps, ttl expiry, kept fields, two typed-stamp "
-          "refusals, target/owner-reading/lane-rate fields, dry run, 9 refused inputs; the rig-aware "
+          "refusals, target/owner-reading/app-reading/lane-rate fields, dry run, 9 refused inputs; the rig-aware "
           "turbo, owner 2026-10-20: R1 no --parallel none, R2 turbo ttl at most 2h, R3 never past "
           "22:00 user-local or inside Overnight without the user's night order, R4 renewal needs "
           "--landed and a reading under 15 min and two 0-landed checks drop to normal, R5 the top "

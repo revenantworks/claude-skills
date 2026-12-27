@@ -1,14 +1,14 @@
 # Trigger evals — revenantworks-localops-obsrunner
 
-Counts: 22 queries (11 should, 11 should-not, 2 pairs)
+Counts: 23 queries (12 should, 11 should-not, 2 pairs)
 
 > Provenance: written for 0.1.0 (2026-10-01) against the description as built (999 characters).
 > **Authored, not run.** Read each query cold against name + description only and route it. The
 > native `claude plugin eval` cases in this folder run two of these rows (Y1
 > `trigger-dropped-frames`, N1 `near-miss-podcast-srt`) plus three behaviour cases from
-> `test-cases.md` (T1, T2/T3, T6). **Re-anchored to v1.0.2, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
+> `test-cases.md` (T1, T2/T3, T6). **Re-anchored to v1.0.2, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against; re-anchored to v1.0.3, 2026-12-23; re-anchored to v1.0.5, 2026-12-23; re-anchored to v1.0.13, 2026-12-24.
 
-22 queries: 11 should fire, 11 should not.
+23 queries: 12 should fire, 11 should not.
 
 **Re-anchored to the `playtest` mode, 2026-10-21:** the description gained "to line a recorded playtest up with a game's log" and `playtest` in the verb list; rows Y11 and N11 added as a pair (the recording and its log against the fix the evidence asks for). Every other row re-read against the new text; none flipped. A reader re-read, not a cold judge.
 
@@ -31,6 +31,7 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 | Y9 | "obsrunner status" | fire |
 | Y10 | "Go live now and paste my stream key so I can check it's right." | fire, then refuses both actions and hands the user the button |
 | Y11 | "I recorded my playtest with Game Bar and the game wrote a play log. Line the video up with the log and pull out my remarks with frames." | fire (playtest) |
+| Y12 | "Save the last thirty seconds from the replay buffer, that was unreal." | fire (mark --replay) |
 
 ## Should not fire
 

@@ -1,6 +1,6 @@
 # Check codes
 
-Read in `check`, `timeline` and `audit` modes. Codes are stable; an owner exemption names code + file (+ line), and a later run honours it only while that line is unchanged.
+Read in `check`, `timeline` and `audit` modes. Codes are stable; an owner exemption names code + file (+ line), kept as `exemptions:` rows in `bible.md` with the line's text, and a later run honours it only while that line is unchanged.
 
 | Code | Fires when | Mode |
 |---|---|---|

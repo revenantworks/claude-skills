@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
@@ -22,6 +23,7 @@ import drift  # noqa: E402
 import footprint  # noqa: E402
 import drive_rules  # noqa: E402
 import loads  # noqa: E402
+import perm_common  # noqa: E402
 import scan_tree  # noqa: E402
 import treemap_page  # noqa: E402
 from _scratch import force_rmtree  # noqa: E402
@@ -104,6 +106,24 @@ class ScanTreeTests(Base):
         self.assertEqual(scan["totals"]["bytes"], 3000)
         self.assertEqual(scan["tree"]["children"][0]["name"], "games")
 
+    def test_wiztree_import_leaves_out_a_sibling_with_the_same_start(self):
+        root = self.tmp / "drive"
+        root.mkdir()
+        base = str(root).replace("/", "\\")
+        (self.tmp / "w.csv").write_text(
+            "File Name,Size,Allocated,Modified,Attributes,Files,Folders\n"
+            f'"{base}\\",10,4096,,,1,0\n'
+            f'"{base}\\in.txt",10,4096,,,0,0\n'
+            f'"{base}-old\\",9000,12288,,,1,0\n'
+            f'"{base}-old\\out.bin",9000,12288,,,0,0\n', encoding="utf-8")
+        code, _, err = run(scan_tree.main, [str(root), "--from-wiztree", str(self.tmp / "w.csv"),
+                                            "--json", str(self.tmp / "s.json")])
+        self.assertEqual(code, 0, err)
+        text = (self.tmp / "s.json").read_text(encoding="utf-8")
+        self.assertIn("in.txt", text)
+        self.assertNotIn("out.bin", text)
+        self.assertNotIn("-old", text)
+
 
 class FootprintTests(Base):
     def build_home(self):
@@ -141,6 +161,19 @@ class FootprintTests(Base):
                                             "--depth", "99", "--json", str(out), *extra])
         self.assertEqual(code, 0, err)
         return json.loads(out.read_text(encoding="utf-8")), out.read_text(encoding="utf-8")
+
+    def test_the_moved_user_folder_is_read_and_named(self):
+        home = self.build_home()
+        (home / ".claude.json").write_text(json.dumps({"projects": {str(self.tmp / "gone"): {}}}), encoding="utf-8")
+        out = self.tmp / "fp.json"
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(home)}):
+            code, text, err = run(footprint.main, ["--temp", str(self.tmp / "no-temp"), "--json", str(out)])
+        self.assertEqual(code, 0, err)
+        d = json.loads(out.read_text(encoding="utf-8"))
+        self.assertTrue(d["claude_home"].endswith(home.name), d["claude_home"])
+        self.assertTrue(text.startswith(f"user folder: {d['claude_home']}"), text)
+        self.assertEqual([o["path"] for o in d["orphans"] if o["kind"] == "claude-json-entry"],
+                         [footprint.redact(str(self.tmp / "gone").replace(os.sep, "/"))])
 
     def test_fields_only_reports_field_names_and_no_paths_or_values(self):
         """Owner Q37: the first live footprint reports field names only."""
@@ -207,6 +240,138 @@ class FootprintTests(Base):
         self.assertIn("project-transcripts", kinds)
         self.assertIn("worktree", kinds)
 
+    SID = "11111111-2222-4333-8444-5555555555%02d"
+
+    def temp_home(self):
+        """A home with one live session (id 01) under project p1, and an empty Claude temp folder."""
+        home = self.build_home()
+        (home / "projects" / "p1" / f"{self.SID % 1}.jsonl").write_text("{}\n", encoding="utf-8")
+        temp = self.tmp / "claude-temp"
+        temp.mkdir()
+        return home, temp
+
+    def scratch(self, folder, days):
+        """A scratch folder whose one file, two levels down, was last written `days` ago."""
+        deep = folder / "scratchpad" / "deep"
+        deep.mkdir(parents=True)
+        (deep / "f.txt").write_text("x" * 10, encoding="utf-8")
+        old = time.time() - days * 86400
+        for p in (deep / "f.txt", deep, deep.parent, folder):
+            os.utime(p, (old, old))
+        return folder
+
+    def orphan_rows(self, home, temp):
+        fp, _ = self.run_fp(home, "--temp", str(temp))
+        return {o["path"].rsplit("/", 1)[-1]: o for o in fp["orphans"]}
+
+    def test_scratch_by_project_name_needs_no_transcript_and_seven_days(self):
+        home, temp = self.temp_home()
+        for n, days in ((1, 30), (2, 30), (3, 2)):
+            self.scratch(temp / "p1" / (self.SID % n), days)
+        rows = self.orphan_rows(home, temp)
+        self.assertNotIn(self.SID % 1, rows)                               # its transcript exists
+        self.assertEqual(rows[self.SID % 2]["proposal"], "remove-folder")
+        self.assertTrue(rows[self.SID % 3]["proposal"].startswith("none: "), rows)
+
+    def test_a_young_file_protects_a_folder_with_an_old_date(self):
+        home, temp = self.temp_home()
+        d = self.scratch(temp / "p1" / (self.SID % 2), 30)
+        os.utime(d / "scratchpad" / "deep" / "f.txt")
+        os.utime(d, (1, 1))
+        self.assertTrue(self.orphan_rows(home, temp)[self.SID % 2]["proposal"].startswith("none: "))
+
+    def test_scratch_by_hash_folder_is_matched_on_the_session_id(self):
+        home, temp = self.temp_home()
+        for n in (1, 2):
+            self.scratch(temp / "0123456789abcdef" / (self.SID % n), 30)
+        rows = self.orphan_rows(home, temp)
+        self.assertNotIn(self.SID % 1, rows)                               # live, under another folder name
+        self.assertEqual(rows[self.SID % 2]["proposal"], "remove-folder")
+
+    def test_numbered_scratch_folders_get_a_size_and_no_proposal(self):
+        home, temp = self.temp_home()
+        for n in ("584536809800", "584536809801"):
+            self.scratch(temp / "s" / n, 30)
+        rows = self.orphan_rows(home, temp)
+        self.assertEqual(list(rows), ["s"])
+        self.assertEqual(rows["s"]["proposal"], "none: owner unknown")
+        self.assertEqual((rows["s"]["folders"], rows["s"]["bytes"]), (2, 20))
+
+    def test_a_folder_not_named_like_a_session_has_no_known_owner(self):
+        home, temp = self.temp_home()
+        self.scratch(temp / "p1" / "bundled-skills", 30)
+        self.assertEqual(self.orphan_rows(home, temp)["bundled-skills"]["proposal"], "none: owner unknown")
+
+    def test_summary_counts_only_rows_with_a_proposal(self):
+        home, temp = self.temp_home()
+        self.scratch(temp / "s" / "584536809800", 30)
+        self.scratch(temp / "p1" / (self.SID % 2), 30)
+        code, out, err = run(footprint.main, ["--claude-home", str(home), "--temp", str(temp), "--claude-json",
+                                              str(self.tmp / "none.json"), "--json", str(self.tmp / "o.json")])
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 orphans (10 B)", out)
+
+    def test_a_source_on_a_missing_drive_is_offline_not_gone(self):
+        free = next(c for c in "qxyzwvutsrponm" if not os.path.exists(c + ":/")) + ":/"
+        home = self.build_home()
+        (home / "projects" / "p2").mkdir()
+        (home / "projects" / "p2" / "s2.jsonl").write_text(
+            json.dumps({"type": "user", "cwd": free + "work"}) + "\n", encoding="utf-8")
+        cj = self.tmp / "cj.json"
+        cj.write_text(json.dumps({"projects": {free + "work": {}, str(self.tmp / "deleted"): {}}}), encoding="utf-8")
+        fp, _ = self.run_fp(home, "--claude-json", str(cj))
+        off = [o for o in fp["orphans"] if o["kind"] == "offline-source"]
+        self.assertEqual(len(off), 2, fp["orphans"])
+        self.assertEqual({o["proposal"] for o in off}, {"none: the drive is not connected"})
+        self.assertEqual([o["proposal"] for o in fp["orphans"] if o["kind"] == "claude-json-entry"], ["purge"])
+
+    def test_local_settings_beside_the_user_file_grant_nothing(self):
+        """Claude reads settings.local.json from a project's .claude folder only."""
+        home = self.build_home()
+        (home / "settings.local.json").write_text(json.dumps(
+            {"permissions": {"additionalDirectories": [str(self.tmp / "elsewhere")]}}), encoding="utf-8")
+        fp, _ = self.run_fp(home)
+        self.assertFalse([g for g in fp["grants"] if g["root"].endswith("elsewhere")], fp["grants"])
+        self.assertTrue([r for r in fp["reached_not_granted"] if "elsewhere" in r["root"]])
+
+    def test_a_slash_rule_starts_at_the_folder_of_its_settings_file(self):
+        home = self.build_home()
+        (home / "settings.json").write_text(json.dumps(
+            {"permissions": {"allow": ["Read(/notes/**)", "Read(loose/**)"]}}), encoding="utf-8")
+        fp, _ = self.run_fp(home)
+        roots = [g["root"] for g in fp["grants"] if g["kind"] == "allow Read"]
+        self.assertEqual(len([r for r in roots if r.endswith(home.name + "/notes")]), 1, fp["grants"])
+        self.assertFalse([r for r in roots if r.endswith("loose")], fp["grants"])   # depends on the working folder
+
+    def allow_in_project(self, rules):
+        """One session in the work folder, whose project file allows these rules. Returns the report."""
+        home = self.build_home()
+        (self.tmp / "work" / ".claude").mkdir()
+        (self.tmp / "work" / ".claude" / "settings.json").write_text(
+            json.dumps({"permissions": {"allow": rules}}), encoding="utf-8")
+        return self.run_fp(home)[0]
+
+    def slash_form(self, name):
+        return perm_common.drive_form(str(self.tmp / name)) if os.name == "nt" else f"/{self.tmp / name}"
+
+    def test_only_a_read_or_an_edit_path_rule_grants_a_root(self):
+        tools = ("Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "MultiEdit")
+        folders = {t: "elsewhere" if t == "Write" else f"for-{t.lower()}" for t in tools}   # elsewhere is reached
+        fp = self.allow_in_project([f"{t}({self.slash_form(n)}/**)" for t, n in folders.items()])
+        got = [(g["kind"], g["root"].rsplit("/", 1)[-1]) for g in fp["grants"] if g["kind"].startswith("allow")]
+        self.assertEqual(sorted(got), [("allow Edit", "for-edit"), ("allow Read", "for-read")])
+        self.assertTrue([r for r in fp["reached_not_granted"] if r["root"].endswith("elsewhere/out.txt")])
+
+    def test_every_path_form_of_a_read_or_an_edit_rule_grants(self):
+        fp = self.allow_in_project([f"{tool}({s}/**)" for tool in ("Read", "Edit") for s in (
+            self.slash_form("one"), "~/two", "/three", "./four", "five")] + ["Read(*)", "Edit(*)", "Grep(-i:true)"])
+        for tool in ("Read", "Edit"):
+            got = [g["root"] for g in fp["grants"] if g["kind"] == f"allow {tool}"]
+            for end in ("/one", "~/two", "/work/three", "/work/four", "/work/five", "/work"):
+                self.assertEqual(len([r for r in got if r.endswith(end)]), 1, (end, got))
+            self.assertEqual(len(got), 6, got)
+        self.assertFalse([g for g in fp["grants"] if g["kind"] == "allow Grep"], fp["grants"])
+
     def test_shell_paths_drop_secrets_and_urls(self):
         drive = "q" + ":/"   # built at runtime
         toks = footprint.shell_paths(f"x --key={FAKE_KEY} https://example.org/a {drive}data/file.txt ~/notes")
@@ -251,6 +416,56 @@ class LayoutTests(Base):
         self.assertEqual(code, 1)
         self.assertEqual({f["rule"] for f in found}, {"builtin:nested-repo", "builtin:dead-link"})
 
+    def rules_run(self, rules, depth):
+        run(scan_tree.main, [str(self.tmp / "estate"), "--json", str(self.tmp / "s.json"), "--depth", str(depth)])
+        (self.tmp / "r.json").write_text(json.dumps({"rules": rules}), encoding="utf-8")
+        code, _, err = run(drive_rules.main, [str(self.tmp / "s.json"), "--rules", str(self.tmp / "r.json"),
+                                              "--json", str(self.tmp / "f.json")])
+        return code, err, json.loads((self.tmp / "f.json").read_text(encoding="utf-8"))
+
+    def test_a_cut_tree_marks_the_any_depth_rule_partial(self):
+        (self.tmp / "estate" / "a" / "b" / "c" / "node_modules").mkdir(parents=True)
+        rules = [{"name": "no-node-modules", "kind": "forbidden", "pattern": "**/node_modules"},
+                 {"name": "deep-cap", "kind": "size_cap", "path": "a/b/c", "max_bytes": 1},
+                 {"name": "top-cap", "kind": "size_cap", "path": "a", "max_bytes": 1000}]
+        code, err, out = self.rules_run(rules, 2)
+        self.assertEqual((code, out["checked_depth"], out["findings"]), (0, 2, []))
+        self.assertEqual({p["rule"] for p in out["partial"]}, {"no-node-modules", "deep-cap"})
+        self.assertIn("no-node-modules", err)
+        code, err, out = self.rules_run(rules, 6)                      # deep enough: a full answer
+        self.assertEqual((code, out["partial"]), (1, []))
+        self.assertEqual([f["rule"] for f in out["findings"]], ["no-node-modules"])
+
+    def test_a_rule_with_a_missing_key_is_a_bad_rule(self):
+        (self.tmp / "s.json").write_text("{}", encoding="utf-8")
+        for bad in ({"kind": "frozen", "path": "backups"}, {"kind": "frozen", "path": "b", "since": "soon"},
+                    {"kind": "forbidden"}, {"kind": "size_cap", "path": "inbox"},
+                    {"kind": "size_cap", "path": "inbox", "max_bytes": "big"},
+                    {"kind": "no_links"}, {"kind": "repo_roots"}, {"kind": "repo_roots", "allow": ["github/*/*", 7]}):
+            with self.subTest(bad=bad):
+                (self.tmp / "r.json").write_text(json.dumps({"rules": [dict(bad, name="mine")]}), encoding="utf-8")
+                code, _, err = run(drive_rules.main, [str(self.tmp / "s.json"), "--rules", str(self.tmp / "r.json")])
+                self.assertEqual(code, 4)
+                self.assertIn("mine", err)
+
+    def test_a_size_written_as_text_counts_and_a_bad_one_is_named(self):
+        # YAML 1.1 reads 1e9 as text; the JSON string stands for it here.
+        def ask(value):
+            rule = {"name": "cap", "kind": "size_cap", "path": "inbox", "max_bytes": value}
+            (self.tmp / "s.json").write_text(json.dumps({"root": "/r", "tree": {"path": "/r", "bytes": 9, "children": [
+                {"path": "/r/inbox", "bytes": 9}]}}), encoding="utf-8")
+            (self.tmp / "r.json").write_text(json.dumps({"rules": [rule]}), encoding="utf-8")
+            return run(drive_rules.main, [str(self.tmp / "s.json"), "--rules", str(self.tmp / "r.json")])
+        for value, code in (("1e9", 0), ("8", 1), (" 8.5 ", 1), (1e9, 0)):
+            with self.subTest(value=value):
+                self.assertEqual(ask(value)[0], code)
+        for value in ("big", "nan", "inf", "", None, True, ["1e9"]):
+            with self.subTest(value=value):
+                code, _, err = ask(value)
+                self.assertEqual(code, 4)
+                self.assertIn("cap", err)
+                self.assertIn(repr(value), err)
+
     def test_bad_rules_file_is_input_error(self):
         (self.tmp / "s.json").write_text("{}", encoding="utf-8")
         (self.tmp / "r.json").write_text(json.dumps({"rules": [{"kind": "delete_everything"}]}), encoding="utf-8")
@@ -294,6 +509,31 @@ class DriftTests(Base):
         self.assertEqual({x["file"]: x["state"] for x in d["pairs"][0]["diffs"]},
                          {"hook.py": "differs", "extra.py": "only-tracked"})
         self.assertEqual(d["pairs"][1]["state"], "linked")
+
+    def pair(self, live, tracked):
+        code, _, _ = run(drift.main, ["--pair", str(live), str(tracked), "--json", str(self.tmp / "d.json")])
+        return code, json.loads((self.tmp / "d.json").read_text(encoding="utf-8"))["pairs"][0]
+
+    def test_two_files_with_different_names_are_compared(self):
+        live, tracked = self.tmp / "settings.json", self.tmp / "settings.template.json"
+        live.write_text("{}\n", encoding="utf-8")
+        tracked.write_text("{}\n", encoding="utf-8")
+        code, row = self.pair(live, tracked)
+        self.assertEqual((code, row["state"], row["files"]), (0, "same", 1))
+        tracked.write_text("[]\n", encoding="utf-8")
+        code, row = self.pair(live, tracked)
+        self.assertEqual((code, row["diffs"]),
+                         (1, [{"file": "settings.json | settings.template.json", "state": "differs"}]))
+
+    def test_a_line_ending_on_the_chunk_edge_is_not_drift(self):
+        live, tracked = self.tmp / "l.txt", self.tmp / "t.txt"
+        head = b"x" * ((1 << 16) - 1)
+        live.write_bytes(head + b"\r\nend\r\n")
+        tracked.write_bytes(head + b"\nend\n")
+        self.assertEqual(self.pair(live, tracked)[1]["state"], "same")
+        live.write_bytes(head + b"\r")                                 # a lone last \r still counts
+        tracked.write_bytes(head)
+        self.assertEqual(self.pair(live, tracked)[1]["state"], "drift")
 
     def test_inventory_owner(self):
         repo = self.tmp / "repo"
@@ -473,6 +713,45 @@ class LoadsTests(Base):
         self.assertEqual(d["rows"][0]["status"], "finding")
         self.assertIn("claude plugin uninstall featured@mk", d["rows"][0]["fix"][0])
         self.assertEqual(code, 1)
+
+    def test_a_lone_copy_beside_a_pack_is_the_only_removal_named(self):
+        home = self.surface_home("wright", "same", "same")
+        acct = home / "plugins" / "synced" / "acct"
+        packs = (home / "plugins" / "cache" / "mk" / "pack" / "1.0.0", acct / "pack~g2")
+        for folder, name in [(p, "other") for p in packs] + [(acct / "solo~g1", "wright")]:
+            (folder / "skills" / name).mkdir(parents=True)
+            (folder / "skills" / name / "SKILL.md").write_text(f"---\nname: {name}\n---\nsame\n", encoding="utf-8")
+        (acct / "manifest.json").write_text(json.dumps({"plugins": [
+            {"name": "pack", "generation": 2}, {"name": "solo", "generation": 1}]}), encoding="utf-8")
+        _, d = self.loads_json(home)
+        row = {r["skill"]: r for r in d["rows"]}["wright"]
+        self.assertIn(3, row["kinds"])
+        self.assertIn("remove solo on claude.ai", row["fix"][0])
+        self.assertNotIn("pack", row["fix"][0])
+
+    def test_two_packs_say_what_else_would_go(self):
+        home = self.surface_home("wright", "same", "same")
+        big = home / "plugins" / "cache" / "mk" / "big" / "1.0.0"
+        for folder, name in ((big, "wright"), (big, "b2"), (big, "b3"),
+                             (home / "plugins" / "cache" / "mk" / "pack" / "1.0.0", "other"),
+                             (home / "plugins" / "synced" / "acct" / "pack~g2", "other")):
+            (folder / "skills" / name).mkdir(parents=True)
+            (folder / "skills" / name / "SKILL.md").write_text(f"---\nname: {name}\n---\nsame\n", encoding="utf-8")
+        reg = home / "plugins" / "installed_plugins.json"
+        data = json.loads(reg.read_text(encoding="utf-8"))
+        data["plugins"]["big@mk"] = [{"scope": "user", "installPath": str(big), "version": "1.0.0"}]
+        reg.write_text(json.dumps(data), encoding="utf-8")
+        _, d = self.loads_json(home)
+        fix = {r["skill"]: r for r in d["rows"]}["wright"]["fix"][0]
+        self.assertIn("claude plugin uninstall big@mk (2 other skills go with it)", fix)
+        self.assertLess(fix.index("pack@mk"), fix.index("big@mk"))
+
+    def test_the_desktop_apps_own_copies_are_named_as_not_checked(self):
+        home = self.surface_home("wright", "same", "same")
+        _, d = self.loads_json(home)
+        self.assertIn("copies the desktop app passes in", d["not_checked"])
+        _, out, _ = run(loads.main, ["--home", str(home), "--project", str(self.tmp)])
+        self.assertRegex(out, "not checked: .*copies the desktop app passes in")
 
     def test_machine_skill_on_claude_ai_is_a_review_row(self):
         code, d = self.loads_json(self.surface_home("rw-warden-keeper", "same", "same"))

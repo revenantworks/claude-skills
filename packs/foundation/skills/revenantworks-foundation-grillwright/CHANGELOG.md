@@ -3,6 +3,46 @@
 All notable changes to this skill are recorded here. The format follows Keep a Changelog and the
 version follows Semantic Versioning.
 
+## [1.0.12] — 2026-12-24
+
+- a check, cost, deadline or rule that a question states as its reason was opened in this session, or the question says that it was not checked (1026)
+
+## [1.0.11] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
+
+## [1.0.10] — 2026-12-24
+
+- resume and questionnaire hold the same rule: a question about how something behaves today goes out only when the current build still shows it, and an option that switches something on is tried there first
+
+## [1.0.9] — 2026-12-24
+
+- a question about how something behaves today shows first that the situation still happens in the current build; one taken from an older note is stale until then
+
+## [1.0.8] — 2026-12-24
+
+- SOURCES.md re-read: ASE 2.2.2 grills specs too, four others ask one question at a time, and superpowers marks the agent's own calls
+
+## [1.0.7] — 2026-12-23
+
+- suite: a failing GUT test is slicesmith's, godotsmith's only when the run is in doubt
+
+## [1.0.6] — 2026-12-23
+
+- two or three options per question beside SKIP GRILLING, a fourth only in plain text, said the same way in the skill page, grill.md and the case that checks it
+
+## [1.0.5] — 2026-12-23
+
+- evals/test-cases.md: a Cases heading, so the build check reads the head and the list apart.
+
+## [1.0.4] — 2026-12-23
+
+- The behaviour-reads-first eval stages SaveService.cs (run with --scaffold) and grades a fact only the file holds; new case behaviour-file-missing passes only when the reply says the file is absent. SOURCES.md: the grilling and interview-me rows re-read and four parity lines corrected.
+
+## [1.0.3] — 2026-12-23
+
+- The record is saved as answers land everywhere the skill says so, and a cancel keeps it. New Outcome `Open SHOULD: PROOF`. The question form fits Claude Code's question tool (3 options plus the skip, 4 questions a call). A grill stops after three rounds with no MUST area moved. The two-sources rule is cut to its general part. Cases C13 and C14 added.
+
 ## [1.0.2] — 2026-12-09
 
 - references/grill.md: a question about which of two sources is right first searches the retired list and the primary file, quotes both texts with dates (never a file name alone), and a copy-over step compares both sides by date and hash. Observation 0800.

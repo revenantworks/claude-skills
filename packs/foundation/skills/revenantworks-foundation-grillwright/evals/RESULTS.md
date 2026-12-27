@@ -1,10 +1,21 @@
 # Eval results — revenantworks-foundation-grillwright
 
-No runs yet. Every trigger row and case is authored, not run (2026-10-08).
+No hand-run result is on record: every trigger row and case was authored, not run (2026-10-08).
 
 Carried context: promptwright's Case 43 ran 9/9 traced on 2026-09-09 and filed one gap — the
 `⚑` mark had nothing to point at when the request implied nothing. grillwright closes it: `⚑`
 is omitted in that case and `➡` always carries the recommendation (C3).
+
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 1 of 3 | `behaviour-reads-first`, `nearmiss-agent-blast-radius` |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 3 of 3 | none |
+| 2026-12-24 | 1.0.2 | 2.1.353, Windows | claude-opus-5-6 | 3 of 3 | none |
+| 2026-12-24 | 1.0.10 | 2.1.353, Windows | claude-opus-5-6 | 4 of 4 | none |
 
 ## Cold re-judge after the neighbour trim (2026-11-24, run 2026-11-23-weekly-loop SK2d)
 

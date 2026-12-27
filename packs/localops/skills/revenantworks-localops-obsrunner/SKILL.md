@@ -4,7 +4,7 @@ description: Drives OBS Studio through its WebSocket, read-only by default, and 
 license: Apache-2.0
 compatibility: Requires OBS Studio 28+ with its WebSocket server on, the obsws-python package (owner-installed, references/install-walkthrough.md) for live OBS modes, FFmpeg and FFprobe for post, and Python 3 to run scripts/obs_ws.py, obs_audit.py, obs_post.py and the pack-shared gpu_preflight.py (run, not read). audit and post work without the package. Without a shell it hands back commands and marks checks NOT-RUN. Loopback only, no cloud. Siblings are named, never required.
 metadata:
-  version: "1.0.2"
+  version: "1.0.13"
   profile: standard
   pack: localops
   brand: revenantworks
@@ -30,7 +30,7 @@ Optional mods: `references/mods.md`, only when their data is present.
 
 1. **Never start, stop or toggle a stream, a virtual camera or an output.** "Go live" gets one sentence: the user presses Start Streaming in OBS. The deny list in `scripts/obs_ws.py` refuses these requests before anything is sent.
 2. **Never read or write the stream key.** `GetStreamServiceSettings` returns it whole, so it is never called; `SetStreamServiceSettings` neither. The audit keeps only the service type and name from `service.json`. A key pasted into chat is not repeated; tell the user to reset it.
-3. **Never print the WebSocket password.** It comes from the DPAPI file the owner's `obs_configure.ps1` writes, else the `OBS_WEBSOCKET_PASSWORD` variable as a fallback (`status` names the source); a session never handles the value; every response is masked (keys, tokens, URL query strings — alert-widget URLs carry tokens).
+3. **Never print the WebSocket password.** It comes from the DPAPI file the owner's `obs_configure.ps1` writes, else the `OBS_WEBSOCKET_PASSWORD` variable as a fallback (`status` names the source); a session never handles the value; every response is masked (keys, tokens, URL query strings and stream paths).
 4. **Never upload, post, schedule or act in chat.** The user uploads; obsrunner writes the upload sheet. Never download platform video.
 5. **Never overwrite a recording or an output.** Every render goes to a new folder.
 6. **Never install anything** — OBS, plugins, obsws-python and FFmpeg are owner steps (install walkthrough).
@@ -55,18 +55,18 @@ Find FFmpeg and FFprobe (PATH, `--ffmpeg`/`--ffprobe`, `OBSRUNNER_FFMPEG`) and t
 
 ## 3. Act — one mode per run
 
-- **`audit`** — `obs_audit.py --profile <folder> --gpu-name "<adapter, read live>" --obs-version <from status>`. Rows: stream and record encoder against this GPU's hardware codecs, rate control, keyframe interval, AMF B-frames by OBS version, recording format, VOD track, disk free, resolution and fps. PASS, FAIL, NOT-RUN or INFO per row; a FAIL carries its fix. Read the adapter name live (`Get-CimInstance Win32_VideoController` on Windows); never assume a card.
+- **`audit`** — `obs_audit.py --profile <folder> --gpu-name "<adapter, read live>" --obs-version <from status>`. Rows: stream and record encoder against this GPU's hardware codecs, rate control, keyframe interval, AMF B-frames by OBS version, recording format, VOD track, disk free, resolution and fps. PASS, FAIL, NOT-RUN or INFO per row; a FAIL carries its fix. Overall: FAIL, PARTIAL (a row did not run) or PASS. Read the adapter name live (`Get-CimInstance Win32_VideoController` on Windows); never assume a card.
 - **`check`** — `obs_ws.py check --seconds 20`: two `GetStats` samples plus stream and record status. Name one bottleneck — render, encode, network or disk — with its figures and the fix. "none" is a valid answer.
 - **`set`** — one change from the write tier (scene, source visibility, mute, volume, a profile parameter). Show the current value, the change and the request; send with `--confirm` only after the user's yes; read the value back.
 - **`mark`** — `obs_ws.py mark --label "<words>" [--replay]`: a record chapter (format support varies, see the allow-list file) plus a line in `obsrunner-marks.jsonl` in the record folder. The user's ask is the confirm. Not recording → say so; mark nothing.
 - **`post`** — `obs_post.py <cut|vertical|captions|loudness|frames|chapters|moments>`. **moments** ranks clip candidates from marks, loudness peaks and transcript keywords (a whisperrunner json) and shows them; the user picks. **vertical** uses one fixed crop box per segment that the user picks; no tracking. **loudness** needs a stated target. **chapters** follows the platform rules (first at 00:00, at least 3, each at least 10 s) or fails. Every render: preflight (inputs, disk, OBS state, lease) → 5 s test render → full render → re-probe → receipt.
 - **`sheet`** — `obs_post.py sheet <clip>`: the upload sheet with chapters, thumbnail path and the user's flags left UNSET; title and description slots are commscribe's.
 - **`playtest`** — a recorded play session (OBS or Game Bar) joined to the game's play log by the wall clock, never the tick, and turned into evidence rows: session, video time, frame, log lines (`playtest.md`). Interactive only. Set up the recorder (audit: mic on its own track, Hybrid MP4), fix the anchor per recorder (Game Bar's `creation_time` tag is the END), hand the voice to whisperrunner `run` with VAD, take remarks from the mark key first and cue words second, grab frames at each remark, then read them. A load mid-recording is a new segment; the alignment never moves. The game repo's ingest tool does the joining when it has one. **Recorded findings only append; the owner's ticks and notes are never written.**
-- **`status`**, **`hold`**, **`release`** — state, and the lease: `hold --hours N` before the user goes live or records on the hardware encoder, so other runners wait; `release` after. It frees only a lease naming obsrunner.
+- **`status`**, **`hold`**, **`release`** — state, and the lease: `hold --hours N` before the user goes live or records on the hardware encoder, so other runners wait; `release` after. Pass the `started` value `hold` printed as `--lease-started`: it proves the lease is this session's.
 
 ## 4. Prove
 
-A render counts only when the re-probe passes: yuv420p, H.264 or HEVC, AAC, duration within one frame of the expected one. A failed check is FAIL with the reason, the file moved to `_failed/`. A check that did not run is NOT-RUN, never PASS. A GPU encode is refused while OBS is live or recording, or while another holder's lease is live ("GPU busy"); offer `--encoder libx264` (CPU) or waiting.
+A render counts only when the re-probe passes: yuv420p, H.264 or HEVC, AAC, duration within one frame of the expected one. A failed check is FAIL with the reason, the file moved to `_failed/`. A check that did not run is NOT-RUN, never PASS. A GPU encode is refused while OBS is live, recording or running its replay buffer, or while another holder's lease is live ("GPU busy"); offer `--encoder libx264` (CPU) or waiting.
 
 ## 5. Hand back
 
@@ -82,7 +82,7 @@ Say what ran, the mode and why, OBS version and state, per output: verdict, path
 - **`obsrunner sheet <clip>`** — the upload sheet.
 - **`obsrunner playtest <recording>`** — evidence rows from a recorded playtest.
 - **`obsrunner status`**, **`hold`**, **`release`** — state and the lease.
-- **`obsrunner refresh`** — re-read the sources in `obs-settings.md` and `platform-notes.md` (latest OBS release, encoder ids, settings keys, platform rules) and restamp them.
+- **`obsrunner refresh`** — re-read the sources in `obs-settings.md`, `platform-notes.md` and `websocket-allowlist.md` (latest OBS release, encoder ids, settings keys, platform rules) and restamp them.
 
 Bare invocation ("obsrunner"): at most four sentences — what it does, the entry map, the three promises, the question. It runs nothing.
 

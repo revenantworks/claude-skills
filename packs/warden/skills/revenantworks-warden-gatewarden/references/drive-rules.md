@@ -18,7 +18,7 @@ JSON (stdlib, always works) or YAML (only if PyYAML is already installed; never 
 }
 ```
 
-Every path and pattern is **relative to the scan root**, forward slashes. Patterns are shell globs (`*` one segment or more, `**/x` "x at any depth").
+Every path and pattern is **relative to the scan root**, forward slashes. Patterns are shell globs (`*` one segment or more, `**/x` "x at any depth the scan reached"; a rule listed under `partial` needs a deeper scan).
 
 | Kind | Fields | A finding when |
 |---|---|---|
@@ -29,6 +29,8 @@ Every path and pattern is **relative to the scan root**, forward slashes. Patter
 | `no_links` | `path` (empty = whole root) | a junction or symlink sits under it |
 
 `repo_roots` and `no_links` need a stdlib scan: an imported WizTree or dust scan holds no repos or links, and the check says so.
+
+Exit codes: 0 no findings, 1 findings, 2 input error, 4 a rule with a missing or unreadable key (the line names the rule).
 
 ## Starter rules (offer, never impose)
 

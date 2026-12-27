@@ -147,6 +147,82 @@
         2
       ],
       "expect_contains": "needs the rig gate"
+    },
+    {
+      "name": "0961: a brief whose first line is `**Unit U9**` names unit U9, and the well-formed v2 fixture ledger has no row U9, so the launch is refused for want of a row. Before the bold form was an anchor, the line named no unit and the launch passed. Isolated: every path is a fixture.",
+      "argv": [
+        "--ledger",
+        "fixtures/ledger-v2/wellformed/ledger.md",
+        "--windows-file",
+        "fixtures/window-fit/usage-windows-documented.json",
+        "--budget-file",
+        "fixtures/rig-gate/no-budget-decision.json",
+        "--rig-gate",
+        "fixtures/rig-gate/no-rig-gate.py"
+      ],
+      "stdin": "{\"tool_name\": \"Agent\", \"session_id\": \"c383d83c-5af0-4a61-98ee-c4b6376d6fca\", \"cwd\": \"./.no-ledger-here\", \"tool_input\": {\"description\": \"verify findings\", \"prompt\": \"**Unit U9**\\ncheck the findings\"}}",
+      "pin_dispatch_flag": true,
+      "expect_exit_in": [
+        2
+      ],
+      "expect_contains": "U9"
+    },
+    {
+      "name": "0961: the same launch with a Markdown heading, `# Unit U9`. Isolated: every path is a fixture.",
+      "argv": [
+        "--ledger",
+        "fixtures/ledger-v2/wellformed/ledger.md",
+        "--windows-file",
+        "fixtures/window-fit/usage-windows-documented.json",
+        "--budget-file",
+        "fixtures/rig-gate/no-budget-decision.json",
+        "--rig-gate",
+        "fixtures/rig-gate/no-rig-gate.py"
+      ],
+      "stdin": "{\"tool_name\": \"Agent\", \"session_id\": \"c383d83c-5af0-4a61-98ee-c4b6376d6fca\", \"cwd\": \"./.no-ledger-here\", \"tool_input\": {\"description\": \"verify findings\", \"prompt\": \"# Unit U9\\ncheck the findings\"}}",
+      "pin_dispatch_flag": true,
+      "expect_exit_in": [
+        2
+      ],
+      "expect_contains": "U9"
+    },
+    {
+      "name": "0961: a Workflow script with `model: 'best'`, a text that is no known model, is refused under the top-tier rule and the refusal names the text. It passed before. Isolated: every path is a fixture.",
+      "argv": [
+        "--ledger",
+        "fixtures/ledger-v2/wellformed/ledger.md",
+        "--windows-file",
+        "fixtures/window-fit/usage-windows-documented.json",
+        "--budget-file",
+        "fixtures/rig-gate/no-budget-decision.json",
+        "--rig-gate",
+        "fixtures/rig-gate/no-rig-gate.py"
+      ],
+      "stdin": "{\"tool_name\": \"Workflow\", \"session_id\": \"c383d83c-5af0-4a61-98ee-c4b6376d6fca\", \"cwd\": \"./.no-ledger-here\", \"tool_input\": {\"script\": \"await agent('Ledger row U2. Check the findings.', {model: 'best'})\"}}",
+      "pin_dispatch_flag": true,
+      "expect_exit_in": [
+        2
+      ],
+      "expect_contains": "model 'best'"
+    },
+    {
+      "name": "0961: an Agent launch in dispatch mode with model `best` is refused and the refusal names the text. It passed before. Isolated: every path is a fixture.",
+      "argv": [
+        "--ledger",
+        "fixtures/ledger-v2/wellformed/ledger.md",
+        "--windows-file",
+        "fixtures/window-fit/usage-windows-documented.json",
+        "--budget-file",
+        "fixtures/rig-gate/no-budget-decision.json",
+        "--rig-gate",
+        "fixtures/rig-gate/no-rig-gate.py"
+      ],
+      "stdin": "{\"tool_name\": \"Agent\", \"session_id\": \"c383d83c-5af0-4a61-98ee-c4b6376d6fca\", \"cwd\": \"./.no-ledger-here\", \"tool_input\": {\"description\": \"verify findings\", \"prompt\": \"Ledger row U2. Check the findings.\", \"model\": \"best\"}}",
+      "pin_dispatch_flag": true,
+      "expect_exit_in": [
+        2
+      ],
+      "expect_contains": "model 'best'"
     }
   ],
   "negative": [
@@ -188,7 +264,7 @@
       "expect_not_contains": "WARNING (usage windows)"
     },
     {
-      "name": "fixtures/ledger-v2/wellformed/ledger.md is a synthetic v2 ledger (header `ledger: v2`, no records header, so no records warning either way) with every row well formed (one closed row with harness_tokens and done_ts, one open row). Same session file, flag pinning and argv route as the malformed control. The guard allows with no warning of any kind. The documented windows fixture (5h 23.5%, 7d 41.2%) is handed on argv, so a live reading at a stop band cannot turn this negative red. Isolated from live state (RV-SKILLS-WF F11): --budget-file and --rig-gate name fixture paths that do not exist, so the live budget file (a stamped turbo file sends a doubtful launch to the rig gate) and the live rig gate are never read.",
+      "name": "fixtures/ledger-v2/wellformed/ledger.md is a synthetic v2 ledger (header `ledger: v2`, no records header, so no records warning either way) with every row well formed (one closed row with harness_tokens and done_ts, one open row whose estimated_tokens note holds an escaped pipe, which stays inside its cell). Same session file, flag pinning and argv route as the malformed control. The guard allows with no warning of any kind. The documented windows fixture (5h 23.5%, 7d 41.2%) is handed on argv, so a live reading at a stop band cannot turn this negative red. Isolated from live state (RV-SKILLS-WF F11): --budget-file and --rig-gate name fixture paths that do not exist, so the live budget file (a stamped turbo file sends a doubtful launch to the rig gate) and the live rig gate are never read.",
       "argv": [
         "--ledger",
         "fixtures/ledger-v2/wellformed/ledger.md",
@@ -224,6 +300,63 @@
         0
       ],
       "expect_not_contains": "rig gate refuses"
+    },
+    {
+      "name": "0961: `**Unit T2 conversion** is out of scope` is a sentence and names no unit, so it is not refused for want of a row T2. Isolated: every path is a fixture.",
+      "argv": [
+        "--ledger",
+        "fixtures/ledger-v2/wellformed/ledger.md",
+        "--windows-file",
+        "fixtures/window-fit/usage-windows-documented.json",
+        "--budget-file",
+        "fixtures/rig-gate/no-budget-decision.json",
+        "--rig-gate",
+        "fixtures/rig-gate/no-rig-gate.py"
+      ],
+      "stdin": "{\"tool_name\": \"Agent\", \"session_id\": \"c383d83c-5af0-4a61-98ee-c4b6376d6fca\", \"cwd\": \"./.no-ledger-here\", \"tool_input\": {\"description\": \"verify findings\", \"prompt\": \"**Unit T2 conversion** is out of scope\\ncheck the findings\"}}",
+      "pin_dispatch_flag": true,
+      "expect_exit_in": [
+        0
+      ],
+      "expect_not_contains": "T2"
+    },
+    {
+      "name": "0961: a Workflow script with `model: 'opus'` passes, also when a prompt string in it holds the word best and a `model:` key. Isolated: every path is a fixture.",
+      "argv": [
+        "--ledger",
+        "fixtures/ledger-v2/wellformed/ledger.md",
+        "--windows-file",
+        "fixtures/window-fit/usage-windows-documented.json",
+        "--budget-file",
+        "fixtures/rig-gate/no-budget-decision.json",
+        "--rig-gate",
+        "fixtures/rig-gate/no-rig-gate.py"
+      ],
+      "stdin": "{\"tool_name\": \"Workflow\", \"session_id\": \"c383d83c-5af0-4a61-98ee-c4b6376d6fca\", \"cwd\": \"./.no-ledger-here\", \"tool_input\": {\"script\": \"await agent('Pick the best; reply {\\\"model\\\": \\\"best\\\"}.', {model: 'opus'})\"}}",
+      "pin_dispatch_flag": true,
+      "expect_exit_in": [
+        0
+      ],
+      "expect_not_contains": "refused"
+    },
+    {
+      "name": "0961: an Agent launch in dispatch mode with model `opus[1m]`, the 1M form of a known alias, passes. Isolated: every path is a fixture.",
+      "argv": [
+        "--ledger",
+        "fixtures/ledger-v2/wellformed/ledger.md",
+        "--windows-file",
+        "fixtures/window-fit/usage-windows-documented.json",
+        "--budget-file",
+        "fixtures/rig-gate/no-budget-decision.json",
+        "--rig-gate",
+        "fixtures/rig-gate/no-rig-gate.py"
+      ],
+      "stdin": "{\"tool_name\": \"Agent\", \"session_id\": \"c383d83c-5af0-4a61-98ee-c4b6376d6fca\", \"cwd\": \"./.no-ledger-here\", \"tool_input\": {\"description\": \"verify findings\", \"prompt\": \"check the findings\", \"model\": \"opus[1m]\"}}",
+      "pin_dispatch_flag": true,
+      "expect_exit_in": [
+        0
+      ],
+      "expect_not_contains": "refused"
     }
   ]
 }

@@ -39,8 +39,9 @@ measured size, never inherit this one silently.
 
 1. **Unload the LLM first** (section 7). One diffusion model and one LLM resident at once
    is the failure class the pack seam targets.
-2. **Tiled decode for video.** A video latent decoded by a non-tiled node is refused, in
-   both modes. `workflow_guard.py --write-fixed` swaps in `VAEDecodeTiled` (section 5).
+2. **Tiled decode for video.** A video decode that is not tiled is refused, in both modes;
+   so is one tile over a video larger than a section 5 tile. `workflow_guard.py --write-fixed`
+   swaps in `VAEDecodeTiled` (section 5). A decoder known to ignore tiling (MiniMax H3) asks.
 3. **A resolution × frames budget.** Math attention makes memory and time grow faster
    than the pixel count. Every job is scored against the user's budget (section 3).
 4. **A short low-resolution test before any long run.** Section 6. The test exercises the
@@ -61,7 +62,7 @@ is video, `seconds` is audio, `width`/`height` alone is image — and from the o
 nodes (a video combine or save node turns an image-latent batch into frames). No model
 name list; a new model with the same input shape is guarded the same way.
 
-Shape notes (reported, never gating): Wan and Hunyuan frame counts are 4n+1; sizes off a
+Shape notes (reported, never gating): Wan and Hunyuan frame counts are 4n+1, LTXV's 8n+1; sizes off a
 multiple of 16 are off-grid; far from the model's native size is off-distribution.
 
 ## 4. Owner values in `gpu-config.json`
@@ -106,7 +107,7 @@ lowers decode memory at a small speed cost.
 
 - video: area scaled to at most 832×480 (aspect kept, sides on a multiple of 32), 33
   frames; image: at most 512×512, batch 1; audio: at most 10 s;
-- sampler `steps` capped at 8; `filename_prefix` moved under `comfyrunner-test/`;
+- sampler `steps` capped at 8, a two-stage split moved with them; `filename_prefix` moved under `comfyrunner-test/`;
 - every video decode tiled with the section 5 values.
 
 Run it, then `workflow_guard.py WF --baseline TEST.json --baseline-seconds S` with the
@@ -114,7 +115,7 @@ test's wall time from `/history`. The projection is a range:
 `full steps × (S ÷ test steps) × work ratio^p`, with p = 1 (low, linear) and p = 2 (high,
 attention). The per-step figure includes load and decode, so it is an upper bound per
 step; the range is wide on purpose. Against `max_run_minutes`: low bound over → `reduce`;
-high bound over → `ask`. A test that errors, or decodes wrong (black frames, tiling
+high bound over → `ask`; the guard's verdict moves with it. A test that errors, or decodes wrong (black frames, tiling
 grid), stops the full run: report it with the node and the exception.
 
 **No full run without a clean test run in the same session** — unless the same workflow,
@@ -138,7 +139,8 @@ ComfyUI's queue. Then:
   Without the `lms` CLI, unload each by `POST /api/v1/models/unload` with its instance id.
 - **Re-run the pre-flight** after any unload and act on the new verdict, never the old one.
 - **Take the lease** (`comfy_client.py lease take --purpose "…" --minutes N --est-ram-gib R`),
-  with an expiry longer than the projection's high bound, and renew it on long runs.
+  with an expiry longer than the projection's high bound, and renew it on long runs with
+  `--lease-started S` (S is the `started` value it printed); a renewal keeps the estimates.
 
 **RAM in the lease (owner Q24).** Every GPU holder records `est_ram_bytes`. For a ComfyUI
 run, R is at least the sum of the workflow's model files (checkpoint, text encoders, VAE —
@@ -153,7 +155,7 @@ says it may.
 ## 8. Hand-back
 
 When the run, or the batch of runs the user asked for, is done: `comfy_client.py free`
-(refuses while anything is queued), then `comfy_client.py lease release`. Never reload the
+(refuses while anything is queued), then `comfy_client.py lease release --lease-started S`. Never reload the
 LLM; lmstudiorunner loads what it needs. Report what was freed.
 
 ## 9. Verdicts and modes

@@ -21,14 +21,15 @@ Rules (every one hard: guard in every mode, since each was already a standing ru
   work_guard.merge_chain   `gh pr merge` on the same line as a checks read (`gh pr checks`,
                            `gh run view|watch|list`, a `statusCheckRollup` view, a check-runs API
                            read). The merge runs whatever the read printed (observation 0691).
-  work_guard.reset_hard    `git reset --hard` (also `--har`), in every spelling of git's global
+  work_guard.reset_hard    `git reset --hard` (also `--har`) and `--merge`, in every spelling of git's global
                            options: `git -C <path>`, `-C<path>`, `--git-dir[=]`, `--work-tree[=]`,
                            `-c k=v`, `--no-pager` and any mix. The text deny `Bash(git reset --hard:*)`
                            only matches the bare spelling; `git -C . reset --hard` slipped it (run
                            2026-11-23-weekly-loop IN1, 2026-11-24). A path after `--` is a path.
                            The note lists the uncommitted files it would throw away.
   work_guard.discard       `git checkout [--] .`, `git restore .` (also `:/`, `*`; not `--staged`
-                           alone) when the tree under that pathspec has changes, and `git clean -f`
+                           alone), a forced `checkout` or `switch` that names no path and
+                           `git read-tree --reset -u`, when the tree there has changes; and `git clean -f`
                            (any spelling, not `-n` or `-i`) when it would remove something. The note
                            names the files the command would destroy, measured first with
                            `git diff --name-only` and `git clean -n` (scoutwright bench 2026-11-30,
@@ -42,15 +43,18 @@ Rules (every one hard: guard in every mode, since each was already a standing ru
                            child is not on the command line: ci_stamp sets GATEWARDEN_TEST_RUN=1 for its
                            steps, and a register script refuses while it is set.
 
-Only words in program position count. Heredoc bodies are blanked unless a shell reads them, and a
-quoted string is one word, so `git commit -m "never git stash"` or a brief that names `sed -i` is
+Only words in program position count, `$(...)` and backtick text included. Heredoc bodies are blanked
+unless a shell in the same pipeline reads them, and a quoted string is one word, so `git commit -m "never git stash"` or a brief that names `sed -i` is
 data (observation 0392). Limits: a command built at run time, a script file or `bash -c '...'` text is
 not read; push_gate and the permission layer stay the other layers.
 
 Owner word for no_verify, recorded before the call (it expires, 900 s by default):
   python work_guard.py owner-ok --repo <repo> --said "<the owner's words>" [--ttl 900]
 
-Fail mode: open on an unreadable event or a crash (the permission layer and the guard hooks stay).
+Fail mode: open on an unreadable event (the permission layer and the guard hooks stay). A crash or a check
+past its time budget (hooklib.start_budget) refuses a command that names a guarded shape in plain words
+(names_guarded) and passes any other. `git commit`, `merge` and `cherry-pick` alone are not such a name:
+branch_moved needs the state, not the words.
 """
 from __future__ import annotations
 
@@ -100,12 +104,12 @@ MOVED_FIX = ("Commit from your own worktree (`git worktree add`). If you moved i
 CHAIN_WHY = ("`gh pr merge` runs on the same line as the checks read, so it merges whatever the read "
              "printed, red included (observation 0691).")
 CHAIN_FIX = "Read the checks in one call, row by row; merge in the next call."
-HARD_FLAG = re.compile(r"^--ha(?:r|rd)?$")
-RESET_WHY = ("`git reset --hard` throws away uncommitted work and moves the branch; the standing rules "
+HARD_FLAG = re.compile(r"^--(?:ha(?:r|rd)?|me(?:r|rg|rge)?)$")
+RESET_WHY = ("`git reset --hard` (or `--merge`) throws away uncommitted work and moves the branch; the standing rules "
              "deny it, and git's global options (`-C`, `--git-dir`, `--work-tree`) do not change that.")
 RESET_FIX = ("Park the work with a WIP commit on your own branch, or use `git restore <file>` for one "
              "file. If the owner asked for a hard reset, they run it themselves.")
-WHOLE_TREE = {".", "./", ":/", ":/.", ":(top)", "*"}
+WHOLE_TREE = {".", "./", ":/", ":/.", ":(top)", "*", ":(top)*", ":(top).", ":/*", "./*"}
 RESTORE_VALUE = {"-s", "--source", "--pathspec-from-file"}
 DISCARD_WHY = ("`{what}` throws away every uncommitted change under that path, and git keeps no copy; "
                "the standing rules park work, they never discard it.")
@@ -122,6 +126,10 @@ TASK_WHY = ("`{what}` changes a live Windows scheduled task from {where}, where 
 TASK_FIX = ("Test the register path as a dry run or against a fake registrar. A real task change is the "
             "owner's step, run from the main clone after the land, with a read-back (Get-ScheduledTask "
             "and its last result).")
+CRASH_WHY = ("the check of this line did not finish, and the line names a command this hook guards. Refused to "
+             "be safe.")
+CRASH_FIX = "Send the guarded command alone, in plain words, or split the line."
+BUDGET_WHY = "work guard: a hard reset, a hook skip, a stash, a discard, `sed -i` and the like are checked first."
 SHOW = 4
 
 
@@ -133,33 +141,140 @@ class Hit(Exception):
 
 # ---------------------------------------------------------------- reading the line
 
+class Scan:
+    """Walks shell text once, left to right: whether a place is quoted, where its pipeline starts, and the
+    text of each substitution (`$(...)`, `<(...)`, `>(...)`, `@(...)`, backticks), which the shell runs."""
+
+    def __init__(self, text: str):
+        self.text, self.ps, self.i, self.quote = text, hl.is_powershell(), 0, None
+        self.stack = [[0, "", 0, None]]  # [pipeline start, opener, start of the inner text, quote outside]
+        self.subs: list[str] = []
+
+    def push(self, opener: str, width: int) -> int:
+        at = self.i + width
+        self.stack.append([at, opener, at, self.quote])
+        self.quote = None
+        return width
+
+    def pop(self) -> None:
+        _, opener, at, self.quote = self.stack.pop()
+        if opener != "(" and not any(lv[1] in ("$(", "`") for lv in self.stack):
+            self.subs.append(self.text[at:self.i])
+
+    def to(self, end: int) -> None:
+        t = self.text
+        while self.i < end:
+            i, q, step = self.i, self.quote, 1
+            ch, two = t[i], t[i:i + 2]
+            if q == "'":
+                self.quote = None if ch == "'" else q
+            elif ch == ("`" if self.ps else "\\"):
+                step = 2
+            elif q == "$'":
+                self.quote = None if ch == "'" else q
+            elif two == "$(" or q is None and two in ("<(", ">(", "@("):
+                step = self.push("$(", 2)
+            elif ch == "`":
+                if self.stack[-1][1] == "`":
+                    self.pop()
+                else:
+                    self.push("`", 1)
+            elif q:
+                self.quote = None if ch == q else q
+            elif ch in "'\"":
+                self.quote = "$'" if ch == "'" and not self.ps and t[i - 1:i] == "$" else ch
+            elif ch == "#" and i in hl.comment_starts(t, bool(self.ps)):
+                eol = t.find("\n", i)
+                step = (len(t) if eol < 0 else eol) - i
+            elif ch == "(":
+                self.push("(", 1)
+            elif ch == ")" and len(self.stack) > 1:
+                self.pop()
+            elif two == "||":
+                step = 2
+                self.stack[-1][0] = i + 2
+            elif ch in ";\n" or ch == "&" and t[i - 1:i] not in ("<", ">", "|") and two != "&>":
+                self.stack[-1][0] = i + 1
+            self.i += step
+
+    def finish(self) -> list[str]:
+        """The substitutions of the whole text; one the text does not close runs to its end."""
+        self.to(len(self.text))
+        self.i, self.quote = len(self.text), None
+        while len(self.stack) > 1:
+            self.pop()
+        return self.subs
+
+
+def read_by_shell(before: str, after: str) -> bool:
+    """True when a shell runs in the pipeline a heredoc belongs to, given the text on each side of it."""
+    parts = hl.segments(before)
+    for n, (seg, sep) in enumerate(hl.split_ops("x " + after)):  # x: keeps the pipe that follows the marker
+        if n:
+            parts.append(seg)
+        if sep != "|":
+            break
+    for seg in parts:
+        toks = [t for t in (t.strip("(){}\"'") for t in hl.tokens(seg)) if t]
+        k = program_at(toks)
+        if k is None:
+            continue
+        # a launcher's own flags (`sudo -u x bash`): the program is further on
+        names = toks[k:] if toks[k].startswith("-") else toks[k:k + 1]
+        if any(hl.prog(t) in hl.SHELLS for t in names):
+            return True
+    return False
+
+
+MOST_MARKS = 16  # past so many heredoc marks on one line, each body is read as a script
+
+
 def blank_heredocs(text: str) -> tuple[str, list[str]]:
-    """(the text with heredoc bodies blanked, bodies a shell reads). Any other reader's body is data."""
+    """(the text with heredoc bodies blanked, bodies a shell reads). A body is read when any program in
+    the heredoc's pipeline is a shell, else it is data. A `<<` inside quotes or a comment is text."""
     lines, head, shell_bodies, i = text.split("\n"), [], [], 0
+    starts, at = [], 0
+    for line in lines:
+        starts.append(at)
+        at += len(line) + 1
+    scan, ends = Scan(text), hl.LineIndex(lines)
     while i < len(lines):
-        line = lines[i]
+        line, base = lines[i], starts[i]
         head.append(line)
         i += 1
-        for m in HEREDOC.finditer(line):
-            j = i
-            while j < len(lines) and lines[j].strip() != m.group(2):
-                j += 1
-            if j == len(lines):
+        for n, m in enumerate(HEREDOC.finditer(line)):
+            scan.to(base + m.start())
+            if scan.quote or scan.i > base + m.start():
+                continue
+            j = ends.find(m.group(2), i)
+            if j >= len(lines):
                 break  # no end line: the rest is read as commands
-            segs = hl.segments(line[:m.start()])
-            reader = hl.prog((hl.tokens(segs[-1]) or [""])[0]) if segs else ""
-            if reader in hl.SHELLS:
+            after = line[m.end():] if n < MOST_MARKS else ""
+            if after.rstrip().endswith("|"):
+                after += " " + "".join(lines[j + 1:j + 2])  # the pipe goes on below the body
+            if n >= MOST_MARKS or read_by_shell(text[scan.stack[-1][0]:scan.i], after):
                 shell_bodies.append("\n".join(lines[i:j]))
             head += [""] * (j - i + 1)
             i = j + 1
+        scan.to(base + len(line))
+        if i < len(lines):
+            scan.i = max(scan.i, starts[i] - 1)  # past the bodies: their text is not shell text here
     return "\n".join(head), shell_bodies
 
 
-def program_at(toks: list[str], k: int = 0) -> int | None:
-    """Index of the program word from k on, past assignments and launchers."""
+HELP_REDIR = re.compile(r"\d?>(?:&\d|/dev/null)")
+
+
+def program_at(toks: list[str], k: int = 0, known: set[int] | None = None) -> int | None:
+    """Index of the program word from k on, past assignments and launchers. `known` holds the places an
+    earlier call walked over: from there on the answer is that call's, so None."""
+    known = set() if known is None else known
     while k < len(toks):
+        if k in known:
+            return None
+        known.add(k)
         t = toks[k]
-        if re.match(r"^[A-Za-z_]\w*=", t) or t in hl.LAUNCHERS or hl.prog(t) in hl.LAUNCHERS:
+        if hl.ASSIGNS.match(t) or t in hl.LAUNCHERS or hl.prog(t) in hl.LAUNCHERS or hl.opens_command(toks, k):
             k += 1
             continue
         if hl.COUNT_ARG.match(t) and k > 0:
@@ -196,28 +311,51 @@ def git_call(toks: list[str], k: int, cwd: str) -> tuple[str, list[str], str, li
     return "", [], cwd, configs
 
 
+AGAIN = (None, [], "", [])  # calls(): the line starts once more, in its other reading
+
+
 def calls(command: str, cwd: str, depth: int = 0):
     """Yield (program, arguments, folder, -c values) for every program-position call on the line, the
-    folder following `cd`. `find -exec` and `xargs` runs count; a shell's heredoc body is read too."""
-    text, shell_bodies = blank_heredocs(hl.join_lines(command))
+    folder following `cd`. `find -exec` and `xargs` runs count; so do substitutions and the heredoc
+    body a shell reads. A line that plain quote counting splits at other places than its shell is read both
+    ways, the shell's way first (hl.readings)."""
+    for n, text in enumerate(reversed(hl.readings(command))):
+        if n and not depth:
+            yield AGAIN
+        yield from calls_in(text, cwd, depth)
+
+
+def calls_in(command: str, cwd: str, depth: int):
+    text, shell_bodies = blank_heredocs(command)
     for seg in hl.segments(text):
+        if depth < 2:
+            for inner in Scan(seg).finish():
+                yield from calls(inner, cwd, depth + 1)
         target = hl.cd_target(seg)
         if target is not None:
             cwd = hl.resolve(target, cwd)
             continue
-        toks = [t.strip("()") for t in hl.tokens(seg)]
+        raw = hl.tokens(seg)
+        toks = [t.strip("()") for t in raw]
+        # Behind `x=$(rm y)` the program is the word after the value (hl.after_values).
+        kept = [0]  # kept[s]: how many of the first s words are more than brackets
+        for t in toks:
+            kept.append(kept[-1] + bool(t))
+        after = [kept[s] for s in hl.after_values(raw)]
         toks = [t for t in toks if t]
-        starts, k = [], program_at(toks)
-        if k is not None:
-            starts.append(k)
-        starts += [j + 1 for j, t in enumerate(toks) if flag(t) in EXEC_FLAGS and j + 1 < len(toks)]
-        for k in starts:
+        after += [j + 1 for j, t in enumerate(toks) if t == "{"]  # `f() { git …`, `if (…) { git …`
+        words, known = [flag(t) for t in toks], set()
+        starts = [k for k in [program_at(toks, s, known) for s in [0] + after] if k is not None]
+        starts += [j + 1 for j, t in enumerate(words) if t in EXEC_FLAGS and j + 1 < len(toks)]
+        starts += sorted(hl.command_words(toks, hl.is_powershell()))  # behind `sudo -u me`, `2>/dev/null`
+        for k in dict.fromkeys(starts):
+            hl.check_budget()
             p = hl.prog(toks[k])
             if p == "git":
                 sub, args, where, configs = git_call(toks, k, cwd)
                 yield "git", [sub] + args, where, configs
             else:
-                yield p, [flag(t) for t in toks[k + 1:]], cwd, []
+                yield p, words[k + 1:], cwd, []
     if depth < 2:
         for body in shell_bodies:
             yield from calls(body, cwd, depth + 1)
@@ -295,7 +433,7 @@ def verify_skip(sub: str, args: list[str], configs: list[str]) -> str:
 
 
 def reset_hard(args: list[str]) -> bool:
-    """True when `git reset` carries --hard (or an abbreviation git accepts) before any `--`."""
+    """True when `git reset` carries --hard or --merge (or an abbreviation git accepts) before any `--`."""
     for a in args[1:]:
         if a == "--":
             return False
@@ -341,6 +479,41 @@ def specs_of(args: list[str], value_opts: frozenset[str] | set[str] = frozenset(
     return specs, flags
 
 
+def forced(args: list[str]) -> bool:
+    """True when a checkout or switch carries -f, --force or --discard-changes (or an abbreviation)."""
+    for a in args[1:]:
+        if a == "--":
+            return False
+        if a.startswith("--"):
+            if len(a) > 2 and "--force".startswith(a) or len(a) > 3 and "--discard-changes".startswith(a):
+                return True
+        elif a.startswith("-") and "f" in re.split("[bBcC]", a)[0]:  # -bfix names a branch
+            return True
+    return False
+
+
+def forced_whole(sub: str, args: list[str], where: str) -> bool:
+    """True when a forced checkout or switch names no path, so it overwrites the whole tree."""
+    if not forced(args):
+        return False
+    if sub == "switch":
+        return True
+    if "--" in args:
+        return args[-1] == "--"
+    specs, _ = specs_of(args, {"-b", "-B", "--orphan"})
+    if len(specs) > 1:
+        return False
+    return not specs or git_out(where, "rev-parse", "--verify", "-q", specs[0] + "^{commit}") is not None or \
+        not os.path.exists(hl.resolve(specs[0], where))
+
+
+def tree_reset(args: list[str]) -> bool:
+    """True for `git read-tree --reset -u`: the index and the files are set to a commit."""
+    flags = [a for a in args[1:] if a.startswith("-")]
+    return any(len(a) > 3 and "--reset".startswith(a) for a in flags) and \
+        any(not a.startswith("--") and "u" in a for a in flags)
+
+
 def discard_specs(sub: str, args: list[str]) -> list[str]:
     """The whole-tree pathspecs a checkout or restore would overwrite in the work tree, or []."""
     if sub == "checkout":
@@ -375,30 +548,32 @@ def clean_dry_run(args: list[str]) -> list[str] | None:
 
 
 def check_discard(sub: str, args: list[str], where: str) -> None:
-    if sub in ("checkout", "restore"):
-        specs = discard_specs(sub, args)
+    if sub != "clean":
+        whole = tree_reset(args) if sub == "read-tree" else sub != "restore" and forced_whole(sub, args, where)
+        specs = [":/"] if whole else discard_specs(sub, args) if sub in ("checkout", "restore") else []
         if not specs:
             return
-        staged = sub == "restore" and ("--staged" in args or any(
-            a.startswith("-") and not a.startswith("--") and "S" in a for a in args[1:]))
+        # these drop staged changes too: a forced switch, a checkout from a named commit, restore --staged
+        staged = whole or sub == "checkout" and specs[0] not in WHOLE_TREE or \
+            sub == "restore" and ("--staged" in args or any(
+                a.startswith("-") and not a.startswith("--") and "S" in a for a in args[1:]))
         base = ["diff", "--name-only"] + (["HEAD"] if staged else []) + ["--"] + specs
         changed = lines_of(git_out(where, *base))
         if not changed:
             return  # nothing uncommitted there (or not a repo, where git refuses anyway)
-        what = f"git {sub} {' '.join(specs)}"
+        what = f"git {sub} {' '.join(args[1:] if whole else specs)}".strip()
         raise Hit("work_guard.discard", DISCARD_WHY.format(what=what), DISCARD_FIX,
                   [("repo", where), lost_row("would lose", changed)])
-    if sub == "clean":
-        dry = clean_dry_run(args)
-        if dry is None:
-            return
-        listed = lines_of(git_out(where, "clean", *dry))
-        if listed == []:
-            return  # nothing to remove
-        paths = None if listed is None else [ln.removeprefix("Would remove ") for ln in listed]
-        what = "git clean " + " ".join(a for a in args[1:])
-        raise Hit("work_guard.discard", CLEAN_WHY.format(what=what.strip()), CLEAN_FIX,
-                  [("repo", where), lost_row("would delete", paths)])
+    dry = clean_dry_run(args)
+    if dry is None:
+        return
+    listed = lines_of(git_out(where, "clean", *dry))
+    if listed == []:
+        return  # nothing to remove
+    paths = None if listed is None else [ln.removeprefix("Would remove ") for ln in listed]
+    what = "git clean " + " ".join(a for a in args[1:])
+    raise Hit("work_guard.discard", CLEAN_WHY.format(what=what.strip()), CLEAN_FIX,
+              [("repo", where), lost_row("would delete", paths)])
 
 
 def owner_ok(cwd: str) -> str:
@@ -420,6 +595,14 @@ def where_is(cwd: str) -> tuple[str, str] | None:
     out = git_out(cwd, "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD")
     lines = (out or "").splitlines()
     return (os.path.normcase(os.path.normpath(lines[0])), lines[1]) if len(lines) >= 2 else None
+
+
+def worktree_paths(args: list[str], where: str) -> list[str]:
+    """The folders `git worktree add`, `remove` or `move` makes, deletes or renames."""
+    if args[1:2] not in (["add"], ["remove"], ["move"]):
+        return []
+    paths, _ = specs_of(args[1:], {"-b", "-B", "--reason"})
+    return [hl.resolve(p, where) for p in (paths[:1] if args[1] == "add" else paths)]
 
 
 def seen_load() -> dict:
@@ -497,9 +680,14 @@ def check(ev: dict) -> Hit | None:
     seen, dirty, switched, read_checks = seen_load(), False, set(), False
     try:
         for prog, args, where, configs in calls(cmd, cwd):
+            if prog is None:
+                read_checks = False
+                continue
             if checks_read(prog, args):
                 read_checks = True
-            if prog == "gh" and args[:2] == ["pr", "merge"] and read_checks:
+            # `gh pr merge --help` with nothing else prints the help page and merges nothing.
+            if prog == "gh" and args[:2] == ["pr", "merge"] and read_checks \
+                    and [a for a in args[2:] if not HELP_REDIR.fullmatch(a)] not in (["--help"], ["-h"]):
                 raise Hit("work_guard.merge_chain", CHAIN_WHY, CHAIN_FIX)
             if prog == "gh" and args[:2] == ["pr", "checkout"]:
                 switched.add(where)
@@ -517,7 +705,7 @@ def check(ev: dict) -> Hit | None:
                 lost = uncommitted(where)
                 raise Hit("work_guard.reset_hard", RESET_WHY, RESET_FIX,
                           [("repo", where)] + ([lost_row("uncommitted", lost)] if lost else []))
-            if sub in ("checkout", "restore", "clean"):
+            if sub in ("checkout", "restore", "clean", "switch", "read-tree"):
                 check_discard(sub, args, where)
             if sub == "stash":
                 check_stash(args, where)
@@ -527,6 +715,8 @@ def check(ev: dict) -> Hit | None:
                     raise Hit("work_guard.no_verify", NOVERIFY_WHY.format(what=what), NOVERIFY_FIX)
             if sub in SWITCH_SUBS or sub == "worktree":
                 switched.add(where)
+            if sub == "worktree":
+                switched.update(worktree_paths(args, where))
             if sub in COMMIT_SUBS and session:
                 if where in switched:
                     continue  # this line moves the branch itself; the next commit relearns it
@@ -543,8 +733,10 @@ def check(ev: dict) -> Hit | None:
         if session and switched:
             for w in switched:
                 loc = where_is(w)
-                if loc and seen.pop(session + "|" + loc[0], None) is not None:
-                    dirty = True
+                # a worktree folder may be gone or not made yet: git cannot name it, so its path is the key
+                tops = [loc[0]] if loc else [os.path.normcase(os.path.normpath(f)) for f in (w, os.path.realpath(w))]
+                for top in tops:
+                    dirty = seen.pop(session + "|" + top, None) is not None or dirty
     except Hit as hit:
         return hit
     finally:
@@ -553,13 +745,52 @@ def check(ev: dict) -> Hit | None:
     return None
 
 
+# ---------------------------------------------------------------- when the check cannot finish
+
+SED_I = re.compile(r"-(?:[nErsuz]*i.*|-in-place.*)")
+NO_VERI = re.compile(r"--no-veri.*")
+SHORT_N = re.compile(r"-[a-zA-Z]*n[a-zA-Z]*")
+THROW_FLAG = re.compile(r"-[a-zA-Z]*f.*|--(?:f|di|r).*")
+
+
+def names_guarded(text: str) -> bool:
+    """Whether the text holds the words of a guarded shape, anywhere and in any order. One pass over the
+    words and no parse, for a line whose parse crashed or ran too long."""
+    words = {w.lstrip("$@") for w in re.split(r"[\s;|&(){}<>,]+", hl.despliced(text))}
+    low = {w.lower() for w in words}
+
+    def runs(name: str) -> bool:  # despliced() drops a path's backslashes, so the name may stand behind others
+        return any(w.endswith((name, name + ".exe")) for w in low)
+
+    def flagged(pattern: re.Pattern) -> bool:
+        return any(pattern.fullmatch(w) for w in words)
+
+    if runs("sed") and flagged(SED_I) or low & TASK_CMDLETS or runs("schtasks") and low & SCHTASKS_CHANGE:
+        return True
+    if runs("gh") and {"pr", "merge"} <= low and ({"checks", "run"} & low or CHECK_READ.search(text)):
+        return True
+    return runs("git") and bool(
+        "stash" in low or "reset" in low and flagged(HARD_FLAG)
+        or low & VERIFY_SUBS and (flagged(NO_VERI) or any(w.startswith("core.hookspath") for w in low))
+        or "commit" in low and flagged(SHORT_N)
+        or low & {"checkout", "restore", "switch", "clean", "read-tree"} and (
+            words & WHOLE_TREE or flagged(THROW_FLAG)))
+
+
 # ---------------------------------------------------------------- entry points
 
 def hook_main() -> None:
     ev, _raw = hl.read_event()
     if ev is None:
         hl.allow()
-    hit = check(ev)
+    cmd = hl.command_of(ev)
+    hl.start_budget("work_guard.budget", BUDGET_WHY, lambda: any(names_guarded(t) for t in [cmd, *hl.FILES_READ]))
+    try:
+        hit = check(ev)
+    except Exception:
+        if hl.budget_hit():
+            hl.block(hl.note("work guard", "refused", why=CRASH_WHY, fix=CRASH_FIX), rule="work_guard.crash", hard=True)
+        hl.allow()
     if hit:
         hl.block(hl.note("work guard", "refused", why=hit.why, rows=hit.rows, fix=hit.fix), rule=hit.rule, hard=True)
     hl.allow()

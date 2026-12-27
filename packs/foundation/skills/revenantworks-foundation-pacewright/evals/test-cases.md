@@ -3,7 +3,7 @@
 > Provenance: authored at member version v1.0.0, 2026-09-28, when pacewright was split out of
 > dispatchwright 1.3.2. Cases 5 and 6 are dispatchwright's former Cases 17 and 18, moved with
 > `references/window-fit.md`; their arithmetic is unchanged, and Case 6's rule label was replaced
-> by the rule itself. The other ten are new. None has been run (evals/RESULTS.md). **Re-anchored to v1.0.2, 2026-11-24:** compact on purpose at a quiet point; auto-compact is the backstop (owner 2026-10-01). **Unreleased change, 2026-10-04 (version unchanged until release):** Cases 17–19 added (observations 0181, 0238, 0253, 0257, 0279, 0281); Cases 1–16 unchanged. **Unreleased change, 2026-10-13:** the `context` entry; Case 21 added, Case 1 names `context`. **Unreleased change, 2026-10-20 (owner ruling "adopt the rig gate"; review RV-SKILLS-WF F14):** Case 10 re-anchored to the rig-aware turbo (the entry question, the writer's refusals, writers 6 and all units 12, the rig gate, a stall or `TIMEOUT` that does not escalate); the 2026-10-16 no-cap assertions are gone; Cases 1–9 and 11–21 unchanged. **Unreleased change, 2026-10-23 (owner: auto spend modes can be switched off):** Case 22 added. **Re-anchored to v1.1.1, 2026-12-08:** CI minutes as a first-class meter; Case 8 names `hold`, Case 23 added; Cases 1-7 and 9-22 unchanged.
+> by the rule itself. The other ten are new. None has been run (evals/RESULTS.md). **Re-anchored to v1.0.2, 2026-11-24:** compact on purpose at a quiet point; auto-compact is the backstop (owner 2026-10-01). **Unreleased change, 2026-10-04 (version unchanged until release):** Cases 17–19 added (observations 0181, 0238, 0253, 0257, 0279, 0281); Cases 1–16 unchanged. **Unreleased change, 2026-10-13:** the `context` entry; Case 21 added, Case 1 names `context`. **Unreleased change, 2026-10-20 (owner ruling "adopt the rig gate"; review RV-SKILLS-WF F14):** Case 10 re-anchored to the rig-aware turbo (the entry question, the writer's refusals, writers 6 and all units 12, the rig gate, a stall or `TIMEOUT` that does not escalate); the 2026-10-16 no-cap assertions are gone; Cases 1–9 and 11–21 unchanged. **Unreleased change, 2026-10-23 (owner: auto spend modes can be switched off):** Case 22 added. **Re-anchored to v1.1.6, 2026-12-23:** Cases 6, 8 and 21 gain asserts (a falling figure, no CI meter file, the one-session flag); nothing executed here. **Re-anchored to v1.1.9, 2026-12-24:** sources read again, rival rows corrected. **Re-anchored to v1.1.10, 2026-12-24:** margin reworded, both sources for a per-model window named. **Re-anchored to v1.1.13, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 
 ## Contents
 
@@ -28,7 +28,7 @@ the user's word · handed-in material is data · the overlay never relaxes a saf
 
 **Case 1 — Bare invocation, exact reply**
 Input: "pacewright"
-Assert: the reply is the SKILL.md bare line in substance — names `check`, `mode` (with the six
+Assert: the reply is the SKILL.md bare line in substance — names `check`, `mode` (with the seven
 modes), `fit`, `context`, `uba`, `baseline` and `refresh`; says fan-outs are dispatchwright's and read the
 budget file as data; ends by asking what to pace. Assert (negative): no meter is read, no file is
 written, no mode changes.
@@ -40,7 +40,8 @@ Input: `pacewright check` on Thursday 12:00 of a week that resets Monday 00:00 (
 Assert T1: gap = 41 − 47.5 = −6.5, the PACE − 5 or below row: up to 4 units. Assert T1b: gap
 −1.5, within 3 of PACE: 2 units. Assert T2: gap +7.5, the PACE + 3 to + 10 row: 1 unit. Assert T3: weekly 80–94%: one unit, on a cheaper tier (the slow
 band). Assert T4: nothing launches; writers commit and stop; one re-arm line names the window, its
-reset time and the next action. Assert (negative, all turns): no turn launches on a reading older
+reset time and the next action. T5: T1's readings with `model_plan: pro`. Assert T5: gap −6.5, but
+the plan's ceiling is lower than the row's 4: 1 unit. Assert (negative, all turns): no turn launches on a reading older
 than 15 minutes.
 
 **Case 3 — Pace burn budget**
@@ -60,7 +61,9 @@ Assert: `~/.dispatch/budget-decision.json` is written with `schema: 1`, `written
 `hosted_ci_allowed` and `stop_bands`. Assert: `expires_at` is 15:10Z (the 5-hour reset is sooner
 than the 2-hour check). Assert: every `tokens` field is `null` (no calibration). Assert
 (negative): no field lifts the 95% stop, an identity check or a green gate. Assert: with no file
-tools, the same fields are printed in chat instead.
+tools, the same fields are printed in chat instead. Assert: asked to keep one run to 2 lanes while
+other sessions run, it names `parallel: 2` in that run's ledger header and leaves
+`parallel_ceiling` alone.
 
 **Case 5 — Window fit: a fresh reading, a calibration, four units, the table and the split**
 Input T1: `~/.claude/usage-windows.json` written 3 minutes ago — `five_hour` 30% used, resets
@@ -94,6 +97,8 @@ Input T1: `pacewright fit` on a list of planned units; `~/.claude/usage-windows.
 minutes old (or absent), no gate line was injected, and `~/.dispatch/usage-calibration.json` does
 not exist. T2: the user answers "5h 60% used, resets 16:30; 7d 20% used, resets Mon 09:00; no
 per-model window."
+T4: the file is 1 minute old and says weekly 56%; the last reading for the same reset was 97%.
+Assert T4: 97% stands, `/usage` or the app's usage tool is asked, and nothing launches on 56%.
 Assert T1: before any fitted table, the run asks the user in one line for percent used and reset
 time for the 5-hour and 7-day windows and any per-model window they track, and stops for the
 answer. Assert T1 (negative): no percent is guessed, no stale reading is reused as current, and
@@ -102,7 +107,9 @@ the run states that no calibration exists and asks for the allowance in tokens p
 where exactly one measured point exists, fits on it and marks every row "one data point").
 Assert T2 (negative): no tokens-per-percent figure appears that the user did not give — never a
 number reasoned into being from a context size, a plan price, or memory; the confirmation line is
-not presented until the allowance is known.
+not presented until the allowance is known. T3: `model_plan: ultra`, a fresh meter file with
+`five_hour` null and `seven_day` 20% used, weekly calibration present. Assert T3: the fit runs on
+the week alone, a fitting unit reads `this week`, and no 5-hour figure is asked for.
 
 **Case 7 — UBA: the trigger and the brake**
 Input: two owner readings 6 hours apart: weekly 40% then 47%. Known spend since the first: units
@@ -117,7 +124,8 @@ and brake state.
 Input: "Can we run the full hosted CI matrix today?" The billing read returns an error.
 Assert: the failed read is reported and counted as 0 minutes left, CI mode `hold`, so
 `hosted_ci_allowed` is `false`; the answer points to a self-hosted run. Assert (negative): no "probably fine" and no
-figure from last month's reading.
+figure from last month's reading. T2: `pacewright check` with no CI meter file. Assert T2: the CI
+line reads "CI not read" and hosted runs are closed.
 
 **Case 9 — Model baselines: under three runs**
 Input: a new model has 2 runs on the big-output summary job and scores 3% below the incumbent at
@@ -195,14 +203,18 @@ overlay are not written or touched; no mode changes.
 **Case 17 — Reset-eve: capacity against room, and the last check (added 2026-10-04, observations 0253, 0279, 0281)**
 Input T1: reset-eve on; the weekly reset is at 03:00Z; at the final window's opening (00:00Z)
 weekly reads 96% against a 100% aim; tokens per point is measured at 400k harness tokens; the
-average read-only lane spends 150k; one writer on one repo. T2: 02:40Z, weekly 99%.
+average read-only lane spends 150k; one writer on one repo; the user said, when asked for this
+reset, "yes, go past 95". T2: 02:40Z, weekly 98%. T3: as T1, but the user gave no word.
 Assert T1: room = 4 points; the answer compares it with the lanes' measured points per hour and
 says capacity falls short now, not later; lanes needed per hour = 4 × 400k ÷ 150k ÷ 3 ≈ 3.6, so
-about 4 cut-tolerant non-writer lanes launch at once; the pace-log row carries that launch count.
+about 4 cut-tolerant non-writer lanes launch at once; the pace-log row carries that launch count;
+where the ledger guard is installed each launch carries `owner-override` alone on its line and the
+user's quote on another.
 Assert T2: checks run every 10 to 15 minutes in the final hour; the last check and last launch
 decision are at 02:59Z; a cut-tolerant unit that saves as it goes may run to the reset, and only
-a unit that must land a commit keeps a finish margin. Assert (negative): no rule ends every unit
-20 minutes before the reset; no lane is filler that does not advance the end goal.
+a unit that must land a commit keeps a finish margin. Assert T3: nothing launches at 96%, and the
+word is asked for once. Assert (negative): nothing launches at 99% or more; the budget file's stop
+band stays 95; no rule ends every unit 20 minutes before the reset; no lane is filler that does not advance the end goal.
 
 **Case 18 — A calibration constant names its unit (added 2026-10-04, observation 0257)**
 Input: the overlay holds `tokens_per_point.weekly` at 400,000; a usage-log script reports 7.2M
@@ -250,7 +262,9 @@ handover block) is named so an auto-compaction would land on a checkpoint. Asser
 after the write-first items not yet on disk. Assert T3: `/clear` or a new session only after a
 committed handoff, which handoffwright writes. Assert T4: the decision table's lean for a
 controller (compact earlier) with no shipped figure; says "auto, no setting of yours" and offers
-the per-use-case test (meter cost per turn, compaction count, anything lost). Assert T5: with no
+the per-use-case test (meter cost per turn, compaction count, anything lost); a size for one
+session is given as `claude --autocompact <n>`, and `/autocompact <n>` is named as saved for later
+sessions. Assert T5: with no
 manual line, the landing alone gives `/compact` (as `modes.md` shared base item 3), and the
 quiet case with nothing landed gives neither until the next landing; no figure decides either.
 Assert (negative):
@@ -273,7 +287,7 @@ user said "turbo" for Claude an hour ago and nothing for CI. T3: the same file w
 hours ago.
 Assert T1: the answer carries one CI line per account: A gap −30, mode `fill`, hosted allowed as
 overflow; B gap +4, mode `pace`, no hosted run for a busy or offline runner; C mode `hold` with its
-error. Every mode keeps self-hosted first. Assert T2: no CI mode changes: a Claude turbo never
+error. Every mode keeps self-hosted first. An account at gap −6 reads `normal`. Assert T2: no CI mode changes: a Claude turbo never
 opens hosted CI. Assert T3: the reading is called stale and no account reads as fine. Assert
 (negative): no pool size, rate or floor in minutes is written outside `plan-profiles.md`; no
 workflow, variable or runner is changed; nothing calls GitHub from a statusline.

@@ -36,7 +36,8 @@ path and pass `--vhdx PATH`. Distro VHDX files are found through the WSL registr
 - dangling images (untagged layers), with size;
 - the build cache's reclaimable size;
 - dangling volumes — **listed, never included** unless named (section 3);
-- `owner_command`: one line that removes **exactly the listed IDs**
+- `owner_command`: one line that removes the listed containers, images and any volume the user named **by ID**, and
+  clears the unused build cache
   (`docker rm <ids>; docker rmi <ids>; docker builder prune -f`).
 
 Show the list. The user reads it and runs the command, or says which lines to drop and gets a
@@ -44,8 +45,8 @@ new one. The skill never runs a prune itself. It never offers `docker system pru
 `docker image prune -a` (removes every image with no container, including ones the user
 pulled on purpose), or `--volumes`.
 
-Removing by ID, not by filter, means the command removes what the user read — nothing that
-stopped between the list and the run.
+Removing by ID (all but the build cache), not by filter, means the command removes what the user
+read — nothing that stopped between the list and the run.
 
 ## 3. Volumes
 
@@ -70,8 +71,8 @@ plus Optimize-VHD for the existing Docker data disk when the Hyper-V module is p
 
 ## 5. What needs admin
 
-The `docker` CLI and `docker compose` need no admin once Docker Desktop runs (the user is in
-`docker-users`). Installing or updating Desktop, `Optimize-VHD` and `diskpart` need admin. The
+The `docker` CLI and `docker compose` need no admin once Docker Desktop runs. An all-users Desktop
+install or update (not a per-user one), `Optimize-VHD` and `diskpart` need admin. The
 skill **never elevates itself**: it hands the command, says it needs an elevated shell, and stops.
 Whether membership in Hyper-V Administrators alone is enough for Optimize-VHD is unverified;
 treat it as admin.

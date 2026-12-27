@@ -310,9 +310,49 @@ def own_script(path: str) -> str | None:
     return m.group(1).lower() if m else None
 
 
+# A file of several lines that lists disks on one line and deletes a named text file on another (observations
+# 0392, 0884) is no disk delete. That is decided only when every delete in the text is a whole line that names
+# its files out: no variable, glob, folder, list or pipe, no line continuation, nothing left open above it, and
+# no rename or link anywhere that could give a disk one of those names. Anything else keeps the refusal.
+MOVES = re.compile(r"(?i)(?<![\w-])(?:mv|mi|move|ren|rni|ln|cpi|cp|copy)(?![\w-])|rename|\b(?:move|copy)-item|os\.replace"
+                   r"|shutil\.|\.replace\(|link(?!\()|junction|(?<![\w-])subst(?![\w-])")
+LIT_PATH = r"""(?:'[^'"$`%*?\[\]{}()~,;|&<>\n]+\.\w+'|"[^'"$`%*?\[\]{}()~,;|&<>\n]+\.\w+"|[^\s'"$`%*?\[\]{}()~,;|&<>=-][^\s'"$`%*?\[\]{}()~,;|&<>=]*\.\w+)"""
+SHELL_DELETE = re.compile(r"(?i)^\s*(?:remove-item|ri|rm|del|erase|unlink)(?=\s)(?:\s+(?:-f|-force|/f|/q|-path|-literalpath"
+                          r"|-erroraction\s+(?:silentlycontinue|stop|ignore)|" + LIT_PATH + r"))*\s+" + LIT_PATH +
+                          r"(?:\s+(?:-force|-erroraction\s+(?:silentlycontinue|stop|ignore)))*\s*;?\s*$")
+CODE_NAME = r"""(?:r?'[^'"\\{}\n]+\.\w+'|r?"[^'"\\{}\n]+\.\w+"|r'[^'"{}\n]+\.\w+'|r"[^'"{}\n]+\.\w+")"""
+CODE_DELETE = re.compile(r"^\s*(?:os\.(?:remove|unlink)\(\s*" + CODE_NAME + r"\s*\)|(?:pathlib\.)?Path\(\s*" + CODE_NAME +
+                         r"\s*\)\.unlink\((?:missing_ok=True)?\))\s*;?\s*$")
+
+
+def named_deletes_only(text: str) -> bool:
+    """True when every delete in a text of several lines is a line of its own that names files, none a disk."""
+    lines = text.replace("\r", "").split("\n")
+    if len(lines) < 2 or MOVES.search(text) or any(ln.rstrip().endswith(("\\", "`", "^")) for ln in lines):
+        return False
+    whole, seen = len(DELETE.findall(hl.despliced(text))), 0
+    above, last = dict.fromkeys("()[]'\"", 0), ""  # of the lines above: the marks counted, the last one with text
+    for ln in lines:
+        hits = max(len(DELETE.findall(ln)), len(DELETE.findall(hl.despliced(ln))))
+        if hits:
+            if not (SHELL_DELETE.match(ln) or CODE_DELETE.match(ln)) or disk_named(ln) or disk_named(hl.despliced(ln)):
+                return False
+            if above["("] != above[")"] or above["["] != above["]"] or above["'"] % 2 or above['"'] % 2 \
+                    or last.endswith(("|", ",", "=")):
+                return False
+            seen += hits
+        for mark in above:
+            above[mark] += ln.count(mark)
+        last = ln.rstrip() or last
+    return whole <= seen
+
+
 def all_classes(text: str) -> set[str]:
     """Classes in the text as written and with quote, escape and concat splices removed."""
-    return classes(text) | classes(hl.despliced(text))
+    found = classes(text) | classes(hl.despliced(text))
+    if "disk-delete" in found and named_deletes_only(text):
+        found.discard("disk-delete")
+    return found
 
 
 def segment_reason(seg: str, cwd: str = "") -> str | None:
@@ -364,7 +404,7 @@ def hint_view(cmd: str) -> str:
     searched quoted word, a returned string or a literal array element (hooklib.prose_view). The lock's
     class checks still read the full text."""
     ps = hl.is_powershell()
-    return hl.prose_view(hl.data_view(cmd, ps, ("message",)), ps)
+    return "\n".join(hl.prose_view(hl.data_view(t, ps, ("message",)), ps) for t in dict.fromkeys([cmd, *hl.readings(cmd)]))
 
 
 def hinted(cmd: str) -> bool:
@@ -508,16 +548,17 @@ def command_reason(cmd: str, cwd: str = "") -> str | None:
                     f"the lock parses, and it or a script it reaches names `{hl.clip(w, 40)}` (rule hyperv_lock.depth). "
                     "What passes: a deep script that names no VM, disk, snapshot, checkpoint or Hyper-V cmdlet, or "
                     "one within four levels. Run the inner script in a call of its own, so the lock reads it whole.")
+    # The event log cuts a reason at "read from:": what the call holds is shown, never logged.
     if ex.opaque and hinted(hint_view(cmd)):
-        return (f"hyperv lock: {ex.opaque[0]} on a line that names a VM, disk, snapshot or checkpoint (rule "
-                "hyperv_lock.runtime), so the lock cannot read what runs. What passes: the same command written "
-                f"out plainly. {WRITE_FIRST}")
-    named = built_name_hint(cmd, ex)
+        return ("hyperv lock: a command known only at run time, on a line that names a VM, disk, snapshot or "
+                f"checkpoint (rule hyperv_lock.runtime), so the lock cannot read what runs, read from: {ex.opaque[0]}. "
+                f"What passes: the same command written out plainly. {WRITE_FIRST}")
+    named, call = built_name_hint(cmd, ex)
     if named:
-        return (f"hyperv lock: a command name built at run time after a call operator, on a line that reads "
-                f"`{hl.clip(named, 40)}` once its string pieces are joined (rule hyperv_lock.runtime-name), so the "
-                "lock cannot rule out a Hyper-V remove or restore. What passes: the same command written out "
-                f"plainly. {WRITE_FIRST}")
+        return ("hyperv lock: a command name built at run time (rule hyperv_lock.runtime-name), so the lock cannot "
+                f"rule out a Hyper-V remove or restore, read from: `{hl.clip(call, 40)}`, on a line that reads "
+                f"`{hl.clip(named, 40)}` once its string pieces are joined. What passes: the same command written "
+                f"out plainly. {WRITE_FIRST}")
     return None
 
 
@@ -533,6 +574,32 @@ RT_CALL = re.compile(r"""(?ix)
     \s*(?=[($\[{]|"[^"\n]*\$|'[^'\n]*'\s*(?:\.\w|-f\b|-c?replace\b|-join\b|\+))""")
 # A remove or restore verb glued to `-VM` or `-VHD` and any rest of a name: the rest may be rewritten at run
 # time (a `.Replace(` on the noun), so the shape is enough on such a line.
+DOT_READER = re.compile(r"(?i)\s*(?:(?:find|e?grep|fgrep|rg|diff|ls|wc|du|cat|head|tail|sort|tree)(?=\s)"
+                        r"|(?:python3?|py)\s+[^\s'\"$-][^\s'\"$]*\.py(?=\s))")
+
+
+def rt_call(text: str) -> str:
+    """The first call of a run-time name (RT_CALL) as the text writes it, or "". A lone `.` among the arguments
+    of a reading program (`grep -rn x . $D`, `python check.py . "$D"`) is the current folder; a `.` at the start
+    of a command, or behind any word not listed or a quote, is a dot-source."""
+    start, done, reader, quoted = 0, 0, None, False  # the command a dot stands in, the text read so far
+    for m in RT_CALL.finditer(text):
+        a = m.start()
+        if text[a] == ".":
+            cut = max(text.rfind(c, done, a) for c in ";|&(){}`\r\n") + 1
+            if cut:
+                start, reader, quoted = cut, None, False
+            quoted = quoted or any(text.find(q, max(start, done), a) >= 0 for q in "'\"")
+            if reader is None:
+                reader = bool(DOT_READER.match(text, start, a))
+            done = a
+            if reader and not quoted and text[a - 1].isspace():
+                continue
+        rest = re.split(r"[;|&\n]", text[a + 1:a + 40])[0]
+        return f"{text[a]} {rest.strip()}" if text[a] in ".&" else (text[a] + rest).strip()
+    return ""
+
+
 RT_CMDLET = re.compile(r"(?i)\b(?:remove|restore)-(?:vm|vhd)\w*")
 RT_METHOD = re.compile(r"(?i)\.(?:replace|insert|remove|substring|tolower\w*|toupper\w*|trim\w*|padleft|padright"
                        r"|join|concat|format|reverse)(?=\s*\()")
@@ -551,22 +618,24 @@ def joined_view(text: str) -> str:
     return re.sub(r"[$()'\"`,+\[\]]", "", t)
 
 
-def built_name_hint(cmd: str, ex: "hl.Expanded") -> str:
-    """The hint text on a line that runs a command name built at run time (RT_CALL, or a run-time command the
-    expander marked opaque), read as written and with its string pieces joined (joined_view). "" when none."""
+def built_name_hint(cmd: str, ex: "hl.Expanded") -> tuple[str, str]:
+    """(hint, call) on a line that runs a command name built at run time (rt_call, or a run-time command the
+    expander marked opaque): the hint text, read as written and with its string pieces joined (joined_view),
+    and the call that triggered the check. ("", "") when none."""
     texts = [cmd, *(t for t, _ in ex.shells)]
-    if not ex.opaque and not any(RT_CALL.search(t) for t in texts):
-        return ""
+    call = next(filter(None, map(rt_call, texts)), "") or next(iter(ex.opaque), "")
+    if not call:
+        return "", ""
     for t in texts:
         v = hint_view(t)
         for c in (v, joined_view(v), joined_view(hl.despliced(v))):
             m = RT_CMDLET.search(c)
             if m and HINT_VERB.search(c):
-                return m.group(0)
+                return m.group(0), call
             if hinted(c):
                 w = HINT_NOUN.search(c) or HINT_NOUN.search(hl.despliced(c)) or HINT_VERB.search(c)
-                return w.group(0) if w else c.strip()
-    return ""
+                return (w.group(0) if w else c.strip()), call
+    return "", ""
 
 
 def first_hit(text: str) -> str:
@@ -603,8 +672,6 @@ def write_reason(path: str, body: str) -> str | None:
 
 def main() -> None:
     ev, raw = hl.read_event()
-    if hl.stood_down("L2"):
-        sys.exit(0)
     cmd = hl.command_of(ev) if ev else ""
     hl.start_budget("hyperv_lock", "hyperv lock: Hyper-V restore and remove commands are not Claude's to run (rule "
                     "hyperv_lock.budget).", lambda: dangerous(cmd or raw) or hinted(cmd or raw)

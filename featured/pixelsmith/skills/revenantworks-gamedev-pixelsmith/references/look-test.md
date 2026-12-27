@@ -77,6 +77,8 @@ Band result: pass / fail (<k> of 6 lines pass)
 Band: mid  …
 Band: far  …
 
+Motion: pass / fail / not run — units walking, camera panning at game speed: each class named at near, each group at mid
+
 Scene verdict: PASS / FAIL / NOT RUN
 Findings (cheapest fix first):
   1. <line> — <asset> on <terrain> — <fix class> — <exact change>
@@ -102,7 +104,7 @@ light part touches the outline, key the ground only and keep the art's outline.
 ## Pass line
 
 - A **band passes** when every line in its checklist passes on every terrain in the scene.
-- A **scene passes** when every band passes.
+- A **scene passes** when every band and the motion line pass. The user answers the motion line on the live scene; stills never answer it.
 - A single `not run` line makes the band `not run`, never a pass. A band the user did not capture or answer is `not run`.
 - A fail at any band is a finding at the art-style level. It goes into the game's milestone gate as a finding, because a style is cheap to change before the asset set grows and expensive after.
 

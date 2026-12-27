@@ -16,7 +16,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import pixel_post as pp  # noqa: E402
 
-SPEC = ("```spec\nnative: 4x4 px\npalette: [#28283c, #dcc878]  # dark to light\ncount: 2\n"
+SPEC = ("```spec\nnative: 4x4 px\npalette: [#28283c, #dcc878]  # dark to light\n"
+        "palette_source: art bible, section 2\ncount: 2\n"
         "terrains: {grass: 45}\nkey_colour: #ff00ff\n```\n")
 DARK, LIGHT, KEY = (40, 40, 60), (220, 200, 120), (255, 0, 255)
 
@@ -69,6 +70,61 @@ class PixelPost(unittest.TestCase):
             self.assertTrue((d / "out.png").is_file())
             self.assertEqual(pp.read_png((d / "out.png").read_bytes())[:2], (4, 4))
             self.assertIsInstance(rec, dict)
+
+    def test_sprite_touching_a_corner_is_kept_and_reported(self):
+        # an 8x8 picture on a flat ground; the 4x4 sprite covers the bottom-right corner
+        grey = (200, 200, 200, 255)
+        px = [DARK + (255,) if x >= 4 and y >= 4 else grey for y in range(8) for x in range(8)]
+        _, _, _, screen = pp.process(8, 8, px, pp.parse_spec(SPEC), 2)
+        self.assertEqual(screen["opaque_pixels"], 4, screen)
+        out, changed, skipped = pp.flatten(8, 8, px, KEY)
+        self.assertEqual(sum(p[:3] == DARK for p in out), 16)
+        self.assertEqual((changed, skipped), (48, ["bottom-right"]))
+        self.assertEqual(screen["corners_not_background"], ["bottom-right"])
+        self.assertIn("corners", screen["failed_on"])
+        self.assertFalse(screen["survives"])
+
+    def test_sprite_over_two_corners_of_a_key_ground_is_kept_and_reported(self):
+        # one sprite colour over both top corners ties with the two key corners below
+        px = [(LIGHT if y < 5 else DARK) + (255,) if y < 8 else KEY + (255,) for y in range(16) for x in range(16)]
+        _, _, _, screen = pp.process(16, 16, px, pp.parse_spec(SPEC), 2)
+        self.assertEqual(screen["opaque_pixels"], 32, screen)
+        self.assertEqual(screen["corners_not_background"], ["top-left", "top-right"])
+        self.assertIn("corners", screen["failed_on"])
+
+    def test_sprite_over_three_corners_of_a_near_key_ground_is_kept(self):
+        near = (250, 4, 251, 255)
+        px = [near if x >= 4 and y >= 4 else DARK + (255,) for y in range(8) for x in range(8)]
+        out, changed, skipped = pp.flatten(8, 8, px, KEY)
+        self.assertEqual((changed, skipped), (16, ["top-left", "top-right", "bottom-left"]))
+        self.assertEqual(sum(p[:3] == DARK for p in out), 48)
+
+    def test_ground_drifting_past_the_tolerance_fails_and_names_the_flag(self):
+        px = [(200 + (12 if x >= 4 else 0), 200, 200, 255) if not (2 <= x < 6 and 2 <= y < 6) else DARK + (255,)
+              for y in range(8) for x in range(8)]
+        _, _, _, screen = pp.process(8, 8, px, pp.parse_spec(SPEC), 2)
+        self.assertEqual(screen["failed_on"], ["corners"])
+        self.assertIn("--flatten-tol", screen["corners_note"])
+        _, _, _, wider = pp.process(8, 8, px, pp.parse_spec(SPEC), 2, 12)
+        self.assertTrue(wider["survives"], wider)
+        self.assertIsNone(wider["corners_note"])
+
+    def test_drifting_ground_in_every_corner_is_all_background(self):
+        px = [(200 + x // 4, 200 - y // 4, 200, 255) if not (2 <= x < 6 and 2 <= y < 6) else DARK + (255,)
+              for y in range(8) for x in range(8)]
+        _, changed, skipped = pp.flatten(8, 8, px, KEY)
+        self.assertEqual((changed, skipped), (48, []))
+
+    def test_cli_refuses_a_palette_with_no_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._inputs(d)
+            for line in ("", "palette_source:\n", "palette_source:   # not recorded\n"):
+                (d / "spec.txt").write_text(SPEC.replace("palette_source: art bible, section 2\n", line), encoding="utf-8")
+                r = self._cli(d, d / "out.png")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("palette_source", json.loads(r.stdout)["error"])
+                self.assertFalse((d / "out.png").exists())
 
     def _cli(self, d, out, *extra):
         return subprocess.run([sys.executable, str(HERE / "pixel_post.py"), str(d / "cand.png"), "--spec",

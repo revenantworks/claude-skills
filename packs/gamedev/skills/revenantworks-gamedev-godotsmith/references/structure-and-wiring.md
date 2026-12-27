@@ -121,6 +121,10 @@ re-derives the meaning of argument four.
 **Check before subscribing.** Re-subscribing on a scene reload silently doubles every
 callback; the symptom is a handler running twice with no sign of a second connection.
 
+**A rule that shows or hides a child from its parent's `resized` signal must not read a size that
+child sets.** It can flip for ever and crash with no script error. Guard the state before the
+first real layout.
+
 **A dynamic dispatch by name is a refactor hazard.** Where a mechanism resolves its target by
 string, a rename breaks it silently and no tool can find the call site. If it must exist,
 give it a test that asserts the target resolves.

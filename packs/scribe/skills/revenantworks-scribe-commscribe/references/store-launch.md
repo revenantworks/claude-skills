@@ -2,7 +2,7 @@
 
 > **Last restamped: 2026-10-13** *(event-driven: restamped when a storefront's form or rules visibly change, never on a clock. Field names below are the ones itch.io's project form shows; they were written from that form's known layout and are not re-read live in this build, so check the form in front of you and let it win.)* Declared in `volatile.json`.
 
-Load this file for a store page, a launch or update post, or listing copy (title, short description, tags). It sits under H1 to H9, the fact freeze and the precedence order in the SKILL body, like every profile in `channel-profiles.md`. Store text is public-bound: pre-publish hygiene runs on every draft.
+Load this file for a store page, a launch or update post, or listing copy (title, short description, tags). It sits under H1 to H9, the fact freeze and the precedence order in the SKILL body, like every profile in `channel-profiles.md`.
 
 ## Contents
 
@@ -26,7 +26,7 @@ Load this file for a store page, a launch or update post, or listing copy (title
 
 ## Field limits: check, never assume
 
-Storefronts change their limits, and many differ per field. **Never state or hard-code a character or tag limit.** Use the limit the requester gives, or one read from the storefront's own form or docs in this session, and treat it as a ceiling. With neither, write short, and flag each limited field in the handback: "check the storefront's current limit for <field>". Never pad up to a limit.
+Storefronts change their limits, and many differ per field. **Never state or hard-code a character or tag limit.** Use the limit the requester gives, or one read from the storefront's own form or docs in this session, and treat it as a ceiling. With neither, write short, and flag each limited field in the handback: "check the storefront's current limit for <field>".
 
 ## Store page skeleton
 
@@ -43,11 +43,11 @@ Screenshot captions and image alt text follow the same facts: say what the image
 
 ## itch.io first
 
-The itch.io project form separates the **title**, a **short description or tagline**, the page **description** (the skeleton above goes here), **genre**, **tags**, pricing and the uploaded **files**. Name each upload plainly by what it contains and its format. Updates go out as **devlog** posts (see Launch or update post). Pricing choices (paid, free, a minimum price, pay what you want) are the requester's facts; commscribe words them, never picks them.
+The itch.io project form separates the **title**, a **short description or tagline**, the page **description** (the skeleton above goes here), **genre**, **tags**, pricing and the uploaded **files**, plus the store's own AI disclosure field where it has one (answer it from the facts block; ask when the facts do not say). Name each upload plainly by what it contains and its format. Updates go out as **devlog** posts (see Launch or update post). Pricing choices (paid, free, a minimum price, pay what you want) are the requester's facts; commscribe words them, never picks them.
 
 ## Other storefronts
 
-Treat any other store generically: list its fields from its form or the requester, map the skeleton onto them, and follow its own content rules, which win over this skeleton's order. Name the store's rules as the requester's to confirm when they are not in front of you. No store-specific limit or rule is assumed.
+Treat any other store generically: list its fields from its form or the requester, map the skeleton onto them, and follow its own content rules, which win over this skeleton's order. Name the store's rules as the requester's to confirm when they are not in front of you.
 
 ## Launch or update post
 
@@ -75,4 +75,4 @@ A devlog, store update, or the announcement that carries the release to a channe
 
 ## Check additions
 
-On top of the SKILL body's Check: (1) every claim on the page traces to the facts block; (2) every limited field is within a known limit or flagged "check the current limit"; (3) no line hits rule 5; (4) the hygiene sweep ran and its one-line report is in the handback.
+On top of the SKILL body's Check: (1) every claim on the page traces to the facts block; (2) every limited field is within a known limit or flagged "check the current limit"; (3) no line hits rule 5; (4) the hygiene sweep ran and its one-line report is in the handback; (5) every sentence about the media, the licence or AI use is listed, and re-read before the page is saved whenever a picture, video or sound changes. A field the form filled by itself counts as unset until it is compared with the product's record.

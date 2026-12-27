@@ -2,8 +2,11 @@
 """godot_check: run a Godot project's Check steps in order and print three numbers.
 
     python scripts/godot_check.py --project <dir> [--import-only] [--before "<cmd>"]
-        [--lint <paths>...] [--gut "<gut args>" | --script <res path>]
-        --expect-scripts N --expect-tests M [--repeat K] [--json] [--godot <exe>]
+        [--lint <paths>...] [--gut "<gut args>"] --expect-scripts N --expect-tests M
+        [--benign FILE] [--repeat K] [--json] [--godot <exe>]
+    python scripts/godot_check.py --project <dir> --script <res path> [--expect-line TEXT]
+        [the options above; the two totals only if the script prints a GUT summary]
+    python scripts/godot_check.py --project <dir> --one <test file> [the options above, no totals needed]
     python scripts/godot_check.py --project <repo root> --parse-all
         [--exclude "<path>=<reason>"]... [--before "<cmd>"] [--jobs N] [--json] [--godot <exe>]
 
@@ -11,9 +14,19 @@ Order is the Check entry's: an optional --before command, the headless import (C
 then gdtoolkit's linter when it is installed (else the lint step prints NOT-RUN, never a pass),
 then the GUT suite (or one --script) headless. Every step's output is scanned for the engine's
 error markers (SCRIPT ERROR, Parse Error, Failed to load) BEFORE the summary is read; a marker
-fails the run even under "All tests passed". The suite prints scripts, tests and failures as
-three numbers against the expected totals with the slack (L1, L3). --repeat K runs the suite K
-times and prints each run's numbers.
+fails the run even under "All tests passed". The suite or script run also fails on a file it could
+not open, find or load, and on a test script GUT ignored. --benign FILE names known harmless lines
+of that run, one exact line each; they are dropped before the scan and counted. The suite prints
+scripts, tests and failures as three numbers against the expected totals with the slack (L1, L3).
+A --script passes on exit 0, no marker and, when given, --expect-line in its output. --repeat K
+runs the suite or script K times and prints each run.
+
+--one runs one GUT test file and proves that it was one. `-gtest` alone adds the file to the
+folders in .gutconfig.json, so the whole suite runs. --one hands GUT a temporary copy of that
+config with this file as its only test: the keys that name test files or a report file are left
+out, the pre- and post-run hooks and the rest stay (key names read from GUT 9.7.1). It passes only
+when `Scripts` reads 1, or 1 plus the file's inner test classes, and nothing failed. A missing
+file or a config that is not JSON fails before the engine starts.
 
 --parse-all answers one other question: does every .gd file under --project parse, not only the
 folders CI lints? It finds the files itself (hidden folders aside), imports each project that
@@ -56,6 +69,12 @@ CONTROL_BROKEN = "extends RefCounted\nfunc broken(:\n\tpass\n"
 CONTROL_VALID = "extends RefCounted\n"
 GUT_RUNNER = "addons/gut/gut_cmdln.gd"
 MARKER = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load", re.I)
+RUN_MARKER = re.compile(MARKER.pattern + r"|Cannot open file|Resource file not found|Failed loading resource"
+                        r"|Ignoring script .* because it does not extend", re.I)
+ONE_MARKER = re.compile(r"Could not find script|could not be loaded|" + RUN_MARKER.pattern, re.I)
+ONE_DROPS = ("dirs", "configured_dirs", "tests", "selected", "junit_xml_file")  # GUT 9.7.1, gut_config.gd
+INNER_CLASS = re.compile(r"^class[ \t]+(Test\w*)", re.M)
+INNER_IGNORED = re.compile(r"Ignoring Inner Class (Test\w*) because")
 LINE = {
     "scripts": re.compile(r"^\s*Scripts\s+(\d+)\s*$", re.M),
     "tests": re.compile(r"^\s*Tests\s+(\d+)\s*$", re.M),
@@ -80,12 +99,21 @@ def parse_summary(log: str) -> dict | None:
     return s
 
 
-def find_markers(log: str) -> list[str]:
-    return [ln.strip() for ln in log.splitlines() if MARKER.search(ln)]
+def find_markers(log: str, rx: re.Pattern = MARKER) -> list[str]:
+    return [ln.strip() for ln in log.splitlines() if rx.search(ln)]
 
 
-def numbers_line(s: dict, exp_scripts: int, exp_tests: int) -> str:
+def drop_benign(log: str, benign: set[str]) -> tuple[str, int]:
+    """(the log without the lines listed as harmless, how many went). Whole lines, never a pattern."""
+    lines = log.splitlines()
+    kept = [ln for ln in lines if ln.strip() not in benign]
+    return "\n".join(kept), len(lines) - len(kept)
+
+
+def numbers_line(s: dict, exp_scripts: int | None, exp_tests: int | None) -> str:
     def part(name, got, exp):
+        if exp is None:
+            return f"{name} {got}"
         slack = got - exp
         return f"{name} {got}/{exp}" + (f" ({slack:+d})" if slack else "")
     fails = "?" if s.get("failures") is None else s["failures"]
@@ -109,6 +137,51 @@ def judge(s: dict | None, markers: list[str], rc: int, exp_scripts: int, exp_tes
     if rc != 0:
         bad.append(f"exit {rc}")
     return (not bad), ("; ".join(bad) if bad else "all numbers match")
+
+
+def judge_script(out: str, markers: list[str], rc: int, expect_line: str | None):
+    """(ok, reason) for one --script run, which prints no GUT summary."""
+    if markers:
+        return False, f"{len(markers)} error marker(s): {markers[0]}"
+    if rc != 0:
+        return False, f"exit {rc}"
+    if expect_line and not any(expect_line in ln for ln in out.splitlines()):
+        return False, f"no line holds {expect_line!r}"
+    return True, "exit 0, no marker" + (", expected line found" if expect_line else "")
+
+
+def one_config(project: str, path: str) -> tuple[dict, Path]:
+    """(the GUT config that runs only this test file, the file); ValueError says what is wrong."""
+    root = Path(os.path.abspath(project))
+    tries = [root / path[6:]] if path.startswith("res://") else [root / path, Path(path)]
+    for f in (Path(os.path.abspath(t)) for t in tries):
+        if f.is_file() and root in f.parents:
+            break
+    else:
+        raise ValueError(f"no such file in the project: {path}")
+    own = root / ".gutconfig.json"
+    try:
+        config = json.loads(own.read_text(encoding="utf-8-sig")) if own.is_file() else {}
+    except (OSError, ValueError) as err:
+        raise ValueError(f"{own.name} could not be read: {err}") from err
+    if not isinstance(config, dict):
+        raise ValueError(f"{own.name} holds no JSON object")
+    kept = {k: v for k, v in config.items() if k not in ONE_DROPS}
+    return {**kept, "tests": ["res://" + f.relative_to(root).as_posix()]}, f
+
+
+def judge_one(s: dict | None, out: str, rc: int, inner: set[str], exp_scripts: int | None, exp_tests: int | None):
+    """(ok, reason) for one --one run: the count first, since a whole suite explains every other line."""
+    most = 1 + len(inner - set(INNER_IGNORED.findall(out)))
+    allowed = "1" if most == 1 else f"1 or {most}"
+    if s and s["scripts"] > most:
+        return False, f"scripts {s['scripts']}, this file gives {allowed}: the whole suite ran, not this file"
+    marks = find_markers(out, ONE_MARKER)
+    ok, why = judge(s, marks, rc, s["scripts"] if s and exp_scripts is None else exp_scripts,
+                    s["tests"] if s and exp_tests is None else exp_tests)
+    if ok and s["scripts"] not in (1, most):
+        return False, f"scripts {s['scripts']}, this file gives {allowed}"
+    return ok, why
 
 
 def import_cmd(godot: str, project: str) -> list[str]:
@@ -354,8 +427,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--gut", help="GUT arguments, quoted (default: the project's .gutconfig)")
     g.add_argument("--script", help="run one res:// script headless instead of GUT")
+    g.add_argument("--one", metavar="FILE", help="run one GUT test file (res:// or a path in the project) with the "
+                   "project's hooks, and fail if more ran; config keys read from GUT 9.7.1")
     ap.add_argument("--expect-scripts", type=int)
     ap.add_argument("--expect-tests", type=int)
+    ap.add_argument("--expect-line", metavar="TEXT", help="with --script: text its output must hold")
+    ap.add_argument("--benign", metavar="FILE",
+                    help="known harmless lines of the suite or script run, exact, one a line")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--json", action="store_true", help="also print one JSON record last")
     ap.add_argument("--parse-all", action="store_true",
@@ -367,8 +445,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     a = ap.parse_args(argv)
     if a.parse_all:
         mixed = [flag for flag, on in (("--import-only", a.import_only), ("--lint", a.lint), ("--gut", a.gut),
-                                       ("--script", a.script), ("--expect-scripts", a.expect_scripts is not None),
-                                       ("--expect-tests", a.expect_tests is not None)) if on]
+                                       ("--script", a.script), ("--one", a.one),
+                                       ("--expect-scripts", a.expect_scripts is not None),
+                                       ("--expect-tests", a.expect_tests is not None),
+                                       ("--expect-line", a.expect_line is not None),
+                                       ("--benign", a.benign is not None)) if on]
         if mixed:
             ap.error(f"--parse-all runs alone; drop {', '.join(mixed)}")
         if a.jobs < 1:
@@ -380,8 +461,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         return a
     if a.exclude:
         ap.error("--exclude needs --parse-all")
-    if not a.import_only and (a.expect_scripts is None or a.expect_tests is None):
+    missing = [a.expect_scripts, a.expect_tests].count(None)
+    if not a.import_only and missing and not ((a.script or a.one) and missing == 2):
         ap.error("--expect-scripts and --expect-tests are required (state the totals before the run)")
+    if a.expect_line is not None and not (a.script and a.expect_line.strip()):
+        ap.error("--expect-line needs --script and some text")
+    if a.benign is not None:
+        if a.import_only:
+            ap.error("--benign is for the suite or script run, not the import")
+        try:
+            text = Path(a.benign).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as err:
+            ap.error(f"--benign {a.benign}: {err}")
+        a.benign = {ln.strip() for ln in text.splitlines() if ln.strip()}
     if a.repeat < 1:
         ap.error("--repeat must be 1 or more")
     return a
@@ -411,6 +503,14 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
 
     if a.before and not step("before", shlex.split(a.before)):
         return finish("FAIL", 1)
+    inner: set[str] = set()
+    if a.one:
+        try:
+            config, test_file = one_config(a.project, a.one)
+            inner = set(INNER_CLASS.findall(test_file.read_text(encoding="utf-8-sig", errors="replace")))
+        except (OSError, ValueError) as err:
+            print(f"one: {err}; nothing was run")
+            return finish("FAIL", 1)
     godot = which(a.godot)
     if not godot:
         print(f"godot: NOT-RUN ({a.godot} not found on PATH); nothing was measured")
@@ -429,15 +529,32 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
         else:
             print("lint: NOT-RUN (gdtoolkit not installed); not a pass")
             rec["steps"]["lint"] = "NOT-RUN"
+    def start() -> tuple[int, str]:
+        if not a.one:
+            return run(suite_cmd(a.godot, a.project, a.gut, a.script), cwd=None)
+        with tempfile.TemporaryDirectory(prefix="godot-check-one-") as tmp:
+            path = Path(tmp).resolve() / "gutconfig.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            return run(suite_cmd(a.godot, a.project, shlex.quote(f"-gconfig={path.as_posix()}"), None), cwd=None)
+
     all_ok = True
     for i in range(1, a.repeat + 1):
-        rc, out = run(suite_cmd(a.godot, a.project, a.gut, a.script), cwd=None)
-        marks = find_markers(out)
+        rc, out = start()
+        out, dropped = drop_benign(out, a.benign or set())
+        marks = find_markers(out, RUN_MARKER)
         s = parse_summary(out)
-        ok, why = judge(s, marks, rc, a.expect_scripts, a.expect_tests)
-        nums = numbers_line(s, a.expect_scripts, a.expect_tests) if s else "no summary"
-        print(f"suite run {i}/{a.repeat}: {nums} · exit {rc} -> {'ok' if ok else 'FAIL: ' + why}")
-        rec["runs"].append({"exit": rc, "markers": marks[:5], "ok": ok, "why": why,
+        ok, why = judge_script(out, marks, rc, a.expect_line) if a.script else (True, "")
+        nums = ""
+        if a.one or a.expect_tests is not None:
+            nums = (numbers_line(s, a.expect_scripts, a.expect_tests) if s else "no summary") + " · "
+            if a.one:
+                ok, why = judge_one(s, out, rc, inner, a.expect_scripts, a.expect_tests)
+            elif ok:
+                ok, why = judge(s, marks, rc, a.expect_scripts, a.expect_tests)
+        print(f"{'script' if a.script else 'one-file' if a.one else 'suite'} run {i}/{a.repeat}: {nums}exit {rc}"
+              + (f" · {dropped} benign line(s) dropped" if dropped else "")
+              + f" -> {'ok' if ok else 'FAIL: ' + why}")
+        rec["runs"].append({"exit": rc, "markers": marks[:5], "benign": dropped, "ok": ok, "why": why,
                             **({k: s[k] for k in ("scripts", "tests", "failures", "pending")} if s else {})})
         all_ok = all_ok and ok
     return finish("PASS" if all_ok else "FAIL", 0 if all_ok else 1)

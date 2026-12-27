@@ -4,7 +4,7 @@ description: Hands work to a local model served by LM Studio and verifies what c
 license: Apache-2.0
 compatibility: Requires a running LM Studio server reachable over HTTP on this machine (port discovered). Optional, declared - the lms CLI (ps, unload, load --estimate-only; without it the v1 REST calls, and the memory estimate reads unmeasured) and Python 3 to run scripts/gpu_preflight.py, a read-only GPU pre-flight (run, not read). Without a shell it hands back exact curl commands. No packages, no cloud network.
 metadata:
-  version: "1.0.1"
+  version: "1.0.4"
   profile: standard
   pack: localops
   brand: revenantworks
@@ -52,7 +52,7 @@ If no server answers, say so with the start command (`lms server start`) and sto
 
 Score the task against the work classes in `references/work-classes.md`. They describe the **shape of the work**, not the subject, because shape predicts success: **a local model suits work where the specification is short, the output is long or repetitive, and something can check the result.** Where the specification is longer than the output, delegating costs more than doing it.
 
-**Score the claim types too.** A claim a grep can check earns its place; a correctness judgement ("this line is wrong") does not survive a small model — drop it or label it a hypothesis for a cloud reviewer (observation #0046).
+**Score the claim types too.** A claim a grep can check earns its place; a correctness judgement ("this line is wrong") does not survive a small model — drop it or label it a hypothesis for a cloud reviewer.
 
 Report the score, the class, and the mode. A poor fit gets a plain "do this yourself, here is why".
 
@@ -62,17 +62,17 @@ Match the work class to a **capability class** (`references/work-classes.md`), t
 
 Say which installed model fits. **When nothing fits, say what shape would** — "this needs a model trained for tool use; none installed is" — never a name that may not exist when someone reads it.
 
-**When the user wants a model to acquire, hand the pick to a researchscribe verdict.** The no-names rule is about this file going stale, not about answers. Pass the capability shape and the measured memory budget — VRAM total and free from the pre-flight, RAM, and the largest quantized file that fits beside the class's context — as hard filters (observation #0065).
+**When the user wants a model to acquire, hand the pick to a researchscribe verdict.** The no-names rule is about this file going stale, not about answers. Pass the capability shape and the measured memory budget — VRAM total and free from the pre-flight, RAM, and the largest quantized file that fits beside the class's context — as hard filters.
 
 ## 4. Pre-flight the GPU — before every load
 
-The card may be shared with ComfyUI, and a whole-machine crash happened while it was. Before any load, read `references/gpu-seam.md` and run `python scripts/gpu_preflight.py --model <key> --context-length N --mode <mode>`. Act on its verdict: **ComfyUI busy → do not load, and never `/interrupt` it**; over budget → a lower `--gpu` or shorter context, or refuse; stale lease or an instance this run did not load → name it and ask. The headroom is the user's value; state the one used and its source. Take the lease with the script's `lease_fields` (`est_vram_bytes`, and `est_ram_bytes` for the RAM readers), renew it on long runs, and record the `device` once loaded. A device lost or reset is its own failure shape: stop, record the runtime, never retry blind (api-surface.md, "When the device is lost").
+The card may be shared with ComfyUI, and a whole-machine crash happened while it was. Before any load, read `references/gpu-seam.md` and run `python scripts/gpu_preflight.py --model <key> --context-length N --mode <mode>`. Act on its verdict: **ComfyUI busy → do not load, and never `/interrupt` it**; over budget → a lower `--gpu` or shorter context, or refuse; stale lease or an instance this run did not load → name it and ask. The headroom is the user's value; state the one used and its source. Take the lease with the script's `lease_fields`, in UTC (gpu-seam.md, section 2); keep its `started`, which marks it as this session's, and pass it to later pre-flights as `--lease-started`; renew it on long runs, and record the `device` once loaded. A device lost or reset is its own failure shape: stop, record the runtime, never retry blind (api-surface.md, "When the device is lost").
 
 ## 5. Constrain the generation
 
 Prefer **structured output**: pass a JSON schema and the server constrains the tokens, so malformed output cannot be produced.
 
-Set the token budget from the **whole** completion, not the visible answer. A reasoning model spends much of its budget reasoning first; **too small a budget returns an empty answer with a length stop reason**. Treat empty content as a budget failure, never a refusal. Reasoning cost is roughly stable per model and prompt shape, and a thinking-disable flag may not zero it — probe once per model per session (api-surface.md, "Sizing the budget").
+Set the token budget from the **whole** completion, not the visible answer. A reasoning model spends much of its budget reasoning first; **too small a budget returns an empty answer with a length stop reason**. Treat empty content as a budget failure, never a refusal. Reasoning cost is roughly stable per model and prompt shape, and the native endpoint can switch it off for models that allow it; other flags may not — probe once per model per session (api-surface.md, "Sizing the budget").
 
 ## 6. Verify
 
@@ -81,9 +81,9 @@ Run the check the task declared. Report what it proved and what it did not.
 - **A passing check is not a good result** — it proves the assertions hold, never that they are worth asserting.
 - **Count what should not have changed** — silent failures show up as something missing.
 - **A mechanical verifier proves shape, never truth** — triage a sample and report a **confirmation rate per claim type**; the next run keeps only types that confirmed.
-- **Read the reasoning-token share on every call that succeeds** — a correct answer can hide a model re-transcribing its input (observation #0068).
+- **Read the reasoning-token share on every call that succeeds** — a correct answer can hide a model re-transcribing its input.
 
-The measured cases behind each are in work-classes.md, "Failure shapes" and "Claim types". Unattended work that fails its check is reverted and set aside with its output and reason, never left half-applied.
+The measured cases behind each are in work-classes.md, "Failure shapes" and "Claim types". When unattended work fails its check, its target is put back from the saved copy and the unit is set aside with its output and reason, never left half-applied.
 
 ## 7. Report and hand back
 
@@ -95,7 +95,7 @@ Say what was delegated, which model and why, the mode and why, what the check pr
 
 - **`lmstudiorunner audit`** — score the installed models against the work classes; report fit, gaps, the context check, the missing shape. No work delegated.
 - **`lmstudiorunner size <task>`** — class, fit, mode, the check it would need. Often answers "don't".
-- **`lmstudiorunner queue <task>`** — write a task card; refuse an unattended card with no check, and say why. A card that adds to a test file first passes task-cards.md, "`queue` preconditions" (observation #0074).
+- **`lmstudiorunner queue <task>`** — write a task card into the queue folder (task-cards.md, "The queue and its states"); refuse an unattended card with no check, and say why. A card that adds to a test file first passes task-cards.md, "`queue` preconditions".
 - **`lmstudiorunner run`** — work the queue, verify each unit, report. Stops on an empty queue, a deadline, or a stop file. The user confirms each card's `check` before its first execution; an empty test scope gets a seed test first; the GPU pre-flight gates each load (task-cards.md, "`run` preconditions and hand-back").
 - **`lmstudiorunner status`** — queued, running, done, set aside, and the GPU lease holder.
 - **`lmstudiorunner refresh`** — re-verify `references/api-surface.md` against LM Studio's current API and restamp it.

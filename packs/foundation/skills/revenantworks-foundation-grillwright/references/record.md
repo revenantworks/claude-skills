@@ -1,6 +1,6 @@
 # Record — the settled-decisions record and its log
 
-Read by `record`, `resume`, `questionnaire` and every hand-off. The record is the only
+Read by `record`, `resume`, `questionnaire` and every grill from its first answer. The record is the only
 deliverable grillwright writes, and every build skill can read it without knowing grillwright.
 
 ## Where it lives
@@ -19,7 +19,7 @@ Write the file as answers land (Turn shape rule 4). Never commit it unasked.
 # Grill — <title>
 
 Lens: <target> · Weight: <Spike|Bounded|Architectural> · Rounds: <n> · Aspects: <n>
-Outcome: <Clear | Open MUST: <areas> | Not worth building: <reason>>
+Outcome: <Clear | Open MUST: <areas> | Open SHOULD: PROOF | Not worth building: <reason>>
 
 ## Settled
 | # | Area | Decision | Source |
@@ -47,8 +47,8 @@ Outcome: <Clear | Open MUST: <areas> | Not worth building: <reason>>
 
 - **Source** is `Said` (the user stated it), `Read` (taken from a named file) or `Assumed`
   (a recommendation accepted without an explicit yes, or a MAY closed on assumption).
-- **Done means** is never empty for a Clear outcome. If PROOF was never answered, Outcome is not
-  Clear.
+- **Done means** is never empty for a Clear outcome. If PROOF was never answered, Outcome is
+  `Open SHOULD: PROOF`, or `Open MUST` when a MUST area is open too.
 - **A decision that promises an outcome carries its bar as a figure** (observation 0528):
   "reachable", "in year one" or "every season" is settled only with a number beside it ("about
   30 heads", "by day 60"). Ask for the number before the row is Settled. An approval for a
@@ -62,8 +62,9 @@ Outcome: <Clear | Open MUST: <areas> | Not worth building: <reason>>
 ## Resume
 
 Read the record. Report its Outcome line and the count of `[?]` items. Ask only those, in the
-spine order, then re-run the stop rule. A record whose Outcome is Clear and has no `[?]` reports
-that and stops.
+spine order, then re-run the stop rule. Each `[?]` is a question from an older note: one about how
+something behaves today is asked only when the current build still shows it (`grill.md`, How
+something behaves today). A record whose Outcome is Clear and has no `[?]` reports that and stops.
 
 ## Questionnaire
 
@@ -82,4 +83,5 @@ Needed by: <date or event> · Return to: <who>
 ```
 
 Most important first; MUST areas before SHOULD. No question the reader cannot answer from their
-own role.
+own role. A question about how something behaves today goes out only after the current build, with
+the settings that ship, shows that it still happens; `Why this matters` says where you saw it.

@@ -1,5 +1,86 @@
 # Changelog — revenantworks-scribe-brandscribe
 
+## [1.1.23] — 2026-12-24
+
+- the audit counts a colour name as defined when a stylesheet the page loads, a script or a host sets it; rows unchanged
+
+## [1.1.22] — 2026-12-24
+
+- a palette change and the audit also search for a colour name that no stylesheet defines; rows unchanged
+
+## [1.1.21] — 2026-12-24
+
+- the list of kept old values has a place: under the change's own History row, where the next audit reads it
+
+## [1.1.20] — 2026-12-24
+
+- audit: an old value on the list of kept values with a reason is no finding, as the palette-change rule of the design-system page says
+
+## [1.1.19] — 2026-12-24
+
+- a one-way copy between a saved folder and the live system compares its target with the manifest of the last copy first: a target that changed since, or one with no manifest, stops the copy, lists the files and asks; a sync takes its direction from the same comparison. Observation 1009.
+
+## [1.1.18] — 2026-12-24
+
+- a set of brands that must be told apart is measured over the values every member carries today, for the text ink and the large-area colour, and every icon is looked at on one sheet before the set is called done. Observation 1020.
+- a palette change ends with a search of the brand's whole folder for every old value, and what still holds one is listed with a reason; a value printed beside a swatch comes from the same token or is compared with it. Observation 1021.
+
+## [1.1.17] — 2026-12-24
+
+- after a change to a ground or a surface, every role read on it is measured again from the token file's own list, and the report gives the number measured beside the number that passed
+- a definition that states a floor gets one check that holds every role to it, with one role planted below the floor as the control
+
+## [1.1.16] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.1.15] — 2026-12-24
+
+- the folder check prints names outside the Windows code page; a re-sync sets the old index aside for the check before the upload
+
+## [1.1.14] — 2026-12-24
+
+- scripts/tokens_check.py: `folder <folder>` checks a whole design system folder: the tokens, README.md, the cover, the index's marker and change record, picture ids and sizes, and picture files the index does not name. references/design-system.md: a build and a re-sync run it before the upload and after the index is written
+
+## [1.1.13] — 2026-12-24
+
+- the no-definition check takes the other right wordings
+
+## [1.1.12] — 2026-12-24
+
+- Parity register: Tribe AI's Brand Voice added, with what it does better and what this skill does
+  better.
+
+## [1.1.11] — 2026-12-24
+
+- Sources and parity register read again. brandsystem-mcp moved to Brandcode-Studio, and star
+  counts are today's.
+- A design system synced by `/design-sync` is read-only on its page, per Anthropic's help article.
+
+## [1.1.10] — 2026-12-23
+
+- scripts/tokens_check.py: check also reads themes, text styles and families (a motion family is a finding, more than eight themes a note), and its last line names what it looked at. references/design-system.md: a zero covers that list and no more; the live type's rules are read when the files are designed
+
+## [1.1.9] — 2026-12-23
+
+- description: brand music is soundsmith's; one suite row for it
+
+## [1.1.8] — 2026-12-23
+
+- a colour in tokens.dtcg.json is an object with a colour space and components, never a bare hex string; the mods page names both things the mods refuse: a placeholder over a real secret, and a write of their own switch file
+
+## [1.1.7] — 2026-12-23
+
+- references/audit.md: the closing list of maintenance notes is gone; the four rules an audit needs sit in their own sections. A found credential is reported with no characters of its value. A system with a stated purpose is measured against it.
+- references/design-system.md: the dated block matches the live type (caps, and `tokens.css` and `api/tokens.md` sent with a changed `tokens.json`).
+- SKILL.md: the audit brief keeps the P0 rule and points to audit.md for the rest.
+- SOURCES.md: the first build of a Design System is met by the platform; the margin is the definition file, the diff and the versioned re-sync.
+
+## [1.1.6] — 2026-12-23
+
+- scripts/tokens_check.py: `convert` writes a `{value, unit}` object as a string (`16px`) and a colour object as its hex; `check` reports an object value in every family. The `dtcg-to-list` fixture uses the object form.
+- references/repo-files.md: DESIGN.md exports follow the current spec: ten sections, `motion` and `omitted`, light and dark colour groups, a voice summary that points at `VOICE.md`.
+
 ## [1.1.5] — 2026-12-16
 
 - references/definition-schema.md: an optional Sound section after the nine groups (mood words as numbers, instruments, the hook, themes, ownership), handed to soundsmith for the brief.

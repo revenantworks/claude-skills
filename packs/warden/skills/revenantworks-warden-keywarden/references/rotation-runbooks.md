@@ -8,7 +8,7 @@ before, if the value is public.
 
 ## GitHub personal access token
 
-1. Inventory: `cred_inventory.py --stores files,env,gcm,gh` plus the user's list of routines,
+1. Inventory, with `SHIELD_SALT` set for the whole rotation: `cred_inventory.py --stores files,env,gcm,gh` plus the user's list of routines,
    cloud environments and MCP servers that use it.
 2. New: the user creates a fine-grained token at github.com → Settings → Developer settings →
    Personal access tokens, using `scope-recipes.md`.
@@ -18,7 +18,7 @@ before, if the value is public.
 4. Verify: `python scripts/preflight.py run -- gh api /user --jq .login` per consumer.
 5. Revoke: the user deletes the old token on the same page. One command alternative for an
    OAuth app grant: none; it is a page.
-6. Re-inventory: the old fingerprint must appear in no row.
+6. Re-inventory: the old fingerprint must appear in no row, in a report whose `salt` says `env`.
 
 ## gh OAuth token (from `gh auth login`)
 
@@ -31,8 +31,10 @@ Applications → Authorized OAuth Apps.
 1. Inventory as above; note every `seen_at`.
 2. New: the user creates a key in the vendor console with the smallest scope and an expiry.
 3. Swap: `.env` → reference via `op run` or `bws run`, or a keyring; settings `env` block →
-   remove it and inject per command; cloud environment → an API credential (Pro and Max) so the
-   session never sees it.
+   remove it and inject per command; cloud environment → a network secret, so the
+   session never holds it. 1Password ships a Claude Code plugin for this step; its MCP server and
+   mounted `.env` files run on Mac and Linux only. This skill never installs it, and trustwarden
+   vets a vault server first.
 4. Verify through `preflight.py run`.
 5. Revoke the old key in the vendor console.
 6. Re-inventory.
@@ -48,7 +50,7 @@ the `.pub` file may be read.
 ## Routine or cloud environment credential
 
 The credential's design (what the routine needs, where it is held) is agentwright's. keywarden
-runs the swap: the user deletes and re-adds an API credential (they cannot be edited or viewed
+runs the swap: the user deletes and re-adds a network secret (it cannot be edited or viewed
 after saving), or replaces the variable on one line. Next fire verifies; read its log for a
 masked failure.
 

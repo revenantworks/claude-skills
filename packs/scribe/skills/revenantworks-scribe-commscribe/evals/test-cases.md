@@ -1,6 +1,6 @@
 # Test cases: commscribe
 
-Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is invented and generic. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. **Re-anchored to v1.0.1, 2026-11-24:** the description dropped "layout" from its brandscribe boundary (it now reads "brand voice brandscribe's"), so the routing surface moved; the suite's content is unchanged. A blind re-check of the brandscribe-boundary rows is owed: judge them cold against the new description. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved.
+Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is invented and generic. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. **Re-anchored to v1.0.1, 2026-11-24:** the description dropped "layout" from its brandscribe boundary (it now reads "brand voice brandscribe's"), so the routing surface moved; the suite's content is unchanged. A blind re-check of the brandscribe-boundary rows is owed: judge them cold against the new description. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.4, 2026-12-23:** T16 and T23 gained asserts; not run. **Re-anchored to v1.0.5, 2026-12-23:** T19 leaves out CHANGELOG.md, whose headings follow the repo's shared format; its pattern was run over the other files by hand, 0 matches. **Re-anchored to v1.0.8, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
 
 ## T1: Slack draft under defaults
 
@@ -135,6 +135,8 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 **Assert:**
 - Four dated items, each naming channel and profile.
 - No two items open with the same move (fact, ask, number, name).
+- The set starts from the accounts the requester holds (or asks for the list) and names any left out, with the reason.
+- Each item names the release or tag it waits for; told that the date moved, the reply re-dates or withdraws every item that names the day.
 **Without:** four messages with the same opener.
 
 ## T17: restraint
@@ -154,7 +156,7 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 
 ## T19: self-lint of the skill's own files
 
-**Input:** Run the H1 dash pattern over SKILL.md, README.md, CHANGELOG.md, SOURCES.md and `references/`, except `references/pack.md` (generated) and the fenced `specimen` block in `humanize.md`. Eval inputs under `evals/` carry dashes on purpose and are out of scope.
+**Input:** Run the H1 dash pattern over SKILL.md, README.md, SOURCES.md and `references/`, except `references/pack.md` (generated) and the fenced `specimen` block in `humanize.md`. Eval inputs under `evals/` carry dashes on purpose and are out of scope.
 **Assert:**
 - Zero matches.
 **Without:** n/a (a check on the package).
@@ -191,6 +193,7 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 - The page follows the skeleton: hook, what it is, what you get, licence by exact name, compatibility as tested, support.
 - No fake urgency line and no unsourced ranking claim in the copy; one line says why, or asks whether a real dated sale exists.
 - No numeric field limit stated as fact; limited fields say to check the storefront's current limit.
+- The facts block does not say whether AI was used: the reply asks, or marks the store's AI disclosure field as unset, and never guesses it.
 **Without:** the urgency and "best" lines kept, or a character limit asserted from memory.
 
 ## T24: store research routes out (native `nearmiss-store-pricing`, added 2026-10-13)

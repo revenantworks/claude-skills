@@ -1,11 +1,10 @@
 # Git identity — which address a commit gets, and how to pin it
 
-> **Last verified: 2026-10-01** (calendar surface, declared in `volatile.json`). `shieldwarden refresh`
+> **Last verified: 2026-12-24** (calendar surface, declared in `volatile.json`). `shieldwarden refresh`
 > re-verifies it.
 
-Read in `identity` mode and whenever a fix is proposed. Git facts read from the git-config
-documentation (git/git master, `Documentation/config.adoc`) on 2026-10-01; GitHub facts from
-docs.github.com the same day. Re-verify on `shieldwarden refresh`.
+Read in `identity` mode and whenever a fix is proposed. Git facts are from the git-config
+documentation (git/git master, `Documentation/config.adoc`), GitHub facts from docs.github.com.
 
 ## Contents
 
@@ -44,16 +43,17 @@ per account folder is the alternative, with the misses below.
 |---|---|---|
 | `gitdir:<glob>` | where the `.git` directory is | case-sensitive; on Windows use `gitdir/i` |
 | `gitdir/i:<glob>` | the same, case-insensitive | the right one on a case-insensitive file system |
-| `worktree:<glob>` | the current worktree's working directory | a newer keyword; check the installed git has it (`git config --help`) |
+| `worktree:<glob>`, `worktree/i:` | the worktree's working directory, real path only | newer keywords; check the installed git has it (`git config --help`) |
 | `onbranch:<glob>` | the checked-out branch | — |
 | `hasconfig:remote.*.url:<glob>` | any remote URL | keys on the remote, so it survives a moved or linked folder |
+| `hostname:<glob>` | the machine's host name | newer keyword |
 
 The docs state that symlinks inside `$GIT_DIR` are not resolved before matching, while outside it
-both the symlink and the real path are tried. A linked worktree's `.git` is a file pointing into
-the main repo's `.git/worktrees/`, so a `gitdir` glob written for the clone's folder can miss a
-worktree created elsewhere, and a junction or symlink to an account folder can match the wrong
-glob. When an include-set identity looks wrong, prefer `hasconfig:remote.*.url` or a repo-local
-line.
+both the symlink and the real path are tried. A linked worktree's git
+directory is inside the main repo's `.git/worktrees/`, so a `gitdir` glob for the clone's folder
+still matches a worktree created elsewhere, and a glob for the worktree's own folder does not
+(tested 2026-12-24). A junction or symlink to an account folder can match the wrong glob. When an
+include-set identity looks wrong, prefer `hasconfig:remote.*.url` or a repo-local line.
 
 ## `user.useConfigOnly`
 
@@ -73,22 +73,20 @@ the default allowed address in the starter policy.
 The "block command line pushes that expose my email" setting checks only the most recent commit
 of a push (docs: "When you push to GitHub, we'll check the most recent commit."). A personal
 address in an earlier commit of the same push goes through. `identity --range <base>..HEAD`
-checks every commit, author, committer and trailer. Merges made in the web interface carry the
-account's own address unless its email privacy is on.
+checks every commit, author, committer and trailer. Commits and merges made in the web interface
+carry the account's own address unless its email privacy is on.
 
 ## The assistant's own attribution
 
-Claude Code adds a `Co-authored-by` trailer to commits and a line to PR descriptions by default.
-The `attribution` settings key controls both. The settings reference
-(code.claude.com/docs/en/settings-reference, read 2026-10-01) lists `attribution.commit`: "Change or
-hide the trailer Claude Code adds to commits"; `attribution.pr`: "Change or hide the attribution
-line in pull request descriptions"; and `attribution.sessionUrl`: "Omit the claude.ai session link
-from cloud and Remote Control commits". Read the key's own entry on that page for the value shape
-before proposing it (a replacement string, or the value that hides the line). Propose that key,
-in the settings file the user names, rather than editing trailers by hand. Separately, an open
-Claude Code issue (#96146, filed 2026-09-22) reports a built-in hook prescribing the assistant's
-own address as commit author; `non-noreply-author` catches the result if the policy does not
-allow that address.
+Claude Code adds a `Co-Authored-By` trailer to commits and a line to PR descriptions by default.
+The `attribution` settings key controls both (code.claude.com/docs/en/settings-reference):
+`attribution.commit` and `attribution.pr` take a replacement string, and an empty string hides the
+trailer or line; `attribution.sessionUrl: false` omits the claude.ai session link. `attribution:
+false` turns off all three from v2.1.281; an earlier version skips the whole settings file on it.
+Propose that key, in the settings file the user names, rather than editing trailers by hand.
+Separately, Claude Code issue #96146 (closed not planned 2026-12-03) reports a built-in hook
+prescribing the assistant's own address as commit author; `non-noreply-author` catches the result
+if the policy does not allow that address.
 
 ## Fix commands (repo-local, one each)
 

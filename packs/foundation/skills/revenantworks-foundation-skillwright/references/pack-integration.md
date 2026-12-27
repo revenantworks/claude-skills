@@ -24,7 +24,7 @@ Adding or changing a pack member used to end at the member's package, leaving th
 |---|---|---|
 | Registry row | `pack-registry.md` → pack members table | One row per member; add/amend first — everything else derives from it |
 | Capstone roster line | `pack-registry.md` capstone entry (and the stored capstone card, when reachable) | Member add updates the roster line **only**; a capstone re-run triggers on a member's next major version bump or on request — never on an add |
-| Roster manifest | `references/pack.md` in **every** member | Generated once from the registry — roster plus the routing-seam table when the registry declares seams — fresh Last-stamped date, then written byte-identical to all N |
+| Roster manifest | `references/pack.md` in **every** member | Generated from the registry in one run: the same whole roster and one fresh Last-stamped date in all N, plus, when the registry declares seams, only the seam rows that name that member |
 | Packages | Per Packaging | Blast radius set by the pack's `restamp` policy (below) |
 | Uploads | Per surface | Checklist split *due now / rides next release* — see Surface modes |
 
@@ -41,7 +41,7 @@ Either way the **repo** copies are always fully restamped — policy governs pac
 
 **Chat (no repo access):** deliver (1) rebuilt member archives per the pack's packaging default, (2) one **repo-sync bundle** — a zip of only the changed files at repo-relative paths (`skills/<member>/references/pack.md`, `skills/<registry-member>/references/pack-registry.md`, …) so it unzips over the repo root — (3) a paste-ready commit line, (4) the upload checklist. The bundle is additive-only: it never deletes repo files.
 
-**Repo workspace (Claude Code or equivalent):** edit in place. When the repo carries a pack build script (`tools/build.py` by convention), run it — it re-derives `pack.md` from the registry, syncs and validates the members **the registry names**, and rebuilds `dist/` — instead of packaging natively. `--check` mode is the CI drift guard: it fails when any member's `pack.md` disagrees with the registry. Its reach ends where the registry does: a folder no registry row names is not visited at all, so nothing inside an unregistered member is checked until Integrate step 1 adds its row.
+**Repo workspace (Claude Code or equivalent):** edit in place. When the repo carries a pack build script (`tools/build.py` by convention), run it — it re-derives `pack.md` from the registry, syncs and validates the members **the registry names**, and rebuilds `dist/` — instead of packaging natively. `--check` mode is the CI drift guard: it fails when any member's `pack.md` disagrees with the registry. Its reach ends where the registry does: a folder no registry row names is not visited at all, so nothing inside an unregistered member is checked until Entry — Integrate adds its row.
 
 ## Contract changes — sweep for the retired wording
 
@@ -69,9 +69,9 @@ Two riders. An **eval assert that encodes the old behaviour is a trap, not drift
 
 ## Count integrity
 
-Entry — Integrate step 5 owns the check, the three roster numbers, and the abort. What this file adds is the wire format — report them inline (`8 = 8 = 8`) — and why the abort is not negotiable: a partial restamp is worse than a documented manual list, because it looks finished. Write nothing further once the numbers disagree; the integration-notes are the deliverable from that point on.
+Entry — Integrate owns the check, the three roster numbers, and the abort. What this file adds is the wire format — report them inline (`8 = 8 = 8`) — and why the abort is not negotiable: a partial restamp is worse than a documented manual list, because it looks finished. Write nothing further once the numbers disagree; the integration-notes are the deliverable from that point on.
 
-Roster rows only: the seam table is row-checked against the registry's declared seams (`build-templates.md` — Pack manifest), never folded into the three numbers. A declared seam whose cold-listing signal is carried by no member description is reported **open**, never quietly closed: the table records the boundary, but only a description can route it.
+Roster rows only: each copy's seam rows are checked against the registry's declared seams that name that member (`build-templates.md` — Pack manifest), never folded into the three numbers. A declared seam whose cold-listing signal is carried by no member description is reported **open**, never quietly closed: the table records the boundary, but only a description can route it.
 
 **Cold-listing cells are re-derived, never carried forward.** Each cell (`both descriptions`, `one description`, `none — table only`, or the `Cold-listing` marker in a cross-pack row) must equal how many of the pair's two live descriptions name the other member. A fix round once wrote the sides backwards and 19 cells had drifted before a pass caught them; where the repo has `tools/build.py`, `--check` fails a cell that disagrees, so run it after any description change and before a registry row lands.
 

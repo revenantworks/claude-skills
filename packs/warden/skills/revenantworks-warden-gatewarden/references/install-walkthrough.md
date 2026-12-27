@@ -30,9 +30,9 @@ python "<skill>\scripts\install_hooks.py"
 
 To see the drift without changing anything (exit 1 on any difference, so a scheduled check can
 call it): `python "<skill>\scripts\install_hooks.py" --check`. Run the install again after every
-claude-skills update that touches a hook; the `--check` line then reads `same` for all eleven.
+claude-skills update that touches a hook; the `--check` line then reads `same` for all fourteen.
 
-A live file that is not any version in the repo's history of it reads `rig newer` (an edit made on the rig that never reached the repo). The install refuses it, per file, and says so; port the edit into the repo first, or pass `--force-older` to back it up and overwrite it. A live file that matches an older repo version reads `repo newer` and installs normally.
+A live file that is not any version in the repo's history of it reads `rig newer` (an edit made on the rig that never reached the repo). One such file stops the whole install before the first copy; port the edit into the repo, or pass `--force-older` to back it up and overwrite it. A live file that matches an older repo version reads `repo newer` and installs normally.
 
 The manual route, if you prefer it:
 
@@ -93,7 +93,11 @@ $h = "$HOME\.claude\hooks\gatewarden"
 ## 3 · Build the finished settings file
 
 Back up the live file, then let `harden` write a finished copy beside it. It merges the hook entries
-into what you already have and changes nothing else unless you add flags.
+into what you already have and changes nothing else unless you add flags. A hook you wired earlier
+keeps its entry; when this version runs it on more tools, `harden` adds their names to the entry
+(`hook <name> now also on <tool>`). An entry that is narrower than any release wrote gets them too, and
+the note gives its old matcher: if you kept it narrow on purpose, put it back after each `harden`. A hook
+of your own is left alone; gatewarden knows its hooks by the whole file name of the script they run.
 
 ```powershell
 Copy-Item "$HOME\.claude\settings.json" "$HOME\.claude\settings.json.bak-gatewarden"; python "<skill>\scripts\perm_audit.py" harden --settings "$HOME\.claude\settings.json" --add-hooks "$HOME/.claude/hooks/gatewarden" --hooks push_gate,hyperv_lock,heredoc_guard,call_cap,launch_throttle,golive_block,outbound_text_guard,work_guard

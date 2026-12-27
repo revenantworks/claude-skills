@@ -2,6 +2,7 @@
 """obs_audit.py — read-only audit of an OBS Studio profile folder against this machine.
 
 Run, not read. Prints one JSON document: one row per check, each PASS, FAIL, NOT-RUN or INFO.
+The overall verdict is FAIL, PARTIAL (no FAIL, but a row did not run) or PASS.
 
   obs_audit.py --profile <profile folder> [--gpu-name "<adapter name, read live>"]
                [--obs-version 32.2.2] [--min-free-gb 20]
@@ -206,7 +207,8 @@ def audit_profile(profile, gpu_name: str | None = None, obs_version: str | None 
     if isinstance(svc, dict):
         settings = svc.get("settings") if isinstance(svc.get("settings"), dict) else {}
         service = {"type": svc.get("type"), "service": settings.get("service")}
-    verdict = "FAIL" if any(r["verdict"] == "FAIL" for r in rows) else "PASS"
+    seen = {r["verdict"] for r in rows}
+    verdict = "FAIL" if "FAIL" in seen else "PARTIAL" if "NOT-RUN" in seen else "PASS"
     return {"profile": str(prof), "gpu_name": gpu_name, "obs_version": obs_version, "verdict": verdict,
             "service": service, "rows": rows}
 

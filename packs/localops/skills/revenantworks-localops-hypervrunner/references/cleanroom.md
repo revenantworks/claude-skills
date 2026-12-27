@@ -33,12 +33,14 @@ To rename the golden checkpoint, change both the checkpoint and the `golden=` to
    --plugin <name@marketplace> --write P.json`. It refuses a VM without the exact tag, a missing
    checkpoint, a missing credential file or one inside a git repository, and any source or plugin
    string outside the allowlist patterns.
-2. RAM pre-flight for the VM's memory (`ram-preflight.md`).
-3. `cleanroom.py run --plan P.json`. On the host: re-check the tag, revert to golden, start, wait
+2. `cleanroom.py run --plan P.json [--mode unattended] [--owner-ok]`: the RAM pre-flight for the
+   VM's memory (`ram-preflight.md`); nothing starts until it clears.
+3. On the host: re-check the tag, revert to golden, start, wait
    for the heartbeat. In the guest, through PowerShell Direct as the test account:
    `claude --version`, `claude plugin marketplace add <source>`,
-   `claude plugin install <plugin> --json`, `claude plugin list --json`. Then, in a `finally`,
-   revert to golden again: a failed or hung run never leaves the VM dirty.
+   `claude plugin install <plugin> --json`, `claude plugin list --json`. Then revert
+   to golden again: a failed or timed-out run is reverted by the script; if that fails too, the
+   receipt says so.
 4. Receipt (JSON, in the per-user state folder unless `--out`): plugin, source, VM, golden
    checkpoint id and creation time, start and finish times, Claude Code version, each step's exit
    code, PASS or FAIL with problems. Guest output is kept out of the receipt; only exit codes and
@@ -57,7 +59,7 @@ afterwards.
 
 The audit reports the golden checkpoint's age. Past 30 days it warns: patch the image (start,
 update, shut down, retake the checkpoint by the same name after the user removes the old one
-through an owner command). A stale image tests against an old Windows and an old Claude Code.
+in Hyper-V Manager). A stale image tests against an old Windows and an old Claude Code.
 
 ## Hand-off
 

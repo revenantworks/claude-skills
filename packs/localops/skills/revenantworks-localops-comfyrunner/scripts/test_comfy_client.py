@@ -1,12 +1,19 @@
-"""Tests for comfy_client.py fetch scope (stdlib unittest; run from this folder or by discover).
+"""Tests for comfy_client.py (stdlib unittest; run from this folder or by discover). No server is called.
 
 K7-5-10: fetch with no --out once wrote server outputs into the current folder, which may be a
 repo. It now refuses before any network call.
 """
 import argparse
+import hashlib
+import io
+import json
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import comfy_client  # noqa: E402
@@ -53,6 +60,135 @@ class NodesAllSavesTheWholeInfo(unittest.TestCase):
             comfy_client.call = orig
         self.assertIn("--save-info", res["error"])
         self.assertEqual(called, [])
+
+
+class TempState(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.dir = Path(td.name)
+        self.file = self.dir / "gpu-lease.json"
+        p = mock.patch.object(comfy_client, "state_dir", return_value=self.dir)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def cli(self, *argv):
+        """One command line: (exit code, the JSON it printed)."""
+        buf = io.StringIO()
+        with mock.patch.object(sys, "argv", ["comfy_client.py", *map(str, argv)]), redirect_stdout(buf):
+            code = comfy_client.main()
+        return code, json.loads(buf.getvalue())
+
+    def write_lease(self, holder="comfyrunner", minutes=30, started="s1", **extra):
+        exp = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+        self.file.write_text(json.dumps({"holder": holder, "started": started, "expires": exp.isoformat(), **extra}),
+                             encoding="utf-8")
+
+    def lease(self):
+        return json.loads(self.file.read_text(encoding="utf-8"))
+
+
+class SubmitGate(TempState):
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+
+        def call(a, path, body=None, **k):
+            if path == "/prompt":
+                self.sent.append(body)
+                return {"prompt_id": "p1", "number": 1}
+            return {}
+        p = mock.patch.object(comfy_client, "call", side_effect=call)
+        p.start()
+        self.addCleanup(p.stop)
+        self.small, self.big = self.dir / "small.json", self.dir / "big.json"
+        self.small.write_text('{"1": {"class_type": "A", "inputs": {}}}', encoding="utf-8")
+        self.big.write_text('{"1": {"class_type": "B", "inputs": {}}}', encoding="utf-8")
+        self.write_lease()
+
+    def verdict(self, wf, **extra):
+        f = self.dir / "guard.json"
+        body = {"verdict": "go", "mode": "interactive", "workflow_sha256": hashlib.sha256(wf.read_bytes()).hexdigest()}
+        body.update(extra)
+        f.write_text(json.dumps(body), encoding="utf-8")
+        return f
+
+    def submit(self, wf, verdict, *extra):
+        return self.cli("submit", wf, "--verdict", verdict, "--lease-started", "s1", *extra)
+
+    def test_the_matching_verdict_submits(self):
+        code, out = self.submit(self.small, self.verdict(self.small))
+        self.assertEqual((code, out["submitted"], len(self.sent)), (0, True, 1), out)
+
+    def test_another_workflows_go_never_submits(self):
+        code, out = self.submit(self.big, self.verdict(self.small))
+        self.assertEqual((out["submitted"], self.sent), (False, []))
+        self.assertIn("another workflow", out["why"])
+
+    def test_a_verdict_without_a_hash_never_submits(self):
+        out = self.submit(self.small, self.verdict(self.small, workflow_sha256=None))[1]
+        self.assertEqual((out["submitted"], self.sent), (False, []))
+
+    def test_a_workflow_edited_after_the_verdict_never_submits(self):
+        v = self.verdict(self.small)
+        self.small.write_text('{"1": {"class_type": "A", "inputs": {"steps": 99}}}', encoding="utf-8")
+        self.assertFalse(self.submit(self.small, v)[1]["submitted"])
+
+    def test_a_refused_submit_exits_2(self):
+        self.assertEqual(self.submit(self.small, self.verdict(self.small, verdict="refuse"))[0], 2)
+
+    def test_submit_needs_this_sessions_lease(self):
+        v = self.verdict(self.small)
+        self.file.unlink()
+        self.assertIn("lease", self.submit(self.small, v)[1]["why"])
+        for holder, started, minutes in (("comfyrunner", "other", 30), ("obsrunner", "s1", 30), ("comfyrunner", "s1", -5)):
+            self.write_lease(holder, minutes, started)
+            self.assertFalse(self.submit(self.small, v)[1]["submitted"], (holder, started, minutes))
+        self.assertEqual(self.sent, [])
+
+
+class LeasePerSession(TempState):
+    def test_a_second_session_neither_renews_nor_releases(self):
+        started = self.cli("lease", "take", "--purpose", "a")[1]["lease"]["started"]
+        for extra in ((), ("--lease-started", "2026-01-01T00:00:00Z")):
+            self.assertFalse(self.cli("lease", "take", *extra)[1]["taken"], extra)
+            self.assertFalse(self.cli("lease", "release", *extra)[1]["released"], extra)
+        self.assertEqual(self.lease()["started"], started)
+        self.assertTrue(self.cli("lease", "release", "--lease-started", started)[1]["released"])
+        self.assertFalse(self.file.exists())
+
+    def test_a_renewal_keeps_what_was_not_given_again(self):
+        first = self.cli("lease", "take", "--purpose", "clip", "--est-vram-gib", 12, "--est-ram-gib", 20)[1]["lease"]
+        out = self.cli("lease", "take", "--lease-started", first["started"], "--est-ram-gib", 24)[1]
+        self.assertTrue(out["renewed"])
+        for key in ("started", "purpose", "est_vram_bytes"):
+            self.assertEqual(out["lease"][key], first[key], key)
+        self.assertEqual(out["lease"]["est_ram_bytes"], 24 * 1024 ** 3)
+
+    def test_a_damaged_lease_is_stale_and_kept(self):
+        for text in ('{"holder": "obsr', "[]", "{}"):
+            self.file.write_text(text, encoding="utf-8")
+            out = self.cli("lease", "take")[1]
+            self.assertEqual((out["taken"], out["state"]), (False, "stale"), text)
+            self.assertFalse(self.cli("lease", "release")[1]["released"])
+            self.assertEqual(self.file.read_text(encoding="utf-8"), text)
+
+
+class FetchNeverOverwrites(TempState):
+    def test_two_outputs_of_one_name_and_an_existing_file_all_survive(self):
+        item = {"filename": "img_00001_.png", "type": "output"}
+        hist = {"p": {"outputs": {"7": {"images": [{**item, "subfolder": "a"}, {**item, "subfolder": "c"}]},
+                                  "9": {"images": [{**item, "subfolder": "b"}]}}}}
+        out = self.dir / "out"
+        out.mkdir()
+        (out / "img_00001_.png").write_bytes(b"mine")
+        with mock.patch.object(comfy_client, "call", return_value=hist), \
+                mock.patch.object(comfy_client.urllib.request, "urlopen", side_effect=lambda url, timeout: io.BytesIO(url.encode())):
+            saved = self.cli("fetch", "p", "--out", out)[1]["fetched"]
+        self.assertEqual((out / "img_00001_.png").read_bytes(), b"mine")
+        self.assertEqual([Path(s).name for s in saved],
+                         ["7-img_00001_.png", "7-2-img_00001_.png", "9-img_00001_.png"])
+        self.assertEqual(len({Path(s).read_bytes() for s in saved}), 3)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
 # ComfyUI API surface — what comfyrunner calls
 
-> **Last verified: 2026-09-28** — against `docs.comfy.org` (server routes, built-in
-> node pages, the Wan 2.2 tutorial) and a live, read-only `GET /system_stats` and
-> `GET /object_info/<class>` on a ComfyUI 0.37.0 server. Calendar surface, 90 days,
+> **Last verified: 2026-12-24** — against `docs.comfy.org` (server routes, startup flags) and the ComfyUI master source at release
+> v0.50.0. Last live, read-only server reading: ComfyUI 0.37.0, 2026-09-28. Calendar surface, 90 days,
 > declared in `volatile.json`; `comfyrunner refresh` re-checks and restamps it.
 
 **Read this file when:** Discover, Run and Report need a route, a response field or a
@@ -70,7 +69,7 @@ WebSocket `progress` events give the true sampling rate.
 
 ## 4. Nodes the guards key on
 
-Read live from `/object_info` on 2026-09-28; defaults are the node's, not a recommendation.
+Read live from `/object_info` on 2026-09-28, unchanged in the source on 2026-12-24; defaults are the node's, not a recommendation.
 
 | Node | Inputs that matter |
 |---|---|
@@ -89,11 +88,9 @@ nodes, so a new model family with the same input shape is still guarded.
 
 ## 5. Launch flags are the user's
 
-ComfyUI's attention path is chosen at launch. For AMD RDNA2 cards the ComfyUI
-documentation lists `--use-quad-cross-attention`, `--use-pytorch-cross-attention` and
-`--use-split-cross-attention`, and suggests `--use-quad-cross-attention
---disable-smart-memory --disable-pinned-memory` for the 6000 series, with
-`--disable-triton-backend` for RDNA1/2 hangs. **This skill never edits a launch script or
+ComfyUI's attention path is chosen at launch. Its startup-flags page lists
+`--use-quad-cross-attention`, `--use-pytorch-cross-attention`, `--use-split-cross-attention`,
+`--disable-smart-memory` and `--disable-pinned-memory`, with no advice per AMD card. The Triton backend is off unless `--enable-triton-backend` is set. **This skill never edits a launch script or
 restarts the server.** It reads which attention path is active from the startup log when
 the user shares it, and otherwise assumes the slow, memory-hungry one (math attention),
 which is what the budgets in `media-budgets.md` are sized for.

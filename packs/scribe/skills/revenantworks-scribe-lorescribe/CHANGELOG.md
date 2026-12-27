@@ -1,5 +1,39 @@
 # Changelog — revenantworks-scribe-lorescribe
 
+## [1.0.8] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.7] — 2026-12-24
+
+- SOURCES.md: the parity register read again; one rival is gone, one was renamed and one now runs local models
+
+## [1.0.6] — 2026-12-23
+
+- a chapter line may also carry an ordinal past the tenth, a single letter or zero
+
+## [1.0.5] — 2026-12-23
+
+- SOURCES.md: story-skills re-read on 2026-12-23; it now checks branches, extracts facts and waits for approval, so three parity marks and margin 7 are narrower
+- SOURCES.md: the default subagent limit is 64, or 32 with 4 GB of memory or less
+
+## [1.0.4] — 2026-12-23
+
+- entity-schema.md: `timeline.md` has a stated row format (at, event, entities, level, source, branch)
+- check-codes.md: an exemption is kept as an `exemptions:` row in `bible.md`
+- names-method.md: the worked example's onsets include `l`, so `Kelin` parses; the distance rule names its four-letter floor
+- SKILL.md: the three-file limit is gone, since the table itself asks for more
+- manuscript-mode.md: the build measurements moved to SOURCES.md
+- Evals: `brief-contra` and `pin-drift` gained a judge, so a reply that repeats the prompt fails
+- references/mods.md removed: no mod serves this skill
+
+## [1.0.3] — 2026-12-23
+
+- `manuscript.py collate`: names in any script are checked (a non-Latin name was dropped, two accented names could merge); a row with no usable name is printed as `SKIPPED` and exits 1; list fields (`aliases`, `links`, `visual`, stances to different factions) no longer count as contradictions
+- `manuscript.py chunk`: a paragraph that starts with "Part of" or "Book in" is no longer a chapter heading
+- `manuscript.py`: a file that is not UTF-8 is a usage error naming the file; output is always UTF-8
+- manuscript-mode.md: a re-run chunks the whole folder again, so a later edit to any chapter is still seen
+
 ## [1.0.2] — 2026-12-10
 
 - references/pack.md: filmscribe joins the roster with its commscribe seam

@@ -82,7 +82,7 @@ body:not(.started) #hud{opacity:0;visibility:hidden}
 <div id="hud">
   <div id="clock"><div id="date">Ice Age</div><div id="where">Before history</div></div>
   <div id="top">
-    <div id="tools"><button id="thm" type="button">Dark</button><button id="snd" type="button" aria-pressed="true">Sound</button><button id="cc" type="button" aria-pressed="false">Captions</button><button id="stp" type="button" aria-pressed="true">Stops</button><button id="scr" type="button">Script</button></div>
+    <div id="tools"><button id="thm" type="button">Dark</button><button id="snd" type="button" aria-pressed="true">Sound</button><button id="cc" type="button" aria-pressed="false">Captions</button><button id="stp" type="button" aria-pressed="false" title="Questions stop the film">Stops</button><button id="scr" type="button">Script</button></div>
     <ul id="key" aria-label="Map key"></ul>
   </div>
   <div id="stop" role="dialog" aria-label="Interactive stop"><b id="stopk">Interactive stop</b><p id="stopq">Tap a marker or a shaded territory to read more. Drag to look around, scroll to zoom.</p><div id="opts"></div><p id="stopr"></p><button id="cont" type="button">Continue the film</button></div>
@@ -192,7 +192,7 @@ addEventListener('pointerup',()=>{drag=null;});
 cv.addEventListener('wheel',e=>{if(!started||playing)return;e.preventDefault();const c=curCam();FREE=[c[0],c[1],clamp(c[2]*Math.exp(-e.deltaY*.0015),.35,120)];dirty=true;},{passive:false});
 const STOPON=()=>$('#stp').getAttribute('aria-pressed')==='true';
 $('#stp').onclick=e=>{e.currentTarget.setAttribute('aria-pressed',!STOPON());};
-const stopT=Object.entries(STOPS).map(([id,v])=>{const q=SCENES.find(x=>x.id===id);const f=typeof v==='number'?v:v.f;return q?{t:q.t0+f*q.dur,v:typeof v==='number'?{}:v}:null;}).filter(Boolean);
+const stopT=Object.entries(STOPS).map(([id,v])=>{const i=SCENES.findIndex(x=>x.id===id),q=SCENES[i];const f=typeof v==='number'?v:v.f;return q?{t:q.t0+f*q.dur,i,f,v:typeof v==='number'?{}:v}:null;}).filter(Boolean);
 function openStop(v){$('#stopk').textContent=v.q?'What would you do?':'Interactive stop';$('#stopq').textContent=v.q||'Tap a marker or a shaded territory to read more. Drag to look around, scroll to zoom.';
   const o=$('#opts'),r=$('#stopr');r.classList.remove('on');r.textContent='';o.innerHTML=(v.opts||[]).map((p,i)=>`<button type="button" data-i="${i}">${esc(p[0])}</button>`).join('');
   $('#cont').textContent=v.q?'Skip and continue':'Continue the film';
@@ -205,7 +205,10 @@ function goStop(st){hidePt();seek(st.t);setPlay(false);openStop(st.v);}
 $('#pt').onclick=()=>{if(PT)goStop(PT);};
 function closeCard(){$('#card').classList.remove('on');}
 $('#cardx').onclick=closeCard;
-ticks.insertAdjacentHTML('beforeend',stopT.map((st,i)=>`<button type="button" class="dot" data-s="${i}" aria-label="Interactive point" style="left:${(st.t/TOTAL*100).toFixed(2)}%"></button>`).join(''));
+ticks.insertAdjacentHTML('beforeend',stopT.map((st,i)=>`<button type="button" class="dot" data-s="${i}" aria-label="Interactive point"></button>`).join(''));
+// Each dot sits on its own scene's tick, measured from the tick, so the gaps between ticks don't shift it.
+function placeDots(){const b=ticks.querySelectorAll('button:not(.dot)');ticks.querySelectorAll('.dot').forEach((d,n)=>{const s=stopT[n],k=b[s.i];d.style.left=(k.offsetLeft+s.f*k.offsetWidth).toFixed(1)+'px';});}
+new ResizeObserver(placeDots).observe(ticks);
 ticks.addEventListener('click',e=>{const d=e.target.closest('.dot');if(!d)return;e.stopPropagation();if(!started)return;goStop(stopT[+d.dataset.s]);},true);
 $('#cont').onclick=()=>{$('#stop').classList.remove('on');closeCard();setPlay(true);};
 function hotspots(){const si=sceneAt(t),s=SCENES[si],f=(t-s.t0)/s.dur;const out=[];
@@ -259,7 +262,7 @@ let ck=0;const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   // The clock follows the soundtrack by rate, never by a backward step: up to 10% faster or slower, a
   // forward snap when the audio is 0.35 s ahead, and a seek of the audio only when it lags by 2 s (a stall).
-  if(playing){const t0=t;let r=1;if(!au.paused&&au.readyState>=2){const dv=au.currentTime-t;if(dv>.35)t=au.currentTime;else if(dv<-2){try{au.currentTime=t;}catch(e){}}else r=clamp(1+dv,.9,1.1);}t+=dt*r;if(STOPON()){for(const st of stopT)if(t0<st.t&&t>=st.t)showPt(st);}
+  if(playing){const t0=t;let r=1;if(!au.paused&&au.readyState>=2){const dv=au.currentTime-t;if(dv>.35)t=au.currentTime;else if(dv<-2){try{au.currentTime=t;}catch(e){}}else r=clamp(1+dv,.9,1.1);}t+=dt*r;for(const st of stopT)if(t0<st.t&&t>=st.t){if(STOPON())goStop(st);else showPt(st);break;}
     if(PT&&t>PT.t+10)hidePt();
     if(t>=TOTAL){t=TOTAL;setPlay(false);document.body.classList.remove('started');started=false;intro.classList.remove('gone');go.textContent='Watch again';}dirty=true;}
   else if(!started){if(!RM||ck===0){ck+=dt;dirty=true;}}

@@ -1,6 +1,6 @@
 # Plan profiles — every plan-dependent number in one place
 
-Last verified: 2026-09-28
+Last verified: 2026-12-23
 
 Read when a figure in tokens, units or CI minutes is needed (SKILL.md — Load budget).
 **Volatile** (calendar class, 60-day cadence): plans, their multipliers and CI pools change.
@@ -11,22 +11,27 @@ absolute numbers. Two lines select the profile; the user edits them, in the loca
 (`.dispatch/local.yaml`) or in chat:
 
 ```yaml
-model_plan: max-20x   # max-20x | max-5x | pro
+model_plan: ultra     # ultra | max | pro (old names: max-20x reads as ultra, max-5x as max)
 ci_plan: free         # free | pro | team
 ```
 
 ## Model plans
 
-| Field | max-20x | max-5x | pro |
+Read 2026-12-23 on `https://claude.com/pricing` and
+`https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan`.
+
+| Field | ultra | max | pro |
 |---|---|---|---|
-| Relative allowance | 20× | 5× | 1× |
-| Tokens per weekly point | measured | measured × 0.25 of max-20x until 3 readings | measured × 0.05 of max-20x until 3 readings |
+| Relative allowance, weekly | 10× | 5× | 1× |
+| 5-hour window | none once the account is verified (a temporary one until then) | yes | yes |
+| Fable's share of the week | up to half | up to half | none: paid with usage credits |
+| Tokens per weekly point | measured | measured × 0.5 of ultra until 3 readings | measured × 0.1 of ultra until 3 readings |
 | Parallel units, ceiling | 5 | 3 | 1 |
 | Largest unit before a split | 0.8 × the smaller room left (every plan) | same | same |
 | Top-model switch | yes | yes | no |
-| Turbo available | yes, rig-aware: writers 6, all units 12, heavy launches through the rig gate (`modes.md`) | yes, rig-aware as max-20x; the entry question offers 3 as the lower number | no |
+| Turbo available | yes, rig-aware: writers 6, all units 12, heavy launches through the rig gate (`turbo.md`) | yes, rig-aware as ultra; the entry question offers 3 as the lower number | no |
 
-- **Relative allowance** is the provider's own plan naming, used only as a scaling ratio.
+- **Relative allowance** is the provider's own multiple of Pro, used only as a scaling ratio.
 - **Tokens per weekly point is in harness-reported tokens**, never cache-inclusive
   input-equivalent, which runs many times larger for the same point (`accounting.md` — every
   calibration constant names its unit).
@@ -38,7 +43,7 @@ ci_plan: free         # free | pro | team
 
 ## CI plans
 
-CI figures verified 2026-12-05 against GitHub's Actions billing page
+CI figures verified 2026-12-23 against GitHub's Actions billing page
 (`https://docs.github.com/en/billing/concepts/product-billing/github-actions`).
 
 | Field | free | pro | team |

@@ -17,7 +17,7 @@ Read in `check` mode and when drafting a policy's surface list.
 
 1. `identity` on the repo: the address the next commit will use.
 2. `identity --range <upstream>..HEAD`: every commit about to leave the machine.
-3. `check --range <upstream>..HEAD --surface <repo's surface>`: messages and added lines.
+3. `check --range <upstream>..HEAD --surface <repo's surface>`: messages, paths, lines.
 4. For a public repo, `scan --history --identities` reads the same policy at scale.
 
 ## What a hit means

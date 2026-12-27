@@ -12,7 +12,7 @@ figure in tokens, units or CI minutes comes from `plan-profiles.md`, never from 
 - Auto-mode switches
 - The spend target (any mode)
 - Pace
-- Turbo
+- Turbo (full rules: `turbo.md`)
 - Overnight
 - Work day
 - Owner-away
@@ -79,7 +79,7 @@ above are the fix; a throttle alone does not remove them.
 
 Hard stops (95% weekly, the stop band, identity and green-gate rules) > overnight, work-day and
 owner-away conduct rules > reset-eve > pace > turbo > normal. A higher line always wins; a mode never lifts a
-hard stop, with the one exception named under reset-eve's final 3 hours.
+hard stop, with the one exception, on the user's word, named under reset-eve's final 3 hours.
 
 ## Auto-mode switches
 
@@ -108,7 +108,7 @@ With `target_pct` by `target_at` in the budget file (the user's goal, observatio
 left to `target_at`, and the **lane count that meets it** = the needed rate / the mix's measured
 points per lane-hour (`accounting.md`, Lane rates). Under the line, add lanes in reset-eve's
 order — verifiable units first, then reviews, then briefs for queued rows — within the rig gate
-(Turbo). **The rig gate always wins over the target**: a closed gate holds the lane, and the
+(`turbo.md`). **The rig gate always wins over the target**: a closed gate holds the lane, and the
 check says which bound held it. **Never padding work** (base rule 8, the pace-lanes rule): when
 no real row is unblocked, the check prints "the gap stands until <row> lands" and adds nothing.
 A lane with no measured rate is named, not guessed.
@@ -131,102 +131,9 @@ A lane with no measured rate is named, not guessed.
 
 ## Turbo
 
-**On only on the user's word**, for a stated period inside one waking work block. A plan, a ledger
-line or a routine never turns it on, and it never runs into Overnight (the budget file cannot
-expire past the next 22:00 user-local), unless the user explicitly orders turbo for the night
-(Overnight, below).
-
-**What turbo lifts: the spend throttle, nothing physical** (owner ruling 2026-10-20, observation
-0470; it reverses the 2026-10-16 "no cap" ruling). The gap table (SKILL.md §3) is off and the
-week's allowance may run to the stop bands. Turbo does not lift the base cap of 6 writer units,
-and it never lifts a machine limit. What bounds turbo is the rig, the check queue and the land,
-read fresh before every launch. A second breach of the same machine limit (0446, then 2026-10-19)
-made this a gate in code, not a sentence.
-
-**Entry, one question once:** "Rig-aware turbo (pick), or a lower number?" The answer goes into the
-budget file through the writer: `--mode turbo --ttl 2h` (rig-aware; entering turbo this way drops
-a number kept from an earlier file) or `--parallel <n>` with n <= 6, which the ledger guard then
-holds as written. There is no "no cap" answer: the writer refuses `--parallel none` and a turbo
-number above 6. An unattended start takes the
-pick. A later answer from the user replaces it; it is not asked again at each check.
-The entry call carries no `--parallel` unless the user named a lower number: a number copied from
-a normal-mode call shape becomes the "lower number", and every renewal keeps it, because a renewal
-without `--parallel` keeps the file's number (observation 0626). The writer prints `carried
-parallel_ceiling N` on such a renewal; to return the file to rig-aware, renew with `--parallel rig`.
-
-**Every launch passes four launch gates:**
-1. **Real work only**: a planned row on the path to a landed row — builds of designed rows first,
-   then their checks, then designs under the lead cap (base rule 8; spend pressure never creates
-   a row).
-2. Its file set does not overlap a running writer's (one writer per repo or worktree).
-3. It can land in this session, measured: unlanded WIP under its limit (the rig gate, below).
-4. Its tier comes from the shared table.
-
-**The rig gate.** Every heavy launch in turbo passes `rig_gate` (dispatchwright
-`scripts/rig_gate.py`, called by the ledger guard inside a 6-second budget; register the guard with
-a hook timeout of 10 s or more, since a killed hook does not block). It reads, in one call: the
-slot registry, every headless engine and suite process on the machine, the check queue, the land
-flag and land verdict, the base's status and the run's verified unlanded branches. A run-tool
-signal it cannot read is reported "not measured", never a crash. A process listing that fails,
-exits non-zero, times out or comes back empty is "not measured" too, never a measured 0, and a
-heavy launch with neither the listing nor the CPU sample measured is refused. **Without
-dispatchwright's rig gate or its ledger guard** (pacewright alone), apply the bounds table below by
-hand before each heavy launch and state "rig gate: by hand" in the check line. It refuses a launch,
-naming the bound, when any of these fails:
-
-| bound | value (default; key in `~/.dispatch/rig-gate.json`) | counts |
-|---|---|---|
-| writer units | <= 6 open writer rows (base cap; in the ledger guard, every mode) | a row is open until its check verdict exists (`checking` counts) |
-| all units | <= 12, writers included (the ledger guard, in a turbo file the writer stamped) | read-only design, briefs, docs, research, reviews that run no local suite |
-| busy engines | busy <= B - 2 for a heavy launch, B = the rig budget (`rig_budget`, default physical cores + 2: 10 on 8 cores / 16 threads) | every headless engine or suite process on the machine, counted as the process that is the engine (a slot waiter, a shell or a `timeout` wrapper is none; a waiting slot never counts; the slot registry's running count is a floor), leaf engines only: an engine with an engine below it (ci_local over its Godot shards) counts none itself, the engines under it one each, and a headless Godot always counts, so a 6-shard walk is 6, + 2 while the self-hosted runner has a job, + the container shards no host process shows (`extra_busy_file`) |
-| CPU | under 85% for a heavy launch (`cpu_max_pct`), over a 3-second sample | machine-wide |
-| check-queue wait | expected queue wait <= H = 45 min (`queue_horizon_min`) for a writer whose work ends in a check | (expected seconds of queued checks + half of each running one, a running check counted once) / check lanes |
-| land state | no writer launch while a land walk runs, or while the land, a branch CI run or main is red | the land flag, the land verdict, the nightly status file; a row noting `fixer-of: <land>` is that red's fixer and passes the red bound (a land walk still holds it) |
-| unlanded WIP | < 6 verified branches not on origin/main (`wip_limit`) for a build | verified = the branch tip carries a GREEN, current queue verdict, or the branch is named in `wip.verified_file`; any branch name; a running unit's branch, an abandoned or a red one is not counted. At the limit the next launch is a join or a land (a row noting `kind: join` or `kind: land`), never a build |
-| top tier | closed unless the stamped file says `top_tier_open: true` with the user's quoted word and the row's notes say `owner-called` | `fable-*` agent types, in every mode |
-
-A heavy launch is a unit that will run a local suite, build, render, measure or engine run (a
-ledger `lane` cell says `heavy` or `light`; without it a writer row is heavy). A light launch passes
-only the writer, all-units and top-tier bounds. An escalation is a launch and passes the gate. A
-unit stalled behind a closed gate is not a failure: it frees its slot and requeues; only a
-verifiable failed check escalates (dispatchwright §7). A check that timed out on a loaded rig is
-`TIMEOUT`: it requeues and never counts toward the escalation rule. In turbo every ledger row
-carries a numeric token estimate, so the 2x-estimate stop has a number to compare.
-
-**The older machine limits still hold; the stricter wins.** The derived heavy-lane cap — floor(logical
-threads ÷ threads per heavy lane), at least 1, threads per heavy lane from one measured heavy run
-(overlay key `turbo.heavy_lane_threads`, `accounting.md`; until measured, one heavy lane per 5
-logical threads: 3 on 16 threads) — and the machine-wide suite ceiling: a suite starts below 2
-running, or under the cap (default 4, `~/.dispatch/suite-cap.json`) while the CPU is under its
-target (default 75%). A wrapper and the suite it starts share one slot; separate suites each
-count. Every background suite starts at below-normal priority with no window, through
-dispatchwright's `scripts/suite_slot.py` where installed, and logs to `~/.dispatch/suite-perf.jsonl`.
-
-**Stop launching** (light lanes may continue unless the line says otherwise) when any of these holds:
-busy engines over B - 2; queue wait over H; a land walk running; a land, branch CI or main red (only its
-fixer and light lanes); WIP at the limit; the 5-hour window at 85% or more, or any stop band (the
-slow and stop bands default to 80% and 95%, both windows, and the 95% weekly stop: all launches);
-the clock past the file's expiry or inside Overnight without the user's night order (all
-launches); an owner stop (all launches). Never message running units with a new cap or flag. The
-slot runner and the queue own the CPU; read them first (observation 0462).
-
-**Checks** every 2 hours and at every land, one log line: rows landed since the last check, busy
-engines / B, queue wait / H, WIP, land state, the 5-hour and weekly readings, and with a spend
-target the needed rate and its lane count (The spend target, above). **Renewal is a check**: the
-writer renews turbo only with `--landed <n>` and a reading under 15 minutes old, at a TTL of 2 h at
-most. Count `<n>` from the record at each renewal (ledger rows that turned done, or main's merges,
-since the file's `written_at`); never reuse a renewal line from earlier in the session, whose
-copied `--landed 0` drops a landing run to normal (observation 0518). **Drops to normal** after two checks in a row with 0 rows landed (the writer does it), with
-queue wait over 2 x H, or below the baseline rate (rows landed per meter point; the first measured
-figure was 0.21, from one turbo day — a local overlay replaces it with the environment's own).
-**Ends** at PACE + 15, at the end of the stated period, at the Overnight start (unless the user
-ordered a turbo night), or on the user's word.
-
-**Lands go first and in batches.** The land walk takes the reserved long slot, ahead of any row's
-suite, and is never queued behind row suites. Finished, reviewed rows wait and merge in batches,
-so one land run (and one CI run) covers several rows; lands stay serial. While a branch CI run is
-in flight on the rig's own runner, check lanes drop to 4 and no writer whose check would join the
-queue launches.
+**On only on the user's word**, for a stated period. It lifts the spend throttle, never a machine
+limit: at most 6 writers and 12 units, and each heavy launch passes the rig gate. Read `turbo.md`
+before turbo starts and at each of its checks.
 
 ## Overnight
 
@@ -238,14 +145,14 @@ least-allowed command. Before the user leaves:
 
 - Every command form the queued units will run is on the allow list. The briefs carry fixed
   command strings, and the controller lists them for the user to check. A command form held by
-  an `ask` rule stops the whole session on a prompt nobody answers; one unit sat about 9 hours on
-  a single in-place `sed` edit that way.
+  an `ask` rule stops the whole session on a prompt nobody answers.
 - Liveness is watched from something that prompt cannot block: a scheduled cloud check, or a
   monitor on each unit's journal or worktree modification time that reports a unit silent for one
-  interval. A session cron that needs an idle prompt logged nothing for that whole night.
+  interval. A session cron does not count: it needs an idle prompt.
 - Setup steps count as command forms (observation 0803): a dependency install or a toolchain step
   that the permission layer refuses is the user's step, done before they leave. Each brief says no
-  prompt will be answered: a refused unit changes approach once, or stops and reports.
+  prompt will be answered: a refusal is final, so the unit keeps its work, goes on with the rest and
+  reports the exact text.
 - A "waiting for permission" note from a unit while nobody is there means that unit is dead. Stop
   it and dispatch it again at once, not at the next tick.
 
@@ -317,8 +224,8 @@ beat the overlay. A value not in `HH:MM` is ignored and reported, and the defaul
 
 ## Owner-away
 
-Overnight for several days. **On** at "away until X", or after 12 waking hours with no owner
-message.
+Overnight for several days. **On** only at the user's word ("away until X"). After 12 waking hours
+with no message the check suggests it in the morning file and stays in the mode it has.
 
 - A **daily digest** in place of the morning report.
 - **No design rounds.** No top-tier unit except an escalation.
@@ -331,10 +238,8 @@ message.
 Spend the allowance that a weekly reset would otherwise throw away, on high-value queued work.
 **A spend target is a rate problem, not a deadline problem** (observation 0345). Reset-eve is on
 from the first reading where the **projected close** misses the target: weekly % + measured burn
-per hour × hours to the reset < target. It is not defined by hours to the reset: one controller
-treated "the final 3-4 hours" as not yet applying at 32 hours out, while the arithmetic already
-showed a shortfall, and ran light twice. Without a measured burn, it is on from 36 hours before
-the reset when all-models is under 85%.
+per hour × hours to the reset < target. It is not defined by hours to the reset. Without a measured
+burn, it is on from 36 hours before the reset when all-models is under 85%.
 
 - **Target** 93% by default, or the user's `target_pct` by `target_at` in the budget file
   (observation 0350); the need is then (target − reading) ÷ hours to `target_at`, and PACE is not
@@ -351,8 +256,11 @@ the reset when all-models is under 85%.
   left). A top-model unit must be expected to finish at least 1 hour before the reset. Fill spare
   allowance with the tier that does the most work per point; the expensive tier takes the leftover
   that would otherwise be lost.
-- **The final 3 hours aim at 100%.** The unit-fit factor becomes 1.0 and the 95% stop is lifted
-  for this stage only. Cheap-to-lose work goes first (verifiers, reviews, research, small builds).
+- **The final 3 hours may go past 95% only on the user's word for this reset.** The check asks once,
+  before the stage opens. With the word, the aim is 100%, a launch carries the line `owner-override`,
+  alone on its line, and the user's quote on another where the ledger guard is installed, and nothing
+  launches at 99% or more. Without it
+  the stage stops at 95%. The unit-fit factor becomes 1.0. Cheap-to-lose work goes first (verifiers, reviews, research, small builds).
   About 1% is kept back for the controller to reconcile. Anything unlanded lands after the reset.
 - **The reset is exact to the minute, and the last check is one minute before it** (owner rule
   2026-10-01, observation 0281; a reading at the reset minute showed every weekly meter at 0%).
@@ -375,9 +283,7 @@ the final window opening, and every check inside the final window — compute:
 - **In the final window, size the lane count to the room:** lanes needed = room points ÷ hours
   left ÷ the mix's measured points per lane-hour (`accounting.md`, Lane rates; never one
   constant: an Opus build lane and a Fable lane differ several times over). Launch that many cut-tolerant lanes at
-  once, re-compute at each check, and add lanes whenever the projected close is under the aim. One
-  measured eve closed at 98% against 100% while launching one to four lanes of about 0.1 point
-  each into about 2 points of room.
+  once, re-compute at each check, and add lanes whenever the projected close is under the aim.
 - **A pace-log row whose gap is negative carries the launch count that closes it**, or says why
   it cannot (no unit cut-tolerant, a lane rate unmeasured, the 5-hour window binding).
 
@@ -399,7 +305,7 @@ machine. A public repo is never counted; a hosted Linux runner is the default ho
 |---|---|---|
 | **hold** | the read failed; or used % is at the hosted floor (100 − floor) before reset-eve; or 98% is used | none. A run that truly needs hosted goes to the user with repo, minutes and reason |
 | **pace** | CI gap above +3 | none for busy or offline: the run waits for the self-hosted runner. A clean-machine need asks the user |
-| **normal** | CI gap within ±3 | as overflow: runner busy or offline |
+| **normal** | CI gap above −10 and up to +3 | as overflow: runner busy or offline |
 | **fill** | CI gap −10 or lower | as overflow, and a run that waited 20 minutes moves to hosted instead of waiting longer |
 | **turbo** | only on the user's word, for a stated period | up to CI PACE + 15, for any of the three reasons |
 | **reset-eve** | the last 3 days of the billing month | the floor is released: queued work may use hosted up to 98%, since the rest expires at the reset |
@@ -422,8 +328,8 @@ machine. A public repo is never counted; a hosted Linux runner is the default ho
 
 - `weekly` — spend toward the target.
 - `top` — top-model work, one unit at a time; closes at all-models 90%; needs a top-model reading
-  under 2 hours old (it comes only from `/usage` or the user — the statusline has no per-model
-  field), and opens only on the user's quoted word (`--top-open --owner-word "<quote>"`; the
+  under 2 hours old (it comes only from `/usage` or the user — the statusline docs name no
+  per-model field), and opens only on the user's quoted word (`--top-open --owner-word "<quote>"`; the
   ledger guard refuses a `fable-*` launch without it and an `owner-called` row).
 - `5h` — keep each 5-hour window busy within the unit-fit rule; stop at 90%.
 

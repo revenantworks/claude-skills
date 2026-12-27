@@ -50,6 +50,10 @@ repo invents one here, in the open.
 - **A figure measured on a world a later note killed is struck.** When a decision overrules
   a geometry or a rule, every figure measured on it is struck, including those used as
   targets elsewhere.
+- **Reaching a step is not surviving it.** A run that proves a step reachable (a first claim, an
+  early unlock) goes on past it for at least one full cycle of what it feeds on (a season, a
+  harvest, a build queue). It reports the end state beside the day, against the same seeds
+  without the step. A brief never quotes "reachable on day N" without that end state.
 - **Strong words are grepped across sibling designs.** At a design's close, grep every
   sibling for *guarantee*, *always*, *never*, *every* and *only*, and read each against the
   mechanism's own sentence. The words drift between designs written a day apart.

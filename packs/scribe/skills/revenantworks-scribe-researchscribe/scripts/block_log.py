@@ -77,8 +77,8 @@ def entry(host, code, n=1, date=None):
 
 
 def from_workflow(result, date=None):
-    """Entries from a research workflow result's block_stats.by_host."""
-    stats = (result or {}).get("block_stats") or {}
+    """Entries from a research workflow result, or from its block_stats alone."""
+    stats = (result or {}).get("block_stats") or result or {}
     by_host = stats.get("by_host") or {}
     out = []
     for host in sorted(by_host):

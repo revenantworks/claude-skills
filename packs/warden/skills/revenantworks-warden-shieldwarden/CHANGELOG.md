@@ -1,5 +1,97 @@
 # Changelog — revenantworks-warden-shieldwarden
 
+## [1.0.23] — 2026-12-24
+
+- Fixed: a names list that holds comments only (the template that setup names writes) let the scan end clean without a word. It is now an owner-name NOT-RUN line, as SKILL.md says.
+
+## [1.0.22] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.0.21] — 2026-12-24
+
+- Plan and after: once a secret is revoked, a rewrite is generally not needed for it. Rewrite for
+  what cannot be revoked.
+- Both rewrite recipes use `--refs`, which turns off the fetch that `--sensitive-data-removal`
+  does alone; the page now says so.
+- Fixed: the push block re-points `origin`. The clone keeps the local repo as its origin, so `git
+  remote add` failed there.
+
+## [1.0.20] — 2026-12-24
+
+- Parity register, tool surface and git identity page read again. A `gitdir` include for the
+  clone's folder does match a worktree made elsewhere, and one for the worktree's own folder does
+  not; the page said the reverse.
+- The `attribution` key's value shapes are stated: an empty string hides a line, `false` turns off
+  all three.
+- GitHub's removal guide now says a rewrite is generally not needed once a secret is revoked.
+- Rivals: git-identity moved to broneq/bdk, pii-secret-check-hooks is archived, claude-ops is
+  gone.
+
+## [1.0.19] — 2026-12-23
+
+- The identity check reads every added line when a git setting names an outside diff program, a text filter or copy detection.
+
+## [1.0.18] — 2026-12-23
+
+- the description says injected instructions across your skills, hooks and prompts; one pair and one native case follow
+
+## [1.0.17] — 2026-12-23
+
+- Text behind a control byte in a message or name is read, verify names files it did not read, four more secret file names count, and identity checks read each changed path and what a merge adds.
+
+## [1.0.16] — 2026-12-23
+
+- `emit` writes rules for every home-path spelling the scan finds: four backslashes, percent-encoded, the Windows XP folder name, a name that ends a sentence
+
+## [1.0.15] — 2026-12-23
+
+- the history scan and `verify` read what a merge of three or more parents adds; a `diff.interHunkContext` setting no longer moves a hit to a wrong file or line, in the scan and in `identity_check`
+
+## [1.0.14] — 2026-12-23
+
+- `scan` reads tracked files in build folders and lists every folder it leaves out.
+
+## [1.0.13] — 2026-12-23
+
+- a tracked file that exists but cannot be opened is listed as not scanned, and so is a submodule folder; before, the scan said clean over it
+
+## [1.0.12] — 2026-12-23
+
+- a test fixture no longer holds a home path in one piece, which the repo's path check refuses; the mods page names both things the mods refuse: a placeholder over a real secret, and a write of their own switch file
+
+## [1.0.11] — 2026-12-23
+
+- Scan: text going public is read for identifying facts no pattern finds, or the report says it was
+  not read.
+- Rewrite: Gate 4 and the owner's host steps name the edit history of pull requests and issues.
+- go-public: a last step scans a signed-out clone of the public address and compares its tip.
+- SOURCES names a rival skill with a gated rewrite; the margin is reworded.
+- evals: new native case `behaviour-older-commit`.
+
+## [1.0.10] — 2026-12-23
+
+- The scan reads names in file paths, branch names, tag names and tag messages, checks who made a
+  tag, and reads what a merge commit added. Before, a name there passed as clean.
+- An added line that starts with `++` was skipped, in the scan and in `identity_check`. Both read
+  it now. A file that is binary in history is listed as not scanned.
+- New rule `secret-file-name`: a path named like a secret file.
+- A history hit carries its commit and line, and `accepted` can name them to accept that one hit.
+  The place-name hint now says what to add to `accepted`; it named a phrase list that the scan
+  does not have. Audit A6c-08, A6c-09, observations 0887 and 0889. Tests: 11 in
+  `test_shield_scan`, 1 in `test_identity_check`.
+
+## [1.0.9] — 2026-12-23
+
+- The scan missed common secrets: a key name with a prefix, JSON keys, `sk-proj-` keys, encrypted
+  private keys, and Stripe, GitLab, npm, Hugging Face, SendGrid and Slack-webhook values. It finds
+  them now, and passwords and client secrets that hold a digit. A long line no longer slows the
+  email check.
+- User folders are found behind up to four backslashes, `%5C` or `%2F`, and under
+  `Documents and Settings`.
+- `gitleaks: NOT-RUN` now blocks going public. scan-shapes.md lists what only gitleaks finds.
+  Audit A6c-07, A6c-10. Tests: 7 in `test_shield_scan`.
+
 ## [1.0.8] — 2026-12-09
 
 - shield_scan: every names hit carries its column (`col`), and a hit whose entry starts with a capital beside another capitalised word ("The <entry> Valley") carries `hint: possible-place-name`; the text report prints the allow-file fix under it. Still a hit until the user rules; the word itself never prints. The repo's `tools/pii_scan.py` shows `file:line:col` and the same hint. Observation 0814. Tests: 2 in `test_shield_scan`

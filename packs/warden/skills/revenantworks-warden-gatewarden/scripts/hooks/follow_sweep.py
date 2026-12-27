@@ -5,7 +5,7 @@ Called by warden_digest.py at every session start. A `tail -f ... | grep --line-
 never exits by itself, so it outlives the wait and the session; 24 such processes once ran for five
 days and blocked a Git for Windows update (observation 0403). heredoc_guard's follow rule refuses
 new ones from the shell tools, and from a script file a line runs (observation 0439); this sweep is
-the backstop for any other path (a Monitor command, a crash).
+the backstop for any other path (a follow that some other program starts, a crash).
 
 What it stops: tail.exe and grep.exe from Git for Windows' usr\\bin whose command line follows a file
 (-f, -F, --follow) or waits on a stream (--line-buffered), when they are older than AGE_HOURS, or

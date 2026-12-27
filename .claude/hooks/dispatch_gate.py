@@ -1020,13 +1020,13 @@ def reset_eve_line(windows: dict | None, now: float | None = None, budget: dict 
             return ""
         b = budget if isinstance(budget, dict) else {}
         read_at = _num((windows or {}).get("written_at"))
-        # A newer owner reading in the budget file wins over a lagging meter file.
-        owner = b.get("owner_reading") if isinstance(b.get("owner_reading"), dict) else {}
-        o_pct, o_at = _num(owner.get("weekly_pct")), _iso(owner.get("read_at"))
-        if o_pct is not None and o_at is not None and (read_at is None or o_at > read_at):
-            used, read_at, src = o_pct, o_at, "owner reading"
-        else:
-            src = "meter file"
+        # The newest reading wins: the budget file's two typed ones over a lagging meter file.
+        src = "meter file"
+        for key, name in (("owner_reading", "owner reading"), ("app_reading", "app reading")):
+            typed = b.get(key) if isinstance(b.get(key), dict) else {}
+            t_used, t_read = _num(typed.get("weekly_pct")), _iso(typed.get("read_at"))
+            if t_used is not None and t_read is not None and (read_at is None or t_read > read_at):
+                used, read_at, src = t_used, t_read, name
         age = f", read {int((now - read_at) // 60)} min ago from the {src}" if read_at else ""
         cap = cap_text(b)
         rate_pl = _num(b.get("lane_pt_per_hour"))
@@ -1160,6 +1160,21 @@ def selftest() -> int:
     if miss:
         problems.append(f"ordinary sample matched {miss!r} and should not have: {ordinary_sample!r}")
 
+    # Audit A6b-13: everyday words armed the gate and plain fan-out requests did not. Each let-through
+    # line stands beside the nearest one that must still arm.
+    for prompt in ("everything looks good, thanks", "rebuild the page", "read all of this file",
+                   "does every hook run?", "the agents finished", "the two agents finished", "3 agents left"):
+        got = first_match(prompt, patterns)
+        if got:
+            problems.append(f"an everyday prompt armed the gate on {got!r}: {prompt!r}")
+    for prompt in ("fix everything in the backlog", "audit everything", "rebuild all the pages",
+                   "rebuild our skill packs", "do all of this", "do all of this before the file freeze",
+                   "go through all of these files", "check every hook", "does it work? then fix every hook",
+                   "split this over ten agents", "fan this out", "launch six subagents to read these",
+                   "use 12 agents", "run it with two agents", "run it across the 14 repos"):
+        if not first_match(prompt, patterns):
+            problems.append(f"a fan-out request did not arm the gate: {prompt!r}")
+
     # Second positive control, added 2026-09-10 (estate findings
     # dispatch-patterns-miss-reproduced / selftests-pass-but-do-not-cover-the-known-miss /
     # dispatch-gate-patterns-have-no-positive-control-against-a-real-prompt). The
@@ -1197,6 +1212,8 @@ def selftest() -> int:
         "project|repo)', ordinary sample matched nothing; flag readable by the guard, session-less "
         "prompts write the sentinel; exits 0 on all 5 broken-input cases and still fires past an "
         "uncompilable pattern)\n"
+        "PS C:\\Users\\owner> python sweep_status.py\n"
+        "sweep all: every repo read, 14 clean\n"
         "PS C:\\Users\\owner>"
     )
     if patterns and not first_match(pasted_terminal_sample, patterns):
@@ -1444,6 +1461,23 @@ def selftest() -> int:
     newer = {**tgt, "owner_reading": {"weekly_pct": 93, "read_at": "2026-10-07T16:20:00Z"}}
     if "93% used, read 4 min ago from the owner reading" not in reset_eve_line(win1, now=t1, budget=newer):
         problems.append("reset-eve 0350: a newer owner reading did not replace the lagging meter file")
+    # Observation 0890: the newest of the meter file, owner_reading and app_reading wins, and is named.
+    for label, o_at, a_at, want in (
+            ("a newer app reading", "2026-10-07T16:10:00Z", "2026-10-07T16:20:00Z",
+             "95% used, read 4 min ago from the app reading"),
+            ("a newer owner reading", "2026-10-07T16:20:00Z", "2026-10-07T16:10:00Z",
+             "93% used, read 4 min ago from the owner reading"),
+            ("an app reading with no owner reading", None, "2026-10-07T16:20:00Z",
+             "95% used, read 4 min ago from the app reading"),
+            ("an app reading older than the meter file", None, "2026-10-07T14:00:00Z",
+             "92% used, read 120 min ago from the meter file"),
+            ("an app reading with no time", None, "soon", "92% used, read 120 min ago from the meter file")):
+        both = {**tgt, "app_reading": {"weekly_pct": 95, "read_at": a_at}}
+        if o_at:
+            both["owner_reading"] = {"weekly_pct": 93, "read_at": o_at}
+        got = reset_eve_line(win1, now=t1, budget=both)
+        if want not in got:
+            problems.append(f"reset-eve 0890: {label} printed {got[:120]!r}, want {want!r}")
     if "cap = 6 (no unexpired budget file)" not in eve_on:
         problems.append("reset-eve 0350: with no budget file the line does not say the default cap")
     if "lanes at ~0.22 pt/h" not in eve_on or "lanes at ~0.5 pt/h" not in reset_eve_line(

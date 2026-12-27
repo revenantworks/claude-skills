@@ -4,6 +4,7 @@
     python tools/pii_scan.py --staged     # the pre-commit hook: added lines of the staged diff
     python tools/pii_scan.py --tree       # CI and before a release: every tracked file
     python tools/pii_scan.py --tree --identities   # plus every commit identity in the history
+    python tools/pii_scan.py --history    # before a release tag: added lines and messages of every commit
 
 One engine: shieldwarden's `shield_scan.py` (packs/warden/.../scripts/). This file adds no
 regex of its own except the drive-letter path rule below; every other shape is the engine's.
@@ -23,7 +24,9 @@ No list is a NOTE line, not a failure: a public contributor has none, and the ge
 still run.
 
 Known, deliberate hits (test fixtures that must hold a fake path or address) are accepted by
-rule and file in `.pii-scan.json` at the repo root. Keep each entry to one file.
+rule and file in `.pii-scan.json` at the repo root. Keep each entry to one file. A hit that lives
+only in a past commit is accepted by rule and commit, `{"rule": "email-address", "commit": "1a2b3c4"}`:
+the commit cannot change, so the entry can never cover a new leak. Give a file or a commit, never both.
 
 Output never echoes a found value: each hit prints `path:line  rule  fp=<salted sha256 prefix>`.
 Exit codes: 0 clean, 1 hits, 3 NOT-RUN (no git, or a refused input), 4 crashed.
@@ -39,8 +42,10 @@ import re
 import socket
 import subprocess
 import sys
+from itertools import groupby
 from pathlib import Path
 
+HISTORY_AT = re.compile(r"(?:history|message) ([0-9a-f]{7,40})(?::|$)")
 REPO = Path(__file__).resolve().parent.parent
 ENGINE_DIR = REPO / "packs" / "warden" / "skills" / "revenantworks-warden-shieldwarden" / "scripts"
 sys.path.insert(0, str(ENGINE_DIR))
@@ -65,13 +70,31 @@ GENERIC_LOCAL = {"admin", "administrator", "user", "users", "runner", "root", "o
 
 
 class Engine(ss.Engine):
-    """shieldwarden's engine plus the drive-path rule."""
+    """shieldwarden's engine plus the drive-path rule and accept-by-commit for a history hit."""
+
+    drive_rule = True
+
+    def add(self, cls, rule, where, *args, **kw):
+        n = len(self.hits)
+        super().add(cls, rule, where, *args, **kw)
+        at = HISTORY_AT.match(where)
+        if len(self.hits) > n and at and any(self._at_commit(a, rule, at.group(1)) for a in self.accepted):
+            self.accepted_hits.append(self.hits.pop())
+
+    @staticmethod
+    def _at_commit(entry, rule, sha):
+        # An entry that also names a file was judged by the engine's accepts(), which reads all three keys.
+        want = entry.get("commit")
+        return ("file" not in entry and entry.get("rule") == rule and isinstance(want, str) and len(want) >= 7
+                and (want.startswith(sha) or sha.startswith(want)))
 
     def pii_line(self, text, cls, where, line, file=None):
         # JSON inside JSON doubles every backslash again; fold any run to one so a path
         # escaped twice still matches the engine's one-or-two-separator shapes.
         text = BACKSLASH_RUN.sub(lambda _m: "\\", text)
         super().pii_line(text, cls, where, line, file=file)
+        if not self.drive_rule:
+            return
         for m in DRIVE.finditer(text):
             seg = m.group(2).rstrip(".")
             low = seg.lower()
@@ -116,28 +139,56 @@ def _login() -> str:
         return ""
 
 
-def staged_lines(root: Path):
-    """Yield (path, line_number, text) for every added line in the staged diff, plus each path."""
-    r = git(root, "diff", "--cached", "--no-color", "--no-ext-diff", "-U0", "--diff-filter=ACMR")
-    if r.returncode != 0:
+QUOTED = re.compile(r'\\([0-7]{3}|.)')
+ESCAPES = dict(zip("abtnvfr", "\a\b\t\n\v\f\r"))
+
+
+def header_path(head: str) -> str:
+    """The file name in a `+++ b/<name>` header: git ends a name that has a space with a TAB and quotes others."""
+    head = head[:-1] if head.endswith("\t") else head
+    if len(head) > 1 and head[0] == head[-1] == '"':
+        head = QUOTED.sub(lambda m: chr(int(m[1], 8)) if len(m[1]) == 3 else ESCAPES.get(m[1], m[1]), head[1:-1])
+    return head[2:]
+
+
+def staged_lines(root: Path, unread: list[str]):
+    """Yield (path, None, path) for every staged path, then (path, line_number, text) for every added line.
+    Every flag a user's git settings could change is given, and inside a hunk no line is a header.
+    A file git takes for binary is read when its added lines hold no NUL byte; else its name goes to `unread`."""
+    staged = ("diff", "--cached", "--diff-filter=d", "--no-renames", "--no-relative")  # d: all but deletions
+    names = git(root, *staged, "--name-only", "-z")  # a rename, an empty or a binary file has no lines
+    stat = git(root, *staged, "--numstat", "-z", "--no-ext-diff", "--no-textconv")
+    r = git(root, *staged, "--text", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--inter-hunk-context=0",
+            "--src-prefix=a/", "--dst-prefix=b/")
+    if names.returncode or stat.returncode or r.returncode:
         raise ss.Refused("git diff --cached failed")
-    path, ln = None, 0
-    for raw in r.stdout.decode("utf-8", errors="replace").split("\n"):
-        if raw.startswith("+++ "):
-            head = raw[4:]
-            if head.startswith('"') and head.endswith('"'):
-                head = head[1:-1]  # a path git still quotes (control bytes); scanned as written
-            path = head[2:] if head.startswith("b/") else None
-            if path:
-                yield path, None, path  # the file name itself is published too
+    for name in filter(None, names.stdout.decode("utf-8", errors="replace").split("\0")):
+        yield name, None, name
+    rows = stat.stdout.decode("utf-8", errors="replace").split("\0")
+    binary = {row[4:] for row in rows if row.startswith("-\t-\t")}
+    for path, lines in groupby(_added(r.stdout.decode("utf-8", errors="replace")), key=lambda row: row[0]):
+        if path in binary:
+            lines = list(lines)
+            if any("\0" in text for _path, _ln, text in lines):
+                unread.append(path)
+                continue
+        yield from lines
+
+
+def _added(diff: str):
+    path, ln, in_hunk = None, 0, False
+    for raw in diff.split("\n"):
+        if in_hunk and raw[:1] in ("+", "-", " ", "\\"):
+            if raw[0] == "+":
+                yield path, ln, raw[1:].rstrip("\r")
+            ln += raw[0] in "+ "
             continue
-        if raw.startswith("@@"):
-            m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", raw)
-            ln = int(m.group(1)) if m else 0
-            continue
-        if path and raw.startswith("+"):
-            yield path, ln, raw[1:].rstrip("\r")
-            ln += 1
+        m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", raw)
+        in_hunk = bool(m)
+        if m:
+            ln = int(m.group(1))
+        elif raw.startswith("+++ "):
+            path = header_path(raw[4:])
 
 
 def check_identity(eng: Engine, root: Path) -> None:
@@ -156,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--staged", action="store_true", help="added lines of the staged diff (pre-commit)")
     mode.add_argument("--tree", action="store_true", help="every tracked file (CI)")
+    mode.add_argument("--history", action="store_true",
+                      help="added lines and messages of every commit on every ref (before a release tag)")
     ap.add_argument("--identities", action="store_true",
                     help="with --tree: every commit's author and committer must be a no-reply address")
     ap.add_argument("--names-file", help="private names list (default: WARDEN_NAMES_FILE, then ~/.warden/wordlist.txt)")
@@ -171,14 +224,18 @@ def main(argv: list[str] | None = None) -> int:
         pol = root / POLICY
         cfg = ss.load_json(str(pol)) if pol.exists() else {}
         names, note = ss.load_names(args.names_file, root)
-        local = local_names()
+        local, unread = local_names(), []
         eng = Engine(cfg, names + local, args.salt_env)
         if args.tree:
             ss.tree_pass(eng, root, True, False, want_inj=False)
             if args.identities:
                 ss.identity_pass(eng, root)
+        elif args.history:
+            eng.drive_rule = False  # a drive letter names no person; today's files are held to it by --tree
+            ss.history_pass(eng, root)
+            ss.identity_pass(eng, root)
         else:
-            for path, ln, text in staged_lines(root):
+            for path, ln, text in staged_lines(root, unread):
                 eng.pii_line(text, "pii", path, ln, file=path)
             check_identity(eng, root)
     except ss.Refused as e:
@@ -191,9 +248,10 @@ def main(argv: list[str] | None = None) -> int:
         if h["rule"] == "owner-name" and h.get("entry", 0) > len(names):
             h["rule"] = "local-machine"
             h["entry"] -= len(names)
+    unread = [eng.masked(name) for name in unread]
     if args.json:
         print(json.dumps({"hits": eng.hits, "accepted": len(eng.accepted_hits),
-                          "names": len(names), "note": note}, indent=1))
+                          "names": len(names), "note": note, "unread": unread}, indent=1))
     else:
         for h in eng.hits:
             where = f"{h['where']}:{h['line']}" if "line" in h else h["where"]
@@ -202,13 +260,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{where}  {h['rule']}  {tag}")
             if h.get("hint") == "possible-place-name":
                 print(f"    {ss.PLACE_HINT}")
-        scope = "staged diff" if args.staged else f"{eng.files_scanned} tracked files"
+        for name in unread:
+            print(f"NOTE not read (NUL bytes): {name}")
+        scope = ("staged diff" if args.staged else "every commit" if args.history
+                 else f"{eng.files_scanned} tracked files")
         print(f"pii_scan: {len(eng.hits)} hit(s), {len(eng.accepted_hits)} accepted, {scope}; "
               f"names list: {len(names)} term(s){' (' + note + ')' if note else ''}; "
               f"local names: {len(local)}")
         if eng.hits:
             print("pii_scan: BLOCKED. Remove each value (never print it), or, for a test fixture only, "
-                  f"accept it by rule and file in {POLICY}.")
+                  f"accept it by rule and file in {POLICY} (a history hit: by rule and commit).")
     return HITS if eng.hits else CLEAN
 
 

@@ -206,6 +206,111 @@ class RunnerEndToEnd(unittest.TestCase):
             lease = json.loads(self.lease.read_text(encoding="utf-8"))
             self.assertIsNone(lease["est_ram_bytes"])
 
+    def test_a_dot_in_the_name_keeps_the_transcript(self):
+        for name in ("v1.2 demo", "Team call 10.30"):
+            self.clip = self.media / f"{name}.wav"
+            make_wav(self.clip)
+            r = self.run_cli(*self.base_args())
+            self.assertEqual(r["verdict"], "pass", r)
+            for ext in ("txt", "srt", "vtt", "json"):
+                self.assertTrue((self.out / f"{name}.{ext}").exists(), (name, ext))
+
+    def test_a_live_whisperrunner_lease_is_another_sessions(self):
+        self.write_lease("whisperrunner", 30)
+        before = self.lease.read_bytes()
+        r = self.run_cli(*self.base_args())
+        self.assertEqual(r["verdict"], "refused", r)
+        self.assertIn("GPU busy", r["reasons"][0])
+        self.assertEqual(self.lease.read_bytes(), before)
+
+    def test_a_damaged_lease_is_stale_in_a_run_and_in_status(self):
+        self.lease.parent.mkdir(parents=True, exist_ok=True)
+        for text in ('{"holder": "comfyr', "[]", "{}"):
+            self.lease.write_text(text, encoding="utf-8")
+            self.assertEqual(self.run_cli(*self.base_args())["verdict"], "refused", text)
+            r = self.run_cli("status")
+            self.assertEqual((r["lease_state"], r["lease"]), ("stale", {"unreadable": text}))
+
+    def in_state(self):
+        from unittest import mock
+        p = mock.patch.object(whisper_run, "state_dir", return_value=self.lease.parent)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_a_renewal_keeps_started_and_release_leaves_another_session_alone(self):
+        self.in_state()
+        whisper_run.take_lease("fixture", 30, 1)
+        first = json.loads(self.lease.read_text(encoding="utf-8"))["started"]
+        whisper_run.take_lease("fixture", 30, 1)
+        self.assertEqual(json.loads(self.lease.read_text(encoding="utf-8"))["started"], first)
+        self.write_lease("whisperrunner", 30)
+        whisper_run.release_lease()
+        self.assertTrue(self.lease.exists(), "the lease of another session")
+
+    def test_the_lease_outlives_the_files_own_time_limit(self):
+        self.in_state()
+        seen = []
+        real = whisper_run.exec_capture
+
+        def spy(cmd, timeout):
+            if "-of" in cmd:
+                exp = json.loads(self.lease.read_text(encoding="utf-8"))["expires"]
+                left = datetime.fromisoformat(exp.replace("Z", "+00:00")) - datetime.now(timezone.utc)
+                seen.append((left.total_seconds(), timeout))
+            return real(cmd, timeout)
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        with mock.patch.object(whisper_run, "exec_capture", side_effect=spy), redirect_stdout(io.StringIO()):
+            whisper_run.main(self.base_args("--timeout", "7200"))
+        self.assertEqual(len(seen), 1)
+        self.assertGreater(*seen[0])
+        self.assertFalse(self.lease.exists())
+
+    def test_a_second_check_of_one_clip_runs_again(self):
+        args = ("check", str(self.clip), "--bin", str(self.bin), "--model", str(self.model))
+        self.assertEqual([self.run_cli(*args)["verdict"] for _ in range(2)], ["pass", "pass"])
+
+    def test_skipped_files_are_not_failures(self):
+        self.run_cli(*self.base_args())
+        again = self.run_cli(*self.base_args())
+        self.assertEqual((again["verdict"], again["skipped"]), ("nothing to do", 1))
+        make_wav(self.media / "second.wav")
+        args = ["run", str(self.media), *self.base_args()[2:]]
+        r = self.run_cli(*args)
+        self.assertEqual((r["verdict"], r["skipped"]), ("pass", 1))
+        make_wav(self.media / "third.wav")
+        self.assertEqual(self.run_cli(*args, kind="short")["verdict"], "fail")
+
+    def test_two_files_of_one_stem_both_get_a_transcript(self):
+        self.clip.rename(self.media / "talk.wav")
+        shutil.copy(self.media / "talk.wav", self.media / "talk.mp3")
+        self.in_state()
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        buf = io.StringIO()
+        wav = self.media / "talk.wav"
+        with mock.patch.object(whisper_run, "prepare_audio", return_value=(wav, 10.0, None)), redirect_stdout(buf):
+            whisper_run.main(["run", str(self.media), *self.base_args()[2:]])
+        self.assertEqual(json.loads(buf.getvalue())["verdict"], "pass", buf.getvalue())
+        for name in ("talk.mp3.srt", "talk.wav.srt"):
+            self.assertTrue((self.out / name).exists(), name)
+
+    def test_a_refused_audit_keeps_the_last_speed_record(self):
+        args = ("audit", str(self.clip), "--bin", str(self.bin), "--model", str(self.model))
+        first = self.run_cli(*args)
+        self.write_lease("comfyrunner", 30)
+        second = self.run_cli(*args)
+        self.assertEqual(second["gpu"]["verdict"], "refused", "the answer still says what happened")
+        rec = json.loads((self.state / "localops" / "whisperrunner-audit.json").read_text(encoding="utf-8"))
+        self.assertEqual((rec["gpu"]["realtime_x"], rec["gpu"]["kept_from"]), (first["gpu"]["realtime_x"], first["at"]))
+        self.assertIsNotNone(self.run_cli("plan", str(self.media))["estimate"]["gpu"]["minutes"])
+        self.bin.write_text(FAKE_CLI + "\n# another build\n", encoding="utf-8")
+        self.run_cli(*args)
+        rec = json.loads((self.state / "localops" / "whisperrunner-audit.json").read_text(encoding="utf-8"))
+        self.assertIsNone(rec["gpu"]["realtime_x"], "another build's speed is not this one's")
+
     def test_gpu_run_passes_writes_outputs_and_releases_lease(self):
         r = self.run_cli(*self.base_args())
         self.assertEqual(r["verdict"], "pass", r)

@@ -14,6 +14,9 @@ plugins and mods carry a member's version and are never tagged):
   - the tag `<pack>-v<version>` already on origin: nothing to do (tools/release.py got there first)
   - the root CHANGELOG has no `## [<pack>-v<version>]` entry, it still reads "(fill in)", or a
     Breaking item has no "Migrate:" line: refused, the same gate as release.py step 2
+  - the commit to tag has no green pack-ci and pii-scan run (warden: and warden-ci) from its push
+    to main: refused, after a wait for a run that has not started or finished. The wait reads the
+    runs with `gh`, which needs GH_TOKEN and `actions: read`; an answer it cannot read is a refusal
   - otherwise: an annotated tag on the first-parent commit of main that set this version
     (the merge commit of the bump; release.py tags the branch commit before it, same tree),
     message "<pack> <version>"
@@ -28,11 +31,17 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MARKETPLACE = ".claude-plugin/marketplace.json"
 MAX_TAGS = 3
+GATES = ("pack-ci", "pii-scan")  # each must be green on the commit that gets the tag
+PACK_GATES = {"warden": ("warden-ci",)}
+# Seconds. RUN_WAIT is longer than the slowest gate's own timeout and shorter than the job's
+# (.github/workflows/); every tag of one run shares it.
+START_WAIT, RUN_WAIT, POLL = 5 * 60, 30 * 60, 20
 
 
 def git(*args: str) -> str:
@@ -104,6 +113,45 @@ def remote_tags() -> set[str]:
             for line in out.splitlines() if "refs/tags/" in line}
 
 
+def commit_runs(sha: str) -> list[dict]:
+    """GitHub's workflow runs on `sha`."""
+    out = subprocess.run(["gh", "run", "list", "--commit", sha, "--limit", "100", "--json",
+                          "workflowName,status,conclusion,event,headBranch,databaseId"],
+                         cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8").stdout
+    return json.loads(out)
+
+
+def gate_problem(pack: str, sha: str, wait: bool = True, since: float | None = None,
+                 runs_on=commit_runs, sleep=time.sleep, clock=time.monotonic) -> str | None:
+    """Why the commit's own CI does not allow a tag, or None when every gate is green."""
+    since = clock() if since is None else since
+    while True:
+        latest: dict[str, dict] = {}
+        try:
+            for r in sorted(runs_on(sha), key=lambda r: r["databaseId"]):
+                if r["event"] == "push" and r["headBranch"] == "main":
+                    latest[r["workflowName"]] = r
+            unread = None
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+            unread = f"cannot read the CI runs on {sha[:7]} ({type(e).__name__})"
+        problem, limit = unread, START_WAIT
+        for name in () if unread else GATES + PACK_GATES.get(pack, ()):
+            r = latest.get(name)
+            if r and r["status"] == "completed":
+                if r["conclusion"] != "success":
+                    return (f"{name} on {sha[:7]} ended {r['conclusion'] or 'with no result'}; "
+                            "re-run it on that commit, then re-run autotag")
+            elif r:
+                problem, limit = problem or f"{name} on {sha[:7]} has not finished", max(limit, RUN_WAIT)
+            else:
+                problem = f"{name} has no run on {sha[:7]} from a push to main"
+        if problem is None:
+            return None
+        if not wait or clock() - since >= limit:
+            return problem
+        sleep(POLL)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--apply", action="store_true", help="create and push the tags")
@@ -118,10 +166,15 @@ def main() -> int:
     if len(make) > MAX_TAGS:
         print(f"refused  {len(make)} tags at once; tagging the first {MAX_TAGS}, the rest next push")
         make = make[:MAX_TAGS]
-    made = []
+    made, since = [], time.monotonic()
     for tag in make:
         pack, ver = tag.rsplit("-v", 1)
         sha = bump_commit(pack, ver)
+        why = gate_problem(pack, sha, wait=args.apply, since=since)
+        if why:
+            print(f"refused  {tag}: {why}")
+            refused.append(tag)
+            continue
         print(f"{'tag' if args.apply else 'would tag'}  {tag} at {sha[:7]}")
         if args.apply:
             git("tag", "-a", tag, sha, "-m", f"{pack} {ver}")

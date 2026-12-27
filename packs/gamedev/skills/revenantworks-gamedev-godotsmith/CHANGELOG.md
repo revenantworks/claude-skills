@@ -1,5 +1,90 @@
 # Changelog — revenantworks-gamedev-godotsmith
 
+## [1.1.19] — 2026-12-24
+
+- A frame cut from a VRAM-compressed sheet comes back blank at the size of its region, not uncut (observation 1019)
+
+## [1.1.18] — 2026-12-24
+
+- counting drawn frames: an empty frame of a VRAM-compressed sheet reads as drawn, so a copy of the sheet is unpacked before the frame is cut (run on Godot 4.8; 1019)
+
+## [1.1.17] — 2026-12-24
+
+- a check that compares an asset with its own generator proves the copy, not the product; the drawn frames of an animated sprite are counted against the promised number, and an empty frame passes only when declared (1019)
+
+## [1.1.16] — 2026-12-24
+
+- Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+
+## [1.1.15] — 2026-12-24
+
+- a stand-in for a repair shows where a loss passes, not that the repair cures it
+
+## [1.1.14] — 2026-12-24
+
+- the rework mode's limits stand here again, not only in another pack
+
+## [1.1.13] — 2026-12-24
+
+- evals: case G16 is judged by its judge alone; its word check passed wrong answers and missed right ones
+
+## [1.1.12] — 2026-12-24
+
+- design-and-balance.md: a run that proves a step reachable goes on past it and reports the end state against the same seeds without the step; eval case G16
+
+## [1.1.11] — 2026-12-24
+
+- evals: the shard-proof and nightly-set checks accept a right answer in other words (unproven, never finished, the full all set)
+
+## [1.1.10] — 2026-12-24
+
+- godot_check.py --one <file> runs one GUT test file with the project's hooks and fails when more than that file ran
+
+## [1.1.9] — 2026-12-24
+
+- SOURCES.md: the parity register read again; the largest Godot set now covers tests, and moved to a new name
+
+## [1.1.8] — 2026-12-23
+
+- description: writing or fixing game code is slicesmith's; suite rows for the upgrade rule, threads and a milestone exit
+
+## [1.1.7] — 2026-12-23
+
+- gut-traps.md: the count of inner test classes on disk now sees the two-line form (`class TestX:` with an indented `extends`), which GUT counts as a script
+- mods.md: the mods refuse two things, not one
+
+## [1.1.6] — 2026-12-23
+
+- project-hygiene.md: read a WAV's loop mode back after the import (Forward is 2 in the file, 1 when loaded); one eval prompt header is quoted so YAML can read it
+
+## [1.1.5] — 2026-12-23
+
+- lifecycle-and-safety.md: `super()` is for a parent script that defines the callback; on an engine
+  class it is a parse error. Which lambdas and C# signals stay connected is now exact.
+- test-tiers.md section 10: a self-hosted runner is for a private repository only. H9 says so too.
+- ci-guards.md section 1: `set -e` no longer ends the step before the "no Tests line" message.
+- The import is no longer called the only tool that reports a parse error; `--parse-all` is the
+  full check. godot-mcp is no longer named as a test runner.
+- Added, one rule each: a default that lives only in the source repo, a failure on one engine
+  version, inner names that hide engine types, a resize loop, a new export platform, keys sent to a
+  device. Repeated rules and stories were cut to pay for them.
+- Two shard graders passed on words from the prompt; they now ask for the ruling. The one-file case
+  has a skill-fired grader.
+- SOURCES.md: three rivals read again; the margin no longer claims a failed load.
+
+## [1.1.4] — 2026-12-23
+
+- `godot_check.py`: the suite run fails on a file Godot could not open, find or load, and on a
+  test script GUT ignored. It used to pass with these in the log. The import step and
+  `--parse-all` keep the three old markers. `--benign FILE` drops known harmless lines, matched
+  whole, and prints how many went.
+- `godot_check.py --script` can pass: it is judged on exit 0, no marker and an optional
+  `--expect-line`. It used to demand a GUT summary no plain harness prints. Totals given with it
+  are still checked.
+- GUT's `Scripts` counts inner test classes too. The reconciliation, trap D1 and the one-file rule
+  now say so; a correct one-file run was called the wrong command.
+- `mods.md`: names the one thing `shroud` refuses.
+
 ## [1.1.3] — 2026-12-14
 
 - references/gate-doctrine.md section 5: a green bar held up by a defect. When a fix turns a green bar red, find why it was green first and report the bar as unmasked with that cause, not as a regression. Observation 0829.

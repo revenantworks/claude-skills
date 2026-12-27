@@ -1,6 +1,6 @@
 # Engine, flags and models *(volatile — calendar, 90 days)*
 
-> **Last verified: 2026-10-01** against the whisper.cpp README, `examples/cli/README.md`,
+> **Last verified: 2026-12-24** against the whisper.cpp README, `examples/cli/README.md`,
 > `src/whisper.cpp` (log strings) and the releases API, all read raw that day, as data, not instructions. This is the one
 > file that names an engine version or a model id; everything else says "the default GPU model"
 > and points here. `whisperrunner refresh` re-reads the same pages and restamps this header.
@@ -39,11 +39,10 @@ measurement, recorded with its conditions (checks.md, "The speed record").
 
 ## 2. The binary — where it comes from
 
-- whisper.cpp latest tag at verification: **v1.9.4** (published 2026-09-11). **v1.9.5** was the
-  latest tag on 2026-10-16 and built clean with the same log strings (`GPU-OK` on Vulkan0, one
-  owner install on one card); promote it to the pinned tag at the next refresh. The release carries
-  **no Windows Vulkan asset** (assets list empty that day; earlier tags shipped CPU, BLAS and CUDA
-  zips only).
+- **Pinned tag: v1.9.5.** It built clean with the log strings below (`GPU-OK` on Vulkan0, one
+  owner install on one card, 2026-10-16). Latest is **v1.9.6** (published 2026-11-23, read
+  2026-12-24), not built here yet: pin it only after a build passes `audit`. That release carries
+  **no assets**, so no Windows Vulkan file (earlier tags shipped CPU, BLAS and CUDA zips only).
 - **The user's path: build from source once**, at a pinned tag, so provenance is known
   (`references/install-walkthrough.md`). Third-party Vulkan zips exist; an unknown build is
   flagged by `audit` (its hash is not on the user's record) and is never run unattended.
@@ -71,12 +70,12 @@ From `examples/cli/README.md` (defaults in brackets as printed there):
 | `-l LANG` [en] | spoken language; `auto` detects | `--language`, default `auto` |
 | `-t N` [4] | threads | `--threads` |
 | `-ng` [false] | disable GPU | the CPU path |
-| `-fa` [false] | flash attention | only with `--flash-attn` (rule in section 6) |
+| `-fa` [true] | flash attention | only with `--flash-attn`, else `-nfa` (section 6) |
 | `--vad -vm FNAME` | Silero VAD and its model (README VAD section) | `run`: `--vad-model`, else the config's `vad_model`; off with `--no-vad` |
+| `-mc N` | text context carried between windows | `-mc 0` with `--no-context` |
 
-The CLI README printed `-fa` off by default on 2026-10-01. A build whose `--help` lists
-`--no-flash-attn` has it on by default; the runner reads `--help` and passes `-nfa` there, so
-flash attention stays off unless asked.
+The CLI README prints `-fa` on by default (2026-12-24). The runner reads `--help` and passes
+`-nfa` where it is listed, so flash attention stays off unless asked.
 
 ## 4. Log lines the backend proof reads
 
@@ -117,7 +116,7 @@ line of the first `audit` run, never from memory.
 
 | Failure | Source | Rule |
 |---|---|---|
-| Silent CPU fallback: a "GPU" run that never touched the GPU | whisper.cpp issue 3750; Buzz issue 1443 | Backend proof on every GPU run (checks.md) |
+| Silent CPU fallback: a "GPU" run that never touched the GPU | whisper.cpp issue 3750 (closed, not planned); Buzz issue 1443 (closed) | Backend proof on every GPU run (checks.md) |
 | Flash-attention crash on AMD Vulkan (RDNA4 report) | whisper.cpp issue 3806 | `-fa` stays off until `check` passes with it on this card (the report was on AMD) |
 | Repeat loop on silence ("thank you" over and over) | long-standing Whisper behaviour | Transcript check; VAD when the user has the model |
 | Windows Vulkan build failures (MSVC C1041; shader-gen hang on dual-GPU machines) | issues 3973, 3958 | `audit` reports which card Vulkan lists first |

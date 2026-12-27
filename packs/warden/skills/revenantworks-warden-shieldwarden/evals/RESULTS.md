@@ -2,6 +2,17 @@
 
 The run record for `test-cases.md` and `trigger-evals.md`. Newest first.
 
+## Native suite runs
+
+One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+
+| Date | Version | CLI, system | Model | Passed | Not passed at the first try |
+|---|---|---|---|---|---|
+| 2026-10-09 | pack 1.0.0 | 2.1.295, Windows | not recorded | 7 of 9 | `behaviour-never-echo`, `identity-codename-never-echoes` |
+| 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 7 of 10 | `identity-trigger-unpushed-email`, `trigger-home-path` (later), `signposts-behaviour-propose` (shell) |
+| 2026-12-24 | 1.0.8 | 2.1.353, Windows | claude-opus-5-6 | 9 of 10 | `signposts-behaviour-propose` (shell) |
+| 2026-12-24 | 1.0.21 | 2.1.353, Windows | claude-opus-5-6 | 10 of 11 | `signposts-behaviour-propose` (shell) |
+
 ---
 
 ## 2026-10-09 — v1.0.0 — plugin eval triage (K9t4), runner: claude plugin eval on Windows
