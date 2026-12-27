@@ -5,6 +5,163 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
+## [gamedev-v1.6.0] - 2026-12-27
+
+### New
+
+- **godotsmith** 1.1.19: One command runs a single test file and fails when more than that file ran.
+- **uismith** 1.3.28: The page check finds style names (custom properties) that a page uses and nothing
+  defines.
+- **uismith** 1.3.28: The game audit lists the commands that have no control on any screen.
+
+### Improved
+
+- **slicesmith** 1.0.18: Every test that pins the old behaviour is found before a slice is sized. A new rule needs
+  one test that reaches it through the shipped settings.
+- **godotsmith** 1.1.19: The frames of an animated sprite are counted against the promised number, so an empty
+  frame is found.
+- **uismith** 1.3.28: A theme that could not be measured is reported as not measured, never as a pass.
+
+### Fixed
+
+- **godotsmith** 1.1.19: The test run fails when Godot could not open a file or when a test script was ignored. It
+  used to pass with those lines in its log.
+- **pixelsmith** 1.0.7: A sprite that touches a corner of its picture is no longer eaten by the background removal.
+- **soundsmith** 1.1.5: A long recording is measured in small blocks. A 30-minute file needs under 100 MB of memory
+  instead of about 14 GB.
+
+## [localops-v1.1.0] - 2026-12-27
+
+### New
+
+- **hypervrunner** 1.0.8: A clean-room run that times out is switched off and put back to its golden checkpoint.
+  A memory check runs before every start.
+- **dockerrunner** 1.0.9: The check adds what your running containers use before it compares with the memory cap.
+
+### Improved
+
+- **comfyrunner**, **obsrunner**, **whisperrunner**, **lmstudiorunner**: A hold on the graphics card belongs to the
+  session that took it, and another session of the same skill no longer releases it. All runners treat a damaged
+  hold file as out of date, never as proof that the card is idle.
+- **lmstudiorunner** 1.0.4: The work queue has a fixed place, and a failed unit's file comes back from a copy saved
+  before the unit wrote.
+- **obsrunner** 1.0.13: Notes are read again for OBS 33. Stream addresses with a key in them are masked in full.
+
+### Fixed
+
+- **duckrunner** 1.0.4: A query can no longer carry a hidden write. Before, a cleverly quoted one could overwrite a
+  source file. A cache made before this version reads as out of date once: rebuild it.
+- **dockerrunner** 1.0.9: Showing the start plan printed values from your environment files. It no longer does.
+- **whisperrunner** 1.0.7: A file with a dot in its name keeps its transcript.
+- **comfyrunner** 1.0.10: Fetching a result never overwrites a file, and a small video that fits one tile is no
+  longer refused.
+
+If you use gatewarden's Hyper-V lock, pin it again after this update, because two of hypervrunner's scripts
+changed. The install walkthrough shows how.
+
+## [scribe-v1.8.0] - 2026-12-27
+
+### New
+
+- **brandscribe** 1.1.23: A whole design system folder can be checked before it is uploaded.
+- **brandscribe** 1.1.23: A copy between a saved folder and the live system stops when the target changed since
+  the last copy, lists the files and asks.
+- **vaultscribe** 1.0.13: The lint can test a vault against your own list of questions and names the gaps.
+- **vaultscribe** 1.0.13: A snapshot can read each repo at a named commit instead of its working files.
+
+### Improved
+
+- **filmscribe** 1.5.10: Setup uses pinned packages in their own environment and asks first. Dates, names and
+  numbers are checked against a table of facts before the voice is made.
+- **researchscribe** 1.0.20: A claim that nothing exists lists the places that were searched. A claim about a
+  version records which version the source was about.
+- **commscribe** 1.0.8: Store pages name the AI disclosure field. A claim that changes strength counts as a moved
+  fact.
+
+### Fixed
+
+- **filmscribe** 1.5.10: The map film steps run in the order they are written, and a second film no longer trips
+  over the first one's scenes.
+- **filmscribe** 1.5.10: The voice track has two channels, because the encoder can hang on a nearly silent single
+  one.
+- **lorescribe** 1.0.8: Names in any script are checked. A name in a non-Latin script was dropped before.
+- **vaultscribe** 1.0.13: The lint finds more kinds of remote images and embedded pages. If your vault is already
+  set up, copy the two scripts into its tools folder again.
+
+## [foundation-v1.6.0] - 2026-12-27
+
+### New
+
+- **dispatchwright** 1.2.57: Dispatch mode belongs to one session. Before, a second session could switch it on or
+  off for all of them.
+- **dispatchwright** 1.2.57: A small tool adds, closes and logs ledger rows with the clock's own time, so no time
+  is typed by hand.
+- **dispatchwright** 1.2.57: One full check runs at a time on a machine, with an owner and an order.
+- **rigwright** 1.0.11: Subagents are a home for a standing rule too. The audit finds rules that are kept twice.
+- **scoutwright** 1.0.9: A long changelog is read to its end. When a read is cut short, the report says so.
+
+### Improved
+
+- **dispatchwright** 1.2.57: The launch guard no longer reads plain words in a brief as commands, and works out
+  which model a launch would really run. Opening the top tier now needs a budget file signed through
+  gatewarden's hooks.
+- **pacewright** 1.1.13: Plan figures are read again, with the Ultra plan. Turbo's rules load only when turbo is on.
+- **promptwright** 1.0.7: The model table covers Fable 5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5. Tuning measures
+  its own noise and says when there is no measurable difference.
+- **landwright** 1.1.33: Checks are sized to the change. A step whose answer decides the next one runs alone.
+- **skillwright** 1.0.25: An audit runs the skill's own scripts on made-up input. A slimmed skill is compared with
+  the old text rule by rule.
+- **handoffwright** 1.1.10: The handoff reads the remote first and says whether its commit is local or pushed. In a
+  public repo it names no person, email or home folder.
+- **grillwright** 1.0.12: A question about how something behaves today is asked only when the current build still
+  shows it.
+- **agentwright** 1.0.20: The audit and the change of a live task have their own pages, so a design loads less.
+
+### Fixed
+
+- **dispatchwright** 1.2.57: One planned row no longer stops every launch of a run.
+- **dispatchwright** 1.2.57: An older, lower usage figure is no longer believed again after two hours.
+
+## [warden-v1.6.0] - 2026-12-27
+
+### New
+
+- **gatewarden** 1.1.94: The push gate signs its records. A CI pass or a push request written by hand no
+  longer clears a push. Records from before this version are refused once: run the stamp and the request again.
+- **gatewarden** 1.1.94: The go-live block refuses a search or a copy that would print your OBS stream key,
+  not only a direct read of the file. A plain listing still passes.
+- **gatewarden** 1.1.94: The permission audit finds rules that can never match, such as a path rule that
+  starts with a drive letter or a variable, and writes the form that works. The explain command says which
+  file and line decided a call.
+- **trustwarden** 1.0.21: The vet reads hooks, servers, monitors and commands wherever a plugin may put them,
+  and fails a download handed to a shell in many more spellings.
+- **trustwarden** 1.0.21: A plugin update holds its pin for every changed or removed file, except the root
+  readme and changelog, pictures and fonts.
+- **shieldwarden** 1.0.23: The scan reads names in file paths, branch names, tags and merge commits, and flags
+  files that are named like secrets.
+
+### Improved
+
+- **gatewarden** 1.1.94: The hooks read a command line the way its own shell does. One quote read wrongly could
+  hide every command behind it. A few long scripts with an odd apostrophe are refused now that passed before.
+- **gatewarden** 1.1.94: When a guard cannot decide, it refuses. A crash or unreadable input used to let some
+  calls through.
+- **keywarden** 1.0.14: The check before a command runs flags many more ways to print a secret. The inventory
+  finds tokens in a server's arguments, address or custom header.
+- **keywarden** 1.0.14: A command that matches no known pattern now says so. It no longer says "safe".
+
+### Fixed
+
+- **gatewarden** 1.1.94: A word made of many short quoted parts could hold a guard far past its time limit.
+- **gatewarden** 1.1.94: The call cap counted too low when an agent made several calls at once.
+- **gatewarden** 1.1.94: Many harmless lines that the guards refused now pass.
+- **shieldwarden** 1.0.23: A names list with only comments in it let the scan end clean without a word. It now
+  says that names were not checked.
+- **shieldwarden** 1.0.23: The scan missed common key formats, among them Stripe, GitLab, npm and Hugging Face.
+
+If you wired the go-live hook yourself, run gatewarden's `harden` step with `--add-hooks` once more. It adds the
+search tool to the hook's entry.
+
 ## [mods: shroud 1.1.4, vigil 1.0.15] - 2026-12-24
 
 ### Added
