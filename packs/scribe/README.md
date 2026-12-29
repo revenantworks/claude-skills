@@ -1,6 +1,6 @@
 # scribe pack
 
-**Six scribes for words and knowledge: research verdicts, brands, messages, story canon, knowledge vaults and narrated films.** On
+**Five scribes for words and knowledge: research verdicts, brands, messages, knowledge vaults and narrated films.** On
 the `-scribe` motif, standard profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
@@ -28,7 +28,7 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 |---|---|---|
 | Pick between options, go/no-go, or "is it worth it", with graded evidence | researchscribe `verdict` | commscribe (it words a decision, it never makes one) |
 | Research a broad question, or keep the findings as a cited file in the repo | researchscribe `research` | commscribe (wording, not research) |
-| Check a doc or answer against the vendor's official docs | researchscribe `verify official` | skillwright (a skill package's own files) |
+| Check a doc or answer against the vendor's official docs | researchscribe `verify` | skillwright (a skill package's own files) |
 | Define a brand, palette, type scale or brand voice; build or re-sync a design system | brandscribe | commscribe (one message in a voice) |
 | Pass or fail a built page against the stored brand | brandscribe `gate` | uismith `critique` (a UI critique with no brand question) |
 | Write, shorten or reshape a message or doc for its channel and reader | commscribe | researchscribe (graded sources, not wording) |
@@ -42,9 +42,6 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 | Make a narrated map film, battle animation or 3D science film page | filmscribe | commscribe (a post or doc about the film) |
 
 **Featured:** brandscribe also ships on its own as a one-skill plugin (`/plugin install brandscribe@revenantworks`).
-
-researchscribe's saved research workflow ships as `/scribe:research` (the plugin's `workflows` field
-points at the member's `workflows/` folder).
 
 researchscribe, brandscribe and commscribe select one of several brands or voices per request;
 vaultscribe keeps one vault per
