@@ -11,8 +11,6 @@ One line per run of `claude plugin eval` over this skill's cases, one try a case
 | 2026-12-24 | 1.0.3 | 2.1.353, Windows | claude-opus-5-6 | 21 of 22 | `voice-diff-no-write` |
 | 2026-12-24 | 1.0.7 | 2.1.353, Windows | claude-opus-5-6 | 21 of 22 | `store-page-honest` (later: 2 of 3) |
 
-## 2026-10-08 — K9 plugin-eval run (Windows, Claude Code 2.1.295)
+## What is not proven
 
-harness: the Windows eval runner ignores context.add_dirs (Claude Code 2.1.295); needs a Linux runner; not a skill result.
-
-Cases that read a fixture folder through `context.add_dirs`, so their scores on this runner are not skill results: `multi-voice-ask`.
+No run has tested the text after 1.0.7, which is shorter, has no `formats` mode and asks about dashes and emoji less often. Trigger cases check only that the skill opens. The hand cases in `test-cases.md` without a native twin were never run, so reshape past a limit, retell, cadence, video words and other languages are not shown. In the 2026-10-09 run `multi-voice-ask` could not read its files, so that score says nothing about the skill. No run compares the answers with and without the skill. Only Claude Code was used: Codex, Antigravity and Grok Build are not tried.
