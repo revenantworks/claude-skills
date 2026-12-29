@@ -58,7 +58,7 @@ here; this file is the lookup, not a standing load.
     rolling usage window that is nearly exhausted is how a unit dies mid-write with nothing
     pushed yet. That rebuild's own run — about 20 background agents and 4 workflows, all
     at the top tier and high effort, across 9 repos — cost five separate usage-limit stops and two
-    agents that died mid-write. Pacing a run over the week is pacewright's; every run still reads its meters
+    agents that died mid-write. Pacing a run over the week is `pace.md`; every run still reads its meters
     (SKILL.md §6), and `references/meters.md` has the fallback fit and live gate.
 
 ## Excuses and red flags

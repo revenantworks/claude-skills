@@ -5,7 +5,7 @@
                              [--config PATH] [--json]
     python rig_gate.py signals [--config PATH]
 
-pacewright's rig-aware turbo (modes.md, Turbo; owner 2026-10-20, observation 0470) lifts the spend
+the rig-aware turbo (modes.md, Turbo; owner 2026-10-20, observation 0470) lifts the spend
 throttle and never a machine limit. The ledger guard (`dispatch_ledger_guard.py`) runs this check
 before every heavy launch in turbo and refuses the launch on exit 1. A heavy launch is a unit that
 will run a local suite, build, render, measure or engine run; a light launch passes here at once

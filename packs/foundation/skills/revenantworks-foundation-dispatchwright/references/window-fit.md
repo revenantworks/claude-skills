@@ -1,11 +1,10 @@
 # Window fit — calibration, the fit, and the window column of a plan table
 
-Loaded by `pacewright fit`, and by any mode step that turns a percent into tokens (SKILL.md —
-Load budget). This file is the contract behind the window column of a plan table: where the
-window numbers come from, how a percent becomes a token allowance, how units are fitted, and what
-a reconcile writes back so the next fit is better measured than this one. It is pacewright's.
-A fan-out (dispatchwright) shows the table and stops for the user's go; the fit reaches it as
-data, through the budget decision file (SKILL.md — The budget decision file), or through this
+Loaded by `dispatchwright fit`, and by any mode step that turns a percent into tokens (`pace.md`). This
+file is the contract behind the window column of a plan table: where the window numbers come from, how a percent becomes a token allowance, how units are fitted, and what
+a reconcile writes back so the next fit is better measured than this one.
+A fan-out shows the table and stops for the user's go; the fit reaches it as
+data, through the budget decision file (`pace.md` — The budget decision file), or through this
 file's procedure run by hand. First written inside dispatchwright on the user's request that
 nothing launches until a per-wave table has been shown and confirmed (history in CHANGELOG.md).
 
@@ -156,7 +155,7 @@ it names where it came from:
 A bare number with no basis is not an estimate and cannot be fitted. A unit with no basis is shown
 with `est. tokens` reading `unestimated` and the plan asks for a figure before fitting it. A
 Workflow or Task row that fans out to N agents estimates N × per-agent, and the N is the `x<N>`
-token on the row's `surface` cell when dispatchwright is installed (its `references/ledger-schema.md`);
+token on the row's `surface` cell in a fan-out (`ledger-schema.md`);
 otherwise count the agents by hand and write N beside the row.
 
 `est. wall` = est. tokens × the class's `seconds_per_ktoken` from the calibration file. With no
@@ -187,14 +186,14 @@ margin, **default 15%**, stated in the table's caption.
    itself around the numbers.
 4. **A single unit larger than a whole window** — its estimate exceeds 100 × tokens_per_percent ×
    (1 − margin) for any window it must pass through — is a **decomposition defect** (the unit is
-   re-cut, in a fan-out by dispatchwright's Decompose), not a scheduling problem. The table shows it with `too large` in the window column and the plan
+   re-cut, in a fan-out by SKILL.md §3), not a scheduling problem. The table shows it with `too large` in the window column and the plan
    stops there, before any confirmation line, to re-cut the unit.
-5. The result goes into every row's `window` cell (dispatchwright's ledger schema), in the exact
+5. The result goes into every row's `window` cell (`ledger-schema.md`), in the exact
    wording above, so the guard and a resuming session read the same word the table showed.
 6. **CI minutes are fitted too** (observations 0169, 0185). A unit whose proof needs hosted CI
    carries an estimate in minutes; sum them in plan order against the month's hosted minutes left
    less the hosted floor, and only while the account's CI mode allows hosted
-   (`references/accounting.md` and `modes.md` — CI minutes). A unit past that line reads
+   (`accounting.md` and `modes.md` — CI minutes). A unit past that line reads
    `waits for CI minutes` in the window cell, and the budget decision file's `hosted_ci_allowed`
    is `false`. A local or self-hosted run spends none, so it is the default proof; batched pushes
    (one per wave, not one per piece) are what keep the hosted total small.
@@ -204,7 +203,7 @@ Nothing here rounds a unit up "to be safe": the margin is the only conservatism,
 ## The table and the stop
 
 A fan-out's plan (`dispatchwright plan`) ends by presenting **one table** and **one confirmation
-line**, then stops. `pacewright fit` on a list of planned units or sessions, with no fan-out in
+line**, then stops. `dispatchwright fit` on a list of planned units or sessions, with no fan-out in
 play, shows the same table and stops the same way:
 
 ```text
@@ -240,8 +239,8 @@ is announced and dispatched.
 
 ## What Reconcile writes back
 
-A reconcile — dispatchwright's in a fan-out, `pacewright check` otherwise — closes the loop per
-row and per wave. pacewright owns the calibration file; a fan-out's reconcile appends to it under
+A reconcile — SKILL.md §8 in a fan-out, `dispatchwright usage` otherwise — closes the loop per
+row and per wave. this skill owns the calibration file; a fan-out's reconcile appends to it under
 the rules below:
 
 - on the row: the actual tokens the unit spent (from its own report, restated against the
@@ -260,7 +259,7 @@ state shows the sample count that results.
 ## The rig hooks (not package contents)
 
 Kept in the `claude-skills` repo under `.claude/hooks/` and installed from there, beside
-dispatchwright's two forcing hooks. Where the statusline and hooks are placed is rigwright's.
+the two forcing hooks. Where the statusline and hooks are placed is rigwright's.
 A surface without them runs the procedure above by hand.
 
 - **`usage_windows.py`** — the statusLine command. Reads the statusline JSON on stdin, writes
@@ -273,8 +272,8 @@ A surface without them runs the procedure above by hand.
 - **`dispatch_ledger_guard.py`** — on a Task/Agent/Workflow call, sums `estimated_tokens` over the
   open rows, converts each window's remaining percent through the calibration, and **warns** (one
   line into `additionalContext`, exit 0) when the allowance minus margin is below the sum; **fails
-  closed** (exit 2, naming the reset time) when either window is at the stop band (95% by default, or
-  the budget file's lower `stop_bands.stop`), unless
+  closed** (exit 2, naming the reset time) when either window is at the stop band (the budget file's
+  `stop_bands.stop`; the stored script still falls back to 95% when no file names one), unless
   every open row's `window` cell begins with `next` and the prompt holds the line `resume: <id>` alone.
   With no fresh file it says nothing, because the plan step already asked. It records
   `pct_at_dispatch` on the row where it can.

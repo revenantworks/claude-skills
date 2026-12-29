@@ -1,4 +1,4 @@
-# Tier routing — self-contained (dispatchwright's own copy)
+# Tier routing — self-contained (its own copy)
 
 > **Last verified: 2026-12-23.** This is the **only** file to edit when the Claude model lineup
 > changes — the routing logic in this file (tiers, the effort ladder, role-based overrides) is
@@ -73,7 +73,7 @@ landed rows, prefer the model with the lowest measured actual-per-landed-row for
 this run (the ledger's `actual` cells, `references/ledger-schema.md`), not the one with the
 lowest price per token: a cheaper model that needs a fix round costs more than a dearer one
 that lands first time. Measured model baselines reach this table **only as data** — a budget
-decision file or a baseline log written by a pacing skill (pacewright, where installed) — and
+decision file or a baseline log written by the pacing half (`pace.md`) — and
 never rewrite a tier here on their own; a change to this table is a refresh or a release.
 
 **A tier or rule trial keeps a running tally** (observation 0280). An owner ruling that alternates
@@ -138,7 +138,7 @@ runs at `medium`, set once at the start of the run.
 
 **Not stuck** (SKILL.md §7, the stuck rule): a block from an owner hold or a missing permission
 (it waits, or goes to the morning file), and a stall behind a closed rig gate or the check queue or
-a `TIMEOUT` verdict (the row requeues; pacewright modes.md, Turbo). None of these moves a unit up
+a `TIMEOUT` verdict (the row requeues; `modes.md`, Turbo). None of these moves a unit up
 an effort step.
 
 ## Designated slots

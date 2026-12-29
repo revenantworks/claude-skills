@@ -118,7 +118,7 @@ with nothing after it) defaults to 1, the same as a row with no token at all,
 so a normal single-agent row is never penalized and a broken token never
 silently zeroes a row out of the count.
 
-Extended 2026-09-17 (dispatchwright 1.3.0, pacewright's references/window-fit.md): the
+Extended 2026-09-17 (dispatchwright 1.3.0, its references/window-fit.md): the
 usage windows. After every check above passes, the guard reads
 `~/.claude/usage-windows.json` (written by usage_windows.py, the sibling
 statusLine command -- the only place the harness publishes the subscription
@@ -129,7 +129,7 @@ by Reconcile from verified waves). The rule, kept simple on purpose:
     plan step already asked the owner; the guard has no better number.
   - `five_hour` or `seven_day` `used_percentage` at or above the stop band
     -> BLOCK (exit 2), naming the window and its reset time. The stop band is
-    pacewright's unexpired budget file `stop_bands.stop` (50-95; only the
+    dispatchwright's unexpired budget file `stop_bands.stop` (50-95; only the
     rig's own `stop_max` file lifts the top, see stop_max), else the
     documented default of 95 (dispatchwright meters.md; K8a replaced a 97
     literal that covered the 5-hour window only). Exempt when every open
@@ -890,7 +890,7 @@ MAX_CONCURRENT_UNITS = 6
 # typed number is where a slip lives (40 for 4), and dispatch_budget_write.py
 # refuses one over it too. Turbo's no-cap is not a number: it is
 # `"mode": "turbo"` with `"parallel_ceiling": null`, a deliberate owner answer
-# that pacewright records at turbo entry ("No cap or a number?"), so it does
+# that dispatchwright records at turbo entry ("No cap or a number?"), so it does
 # not pass through this clamp.
 CEILING_LIMIT = 12
 NO_CAP_WORDS = ("none",)
@@ -913,7 +913,7 @@ def budget_path() -> Path:
 
 
 def budget_file() -> dict | None:
-    """pacewright's budget file as a dict while it is unexpired, else None. Never raises."""
+    """dispatchwright's budget file as a dict while it is unexpired, else None. Never raises."""
     try:
         d = json.loads(budget_path().read_text(encoding="utf-8"))
         if not isinstance(d, dict):
@@ -1260,7 +1260,7 @@ def worktree_collision(path: Path, unit: str | None) -> list:
 
 
 # ---------------------------------------------------------------------------
-# The rig-aware turbo (owner 2026-10-20, observation 0470; pacewright modes.md, Turbo).
+# The rig-aware turbo (owner 2026-10-20, observation 0470; dispatchwright modes.md, Turbo).
 # ---------------------------------------------------------------------------
 EST_COLUMNS = ("estimated_tokens", "est. tokens", "est_tokens", "est tokens")
 ROW_COLUMNS = ("status", "surface", "repo", "worktree", "files_allowed", "lane", "notes",
@@ -1961,7 +1961,7 @@ def spend_designation_slot(slot, unit: str, agent: str = "") -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Usage windows (dispatchwright 1.3.0, pacewright's references/window-fit.md). The reader
+# Usage windows (dispatchwright 1.3.0, its references/window-fit.md). The reader
 # is duplicated in dispatch_gate.py on purpose: each hook installs alone into
 # ~/.claude/hooks/ and imports nothing beside itself.
 # ---------------------------------------------------------------------------
@@ -1991,7 +1991,7 @@ def stop_max() -> float:
 
 
 def stop_band() -> tuple[float, str]:
-    """(stop percent, source). pacewright's unexpired budget file's
+    """(stop percent, source). dispatchwright's unexpired budget file's
     `stop_bands.stop` when it is a number from 50 to stop_max(), else the
     documented 95% default. Never raises (K8a, audit K7-2-22: the guard held
     its own 97% literal on the 5-hour window only)."""
@@ -2160,7 +2160,7 @@ def estimated_open_tokens(path: Path) -> tuple[int, list]:
 
     No re-weighting by the surface cell's x<N> agent-count token happens
     here: the plan's estimate for a fan-out row is already N x per-agent
-    (pacewright's references/window-fit.md, ledger-schema.md's estimated_tokens field),
+    (dispatchwright's references/window-fit.md, ledger-schema.md's estimated_tokens field),
     so multiplying again would double-count. The x<N> token weights the
     wave cap in open_unit_count(), not this sum."""
     total = 0
@@ -2316,7 +2316,7 @@ def window_step(ledger: Path, data: dict, fixture_windows: Path | None = None,
             "mid-write. Wait for the reset, or -- if this wave was already fitted to the next "
             "window (every open row's `window` cell says `next`) -- launch it as an explicit "
             "resume once the window has rolled: the line `resume: <id>`, alone, in the prompt. "
-            "See pacewright's references/window-fit.md."
+            "See dispatchwright's references/window-fit.md."
         ), None
     est, unreadable = estimated_open_tokens(ledger)
     margin = safety_margin(cal)
@@ -2339,7 +2339,7 @@ def window_step(ledger: Path, data: dict, fixture_windows: Path | None = None,
         context = (
             "dispatch_ledger_guard WARNING (usage windows): " + " · ".join(warnings) + ". "
             "Split the wave at a unit boundary so the remainder waits for the reset "
-            "(pacewright's references/window-fit.md), or confirm with the owner before launching."
+            "(dispatchwright's references/window-fit.md), or confirm with the owner before launching."
             + (f" Rows with no readable estimated_tokens counted as 0: {', '.join(unreadable)}." if unreadable else "")
         )
     if not fixture:
@@ -2566,7 +2566,7 @@ def selftest() -> int:
         if open_unit_count(over_cap) != 7:
             problems.append("open_unit_count miscounted 7 dispatched rows")
 
-        # The cap from pacewright's budget file (2026-10-06). Every later check in
+        # The cap from dispatchwright's budget file (2026-10-06). Every later check in
         # this selftest (and its subprocesses) sees no budget file, so 6 holds.
         from datetime import datetime, timedelta, timezone
         bud = tmp / "budget.json"
@@ -2970,7 +2970,7 @@ def selftest() -> int:
             ("1.3.0: a pre-1.3.0 ledger still blocks at 97.5%",
              {**plain_call, "cwd": str(tmp / "fresh")}, {"CLAUDE_USAGE_WINDOWS": w_block}, 2, ("97.5% used",), ()),
             # K8a (audit K7-2-22): the stop band is the documented 95% default on BOTH
-            # windows, and pacewright's budget file `stop_bands.stop` replaces it.
+            # windows, and dispatchwright's budget file `stop_bands.stop` replaces it.
             ("K8a: the 5-hour window at 95.5% blocks at the default 95% stop band",
              {**plain_call, "cwd": str(tmp / "w-plain")}, {"CLAUDE_USAGE_WINDOWS": w_five_stop}, 2,
              ("95.5% used", ">= 95%"), ()),
@@ -4889,7 +4889,7 @@ def _guard(data: dict) -> int:
                     miss + "dispatch_ledger_guard: the rig gate refuses this heavy turbo launch -- "
                     + "; ".join(refusals)
                     + ". A stall behind a closed gate is not a failure: hold the row and launch a light lane "
-                    "(pacewright modes.md, Turbo).",
+                    "(dispatchwright modes.md, Turbo).",
                     file=sys.stderr,
                 )
                 return _refuse("rig-gate", unit)

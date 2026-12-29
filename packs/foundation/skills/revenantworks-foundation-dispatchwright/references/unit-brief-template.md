@@ -582,7 +582,7 @@ the report file and return its path.]
   observation 0446): at most 4 suite processes run at once on the machine, across every session and
   thread (the owner may raise it for a while in `~/.dispatch/suite-cap.json`, and with 2 or more
   running a new suite also waits for CPU under its `cpu_target`, default 75%; `suite_slot.py report`
-  reads the per-run perf log to pick both), beside pacewright's derived machine cap (the stricter
+  reads the per-run perf log to pick both), beside the derived machine cap (the stricter
   holds). Each separate suite counts, so a plain (non-suite) runner that fans out N headless Godots
   uses N slots; one land is one slot, whatever wraps it: a suite and every suite under it share one
   (ci_stamp over ci_local, ci_local over unittest or its Godots). Every background suite starts at

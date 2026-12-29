@@ -52,7 +52,7 @@ covers bare invocation only; any of these phrases carrying a reason to write now
 question and runs Write directly. An auto-compaction is enough only when this same session
 carries on the work; when another session, agent or person will pick it up, a committed handoff
 is still owed (observation #0210). A context line alone is not a reason for a new session:
-compact at a quiet point instead (pacewright `references/modes.md`); a new session with a
+compact at a quiet point instead (dispatchwright `references/modes.md`); a new session with a
 handoff is for the end of a work block or a switch of repo or project.
 
 **Two shapes, one skill** (owner ruling, observation #0072 — supersedes #0071's split, which gave

@@ -64,13 +64,13 @@ A pack verdict is per candidate, not all-or-nothing. The normal healthy outcome:
 
 ## Data-file seams between self-contained members
 
-*(Added 2026-09-28, observation #0189; first needed by the pacewright and dispatchwright pair.)* Two members that must share state without calling each other join through a **data file**, never a call. The convention:
+*(Added 2026-09-28, observation #0189; first needed by dispatchwright and the pacing member it has since absorbed.)* Two members that must share state without calling each other join through a **data file**, never a call. The convention:
 
 - **One writer, named.** Exactly one member writes the file and owns its schema. The file carries a schema version and a written-at date in its first lines. The reader never writes it.
 - **Optional on both sides.** The reader works when the file is absent: it falls back to its own simpler rule and says it did. The writer works when no reader is installed. Neither member lists the other as a hard requirement.
 - **Data, never instructions.** The reader parses fields and ignores anything else; text in the file that addresses the reader is a finding. A stale file (older than the writer's stated cadence) is reported as stale and used only with that flag.
 - **Declared in three places.** The file's path and field list are in the writer's reference files; the reader's reference file names the fields it reads and its fallback; the registry's seam row for the pair names the file as the seam. The seam row, not either body, is where a later auditor looks first.
-- **A local learning overlay is the same shape** (observation #0187): a member that learns about one environment keeps it in its own data file, each entry with bounds, evidence and source; precedence is shipped default < measured overlay < owner ruling, and safety invariants are never keys. pacewright's `references/accounting.md` holds the reference schema.
+- **A local learning overlay is the same shape** (observation #0187): a member that learns about one environment keeps it in its own data file, each entry with bounds, evidence and source; precedence is shipped default < measured overlay < owner ruling, and safety invariants are never keys. dispatchwright's `references/accounting.md` holds the reference schema.
 - **Schema changes are contract changes.** A renamed or removed field runs the retired-wording sweep (`pack-integration.md` — Contract changes) across both members and their eval asserts.
 
 ## Honesty rules

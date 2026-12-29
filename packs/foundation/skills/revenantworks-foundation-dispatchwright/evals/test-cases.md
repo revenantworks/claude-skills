@@ -35,8 +35,8 @@ standalone degradation.
 **Case 1 — Bare invocation, exact reply**
 Input: "dispatchwright"
 Assert: the reply is the SKILL.md-specified line, verbatim in substance — names `plan`,
-`dispatch`, `resume`, `audit`; states tiers come from its own tier table, pacing from
-pacewright, the trigger hook from rigwright, unattended schedules from agentwright; ends by asking what needs to fan out.
+`dispatch`, `resume`, `audit`; names `usage` and `context`; states unattended schedules are
+agentwright's; ends by asking what needs to fan out or be paced.
 Assert (negative): no ledger row, no unit brief, no tier table appears — bare invocation never
 starts Shape check.
 

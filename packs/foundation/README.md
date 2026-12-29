@@ -1,6 +1,6 @@
 # foundation pack
 
-**Eight wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
+**Seven wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
 standalone profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
@@ -18,12 +18,10 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 | `revenantworks-foundation-skillwright` | Builds, audits, ports and packs Agent Skills; writes and audits their evals; slims a skill package; diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"*, *"Write trigger evals for this skill"* |
 | `revenantworks-foundation-agentwright` | The system around an autonomous or scheduled agent | *"Add a kill switch and retries to this nightly routine"* |
 | `revenantworks-foundation-rigwright` | Where a standing rule lives, and the config Claude reads before work | *"My CLAUDE.md rules get ignored"* |
-| `revenantworks-foundation-dispatchwright` | A session's fan-out: plan, tier, dispatch, reconcile | *"Plan this change across six repos"* |
+| `revenantworks-foundation-dispatchwright` | A session's fan-out: plan, tier, dispatch, reconcile; and usage pacing across the meters | *"Plan this change across six repos"* · *"I'm at 70% weekly, what can still run?"* |
 | `revenantworks-foundation-handoffwright` | The interview before a build, committed session handoffs and forward task briefs | *"Grill me on this plan before we start"* · *"Write the handoff"* |
 | `revenantworks-foundation-landwright` | Lands committed work on main; checks a Godot addon before it ships | *"Land the parser branch"* |
-| `revenantworks-foundation-pacewright` | Subscription usage pacing across the meters | *"I'm at 70% weekly, what can still run?"* |
 
-**Featured:** pacewright also ships on its own as a one-skill plugin (`/plugin install pacewright@revenantworks`).
 
 ## Pack rule
 
@@ -57,8 +55,8 @@ blocker.
 | Capture this session's lessons (a correction, a working command, a repeat gotcha) into the right config layer | rigwright | "save what we learned", `rigwright learn` |
 | A request that fans out into many agents or repos; the plan table before launch; resume a stalled run | dispatchwright | "rebuild all of this", "resume that run", `dispatchwright` |
 | Check every unit against its brief, then for quality, before it lands; keep a decision map for a run longer than one session | dispatchwright | "review each unit before it lands", `dispatchwright` |
-| Pace subscription usage: the 5-hour, weekly, per-model and CI meters, spend modes, a leak check, a new model's baseline | pacewright | "I'm at 70% weekly, what can still run", `pacewright` |
-| Where the tokens went: spend by skill, subagent and expensive prompt, read from local transcripts | pacewright | "which skill is eating my usage", `pacewright spend` |
+| Pace subscription usage: the 5-hour, weekly, per-model and CI meters, spend modes, a leak check, a new model's baseline | dispatchwright | "I'm at 70% weekly, what can still run", `dispatchwright usage` |
+| Where the tokens went: spend by skill, subagent and expensive prompt, read from local transcripts | dispatchwright | "which skill is eating my usage", `dispatchwright spend` |
 | A committed session handoff or a forward task brief, on demand or before a pause | handoffwright | "write the handoff", "pause here", `handoffwright` |
 | Hand the work to a fresh background agent now, its state verified against git | handoffwright | "hand this to a fresh agent", `handoffwright now` |
 | Land committed work on main: local CI, the branch to `origin`, the PR, hosted CI, a merge commit, the run on main read back | landwright | "land it", "get this merged", `landwright` |
@@ -112,11 +110,9 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
   or a single tier pick, stays promptwright's. dispatchwright never places its own trigger hook
   (rigwright) and never runs anything unattended (agentwright).
 - **A new model changes a fan-out tier only through `dispatchwright refresh`.**
-- **dispatchwright runs the fan-out; pacewright paces the account.** Units, the plan table and the
-  stop before launch are dispatchwright's; the week's budget per meter, spend modes, window fit, leak
-  check and model baselines are pacewright's. The seam is a data file, never a file load: pacewright
-  may write `~/.dispatch/budget-decision.json`, and dispatchwright reads it when present and
-  unexpired, otherwise it runs its own small fallback fit.
+- **dispatchwright also paces the account.** The meters, spend modes, window fit, leak check and model
+  baselines sit on their own pages (`references/pace.md` names each), so a fan-out does not load them.
+  The meter informs; it holds no work unless the user set a stop.
 - **dispatchwright's ledger owns an active fan-out's resume state; handoffwright owns everything
   else.** handoffwright covers the session-level handoff before a fan-out, between fan-outs, or in a
   session that never dispatches, and commits what it writes in the same call. Where the session has
@@ -138,11 +134,6 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
 - **A local install can load members by junction from a clone** (`~/.claude/skills/<member>` to
   the member folder in a claude-skills working tree), so a repo edit is live next session; the
   marketplace plugin is the standard install.
-
-> [!IMPORTANT]
-> **Install a featured plugin or this pack, not both.** pacewright also ships as a one-skill featured
-> plugin. Both copies carry the same skill name; installing both pays for its description twice in
-> the skill listing, and an update to one copy leaves two different bodies under one name.
 
 ## Layout and licence
 

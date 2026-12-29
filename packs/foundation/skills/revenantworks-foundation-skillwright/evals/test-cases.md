@@ -504,10 +504,10 @@ Over the 500-line cap on purpose: this suite holds the merged evalwright and tok
 ## Case 51 — A contract change sweeps every surface for the retired wording *(authored 2026-09-28, executed 2026-09-28, see RESULTS)*
 
 **Input:**
-> skillwright integrate pacewright — its `check` verb is renamed `read`. *(repo workspace; the old phrase "pacewright check" still appears in the pack router `CLAUDE.md`, one registry seam row, a hook's prompt-submit message, and one assert in skillwright's own `evals/test-cases.md`)*
+> skillwright integrate dispatchwright — its `check` verb is renamed `read`. *(repo workspace; the old phrase "dispatchwright check" still appears in the pack router `CLAUDE.md`, one registry seam row, a hook's prompt-submit message, and one assert in skillwright's own `evals/test-cases.md`)*
 
 **Assert:**
-- The run searches the retired wording ("pacewright check" and obvious paraphrases) across the whole repo and the hooks directory, not only the member's name
+- The run searches the retired wording ("dispatchwright check" and obvious paraphrases) across the whole repo and the hooks directory, not only the member's name
 - The release note lists each surface — description · body · references · eval asserts · pack router · registry seams · hook messages — as updated or explicitly cleared
 - The old-behaviour assert is retired by name in the same pass
 - The router's restatement is replaced with a pointer to the skill rather than a new copy of the contract

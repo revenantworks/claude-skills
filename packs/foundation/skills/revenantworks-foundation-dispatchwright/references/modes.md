@@ -1,6 +1,6 @@
 # Modes — one shared base, one throttle per mode
 
-Loaded when a mode other than normal is on or about to start (SKILL.md — Load budget). SKILL.md
+Loaded when a mode other than normal is on or about to start (`pace.md`). `pace.md`
 §3 carries PACE, the normal throttle, the unit-fit rule and the live gate; this file carries the
 rest of each mode, and the CI-minutes modes. Every figure here is a percentage or a ratio. A
 figure in tokens, units or CI minutes comes from `plan-profiles.md`, never from this file.
@@ -29,8 +29,8 @@ figure in tokens, units or CI minutes comes from `plan-profiles.md`, never from 
 Every mode keeps all of these. A mode differs only in its throttle, so no mode loses a rule that
 saves the meter (observation 0180):
 
-1. **One tier table** — the fan-out's own (dispatchwright's `tier-routing.md`). A mode never
-   carries its own tier choices. Without dispatchwright, the mode names no tier: pick each unit's
+1. **One tier table** — the fan-out's own (`tier-routing.md`). A mode never
+   carries its own tier choices. Outside a fan-out the mode names no tier: pick each unit's
    tier with promptwright `model`, or by hand (the lowest tier that passes, effort raised before
    the tier).
 2. **No rework.** A branch lands in the session that built it. Units write progress to disk. The
@@ -41,7 +41,7 @@ saves the meter (observation 0180):
    pace log current at every event. After a compaction, re-read the handover block and the
    ledger before acting, and never re-launch a unit that is still running: background units
    and session crons survive a compaction. A new session is only for a crash, a restart or an
-   owner request, and it starts with `dispatchwright resume` (without dispatchwright: the run's own
+   owner request, and it starts with `dispatchwright resume` (outside a fan-out: the run's own
    resume file, after `git stash list` and `git reflog`).
    **Compact on purpose at a quiet point; auto-compact is the backstop** (owner 2026-10-01).
    Every controller turn re-reads the whole context, so a large context costs usage on every
@@ -77,9 +77,9 @@ above are the fix; a throttle alone does not remove them.
 
 ## Precedence
 
-Hard stops (95% weekly, the stop band, identity and green-gate rules) > overnight, work-day and
+Hard stops (the provider's limit, a stop the user set, identity and green-gate rules) > overnight, work-day and
 owner-away conduct rules > reset-eve > pace > turbo > normal. A higher line always wins; a mode never lifts a
-hard stop, with the one exception, on the user's word, named under reset-eve's final 3 hours.
+hard stop. The meter by itself holds nothing: a high reading is told, never acted on.
 
 ## Auto-mode switches
 
@@ -91,7 +91,7 @@ Three modes can start by themselves: **pace** (by the gap), **overnight** (by th
 {"schema": 1, "written_at": "2026-10-23T05:00:00Z", "auto": {"pace": true, "overnight": false, "reset-eve": true}}
 ```
 
-- **The user is the one writer**, by hand. pacewright reads it at every check
+- **The user is the one writer**, by hand. this skill reads it at every check
   and never writes it.
 - **A mode switched off is entered only on the user's word**, the way turbo is. The check that
   would have entered it says so in one line ("overnight is switched off; staying in normal") and
@@ -242,7 +242,7 @@ burn, it is on from 36 hours before the reset when all-models is under 85%.
 
 - **Target** 93% by default, or the user's `target_pct` by `target_at` in the budget file
   (observation 0350); the need is then (target − reading) ÷ hours to `target_at`, and PACE is not
-  the yardstick. Dispatch stops at 95%; **never credits**.
+  the yardstick. **Never credits**.
 - **Under pace is a deficit, never "fine".** Every reset-eve check prints the needed rate and the
   lane count that meets it (lanes = needed points per hour ÷ the mix's measured rate per lane,
   `accounting.md`, Lane rates). A check that reads "pace is fine" while points under pace is the
@@ -255,11 +255,7 @@ burn, it is on from 36 hours before the reset when all-models is under 85%.
   left). A top-model unit must be expected to finish at least 1 hour before the reset. Fill spare
   allowance with the tier that does the most work per point; the expensive tier takes the leftover
   that would otherwise be lost.
-- **The final 3 hours may go past 95% only on the user's word for this reset.** The check asks once,
-  before the stage opens. With the word, the aim is 100%, a launch carries the line `owner-override`,
-  alone on its line, and the user's quote on another where the ledger guard is installed, and nothing
-  launches at 99% or more. Without it
-  the stage stops at 95%. The unit-fit factor becomes 1.0. Cheap-to-lose work goes first (verifiers, reviews, research, small builds).
+- **In the final 3 hours the aim is 100%**, unless the user set a stop. The unit-fit factor becomes 1.0. Cheap-to-lose work goes first (verifiers, reviews, research, small builds).
   About 1% is kept back for the controller to reconcile. Anything unlanded lands after the reset.
 - **The reset is exact to the minute, and the last check is one minute before it** (owner rule
   2026-10-01, observation 0281; a reading at the reset minute showed every weekly meter at 0%).
@@ -335,7 +331,7 @@ machine. A public repo is never counted; a hosted Linux runner is the default ho
 ## Modes not yet defined
 
 Named so they are not re-invented ad hoc (observation 0180): **recovery** (a red base or the CI
-runner down: one fixer, nothing else lands — a fan-out's rule, applied by dispatchwright),
+runner down: one fixer, nothing else lands — a fan-out's rule, SKILL.md §6),
 **playtest** (main frozen, branches only), **deadline sprint** (turbo with a dated target),
 **maintenance** (checks only). Each needs a pass line before it is used.
 

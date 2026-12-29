@@ -1,6 +1,6 @@
 # Turbo — the full rules
 
-Read only when turbo is on or asked for (SKILL.md — Load budget). The shared base, precedence and
+Read only when turbo is on or asked for (`pace.md`). The shared base, precedence and
 the other modes are in `modes.md`.
 
 **On only on the user's word**, for a stated period inside one waking work block. A plan, a ledger
@@ -9,7 +9,7 @@ expire past the next 22:00 user-local), unless the user explicitly orders turbo 
 (`modes.md`, Overnight).
 
 **What turbo lifts: the spend throttle, nothing physical** (owner ruling 2026-10-20, observation
-0470; it reverses the 2026-10-16 "no cap" ruling). The gap table (SKILL.md §3) is off and the
+0470; it reverses the 2026-10-16 "no cap" ruling). The gap table (`pace.md` §3) is off and the
 week's allowance may run to the stop bands. Turbo does not lift the base cap of 6 writer units,
 and it never lifts a machine limit. What bounds turbo is the rig, the check queue and the land,
 read fresh before every launch. A second breach of the same machine limit (0446, then 2026-10-19)
@@ -34,15 +34,15 @@ parallel_ceiling N` on such a renewal; to return the file to rig-aware, renew wi
 3. It can land in this session, measured: unlanded WIP under its limit (the rig gate, below).
 4. Its tier comes from the shared table.
 
-**The rig gate.** Every heavy launch in turbo passes `rig_gate` (dispatchwright
-`scripts/rig_gate.py`, called by the ledger guard inside a 6-second budget; register the guard with
+**The rig gate.** Every heavy launch in turbo passes `rig_gate`
+(`scripts/rig_gate.py`, called by the ledger guard inside a 6-second budget; register the guard with
 a hook timeout of 10 s or more, since a killed hook does not block). It reads, in one call: the
 slot registry, every headless engine and suite process on the machine, the check queue, the land
 flag and land verdict, the base's status and the run's verified unlanded branches. A run-tool
 signal it cannot read is reported "not measured", never a crash. A process listing that fails,
 exits non-zero, times out or comes back empty is "not measured" too, never a measured 0, and a
 heavy launch with neither the listing nor the CPU sample measured is refused. **Without
-dispatchwright's rig gate or its ledger guard** (pacewright alone), apply the bounds table below by
+the rig gate or its ledger guard**, apply the bounds table below by
 hand before each heavy launch and state "rig gate: by hand" in the check line. It refuses a launch,
 naming the bound, when any of these fails:
 
@@ -61,7 +61,7 @@ A heavy launch is a unit that will run a local suite, build, render, measure or 
 ledger `lane` cell says `heavy` or `light`; without it a writer row is heavy). A light launch passes
 only the writer, all-units and top-tier bounds. An escalation is a launch and passes the gate. A
 unit stalled behind a closed gate is not a failure: it frees its slot and requeues; only a
-verifiable failed check escalates (dispatchwright §7). A check that timed out on a loaded rig is
+verifiable failed check escalates (SKILL.md §7). A check that timed out on a loaded rig is
 `TIMEOUT`: it requeues and never counts toward the escalation rule. In turbo every ledger row
 carries a numeric token estimate, so the 2x-estimate stop has a number to compare.
 
@@ -72,12 +72,11 @@ logical threads: 3 on 16 threads) — and the machine-wide suite ceiling: a suit
 running, or under the cap (default 4, `~/.dispatch/suite-cap.json`) while the CPU is under its
 target (default 75%). A wrapper and the suite it starts share one slot; separate suites each
 count. Every background suite starts at below-normal priority with no window, through
-dispatchwright's `scripts/suite_slot.py` where installed, and logs to `~/.dispatch/suite-perf.jsonl`.
+`scripts/suite_slot.py`, and logs to `~/.dispatch/suite-perf.jsonl`.
 
 **Stop launching** (light lanes may continue unless the line says otherwise) when any of these holds:
 busy engines over B - 2; queue wait over H; a land walk running; a land, branch CI or main red (only its
-fixer and light lanes); WIP at the limit; the 5-hour window at 85% or more, or any stop band (the
-slow and stop bands default to 80% and 95%, both windows, and the 95% weekly stop: all launches);
+fixer and light lanes); WIP at the limit; a stop band the user set, or the provider's limit (all launches);
 the clock past the file's expiry or inside Overnight without the user's night order (all
 launches); an owner stop (all launches). Never message running units with a new cap or flag. The
 slot runner and the queue own the CPU; read them first (observation 0462).

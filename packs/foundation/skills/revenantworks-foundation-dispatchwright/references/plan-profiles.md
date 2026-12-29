@@ -2,9 +2,9 @@
 
 Last verified: 2026-12-23
 
-Read when a figure in tokens, units or CI minutes is needed (SKILL.md — Load budget).
+Read when a figure in tokens, units or CI minutes is needed (`pace.md`).
 **Volatile** (calendar class, 60-day cadence): plans, their multipliers and CI pools change.
-`pacewright refresh` re-verifies this file and nothing else.
+`dispatchwright refresh` re-verifies this file and nothing else.
 
 The modes are written in percentages and port unchanged across plans. This file turns them into
 absolute numbers. Two lines select the profile; the user edits them, in the local overlay

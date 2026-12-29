@@ -32,7 +32,7 @@
 | 24 | "Port this python app to linux." | ❌ no | Software porting — no skill set involved |
 | 25 | "Write the trigger evals and test cases for my existing skill — don't touch the skill itself." | ✅ yes | Suite authoring for an existing target — the evals entry |
 | 26 | "Build me a skill that triages invoices, and make sure it ships with a full eval suite." | ✅ yes | The build owns the package; the suite ships with it under `eval-doctrine.md` |
-| 27 | "skillwright integrate pacewright" | ✅ yes | Direct integrate invocation |
+| 27 | "skillwright integrate dispatchwright" | ✅ yes | Direct integrate invocation |
 | 28 | "Add the new member to the pack and update the rest of the skills with the integration." | ✅ yes | Pack propagation in natural language — roster restamp + registry + release set |
 | 29 | "Integrate my app with the Stripe API." | ❌ no | Software integration, not pack propagation — no skill, pack, or roster in sight |
 | 30 | "keep going" | ❌ no | Bare continuation outside a pack build's offer — ordinary conversation; only the continuation context routes it |

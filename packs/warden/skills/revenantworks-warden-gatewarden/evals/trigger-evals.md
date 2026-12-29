@@ -72,7 +72,7 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 19 | "trim my CLAUDE.md, it's too long" | rigwright | standing config text |
 | 20 | "design a weekly routine that triages my inbox, with a kill switch" | agentwright | designing the agent |
 | 21 | "build a Hyper-V VM with a TPM for testing" | no skill here | running VMs |
-| 22 | "how fast can I spend usage this week?" | pacewright | pacing, not enforcement |
+| 22 | "how fast can I spend usage this week?" | dispatchwright | pacing, not enforcement |
 | 23 | "write a Python function that parses JSON settings" | none | plain coding |
 | 24 | "what's the weather in Lisbon" | none | off-topic |
 | 26 | "switch my OBS scene to Gameplay and check dropped frames" | obsrunner | drives OBS; the block only guards go-live |

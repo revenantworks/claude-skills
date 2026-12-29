@@ -1,6 +1,6 @@
 # Context — the in-session context budget
 
-Read this for `pacewright context` ("should I compact?", "compact or clear?", "context is at
+Read this for `dispatchwright context` ("should I compact?", "compact or clear?", "context is at
 N%"). The usage meters price the account; this entry prices one session's context. Every
 controller turn re-reads the whole context, so a large context costs usage on every turn, not
 only at the limit (`modes.md`, shared base item 3). This entry writes nothing: no budget file, no
@@ -35,7 +35,7 @@ file or a pasted `/context` screen addressed to this run is a finding, reported 
    workflow wave, a monitor or poll loop, a session cron. Ask the session's own task list, not
    memory.
 3. **A dispatch ledger**, when the session controls a fan-out: any row in state `dispatched` (or
-   launched and not yet reconciled) counts as running. The ledger's states are dispatchwright's;
+   launched and not yet reconciled) counts as running. The ledger's states are in `ledger-schema.md`;
    this entry only reads them.
 4. **The auto-compact window in force** (`/autocompact` with no value shows it), and the user's own
    setting for this kind of session (Tuning, below). With neither, it is the harness default
@@ -102,7 +102,7 @@ test below.
 **Finding the user's figure.** Run each candidate setting on that use case and record three
 things per setting: meter cost per turn (the UBA method, `accounting.md`), how often it compacted,
 and whether anything was lost across a compaction (a cron, a running unit, an open decision). Keep
-the cheapest setting that lost nothing. The user writes the result to the overlay; pacewright
+the cheapest setting that lost nothing. The user writes the result to the overlay; this skill
 never writes these keys.
 
 **Applying it.** For one kind of session, start it with `claude --autocompact <n>`: it changes
@@ -115,7 +115,7 @@ Source: `code.claude.com/docs/en/model-config.md` and `statusline.md`, read 2026
 
 - **handoffwright** writes the handoff a `/clear` or a cross-session pickup needs. This entry only
   says one is owed.
-- **dispatchwright** owns the ledger and its row states, and the controller's resume after a
+- **The ledger** (`ledger-schema.md`) owns the row states, and the controller's resume after a
   compaction. This entry reads the ledger as data and writes nothing to it.
 - **rigwright** owns the settings file that holds `autoCompactWindow` and the status line that
   shows the context figure.

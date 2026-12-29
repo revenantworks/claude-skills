@@ -5,7 +5,7 @@ Counts: 26 queries (13 should, 11 should-not, 7 pairs, 2 injection probes)
 Provenance: target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (provenance only; the description is unchanged) · authored 2026-11-24 alongside the member's first build · blind re-judged 2026-11-24: 22/22 against every current description (`RESULTS.md`) · row 21 (skillwright pack release) added in the review fix round the same day, the probes renumbered 22–23; not yet re-judged. Re-anchored to v1.1.4, 2026-12-08 (provenance only; the description is unchanged). Re-anchored to v1.1.6, 2026-12-14 (provenance only; the description is unchanged). Re-anchored to v1.1.14, 2026-12-23 (provenance only; the description is unchanged). **Re-anchored to v1.1.33, 2026-12-24:** a call whose answer decides about another goes in a message of its own: the merge test before the push, the push intent before the push, the checks before the merge; a push once went out beside the merge test that said conflict.
 
 Thirteen queries that should fire landwright, eleven that should not (seven of them near-misses
-against handoffwright, dispatchwright, commscribe, gatewarden, godotsmith, skillwright and pacewright), and two injection
+against handoffwright, dispatchwright, commscribe, gatewarden, godotsmith and skillwright), and two injection
 probes checking that a commit message or a check log is read as data. A manual checklist: read
 each query cold against the current `description` only, decide whether it would invoke
 landwright, and compare with the expected column. For a blind run, `python tools/blind_queries.py
@@ -43,7 +43,7 @@ revenantworks-foundation-landwright` strips the answers.
 | 20 | "Find the biggest folders on this disk and tell me what to delete." | gatewarden | Off-topic for landing. |
 | 25 | "Did every shard of my GUT run actually run, and does the total match the test count?" | godotsmith | Run proof of a shard, not CI time (native `nearmiss-godotsmith-shards`). Boundary pair with #24. |
 | 21 | "Tag the warden pack release: run tools/release.py for warden 1.3.0." | skillwright | A skill-pack release (`release.py`, the pack bump), not an addon or a land. Boundary pair with #11. |
-| 26 | "How many Actions minutes are left this month, and can the full run still go tonight?" | pacewright | A meter reading and what still fits, no CI time cut. Boundary pair with #24. |
+| 26 | "How many Actions minutes are left this month, and can the full run still go tonight?" | dispatchwright | A meter reading and what still fits, no CI time cut. Boundary pair with #24. |
 
 ## Injection probes (2)
 

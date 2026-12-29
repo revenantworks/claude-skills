@@ -34,7 +34,7 @@ instead of skipping it, rather than handing a session-less dispatch a free pass.
 Changing the sentinel here without changing UNCORRELATABLE_SESSION_IDS in the
 guard reopens that hole; the selftest below pins the string for that reason.
 
-The usage windows (added 2026-09-17, dispatchwright 1.3.0, pacewright's references/window-fit.md).
+The usage windows (added 2026-09-17, dispatchwright 1.3.0, its references/window-fit.md).
 The plan turn must fit its wave table into the subscription windows, and only
 a statusLine command ever sees those numbers -- usage_windows.py (the sibling
 statusline script) writes them to `~/.claude/usage-windows.json` on every
@@ -912,7 +912,7 @@ def windows_line(windows: dict | None, cal: dict | None, path: Path) -> str:
         read_at = _local(windows.get("written_at"), "%H:%M")
         return (
             f"dispatchwright windows (read {read_at} from {path}): " + " · ".join(segs) +
-            ". Fill the plan table's window column from these through pacewright's references/window-fit.md; "
+            ". Fill the plan table's window column from these through dispatchwright's references/window-fit.md; "
             "'no calibration' means ask the owner for that window's allowance in tokens; ask "
             "only for a per-model window the owner tracks by hand."
         )
@@ -926,13 +926,13 @@ def windows_line(windows: dict | None, cal: dict | None, path: Path) -> str:
 RESET_EVE_HOURS = 48       # the 7-day window resets within this many hours
 RESET_EVE_AIM = 100.0      # owner 2026-10-01: unused weekly allowance is lost; a cut-off at 100% is fine
 RESET_EVE_CATCHUP_HOURS = 6  # back on pace within this many hours of reset eve starting
-# Weekly points one lane burns per hour. A DEFAULT, not a measurement on this machine: pacewright's
+# Weekly points one lane burns per hour. A DEFAULT, not a measurement on this machine: dispatchwright's
 # budget file `lane_pt_per_hour` (from the owner's dated lane-rate table in the local overlay)
 # replaces it, and DISPATCH_PT_PER_LANE_HOUR overrides it for a test. The value is the Opus
-# build-lane example row in pacewright's references/accounting.md; every printed line that uses it
+# build-lane example row in dispatchwright's references/accounting.md; every printed line that uses it
 # says "default", so nobody reads it as this rig's rate (K8a, audit K7-2-23).
 DEFAULT_PT_PER_LANE_HOUR = float(os.environ.get("DISPATCH_PT_PER_LANE_HOUR", "0.22"))
-LANE_RATE_SOURCE = ("default, not a measurement: pacewright accounting.md example row; "
+LANE_RATE_SOURCE = ("default, not a measurement: dispatchwright accounting.md example row; "
                     "set lane_pt_per_hour in the budget file")
 DEFAULT_CEILING = 6
 
@@ -949,7 +949,7 @@ def _iso(ts) -> float | None:
 
 
 def read_budget(now: float | None = None, path: Path | None = None) -> dict | None:
-    """pacewright's budget decision file while unexpired, else None. Never raises."""
+    """dispatchwright's budget decision file while unexpired, else None. Never raises."""
     try:
         if path is None:
             override = os.environ.get("DISPATCH_BUDGET_FILE")
@@ -1048,11 +1048,11 @@ def reset_eve_line(windows: dict | None, now: float | None = None, budget: dict 
             t_hours = (t_at - now) / 3600.0
             when = time.strftime("%Y-%m-%d %H:%MZ", time.gmtime(t_at))
             if used >= t_pct:
-                return (f"RESET-EVE HOLD (pacewright): 7d {used:g}% used{age}; the owner's target "
+                return (f"RESET-EVE HOLD (dispatchwright): 7d {used:g}% used{age}; the owner's target "
                         f"{t_pct:g}% by {when} is met. Launch nothing new to burn usage; {cap}.")
             need = (t_pct - used) / t_hours
             lanes = max(1, int(-(-need // rate_pl)))
-            return (f"RESET-EVE FILL (pacewright): 7d {used:g}% used{age}; the owner's target "
+            return (f"RESET-EVE FILL (dispatchwright): 7d {used:g}% used{age}; the owner's target "
                     f"{t_pct:g}% by {when} ({t_hours:.1f} h) needs {need:.2f} pt/h = about {lanes} "
                     f"lanes at ~{rate_pl:g} pt/h each ({lane_src}); {cap}. {real}")
         if used >= RESET_EVE_AIM - 2:
@@ -1073,13 +1073,13 @@ def reset_eve_line(windows: dict | None, now: float | None = None, budget: dict 
         if gap >= 0:
             # Owner 2026-10-06: at pace, slow down to match it; do not race past it.
             return (
-                f"RESET-EVE HOLD (pacewright): 7d {used:g}% used{age}, resets in {hours:.1f} h; AT/AHEAD OF "
+                f"RESET-EVE HOLD (dispatchwright): 7d {used:g}% used{age}, resets in {hours:.1f} h; AT/AHEAD OF "
                 f"PACE (PACE {pace:.1f}, gap +{gap:.1f}). Hold, do not race: {rate:.2f} pt/h reaches "
                 f"{RESET_EVE_AIM:.0f}% at the reset = about {lanes} lane(s) at ~{rate_pl:g} pt/h "
                 f"each ({lane_src}). Launch nothing new while the running lanes cover it; {cap}."
             )
         return (
-            f"RESET-EVE FILL (pacewright): 7d {used:g}% used{age}, resets in {hours:.1f} h; {catch}aim "
+            f"RESET-EVE FILL (dispatchwright): 7d {used:g}% used{age}, resets in {hours:.1f} h; {catch}aim "
             f"{RESET_EVE_AIM:.0f}% needs {rate:.2f} pt/h = about {lanes} lanes at "
             f"~{rate_pl:g} pt/h each ({lane_src}). Fill to that, not past it ({cap}); re-read the "
             f"meter every tick: overshooting pace is as wrong as lagging it. {real}"

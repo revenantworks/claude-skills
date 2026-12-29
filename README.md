@@ -1,9 +1,9 @@
 # claude-skills
 
-**24 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
+**23 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
 evidence, and works alone.**
 
-[![skills: 24](https://img.shields.io/badge/skills-24-2a78d6)](#the-packs)
+[![skills: 23](https://img.shields.io/badge/skills-23-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
 [![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
@@ -92,7 +92,6 @@ against its budget. It never changes a setting.
 
 | Packs (Option A) | Featured skills (Option B), and the pack that already holds them |
 |---|---|
-| `foundation` | `pacewright` (foundation) |
 | `scribe` | `brandscribe` (scribe) |
 | `warden` | `trustwarden` (warden) |
 | `localops` | `whisperrunner` (localops) |
@@ -131,7 +130,7 @@ each one loads only when a request needs it.
 
 | Pack | Skills | What it covers | Featured | Install |
 |---|---|---|---|---|
-| [**foundation**](packs/foundation/) | 8 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing | pacewright | `/plugin install foundation@revenantworks` |
+| [**foundation**](packs/foundation/) | 7 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, usage pacing | none | `/plugin install foundation@revenantworks` |
 | [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
 | [**warden**](packs/warden/) | 3 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
 | [**localops**](packs/localops/) | 3 | Local programs, one per runner: ComfyUI, whisper.cpp, OBS | whisperrunner | `/plugin install localops@revenantworks` |
@@ -145,7 +144,6 @@ npm packages, four Python packages, a Chromium build and a voice model.
 ### foundation · the wrights
 
 Lean and standalone: no tools beyond web search, and every core job works without any script.
-Featured: **pacewright**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
@@ -153,10 +151,9 @@ Featured: **pacewright**.
 | [promptwright](packs/foundation/skills/revenantworks-foundation-promptwright/) | Builds, scores, hardens and red-teams prompts; picks the model tier for a task | *"Red-team this system prompt"* |
 | [agentwright](packs/foundation/skills/revenantworks-foundation-agentwright/) | Designs and audits the system around an autonomous or scheduled agent: guardrails, kill switches, cadence, failure handling | *"Add a kill switch and retries to this nightly routine"* |
 | [rigwright](packs/foundation/skills/revenantworks-foundation-rigwright/) | Decides where a standing rule lives and builds the config Claude reads: CLAUDE.md, AGENTS.md, rules, Projects | *"My CLAUDE.md rules get ignored"* |
-| [dispatchwright](packs/foundation/skills/revenantworks-foundation-dispatchwright/) | Turns one large request into tiered, recoverable units, dispatches them and reconciles the result | *"Plan this change across six repos and show me the plan table"* |
+| [dispatchwright](packs/foundation/skills/revenantworks-foundation-dispatchwright/) | Turns one large request into tiered, recoverable units, dispatches them and reconciles the result; reads the usage meters and says what fits before a reset | *"Plan this change across six repos and show me the plan table"* · *"Something ate my usage overnight"* |
 | [handoffwright](packs/foundation/skills/revenantworks-foundation-handoffwright/) | Interviews a request until nothing essential is left to guess, and writes committed handoffs and task briefs that end in a paste-ready starter prompt | *"Grill me on this plan before we start"* · *"Write the handoff"* |
 | [landwright](packs/foundation/skills/revenantworks-foundation-landwright/) | Lands committed work on main: local CI, the branch to `origin`, the PR, hosted CI, a merge commit and the run on main read back; checks a Godot addon before it ships | *"Land the parser branch"* |
-| [pacewright](packs/foundation/skills/revenantworks-foundation-pacewright/) | Paces subscription usage across the meters, with spend modes and a leak check | *"Something ate my usage overnight"* |
 
 ### scribe · words and knowledge
 
@@ -209,13 +206,12 @@ exception: uismith's probe uses Playwright for Python if you install it, loads t
 
 ## Featured skills
 
-One skill from each pack also ships as its own plugin, for when you want just that job. Each one does
+Four skills, one each from four of the packs, also ship as their own plugins, for when you want just that job. Each one does
 something its public alternatives do not, works with no other skill installed, and carries its own
 evals. Install it **or** its pack, never both.
 
 | Skill | Pack | What sets it apart | Install |
 |---|---|---|---|
-| [pacewright](featured/pacewright/) | foundation | Turns usage meters into a spend plan: modes, what fits before a reset, and a check when usage jumps for no reason | `/plugin install pacewright@revenantworks` |
 | [brandscribe](featured/brandscribe/) | scribe | Builds a live Claude Design System from one written brand, and re-syncs it without losing page edits | `/plugin install brandscribe@revenantworks` |
 | [trustwarden](featured/trustwarden/) | warden | Vets a skill, plugin, MCP server or Action before install; lists every file no scanner read, and ends with a verdict and install terms | `/plugin install trustwarden@revenantworks` |
 | [whisperrunner](featured/whisperrunner/) | localops | Local transcripts with proof the GPU did the work; a silent CPU fallback or a looping transcript fails | `/plugin install whisperrunner@revenantworks` |
@@ -238,7 +234,7 @@ Installing the pack never starts either one; each README has its install steps.
 - **By description.** Claude reads each installed skill's description and loads the one that
   matches your request. Every description lists its trigger phrases and names the neighbour that owns
   the next job over ("prompt text is promptwright's"), so two skills do not fight for one request.
-- **By name.** Say the skill's name, often with a mode: *"skillwright audit"*, *"pacewright check"*,
+- **By name.** Say the skill's name, often with a mode: *"skillwright audit"*, *"dispatchwright usage"*,
   *"trustwarden vet"*. Each skill's description lists its modes. As a slash command, type
   `/<pack>:revenantworks-<pack>-<skill>`.
 - **Alone or together.** Every skill works with no sibling installed. A sibling it names is optional,

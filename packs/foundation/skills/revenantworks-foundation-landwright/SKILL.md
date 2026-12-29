@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-landwright
-description: Lands finished work on main, from local commits to a merged PR with a green run, and checks a Godot addon before it ships. Trigger on 'land it', 'get this merged', 'open the PR and merge', 'is this ready to land', 'push my commits', 'CI went red after the merge', 'read the run on main', 'which merge method', 'ship the Godot addon', 'is this addon ready to release', 'tag a release', 'why is CI so slow', 'cut our CI time'; or say landwright (land, check, read, ship, ci). Never force-pushes; releases only on the owner's go. A pause is handoffwright's; a fan-out's plan dispatchwright's; release notes commscribe's; a skill-pack release skillwright's; push hooks gatewarden's; minutes left pacewright's; run proof godotsmith's.
+description: Lands finished work on main, from local commits to a merged PR with a green run, and checks a Godot addon before it ships. Trigger on 'land it', 'get this merged', 'open the PR and merge', 'is this ready to land', 'push my commits', 'CI went red after the merge', 'read the run on main', 'which merge method', 'ship the Godot addon', 'is this addon ready to release', 'tag a release', 'why is CI so slow', 'cut our CI time'; or say landwright (land, check, read, ship, ci). Never force-pushes; releases only on the owner's go. A pause is handoffwright's; a fan-out's plan dispatchwright's; release notes commscribe's; a skill-pack release skillwright's; push hooks gatewarden's; minutes left dispatchwright's; run proof godotsmith's.
 license: Apache-2.0
 compatibility: 'Ships no code. Needs git; the PR, checks, merge and run-on-main steps need the GitHub CLI (gh); without it a land stops at the pushed branch, the rest reported not done. Optional: gatewarden''s ci_stamp and push_gate hooks (absent, the local CI exit code is the verdict, recorded in the report); a repo''s own release-check tool for ship. Never force-pushes; never tags, releases or publishes without the owner''s go. No packages; no network beyond git and gh.'
 metadata:
@@ -108,7 +108,7 @@ form, tool or session (observation 0821).
   commits and the controller lands them here. A cloud routine lands once, at the end of its run.
 - **Push in batches, when logical**: end of a task or work block, before a handoff, when another
   machine or a reviewer needs the commits, when only CI can verify. Every push starts CI, and CI
-  minutes are a budget: pacewright's CI meter says whether a hosted run may spend them now.
+  minutes are a budget: dispatchwright's CI meter says whether a hosted run may spend them now.
 - **`[skip ci]`** ends the merge commit's message, never only the branch head. Only on a verified
   land (local run green) in a repo whose CI has no secret or name guard job. Never on a release
   tag (`land-procedure.md`).

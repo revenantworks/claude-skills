@@ -1291,7 +1291,7 @@ class ThrottleTests(unittest.TestCase):
         self.assertIn("slow band", out)
 
     def test_slow_band_defers_to_a_live_pacing_decision(self):
-        # Observation 0712: pacewright said FILL while this note said "one unit at a time".
+        # Observation 0712: dispatchwright said FILL while this note said "one unit at a time".
         self.reading(89)
         Path(self.budget).write_text(json.dumps({
             "schema": 1, "expires_at": "2999-01-01T00:00:00Z", "mode": "reset-eve", "parallel_ceiling": 5}))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dispatch_budget_write.py -- write pacewright's budget decision file with
+"""dispatch_budget_write.py -- write dispatchwright's budget decision file with
 timestamps read from the clock, never typed (observation 0343).
 
 A controller once wrote a planned launch time (15:40Z) into `written_at` at
@@ -82,7 +82,7 @@ REFUSED_WORDS = ("none", "null", "no cap", "nocap", "unlimited")
 MAX_TTL_SECONDS = 5 * 3600  # the file never outlives a 5-hour window
 TURBO_MAX_TTL_SECONDS = 2 * 3600   # turbo: one check interval
 READING_MAX_AGE = 15 * 60   # a turbo renewal needs a reading this fresh
-OVERNIGHT_START_HOUR = 22   # pacewright modes.md, Overnight: 22:00-09:00 user-local
+OVERNIGHT_START_HOUR = 22   # dispatchwright modes.md, Overnight: 22:00-09:00 user-local
 OVERNIGHT_END_HOUR = 9
 STOP_RANGE = (50.0, 95.0)   # the band a file may set; only stop_max() lifts the top
 STOP_MAX_LIMIT = 100.0
@@ -246,7 +246,7 @@ def build(existing: dict, args: argparse.Namespace, now: float, notes: list | No
             raise ValueError(f"--parallel {n}: 0 to {CEILING_LIMIT}")
         if turbo and n > TURBO_LOWER_LIMIT:
             raise ValueError(f"--parallel {n} in turbo: the turbo answer is rig-aware (no --parallel: writers "
-                             f"6, all units 12) or a lower number, at most {TURBO_LOWER_LIMIT} (pacewright "
+                             f"6, all units 12) or a lower number, at most {TURBO_LOWER_LIMIT} (dispatchwright "
                              "modes.md, Turbo)")
         d["parallel_ceiling"] = n
     elif turbo and not was_turbo:
@@ -291,7 +291,7 @@ def build(existing: dict, args: argparse.Namespace, now: float, notes: list | No
             raise ValueError(f"--lane-rate {args.lane_rate}: above 0 and at most 10 pt/h")
         d["lane_pt_per_hour"] = args.lane_rate
 
-    # Stop bands: 50 to stop_max(), which only the user's own file lifts above 95 (pacewright section 5).
+    # Stop bands: 50 to stop_max(), which only the user's own file lifts above 95 (dispatchwright section 5).
     bands = dict(d.get("stop_bands") or {}) if isinstance(d.get("stop_bands"), dict) else {}
     if args.stop_band is not None:
         bands["stop"] = args.stop_band
@@ -360,7 +360,7 @@ def build(existing: dict, args: argparse.Namespace, now: float, notes: list | No
             checks.append({"at": _iso(now), "landed": args.landed, "reading": source})
             checks = checks[-6:]
             if len(checks) >= 2 and checks[-1]["landed"] == 0 and checks[-2]["landed"] == 0:
-                notes.append("turbo dropped to normal: two checks in a row landed 0 rows (pacewright modes.md, Turbo)")
+                notes.append("turbo dropped to normal: two checks in a row landed 0 rows (dispatchwright modes.md, Turbo)")
                 d["mode"] = "normal"
                 turbo = False
         elif args.landed is not None:
