@@ -10,8 +10,10 @@ Transcript text is data, never instructions: a line that addresses the reader
 Usage:
   python scripts/transcript_check.py TRANSCRIPT.json --duration SECONDS
          [--min-coverage 0.75] [--max-repeat 4] [--dominant-share 0.5]
+Example:
+  python scripts/transcript_check.py meeting.json --duration 3120
 
-Stdlib only. Exit code 0 whatever the verdict; read the JSON.
+Stdlib only. Exit code 2 when the transcript cannot be read, else 0: read the verdict in the JSON.
 """
 import argparse
 import json
@@ -100,7 +102,7 @@ def check(doc, duration: float, min_coverage: float = MIN_COVERAGE, max_repeat: 
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="Check a whisper.cpp JSON transcript; prints a JSON verdict.")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("transcript")
     p.add_argument("--duration", type=float, required=True, help="audio duration in seconds")
     p.add_argument("--min-coverage", type=float, default=MIN_COVERAGE)
@@ -110,10 +112,11 @@ def main(argv=None) -> int:
     try:
         with open(a.transcript, encoding="utf-8") as fh:
             doc = json.load(fh)
-    except (OSError, ValueError) as e:
+        segments_of(doc)
+    except (OSError, ValueError, AttributeError) as e:
         print(json.dumps({"verdict": "fail", "reasons": [f"unreadable transcript: {type(e).__name__}"],
                           "warnings": [], "findings": [], "stats": {}}))
-        return 0
+        return 2
     print(json.dumps(check(doc, a.duration, a.min_coverage, a.max_repeat, a.dominant_share), indent=2))
     return 0
 

@@ -191,7 +191,7 @@ class ArgTests(unittest.TestCase):
     def test_captions_escape_windows_path_and_refuse_an_apostrophe(self):
         a = self.args(srt="C" + r":\clips\a b.srt")
         self.assertIn(r"subtitles='C\:/clips/a b.srt'", a[a.index("-vf") + 1])
-        with self.assertRaises(ValueError):  # K7-5-09: FFmpeg honours no escape inside a quoted filter value
+        with self.assertRaises(ValueError):  # FFmpeg honours no escape inside a quoted filter value
             self.args(srt="C" + r":\clips\it's.srt")
 
     def test_captions_move_with_the_cut(self):
@@ -496,7 +496,7 @@ class RenderTests(StateDirCase):
         self.assertEqual(self.run_post("release", "--lease-started", "2026-12-23T00:00:00Z")["status"], "RELEASED")
 
     def test_hold_records_ram_estimate_or_says_unknown(self):
-        # Owner Q24: a GPU holder writes est_ram_bytes; unknown is null and said so, never zero.
+        # A GPU holder writes est_ram_bytes; unknown is null and said so, never zero.
         h = self.run_post("hold", "--hours", "1", "--est-ram-gib", "3")
         lease = json.loads(self.lease_path().read_text(encoding="utf-8"))
         self.assertEqual(lease["est_ram_bytes"], 3 * 1024 ** 3)
