@@ -454,6 +454,11 @@ step closed by `-- ci_stamp: <step>: exit N in S s`, and is echoed; on failure t
 print again. The echo, and a push refusal that quotes git's error text, mask token shapes (`ghp_`,
 `github_pat_`, `sk-`, `AKIA`, …) and URL credentials; the log file keeps the raw run.
 
+**A red step with no output** did not start, or its words were lost. On Windows a child program with a
+console of its own prints there. In your CI script, give such a child `stdin=subprocess.DEVNULL`. Make
+one step fail on purpose and check that the log shows why. Keep the temp folder path short: nested
+test folders can pass Windows' 260-character limit.
+
 **Local CI on Windows.** A repo whose CI runs on Linux may keep a tracked local-CI script (for
 example `tools/ci-local.py`) that runs the same steps on the rig. Any test it skips sits in an
 explicit, reviewed list in that script, each with its reason (a file locked on purpose, a CRLF check
