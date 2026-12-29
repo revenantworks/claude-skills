@@ -1,6 +1,6 @@
 # The listen test (Test)
 
-The script proves the numbers; this test is where taste is judged, by the user. soundsmith runs the procedure and scores the user's answers. It never answers a line for them.
+For Test. The user judges what numbers cannot. soundsmith runs the steps and scores the answers. It never answers a line for them.
 
 ## Set-up
 

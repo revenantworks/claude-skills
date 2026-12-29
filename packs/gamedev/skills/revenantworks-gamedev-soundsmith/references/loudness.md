@@ -1,8 +1,8 @@
 # Loudness: the whole mix and the single file
 
-Loaded for any loudness target or complaint ("too loud", "too quiet", "uneven", "what LUFS").
+For any loudness target or complaint ("too loud", "too quiet", "uneven", "what LUFS").
 
-Volatile, event-driven: the figures here (and the copy in SKILL.md's laws) follow published recommendations that move rarely. Re-check them when a platform holder or a standards body revises one; no calendar cadence.
+The figures follow a published recommendation. Check them again when a platform holder or a standards body changes one.
 
 ## The rule: the mix is measured as a whole
 

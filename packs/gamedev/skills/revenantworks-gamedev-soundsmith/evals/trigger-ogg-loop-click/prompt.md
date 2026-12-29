@@ -1,6 +1,6 @@
 ---
-description: Should trigger - a clicking Ogg music loop in Godot (margin 1, trigger row 2).
-tags: [trigger, should-fire, margin]
+description: Should trigger - a clicking Ogg music loop in Godot (trigger row 2).
+tags: [trigger, should-fire]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
