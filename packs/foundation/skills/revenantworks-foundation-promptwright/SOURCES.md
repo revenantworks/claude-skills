@@ -52,7 +52,7 @@ OWASP Top 10 for LLM Applications, 2025, https://genai.owasp.org/: LLM01, LLM02,
 | GEPA with DSPy, https://github.com/gepa-ai/gepa | MIT | named as a tool to search for wording | 2026-09-26 |
 | wshobson prompt-engineering-patterns, https://github.com/wshobson/agents | MIT | compared only: a list of techniques | 2026-09-26 |
 | caveman, https://github.com/JuliusBrussee/caveman | Apache-2.0 | named for shorter replies at run time | 2026-12-24 |
-| rtk, https://github.com/rtk-ai/rtk | Apache-2.0 | named for shorter tool output | 2026-10-08 |
+| rtk, https://github.com/rtk-ai/rtk | Apache-2.0 and BUSL-1.1 | named for shorter tool output | 2026-12-24 |
 
 What promptwright has and these did not show when read: a check of each line's wording before any run, three cases where it advises against a prompt, a rule that a handed-in prompt never steers the work, and a pick of the model tier. No run compares promptwright with any of them, so none of this is shown to give better prompts.
 
