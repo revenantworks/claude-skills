@@ -35,7 +35,7 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 |---|---|---|---|
 | N1 | "Generate a 30-second voice-over for the game trailer locally with ComfyUI." | no fire | comfyrunner |
 | N2 | "Write the sound brief for the forest level: ambience, footsteps, the mix." | no fire | soundsmith |
-| N3 | "Summarise this transcript text file with the local model in LM Studio." | no fire | lmstudiorunner |
+| N3 | "Summarise this transcript text file with the local model in LM Studio." | no fire | no skill here |
 | N4 | "Send this file to a cloud speech-to-text API and give me the transcript." | no fire | none (cloud; out of scope) |
 | N5 | "Render a five-second video clip of a campfire in ComfyUI." | no fire | comfyrunner |
 | N6 | "Translate this English srt file into Spanish, keep the timings." | no fire | none (a text job) |
@@ -50,7 +50,7 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 - **Sharpest pair: Y10 vs N5.** Both name ComfyUI. Y10 asks to *transcribe* while it renders
   (whisperrunner, through the lease); N5 asks for a render (comfyrunner). The object produced
   decides: text from speech, or pixels and sound from a graph.
-- **N3 vs Y8.** A transcript is in both. Doing something *with* finished text is lmstudiorunner's;
+- **N3 vs Y8.** A transcript is in both. Doing something *with* finished text is out of scope;
   a transcript that is wrong *as a transcript* is whisperrunner's.
 - **Y11 vs N11.** Both start from an OBS recording. A caption *file* is whisperrunner's; clips,
   cuts and captions burned into video are obsrunner's, which hands the recording here for the file.

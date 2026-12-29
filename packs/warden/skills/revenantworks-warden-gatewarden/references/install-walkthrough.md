@@ -46,7 +46,8 @@ New-Item -ItemType Directory -Force "$HOME\.claude\hooks\gatewarden" | Out-Null;
 
 **Pin hypervrunner's scripts** (only if you install `hyperv_lock`). The lock lets Claude run
 hypervrunner's `teardown.py`, `cleanroom.py` and `vmctl.py` only while each matches the sha256 you
-pin here. `<hypervrunner>` is that skill's folder.
+pin here. `<hypervrunner>` is that skill's folder (retired 2026-12-29; only if you keep a
+   copy, else skip this step: the lock then refuses every restore and remove).
 
 ```powershell
 python "$HOME\.claude\hooks\gatewarden\hyperv_lock.py" --pin "<hypervrunner>\scripts"

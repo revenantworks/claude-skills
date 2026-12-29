@@ -459,7 +459,7 @@ def main() -> int:
     p.add_argument("--context-length", type=int)
     p.add_argument("--gpu", help="offload ratio passed to the estimate: 0-1, off, or max")
     p.add_argument("--mode", choices=("interactive", "unattended"), default="interactive")
-    p.add_argument("--holder", default="lmstudiorunner", help="the calling skill's lease name")
+    p.add_argument("--holder", default="lm-studio", help="the lease name of the calling skill or program")
     p.add_argument("--lease-started", help="the `started` value of the lease this session took")
     p.add_argument("--comfy-port", type=int, default=8188)
     p.add_argument("--selftest", action="store_true")

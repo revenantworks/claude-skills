@@ -1,8 +1,8 @@
 ---
 name: revenantworks-gamedev-soundsmith
-description: Directs game and brand audio and judges it by numbers — sound palettes, SFX and music briefs, Godot audio import settings, licence-checked generator briefs, and measured file checks (loudness, clipping, silence, loop seams). Trigger for game sound design or audio style guide; an SFX or music list; a loop that clicks; sounds too loud or uneven; what LUFS a game should hit, or normalizing to it; checking WAV or Ogg files before import; a theme for a brand or website, its loop and cuts, and who owns it; or say soundsmith (direct, brief, audit, test). Direction, not DSP; generating a sound starts here. Running ComfyUI is comfyrunner's; audio code godotsmith's; transcription whisperrunner's; canon lorescribe's; pixel art pixelsmith's.
+description: Directs game and brand audio and judges it by numbers — sound palettes, SFX and music briefs, Godot audio import settings, licence-checked generator briefs, and measured file checks (loudness, clipping, silence, loop seams). Trigger for game sound design or audio style guide; an SFX or music list; a loop that clicks; sounds too loud or uneven; what LUFS a game should hit, or normalizing to it; checking WAV or Ogg files before import; a theme for a brand or website, its loop and cuts, and who owns it; or say soundsmith (direct, brief, audit, test). Direction, not DSP; generating a sound starts here. Running ComfyUI is comfyrunner's; audio code godotsmith's; transcription whisperrunner's; pixel art pixelsmith's.
 license: Apache-2.0
-compatibility: Python 3 (stdlib only) runs scripts/audio_post.py (run, not read). Optional, declared - ffmpeg on PATH decodes non-WAV files for it; without ffmpeg those files report NOT-RUN. No network, no installs. Without a shell it hands back the exact command and scores from numbers the user reads off, marked NOT-RUN. Siblings comfyrunner, godotsmith, whisperrunner, pixelsmith and lorescribe are named, never required.
+compatibility: Python 3 (stdlib only) runs scripts/audio_post.py (run, not read). Optional, declared - ffmpeg on PATH decodes non-WAV files for it; without ffmpeg those files report NOT-RUN. No network, no installs. Without a shell it hands back the exact command and scores from numbers the user reads off, marked NOT-RUN. Siblings comfyrunner, godotsmith, whisperrunner and pixelsmith are named, never required.
 metadata:
   version: "1.1.5"
   profile: standard
@@ -59,7 +59,7 @@ Stated here because a run must not open a file to know what it is enforcing.
 
 Any request to set the sound of a game or of one system in it.
 
-1. **Mine first.** Pull genre, setting, camera, platforms, and the game systems from the conversation or design doc. Ask once, in one batch, for what is missing; "just write it" skips the interview. A lore bible from lorescribe, when one exists, supplies motif lines and pronunciations.
+1. **Mine first.** Pull genre, setting, camera, platforms, and the game systems from the conversation or design doc. Ask once, in one batch, for what is missing; "just write it" skips the interview. The project's story bible, when one exists, supplies motif lines and pronunciations.
 2. **Palette** from `palette-and-lists.md`: the sonic identity in a few lines, the instrument and texture families, what is banned, and the loudness intent per category.
 3. **SFX list per game system**: every event that makes a sound, one row each, with its category, variation count, priority and loop flag.
 4. **Rundown**: one line per file — id, category, length, loop points, channels, rate, format, import settings, licence of its source. The rundown is the gate before any brief: one catalog, one approval.
@@ -106,7 +106,7 @@ Use `listen-test.md`: one scene with every category playing, on the target speak
 
 **Invocation control.** Model invocation is required: "my loop clicks" or "how loud should footsteps be" rarely names the skill. The skill writes deliverable documents only; any audio edit is a proposed command that writes a new file and runs on the user's yes. It never commits.
 
-**Seams.** comfyrunner renders a brief on a local model and owns the GPU. soundsmith decides each file's import line and hands it over in the importer's own key names (`godot-import.md`); godotsmith writes it into the project (its `intake`), with the bus layout and the AudioStreamPlayer code, and proves the build. whisperrunner turns speech into text. lorescribe owns names, motifs and pronunciations. pixelsmith is the sibling form for art: one scene, one test. Each is named when a request crosses; none is required.
+**Seams.** comfyrunner renders a brief on a local model and owns the GPU. soundsmith decides each file's import line and hands it over in the importer's own key names (`godot-import.md`); godotsmith writes it into the project (its `intake`), with the bus layout and the AudioStreamPlayer code, and proves the build. whisperrunner turns speech into text. The project's story bible owns names, motifs and pronunciations. pixelsmith is the sibling form for art: one scene, one test. Each is named when a request crosses; none is required.
 
 **One declared script.** `scripts/audio_post.py` is standard library only, as the gamedev pack allows for a declared script; ffmpeg is an optional, declared helper the user installs. The script never writes beside a source file.
 

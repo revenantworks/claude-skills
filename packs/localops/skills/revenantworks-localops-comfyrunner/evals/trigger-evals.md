@@ -37,8 +37,8 @@ Balance: 16 should-fire · 14 should-not · 7 boundary pairs (14 more queries) �
 | 17 | "write the art brief for a grass tile" | pixelsmith | Briefs are ceded by name |
 | 18 | "does this sprite read at 1x?" | pixelsmith | Judging the result is ceded |
 | 19 | "pick the palette for the desert biome" | pixelsmith | Art direction |
-| 20 | "offload this summary to my local model" | lmstudiorunner | Offloading to a local model is lmstudiorunner's claim; this description names LM Studio only as busy or to free |
-| 21 | "which of my installed LLMs should do this?" | lmstudiorunner | LLM model fit |
+| 20 | "offload this summary to my local model" | no skill here | Offloading text work to a local model is no skill's job here; this description names LM Studio only as busy or to free |
+| 21 | "which of my installed LLMs should do this?" | no skill here | LLM model fit |
 | 22 | "add a kill switch to the nightly render job" | agentwright | A schedule's kill switch; schedules are ceded to agentwright |
 | 23 | "how often should the render routine fire?" | agentwright | A schedule's cadence; schedules are ceded to agentwright |
 | 24 | "write a prompt for Midjourney" | promptwright or none | A cloud generator's prompt text; nothing local runs |
@@ -47,7 +47,7 @@ Balance: 16 should-fire · 14 should-not · 7 boundary pairs (14 more queries) �
 | 27 | "install ComfyUI for me" | none | Installing or launching the server is not claimed; the skill never starts it |
 | 28 | "build me a skill that drives ComfyUI" | skillwright | A skill package |
 | 29 | "Generate a jump sound for my platformer." | soundsmith | A game sound starts with soundsmith's brief (J1 M7, E6); nothing here says local or ComfyUI |
-| 30 | "free the GPU from LM Studio before I render in ComfyUI" | lmstudiorunner | Freeing LM Studio's hold is lmstudiorunner's (J1 M8, E9); this skill only checks the card is clear before its render |
+| 30 | "free the GPU from LM Studio before I render in ComfyUI" | no skill here | Freeing LM Studio's hold is LM Studio's own job (J1 M8, E9); this skill only checks the card is clear before its render |
 
 ## Boundary pairs
 
@@ -56,7 +56,7 @@ Each pair shares vocabulary and splits on the deciding key.
 | # | A (fires) | B (does not) | The key |
 |---|---|---|---|
 | B1 | "run this pixel-art brief in ComfyUI" | "write a pixel-art brief for ComfyUI" | Running the generator vs writing the brief. The description cedes the brief to pixelsmith by name |
-| B2 | "LM Studio is still loaded — check this workflow can render now" | "unload LM Studio so ComfyUI can render" | The ComfyUI pre-render check vs freeing LM Studio's hold, which is lmstudiorunner's (J1 E9) |
+| B2 | "LM Studio is still loaded — check this workflow can render now" | "unload LM Studio so ComfyUI can render" | The ComfyUI pre-render check vs freeing LM Studio's hold, which is LM Studio's own job (J1 E9) |
 | B3 | "the video render crashed my PC" | "Claude Code crashed my PC" | A render named in the symptom |
 | B4 | "check this ComfyUI workflow before the long run" | "check this skill before release" | The object: a workflow bound for the GPU vs a skill package (skillwright) |
 | B5 | "queue ten renders for tonight" | "schedule the render job every Sunday with retries" | Running the renders vs designing the schedule around them (agentwright) |

@@ -1,6 +1,6 @@
 ---
 name: revenantworks-localops-whisperrunner
-description: Transcribes local audio and video to txt, srt, vtt and json with timestamps using whisper.cpp, and proves which backend ran. Trigger to transcribe, caption or subtitle a recording, meeting, podcast or video locally; to pick a Whisper model for this GPU or estimate a batch; when a transcript is empty, cut short or repeating; when Whisper ran on the CPU or a pasted log must prove the GPU ran; when it shares the GPU with LM Studio or ComfyUI; or say whisperrunner (audit, check, plan, run, status, refresh). Never a cloud API or a download. Voice-overs are comfyrunner's; clips and burned-in captions obsrunner's; game audio soundsmith's; summarising transcripts lmstudiorunner's.
+description: Transcribes local audio and video to txt, srt, vtt and json with timestamps using whisper.cpp, and proves which backend ran. Trigger to transcribe, caption or subtitle a recording, meeting, podcast or video locally; to pick a Whisper model for this GPU or estimate a batch; when a transcript is empty, cut short or repeating; when Whisper ran on the CPU or a pasted log must prove the GPU ran; when it shares the GPU with LM Studio or ComfyUI; or say whisperrunner (audit, check, plan, run, status, refresh). Never a cloud API or a download. Voice-overs are comfyrunner's; clips and burned-in captions obsrunner's; game audio soundsmith's.
 license: Apache-2.0
 compatibility: Requires whisper-cli from whisper.cpp (a Vulkan build for GPU work; the user builds it once — references/install-walkthrough.md), a GGML model file, FFmpeg for anything other than 16 kHz 16-bit WAV, and Python 3 to run scripts/whisper_run.py, transcript_check.py and the pack-shared gpu_preflight.py (run, not read). Without a shell it hands back the exact commands and marks every check NOT-RUN. No packages, no network. Siblings are named, never required.
 metadata:
@@ -60,7 +60,7 @@ Read `results[].check`: empty, short coverage (ends well before the audio does) 
 
 ## 7. Hand back
 
-Say what ran, the mode and why, the binary (known or unknown build), the model, per file: backend verdict and device, `realtime_x` with its conditions, the check verdict and the output paths, and what nobody has checked yet (a passing check proves coverage, not accuracy). Never reload what was unloaded; lmstudiorunner loads what it needs.
+Say what ran, the mode and why, the binary (known or unknown build), the model, per file: backend verdict and device, `realtime_x` with its conditions, the check verdict and the output paths, and what nobody has checked yet (a passing check proves coverage, not accuracy). Never reload what was unloaded; its own program loads what it needs.
 
 ## Entry points
 
@@ -81,4 +81,4 @@ Bare invocation ("whisperrunner"): at most four sentences — what it does, the 
 
 **Without a shell** it hands back the FFmpeg and whisper-cli commands (checks.md, section 7) and marks every check NOT-RUN; an unattended run with a NOT-RUN check is refused.
 
-**Boundaries.** Generating audio or a voice-over is comfyrunner's; driving OBS, cutting clips and burning captions into video are obsrunner's, which hands a recording path here for the srt/vtt and word-level json (whisperrunner holds the GPU lease while it runs); audio direction for a game is soundsmith's; summarising or translating a finished transcript with a local model is lmstudiorunner's; using transcripts as research sources is researchscribe's; vetting a third-party binary before use is trustwarden's. Speaker diarization and live dictation are out of scope. The cadence and kill switch around a scheduled batch are agentwright's.
+**Boundaries.** Generating audio or a voice-over is comfyrunner's; driving OBS, cutting clips and burning captions into video are obsrunner's, which hands a recording path here for the srt/vtt and word-level json (whisperrunner holds the GPU lease while it runs); audio direction for a game is soundsmith's; summarising or translating a finished transcript is out of scope; using transcripts as research sources is researchscribe's; vetting a third-party binary before use is trustwarden's. Speaker diarization and live dictation are out of scope. The cadence and kill switch around a scheduled batch are agentwright's.

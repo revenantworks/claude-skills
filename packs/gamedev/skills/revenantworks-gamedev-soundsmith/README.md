@@ -50,7 +50,7 @@ Follows the [Agent Skills](https://agentskills.io/) open standard. Install the `
 
 ## Boundaries
 
-`revenantworks-localops-comfyrunner` renders a brief on a local model. soundsmith decides each file's import line and hands it over in the importer's own key names (`godot-import.md`); `revenantworks-gamedev-godotsmith` writes it into the project (its `intake` entry), with the bus layout and the player code. `revenantworks-localops-whisperrunner` transcribes speech. `revenantworks-scribe-lorescribe` owns names, motifs and pronunciations. Each is named and never required. Engine DSP (time-stretch, pitch-shift) is out of scope: direction, not DSP.
+`revenantworks-localops-comfyrunner` renders a brief on a local model. soundsmith decides each file's import line and hands it over in the importer's own key names (`godot-import.md`); `revenantworks-gamedev-godotsmith` writes it into the project (its `intake` entry), with the bus layout and the player code. `revenantworks-localops-whisperrunner` transcribes speech. The project's story bible owns names, motifs and pronunciations. Each skill is named and never required. Engine DSP (time-stretch, pitch-shift) is out of scope: direction, not DSP.
 
 ## Staying current
 

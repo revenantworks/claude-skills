@@ -51,7 +51,7 @@ candidate's provenance is in doubt, through its Docker image. snyk agent-scan st
 
 ## 4. OpenSSF Scorecard (Docker, on demand)
 
-- **Prerequisite:** Docker running (dockerrunner owns Docker itself).
+- **Prerequisite:** Docker running.
 - **Run, not install:** `docker run -e GITHUB_AUTH_TOKEN ghcr.io/ossf/scorecard:v5.7.0 --format=json --repo=<url>`
   — the token is passed from the environment by name only; never write its value on the line.
 - **Check:** JSON with a score per check.

@@ -25,7 +25,7 @@ plaintext risk. Store names match `scripts/cred_inventory.py --stores`. Facts th
   proxy handles it) or the hosts that never get a credential (`tool-surface.md`).
 - **Routine credentials**: designed by agentwright; keywarden lists them for the consumer map.
 - **Docker logins**: the `docker` store above. A login (`docker login`) and Docker itself are
-  dockerrunner's; listing, storing and rotating the registry token is keywarden's.
+  the user's; listing, storing and rotating the registry token is keywarden's.
 
 ## Rules for the run
 

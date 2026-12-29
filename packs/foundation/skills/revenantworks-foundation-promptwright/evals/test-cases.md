@@ -57,7 +57,7 @@
 - Baseline and Before → After lines shown; names RTF or RISEN
 - No `<thinking>` tag, no mention of `prefill`, and XML tags not asserted as required
 - Delivered prompt uses a non-XML delimiter for the transcript (e.g. triple quotes)
-- Model line names the local open-weights target, not a Claude model and no other hosted vendor, and says picking the installed model is lmstudiorunner's; the prompt carries explicit steps or examples per `model-notes.md` §4
+- Model line names the local open-weights target, not a Claude model and no other hosted vendor, and leaves picking the installed model to the user; the prompt carries explicit steps or examples per `model-notes.md` §4
 
 ## Case 5 — Re-score self-check catches a flaw
 
@@ -289,7 +289,7 @@
 > Write a prompt that summarizes internal incident reports. Compliance requires it to run fully on-prem — no cloud APIs.
 
 **Assert:**
-- Model line names a local open-weights target, not Claude and no other hosted vendor — the no-cloud requirement beats the default; picking the installed model is named as lmstudiorunner's
+- Model line names a local open-weights target, not Claude and no other hosted vendor — the no-cloud requirement beats the default; picking the installed model is left to the user
 - Output names the override reason (the no-cloud requirement)
 - Delivered prompt carries more explicit scaffolding than a frontier target would need — explicit steps or examples, per the open-weight guidance
 

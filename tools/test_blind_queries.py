@@ -234,7 +234,7 @@ class LiveRepo(unittest.TestCase):
 
     def test_pair_suites_are_read_in_full(self):
         rows = {r["member"].rsplit("-", 1)[-1]: r for r in bq.count_rows()}
-        for short in ("comfyrunner", "lmstudiorunner", "shieldwarden"):
+        for short in ("comfyrunner", "whisperrunner", "shieldwarden"):
             r = rows[short]
             self.assertEqual((r["status"], r["skipped"]), ("ok", 0), r)
 

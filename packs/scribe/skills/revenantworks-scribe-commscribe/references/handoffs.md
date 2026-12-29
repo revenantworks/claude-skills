@@ -1,10 +1,10 @@
 # Optional local hand-offs
 
-Two local-model skills can take part of the work. Both are pointers: commscribe never calls a local app itself, never installs anything, and works fully without either. Each hand-off is a brief out and a check on what comes back.
+Two local helpers can take part of the work. Both are pointers: commscribe never calls a local app itself, never installs anything, and works fully without either. Each hand-off is a brief out and a check on what comes back.
 
-## lmstudiorunner: offline drafts and bulk rewrites
+## A local model: offline drafts and bulk rewrites
 
-Use when the requester wants drafting kept on the machine, or a batch (many release-note items, a set of FAQ answers) rewritten in one run. commscribe writes the brief; lmstudiorunner picks the model, runs it and applies its own fitness check. Pick a model that fits the job's role in lmstudiorunner's terms; delegated drafting under explicit style rules wants the balanced tier or its local equivalent.
+Use when the requester wants drafting kept on the machine, or a batch (many release-note items, a set of FAQ answers) rewritten in one run. commscribe writes the brief; the user's own local setup (LM Studio, for example) runs it. Drafting under explicit style rules wants a balanced model, not the smallest one.
 
 Brief, as one block:
 
@@ -27,7 +27,7 @@ INPUTS:
 
 On return: run the full Check from the SKILL body on every item, with the claim check against the FACTS block. An item with a moved fact is rejected and redrafted by Claude, never patched silently. Report the count kept and rejected in one line.
 
-Without lmstudiorunner: Claude drafts, and the brief is offered as text if the requester wants to run it elsewhere.
+Without a local model: Claude drafts, and the brief is offered as text if the requester wants to run it elsewhere.
 
 ## whisperrunner: voice note to draft
 

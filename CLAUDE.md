@@ -1,14 +1,14 @@
 # CLAUDE.md — claude-skills
 
 The canonical home of every Revenantworks Agent Skill (repository
-`revenantworks/claude-skills`). Five packs, 32 members, live under `packs/`:
+`revenantworks/claude-skills`). Five packs, 26 members, live under `packs/`:
 
-- **foundation** — ten `-wright` members, standalone profile.
-- **scribe** — six `-scribe` members (researchscribe, brandscribe, commscribe,
-  lorescribe, vaultscribe, filmscribe), standard profile; declared scripts allowed.
+- **foundation** — nine `-wright` members, standalone profile.
+- **scribe** — five `-scribe` members (researchscribe, brandscribe, commscribe,
+  vaultscribe, filmscribe), standard profile; declared scripts allowed.
 - **warden** — four `-warden` members (shieldwarden, trustwarden, keywarden,
   gatewarden), standard profile.
-- **localops** — seven `-runner` members, standard profile; one program per runner,
+- **localops** — three `-runner` members, standard profile; one program per runner,
   declared helper tools and packages allowed, each named in description and README.
 - **gamedev** — five `-smith` members (pixelsmith, godotsmith, soundsmith, slicesmith, uismith),
   standard profile; stdlib scripts allowed when declared; Playwright is uismith's one optional

@@ -21,6 +21,25 @@
 | `deniedMcpServers`, `allowedMcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers`, `enabledPlugins` (any file); `strictKnownMarketplaces`, `blockedMarketplaces`, `disableCommandPluginSources`, `allowManagedHooksOnly` (managed only) | code.claude.com/docs/en/settings-reference.md `deniedMcpServers` "Block specific MCP servers by URL, command, or name"; `disableSkillShellExecution` "Stop skills and custom commands from running inline shell"; `permissions.disableBypassPermissionsMode` "Prevent anyone from entering bypassPermissions mode" |
 | Skill `allowed-tools`: tools allowed without a prompt once the skill is invoked; the grant clears at your next message. Skill `hooks` register on invoke and run for the session. ``!`<command>` `` "runs shell commands before the skill content is sent to Claude"; `"disableSkillShellExecution": true` replaces each with a placeholder (bundled and managed skills unaffected) | code.claude.com/docs/en/skills.md |
 
+## Windows Sandbox (moved from hypervrunner, 2026-12-29)
+
+- **Windows Sandbox CLI** — learn.microsoft.com, "Windows Sandbox command line" (page updated
+  2025-01-24), read 2026-12-24: the CLI starts with Windows 11 24H2; `start --config` takes a
+  formatted settings string; `exec` returns only an exit code ("no support for process I/O");
+  `share --allow-write`, `connect`, `ip`, `stop`, `list`, `--raw` for JSON. Its own example
+  writes `Networking` as `Disabled`.
+- **Windows Sandbox configuration** — learn.microsoft.com, "Use and configure Windows Sandbox"
+  (updated 2026-03-31), read 2026-12-24: supported values `Enable` / `Disable` / `Default` for
+  vGPU, Networking, AudioInput, VideoInput, ProtectedClient, PrinterRedirection,
+  ClipboardRedirection; `ReadOnly` defaults to false; writable mapped-folder changes persist after
+  the sandbox is disposed; networking and clipboard are on by default; MemoryInMB minimum 2048.
+
+Competitors read there: virtualization-mcp (github.com/sandraschi/virtualization-mcp, read 2026-12-23): VirtualBox, Hyper-V and Windows Sandbox MCP server; sandbox network configurable, on in its examples; has a clean-PC install test in Windows Sandbox (`win_sandbox_naked_test`), and its page does not say what the test returns; sandbox-mcp (github.com/shanselman/sandbox-mcp, read 2026-12-23): Windows Sandbox MCP server, MIT, one person's repository: clipboard, printer, microphone and camera off, Protected Client on, read-only staging input; `sandbox_exec` returns stdout, stderr and the exit code; `detonate` runs with networking off and writes a findings report, its other commands default to networking on; its README names no network check after start.
+
+**Standing against them:** behind on evidence (`wsb exec` gives an exit code only; sandbox-mcp returns
+the program's output). Ahead on the network check after the start and the always read-only input.
+**Never run live:** no real `wsb start` has been seen; the tests use a fake `wsb`.
+
 ## Tools driven
 
 | Tool | Facts used | Source |

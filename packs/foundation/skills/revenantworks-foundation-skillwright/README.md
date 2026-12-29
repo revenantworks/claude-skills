@@ -65,7 +65,7 @@ Follows the [Agent Skills](https://agentskills.io/) open standard. Drop the fold
 | **refresh** | Re-verifies the best-practices baseline against canonical sources; regenerates only the stamped section |
 | **upkeep** | Pack-wide staleness sweep: reads every member's `volatile.json`, reports each calendar surface's status vs cadence (report-only default), runs the mapped refresh route per overdue surface on approval — degrading by environment |
 | **port** | Point at an existing skill set + a target: identity-scrubbed, renamed, re-verified copy with a PORT-REPORT — source never modified |
-| **integrate** | Propagate a new or changed member across its pack: registry row, capstone roster line, `pack.md` restamp ×N, packages rebuilt per policy, repo-sync bundle + upload checklist. Offered as "keep going" after every pack build |
+| **integrate** | Propagate a new or changed member across its pack: registry row, `pack.md` restamp ×N, packages rebuilt per policy, repo-sync bundle + upload checklist. Offered as "keep going" after every pack build |
 | **pack** | Design and build a whole pack from a domain or role: capability map tiered by value, every incumbent-owned job built to parity-plus-margin and runtime infrastructure driven as a tool → one roster gate (trigger-partition table, session plan) → staged builds → set discoverability test → integrate → optional plugin/marketplace prep |
 
 Brand and voice are out of scope: skillwright builds neutral and hands branding to no other skill.

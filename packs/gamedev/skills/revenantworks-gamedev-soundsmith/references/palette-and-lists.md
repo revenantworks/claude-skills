@@ -24,7 +24,7 @@ One page. It answers "what does this game sound like" before any file exists.
 | Loudness intent | Which category leads, which sits under | "Dialogue leads; music ducks under it; ambience is the floor" |
 | Motifs | Recurring musical or sonic signatures and what each means | "Three-note falling figure = loss; bell = new day" |
 
-A lorescribe bible, when one exists, supplies motif lines per faction or place and the pronunciation key; soundsmith turns them into the Motifs row and the voice briefs, and never edits the canon.
+A story bible, when one exists, supplies motif lines per faction or place and the pronunciation key; soundsmith turns them into the Motifs row and the voice briefs, and never edits the canon.
 
 ## 2. The SFX list per game system
 
@@ -76,7 +76,7 @@ The import line comes from `godot-import.md`; the licence column from `model-bri
 
 ## 5. Voice brief fields
 
-Line text, speaker, emotion, pace, the pronunciation of every name (from the lorescribe key when present), a maximum length, and the processing that is applied later on a bus (never baked into the line). Voice is mono. A synthetic voice that imitates a real person is out of scope.
+Line text, speaker, emotion, pace, the pronunciation of every name (from the story bible's key when present), a maximum length, and the processing that is applied later on a bus (never baked into the line). Voice is mono. A synthetic voice that imitates a real person is out of scope.
 
 ## 6. Variation and repetition
 

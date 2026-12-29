@@ -28,7 +28,7 @@ A standard build, the Fast path, Refresh, score-only and red-team runs do **not*
 
 **Route by the capability tier the task requires, then choose the cheapest Claude model that clears that bar.** Tier does not track price: near-flagship quality now ships in budget tiers, so "hard task → expensive model" is the wrong rule and "required capability → cheapest model that clears it" is the durable one.
 
-**Targets: Claude**, or a local open-weights model the user runs on their own machine (no-cloud, data-sovereignty or offline needs; `model-notes.md` §4 — picking which installed model is lmstudiorunner's). A hosted model from another vendor is out of scope (owner decision 2026-09-30, Claude-first): build a vendor-neutral prompt from the universal scaffold and say on the Model line that it is not routed.
+**Targets: Claude**, or a local open-weights model the user runs on their own machine (no-cloud, data-sovereignty or offline needs; `model-notes.md` §4 — which installed model is the user's pick). A hosted model from another vendor is out of scope (owner decision 2026-09-30, Claude-first): build a vendor-neutral prompt from the universal scaffold and say on the Model line that it is not routed.
 
 **Role words.** Other skills and bodies say **top tier** (S and A), **default worker** (B) and **fast tier** (C); `model-snapshot.md` maps each to a current name, and `promptwright refresh` keeps that map current.
 
@@ -88,7 +88,7 @@ The Model line attached to a built prompt is Phase 5's job; this entry is the st
 
 **handoffwright calls this entry as a service** when a handoff or task brief needs a tier line: it owns the whole request and runs §4's four steps for the `Model:` line it folds into the brief.
 
-**dispatchwright does not call this entry.** It tiers the units it dispatches from its own `references/tier-routing.md`; picking a local model to install or run is lmstudiorunner's. Reach this entry directly on its own named ask ("which model should this run on"), or when something other than handoffwright assembles a brief and needs the tier line.
+**dispatchwright does not call this entry.** It tiers the units it dispatches from its own `references/tier-routing.md`. Reach this entry directly on its own named ask ("which model should this run on"), or when something other than handoffwright assembles a brief and needs the tier line.
 
 ---
 

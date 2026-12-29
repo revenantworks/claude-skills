@@ -365,6 +365,8 @@ writes or edits:
 | disk-write | overwriting, emptying or moving a disk file named in the verb's own arguments: `Set-Content`, `Add-Content`, `Out-File`, `Clear-Content`, a `>` redirect, `truncate`, `Move-Item`, `mv`, `Rename-Item`; `shutil.move`, `os.replace` in code. `Get-VHD x.vhdx \| Out-File report.txt` and `Copy-Item` from a disk pass | `teardown.py` (quarantine) |
 | wmi | `Msvm_VirtualSystemSnapshotService`, `ApplySnapshot`, `DestroySnapshot`, `DestroySystem` | none |
 
+hypervrunner left this repo on 2026-12-29. The lock still knows a copy you keep; with no pinned copy it
+refuses every restore and remove, which is the safe side.
 The files are matched by path: `revenantworks-localops-hypervrunner/scripts/<name>.py`.
 
 **Commands.** A segment of a compound line is blocked when it names a class, unless it is a

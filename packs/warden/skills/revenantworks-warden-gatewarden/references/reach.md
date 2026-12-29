@@ -52,7 +52,7 @@ Never into a repo's tracked tree, never into a published artifact.
    conversation, after hearing that.
 5. **Report** the total, the top folders and files, the links (each with its target, never counted
    twice), the repos found, rule findings, and anything unreadable. A Docker or WSL disk image among
-   the largest files is named with its size; shrinking it is dockerrunner's.
+   the largest files is named with its size; shrinking it is the user's job.
 
 ## Footprint — where Claude reached
 

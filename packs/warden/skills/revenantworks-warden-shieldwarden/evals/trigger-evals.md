@@ -56,7 +56,7 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | 18 | "harden the hooks on this machine" | gatewarden (hook safety, named in the description) |
 | 19 | "review this skill's security posture against the rubric" | skillwright (named in the description: "one skill's posture"; restored 2026-10-08, K7-4-14) |
 | 20 | "schedule a weekly scan on Sundays" | agentwright owns the schedule (named) |
-| 21 | "offload this summary to the local model" | lmstudiorunner |
+| 21 | "offload this summary to the local model" | no skill here |
 | 22 | "write a privacy policy for my app" | Drafting, not scanning |
 | 23 | "rotate my GitHub token" | keywarden (rotation, named in the description) |
 | 24 | "find the bug in this regex" | Ordinary code work |
@@ -85,7 +85,7 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | B3 | "scan the repo now" | "set up the scan to run every Sunday" | The scan versus its schedule (agentwright) |
 | B4 | "check the doc you made for the client's name" | "check my Drive for the client's name" | Claude-made versus the user's own content |
 | B5 | "plan the rewrite to strip my email from history" | "push the rewritten history" | Plan and verify versus the push the user runs |
-| B6 | "is there a secret in the local model's output file?" | "run this job on the local model" | A scan of output versus the delegation (lmstudiorunner) |
+| B6 | "is there a secret in the local model's output file?" | "run this job on the local model" | A scan of output versus the delegation |
 | B7 | "which email will my next commit use?" | "switch gh to my other account" | Which identity a commit is authored as versus which account authenticates (keywarden) |
 | B8 | "check this PR draft for the client's real name" | "write the brand voice guide" | An identity on a surface versus brand vocabulary (brandscribe) |
 | B9 | "which files here are named passwords or bank, and who can open them?" | "what is eating my disk?" | A name that advertises a secret versus a size map (gatewarden) |

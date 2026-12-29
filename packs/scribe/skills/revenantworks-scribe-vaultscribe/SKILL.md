@@ -1,6 +1,6 @@
 ---
 name: revenantworks-scribe-vaultscribe
-description: Sets up, runs and checks an LLM-maintained knowledge vault (raw sources, a wiki of cited pages, a rules file) in Obsidian or any Markdown folder. Trigger to start a second brain, Obsidian vault, LLM wiki or knowledge base; to ingest a source or every new file in raw/; to ask the vault a question; to lint it for broken links, orphans, uncited pages, emails, home paths or secrets; to re-snapshot changed sources and update only stale pages; to harden it against injected web clips; or say vaultscribe (setup, ingest, query, lint, refresh, harden). Fiction canon is lorescribe's; a researched report researchscribe's; message wording commscribe's; a history rewrite shieldwarden's; a permission audit gatewarden's; local-model summaries lmstudiorunner's; Bases, Canvas and syntax obsidian-skills'.
+description: Sets up, runs and checks an LLM-maintained knowledge vault (raw sources, a wiki of cited pages, a rules file) in Obsidian or any Markdown folder. Trigger to start a second brain, Obsidian vault, LLM wiki or knowledge base; to ingest a source or every new file in raw/; to ask the vault a question; to lint it for broken links, orphans, uncited pages, emails, home paths or secrets; to re-snapshot changed sources and update only stale pages; to harden it against injected web clips; or say vaultscribe (setup, ingest, query, lint, refresh, harden). A researched report is researchscribe's; message wording commscribe's; a history rewrite shieldwarden's; a permission audit gatewarden's; Bases, Canvas and syntax obsidian-skills'.
 license: Apache-2.0
 compatibility: Works alone. Two declared scripts, scripts/vault_lint.py (read-only) and scripts/vault_snapshot.py (writes only new files under raw/snapshots/), Python 3 standard library, no network; setup copies them into the vault's tools/. Without Python or a shell, lint and refresh run by hand from the checklists and report the script as NOT-RUN. Reads and writes Markdown with the surface's file tools; git optional. Siblings named are routing pointers, never required.
 metadata:
@@ -65,11 +65,11 @@ Without Python or a shell, say `vault_lint.py: NOT-RUN (no shell)` or `vault_sna
 
 ## Seams (pointers, if installed)
 
-- **lorescribe** — fiction canon and story bibles. A vault holds real-world knowledge.
+- **Fiction canon and story bibles** are out of scope. A vault holds real-world knowledge.
 - **researchscribe** — a sourced, graded research report; its output can be filed in `raw/` as a source.
 - **commscribe** — wording a message or doc for a reader; a wiki page's plain style is this skill's.
 - **shieldwarden** — a deep leak scan of history or a history rewrite; lint only flags the current tree.
 - **gatewarden** — auditing permission rules; `harden` only writes the vault's own.
-- **lmstudiorunner** — summarising sources with a local model; vaultscribe checks what comes back like any source.
+- **A local model** may summarise sources; vaultscribe checks what comes back like any source.
 
 None is required. When one is not installed, name it and carry on with the vault job.

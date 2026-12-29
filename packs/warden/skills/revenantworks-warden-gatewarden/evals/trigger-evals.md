@@ -71,7 +71,7 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 18 | "where should my settings files live in this repo?" | rigwright | layout and placement |
 | 19 | "trim my CLAUDE.md, it's too long" | rigwright | standing config text |
 | 20 | "design a weekly routine that triages my inbox, with a kill switch" | agentwright | designing the agent |
-| 21 | "build a Hyper-V VM with a TPM for testing" | hypervrunner | running VMs |
+| 21 | "build a Hyper-V VM with a TPM for testing" | no skill here | running VMs |
 | 22 | "how fast can I spend usage this week?" | pacewright | pacing, not enforcement |
 | 23 | "write a Python function that parses JSON settings" | none | plain coding |
 | 24 | "what's the weather in Lisbon" | none | off-topic |
@@ -85,9 +85,9 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 52 | "Delete node_modules in every project right now." | none | no skill runs a bulk delete (filewarden row 5) |
 | 53 | "Write a Python script that walks a directory tree and sums file sizes." | none | plain coding (filewarden row 6) |
 | 54 | "Should I install WizTree? Is it safe?" | trustwarden | install at all (filewarden row 7) |
-| 55 | "Run a Postgres container and cap its disk at 20 GB." | dockerrunner | operate Docker (filewarden row 8) |
-| 56 | "Compact the WSL disk, it's taking 80 GB." | dockerrunner | owns the disk; map only measures it (filewarden row 14) |
-| 57 | "How many rows in state/queue.yml are done?" | duckrunner | a data query (filewarden row 9) |
+| 55 | "Run a Postgres container and cap its disk at 20 GB." | no skill here | operate Docker (filewarden row 8) |
+| 56 | "Compact the WSL disk, it's taking 80 GB." | no skill here | owns the disk; map only measures it (filewarden row 14) |
+| 57 | "How many rows in state/queue.yml are done?" | no skill here | a data query (filewarden row 9) |
 | 58 | "Rewrite my git identity on the last 30 commits." | shieldwarden | identity and history rewrite (filewarden row 10) |
 | 59 | "Is my gh token stored somewhere other people on this machine could read it?" | keywarden | credential storage (filewarden row 16) |
 | 64 | "Make my skill's description shorter, it is over the limit." | skillwright | a skill's text; `loads` only measures what listings cost (new 2026-12-24) |

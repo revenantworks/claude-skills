@@ -42,7 +42,7 @@ asks: typed `/plugin install` runs at once for a git address (v2.1.337) and `nam
 | `mcp-stdio`, `mcp-remote` | A stdio server is a process Claude Code starts; a remote server receives tool calls. Term: gatewarden lists each server in `deniedMcpServers` (or `disabledMcpjsonServers` for a project `.mcp.json`) until it is approved by name; `enableAllProjectMcpServers` stays off |
 | `bin-on-path` | Each enabled plugin's `bin/` joins the Bash and PowerShell PATH. Calls to it are tool calls, so permission rules apply: gatewarden adds deny rules for executables the job does not need |
 | `unpinned-action` | Replace each `uses: owner/repo@tag` with its commit SHA and a version comment (pinact supplies the SHA) |
-| `install-scripts`, `installer-present` | No installer runs on the host. A first run goes to the sandbox (hypervrunner: Windows Sandbox, networking off); it does not list what the program wrote |
+| `install-scripts`, `installer-present` | No installer runs on the host. A first run goes to the sandbox (`sandbox.md`: Windows Sandbox, networking off); it does not list what the program wrote |
 | `no-lockfile`, `lockfile-no-integrity`, `unpinned-requirement` | Install only from a committed lockfile with exact pins and integrity hashes (`npm ci`, a frozen lockfile, `pip install --require-hashes`); any dependency change is a `revet` |
 | `licence-restricts`, `no-licence` | Adopt ideas only; fold in no code or text. Cite the source |
 | any READ pickle weight (`pickle-load`) | Load it with `torch.load(weights_only=True)`, which refuses imports outside torch's own allow-list, or convert it to safetensors in a sandbox first; a full unpickle runs whatever the file imports |

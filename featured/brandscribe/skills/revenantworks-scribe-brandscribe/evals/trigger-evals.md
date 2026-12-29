@@ -37,7 +37,7 @@ Counts: 39 queries (14 should, 25 should-not, 5 pairs)
 | N1 | "Write a Slack message announcing the beta opens Monday." | commscribe or any writer | `nearmiss-slack-launch` |
 | N2 | "Sync my React component library into Claude Design." | the design-sync command | `nearmiss-react-design-sync` |
 | N3 | "Draw me a logo for a coffee cart as an SVG." | no skill (drawing) | `nearmiss-draw-logo` |
-| N4 | "Start a story bible for my game's five noble houses, their sigils and colours." | lorescribe | `nearmiss-story-bible` |
+| N4 | "Start a story bible for my game's five noble houses, their sigils and colours." | no skill here | `nearmiss-story-bible` |
 | N5 | "Make this email sound like us — here's our VOICE.md." | commscribe (one message, voice handed in) | — |
 | N6 | "Plan a three-month marketing campaign for the launch." | no skill (campaigns out of scope) | — |
 | N7 | "Pixel palette for the ice faction, eight colours that read at small sizes." | pixelsmith | — |

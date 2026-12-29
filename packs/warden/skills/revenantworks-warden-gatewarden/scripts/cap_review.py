@@ -224,7 +224,7 @@ def build_duckdb(state: str, target: str) -> str:
     try:
         import duckdb  # optional; never installed by this script
     except ImportError:
-        return "duckdb not installed; skipped (duckrunner or DuckDB can read the JSONL directly)"
+        return "duckdb not installed; skipped (DuckDB can read the JSONL directly)"
     con = duckdb.connect(target)
     try:
         con.execute("CREATE OR REPLACE TABLE events AS SELECT * FROM read_json_auto(?, format='newline_delimited')",

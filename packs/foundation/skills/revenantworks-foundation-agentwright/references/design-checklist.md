@@ -55,7 +55,7 @@ only when no existing one has the access or the cadence, and only with the user'
 folded into a host in another repo is done only when the host's own row is on its main; until
 then the procedure's first line says it is not wired.
 
-**Scheduled platform sweeps.** A scheduled currency or research sweep runs scoutwright `since`, then scoutwright `fit` on each new model and each added feature, inside a stated budget (scoutwright's own cap per fit card and cards per run). Trials `fit` proposes are reported for the user's yes, never run unattended.
+**Scheduled platform sweeps.** A scheduled currency or research sweep reads the release notes since its last run, then judges each new model and each added feature against the work at hand, inside a stated budget (a cap per judgement and a number of them per run). Trials it proposes are reported for the user's yes, never run unattended.
 
 ## 2. Guardrail tiers — soft vs hard
 

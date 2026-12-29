@@ -191,7 +191,5 @@ commands, read back the pasted JSON, mark every figure not in it NOT-RUN, and es
 - **rigwright** owns where standing config lives; permission and hook content, the settings map and
   drift are gatewarden's.
 - **agentwright** designs an agent and its routine; gatewarden scores what the built agent may do.
-- **dockerrunner** shrinks or caps a Docker or WSL disk that `map` shows as large.
-- **hypervrunner** owns its VMs, revert and teardown, and **obsrunner** go-live; the Hyper-V lock
-  and the go-live block are second locks. A pacing skill sets the usage bands; `launch_throttle.py`
+- **obsrunner** owns go-live; the go-live block and the Hyper-V lock are second locks. A pacing skill sets the usage bands; `launch_throttle.py`
   only enforces them.

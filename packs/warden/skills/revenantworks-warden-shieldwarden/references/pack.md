@@ -1,6 +1,6 @@
 # Pack — warden *(standard profile)*
 
-> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-24** (four-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
+> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-29** (four-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
 
 | Member | Job | Route there when |
 |---|---|---|
@@ -21,9 +21,7 @@
 
 | Member | Other side (pack) | Line |
 |---|---|---|
-| shieldwarden | lmstudiorunner (localops) | Left (shieldwarden) owns: A scan of what a local model produced — personal data, secrets or injected instructions in its output, read as data and reported by fingerprint. Right (lmstudiorunner) owns: Handing the work to the local model — task fit, model fit, the run, and the run's own machine check that the output does the job. Router keys on: Scan or delegate. "Check what the overnight run wrote for secrets or my name" is shieldwarden even when the text came from LM Studio; "run this batch locally and keep what passes" stays lmstudiorunner, whose check is about fitness, not leaks. Added 2026-09-28 (D5) when shieldwarden landed. Moved from the localops seam table 2026-10-01 (pack split, M2) when shieldrunner became warden's shieldwarden; cold-listing signal still none (table only). |
 | shieldwarden | rigwright (foundation) | rigwright may point a repo's CLAUDE.md at the naming policy; the policy itself is shieldwarden's (re-pointed from identitywarden 2026-10-08) |
-| shieldwarden | hypervrunner (localops) | Files returned from a sandbox output folder or a guest are untrusted data; shieldwarden scans them, hypervrunner never opens them. Cold-listing: one description (hypervrunner names shieldwarden, re-read 2026-10-01, RZ) |
 | shieldwarden | vaultscribe (scribe) | Left (vaultscribe) owns: the vault lint's privacy and secret lines on the current tree, by file and line, never the value, and the privacy-signals escalation to a git-ignored folder. Right (shieldwarden) owns: a deep leak scan of history, identities and names, and planning a history rewrite. Router keys on: the vault's current files, or its history. "Check my vault for emails and keys" is vaultscribe; "remove the key from every commit" is shieldwarden. Added 2026-11-09 with the member. Cold-listing: one description (vaultscribe names shieldwarden) |
 | shieldwarden | skillwright (foundation) | Left (shieldwarden) owns: a sweep over many installed skills, hooks and routine prompts for injected instructions. Right (skillwright) owns: one skill package's own posture, its injection surface included, inside an audit. Router keys on: many installed files or one package. "Do any of my installed skills tell an agent to follow fetched text" is shieldwarden; "does my SKILL.md tell the model to do whatever its files say" is skillwright. Cold-listing: one description (shieldwarden names skillwright) |
 

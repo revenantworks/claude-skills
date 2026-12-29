@@ -38,8 +38,8 @@
   `references/briefing.md`, "Diffusion generator": the spec block, the seven-step
   post-process contract, the value method and the terrain-gap bands. Read at build,
   2026-09-28; `references/pixel-contract.md` executes it and restates no rule.
-- **lmstudiorunner** — `references/gpu-seam.md` and `scripts/gpu_preflight.py`, carried
-  byte-identical (the pack-shared rule).
+- **The pack's `shared/` folder** — `references/gpu-seam.md` and `scripts/gpu_preflight.py`,
+  carried byte-identical (the pack-shared rule).
 
 ## Parity register *(dated 2026-12-24; re-check every 90 days)*
 

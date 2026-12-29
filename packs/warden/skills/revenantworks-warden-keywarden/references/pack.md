@@ -1,6 +1,6 @@
 # Pack — warden *(standard profile)*
 
-> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-24** (four-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
+> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-29** (four-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
 
 | Member | Job | Route there when |
 |---|---|---|
@@ -24,8 +24,6 @@
 | keywarden | researchscribe (scribe) | Left (researchscribe) owns: naming which API needs a key (YouTube Data API key, an approved Reddit credential); it never reads, prints or writes a key. Right (keywarden) owns: where the key lives and how a session or routine receives it. Router keys on: route or secret |
 | keywarden | agentwright (foundation) | Left (keywarden) owns: where a routine's credential is held today, its rotation and the swap. Right (agentwright) owns: designing what credentials a routine needs and how it receives them (agentwright step 5: network secrets, never environment variables). Router keys on: design or lifecycle; a key pasted into a routine's instructions is a leak, so keywarden. Cold-listing signal: both descriptions. |
 | keywarden | rigwright (foundation) | Left (keywarden) owns: recommending a credential guard. Right (rigwright) owns: where a hook or rule is placed. Router keys on: what or where. Cold-listing signal: none — table only. |
-| keywarden | dockerrunner (localops) | Left (keywarden) owns: storing, listing and rotating a registry token, including the `docker` inventory store (`config.json` `credsStore`, `credHelpers`, inline `auths` as fingerprints; the helper's `list` for server names only, opt-in). Right (dockerrunner) owns: operating Docker, `docker login` included, handed to the user as one command so the token is typed by the user and never passes through Claude. Router keys on: store or operate. Cold-listing signal: one description (dockerrunner: "to log in to a registry" and "registry token storage is keywarden's", re-read 2026-10-01, FX4; keywarden's body states the split since FX3). |
-| keywarden | scoutwright (foundation) | Left (scoutwright) owns: naming which source route needs a key (an opted-in API). Right (keywarden) owns: where the key lives and how a run receives it. Router keys on: route or secret. Cold-listing signal: none — table only |
 | keywarden | obsrunner (localops) | Left (keywarden) owns: listing the OBS WebSocket password variable and any platform API token as inventory rows. Right (obsrunner) owns: reading the password from the environment at connect time, never printing it. Router keys on: list or use. Cold-listing: none — table only |
 
 **Pack conformance checks** (adopted 2026-10-01, scored on every member audit): **C-1 drift-audit verb** · **C-2 neutral default**.

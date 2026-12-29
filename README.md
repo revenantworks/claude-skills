@@ -1,9 +1,9 @@
 # claude-skills
 
-**32 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
+**26 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
 evidence, and works alone.**
 
-[![skills: 32](https://img.shields.io/badge/skills-32-2a78d6)](#the-packs)
+[![skills: 26](https://img.shields.io/badge/skills-26-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
 [![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
@@ -28,7 +28,7 @@ Claude API, or in any compatible agent.
 </picture>
 
 **Contents:** [Quick start](#quick-start) · [Packs](#the-packs) · [Featured](#featured-skills) ·
-[Godot tooling](#godot-tooling) · [Capstones](#capstones) ·
+[Godot tooling](#godot-tooling) ·
 [How skills route](#how-skills-route) · [Safety](#safety-posture) ·
 [Testing](#testing-and-contributing) · [Licence](#licence)
 
@@ -131,22 +131,21 @@ each one loads only when a request needs it.
 
 | Pack | Skills | What it covers | Featured | Install |
 |---|---|---|---|---|
-| [**foundation**](packs/foundation/) | 10 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing, platform change | pacewright | `/plugin install foundation@revenantworks` |
-| [**scribe**](packs/scribe/) | 6 | Words and knowledge: research verdicts, brands and design systems, messages and docs, story canon, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
+| [**foundation**](packs/foundation/) | 9 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing | pacewright | `/plugin install foundation@revenantworks` |
+| [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
 | [**warden**](packs/warden/) | 4 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
-| [**localops**](packs/localops/) | 7 | Local programs, one per runner: LM Studio, ComfyUI, Docker, DuckDB, whisper.cpp, Hyper-V, OBS | whisperrunner | `/plugin install localops@revenantworks` |
+| [**localops**](packs/localops/) | 3 | Local programs, one per runner: ComfyUI, whisper.cpp, OBS | whisperrunner | `/plugin install localops@revenantworks` |
 | [**gamedev**](packs/gamedev/) | 5 | Game development: pixel art across zoom bands, Godot build proof, game audio by the numbers, test-first game code, screen direction with a fit probe | pixelsmith | `/plugin install gamedev@revenantworks` |
 
 A note on scripts: some skills ship small Python helper scripts that use only Python's built-in
 standard library. Python 3 runs them with nothing to `pip install`, and each skill still works
-without them. Three need one package you install yourself: duckrunner (`duckdb`), obsrunner
-(`obsws-python`, live work only) and uismith (Playwright, for its probe). filmscribe needs several:
+without them. Two need one package you install yourself: obsrunner (`obsws-python`, live work only) and uismith (Playwright, for its probe). filmscribe needs several:
 npm packages, four Python packages, a Chromium build and a voice model.
 
 ### foundation · the wrights
 
 Lean and standalone: no tools beyond web search, and every core job works without any script.
-Capstones: Hallmark Run (build) and Upkeep Run (maintenance). Featured: **pacewright**.
+Featured: **pacewright**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
@@ -159,54 +158,48 @@ Capstones: Hallmark Run (build) and Upkeep Run (maintenance). Featured: **pacewr
 | [handoffwright](packs/foundation/skills/revenantworks-foundation-handoffwright/) | Writes a committed session handoff or a forward task brief, ending in a paste-ready starter prompt | *"Write the handoff"* |
 | [landwright](packs/foundation/skills/revenantworks-foundation-landwright/) | Lands committed work on main: local CI, the branch to `origin`, the PR, hosted CI, a merge commit and the run on main read back; checks a Godot addon before it ships | *"Land the parser branch"* |
 | [pacewright](packs/foundation/skills/revenantworks-foundation-pacewright/) | Paces subscription usage across the meters, with spend modes and a leak check | *"Something ate my usage overnight"* |
-| [scoutwright](packs/foundation/skills/revenantworks-foundation-scoutwright/) | Searches the web for what is new in Claude (docs, changelogs, release notes, community) and brings back an adopt list: how each change can improve your skills, projects and setup. Sites that block automated readers are reached through researchscribe when it is installed | *"What changed in Claude Code since last month, and what should I adopt?"* |
 
 ### scribe · words and knowledge
 
-Helper scripts allowed when declared, built-in library first. Every skill ships with no brand,
-voice or canon: nothing exists until you build one or hand one in. Capstone: Herald Run. Featured: **brandscribe**.
+Helper scripts allowed when declared, built-in library first. Every skill ships with no brand
+or voice: nothing exists until you build one or hand one in. Featured: **brandscribe**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
 | [researchscribe](packs/scribe/skills/revenantworks-scribe-researchscribe/) | Researches a question into a verdict with a flip condition, a playbook or a graded report; every claim tagged | *"Compare A and B and give me a go/no-go"* |
 | [brandscribe](packs/scribe/skills/revenantworks-scribe-brandscribe/) | Keeps brand definitions and builds a live Claude Design System from one, plus DESIGN.md and VOICE.md; re-syncs it when the brand changes | *"Turn this style guide into a Claude Design System"* |
 | [commscribe](packs/scribe/skills/revenantworks-scribe-commscribe/) | Writes and reshapes messages and docs for their channel and reader, and never moves a fact | *"Make this release note sound less like AI"* |
-| [lorescribe](packs/scribe/skills/revenantworks-scribe-lorescribe/) | Keeps a fiction project's story bible and checks text, briefs and drafts against canon | *"Check this chapter against the story bible"* |
 | [vaultscribe](packs/scribe/skills/revenantworks-scribe-vaultscribe/) | Sets up and keeps an LLM-maintained knowledge vault (works with Obsidian, not affiliated): cited pages, a lint that catches personal data and keys, drift checks on living sources, deny rules for web clips | *"Set up a second brain in Obsidian that Claude keeps up to date"* |
 | [filmscribe](packs/scribe/skills/revenantworks-scribe-filmscribe/) | Builds narrated films as full-screen web pages: map films with a 1080p MP4, and 3D science films you can pause and explore | *"Make a narrated map film of the Battle of Hastings"* |
 
 ### warden · guarding what Claude touches
 
 Each helper script is declared, ships with a test, and has a fallback for when no shell is
-available. Hooks ship as files you install by hand. Capstone: Gatehouse Run. Featured: **trustwarden**.
+available. Hooks ship as files you install by hand. Featured: **trustwarden**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
 | [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Keeps your identity and secrets out of anything public: scans for secrets, personal data and injected instructions, sets which names and identities may appear on each surface, flags files whose names advertise secrets, and plans gated history rewrites that never push | *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
-| [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Vets third-party code before install and ends with a verdict and install terms | *"Is this MCP server safe to add?"* |
+| [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Vets third-party code before install and ends with a verdict and install terms; opens an unknown download in a throwaway Windows Sandbox with networking off | *"Is this MCP server safe to add?"* |
 | [keywarden](packs/warden/skills/revenantworks-warden-keywarden/) | Finds where credentials live in the usual stores, as fingerprints; scopes, rotates and handles leaks | *"Is my gh token too broad?"* |
 | [gatewarden](packs/warden/skills/revenantworks-warden-gatewarden/) | What Claude may do and what it actually reaches: audits runtime permission rules and hooks, maps every settings level, rule and hook, security-scans an agent's tool grants, and maps disk space and every path Claude has reached, from evidence; proposes, never deletes | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
 
 ### localops · one program per runner
 
 Each runner drives one local program and the helpers it declares. Installs stay with you, through a
-walkthrough. Capstone: Workbench Run. Featured: **whisperrunner**.
+walkthrough. Featured: **whisperrunner**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [lmstudiorunner](packs/localops/skills/revenantworks-localops-lmstudiorunner/) | Hands work to a local LM Studio model and verifies what comes back | *"Batch these summaries to a local model overnight"* |
 | [comfyrunner](packs/localops/skills/revenantworks-localops-comfyrunner/) | Runs ComfyUI image, video and audio renders behind GPU guards | *"Test this video workflow before the long render"* |
-| [dockerrunner](packs/localops/skills/revenantworks-localops-dockerrunner/) | Runs Docker Desktop and WSL2 with RAM and disk checks first | *"Docker Desktop will not start"* |
-| [duckrunner](packs/localops/skills/revenantworks-localops-duckrunner/) | Ask a question in plain words and get the answer from your data: it queries your CSV, JSON, Parquet and YAML files, or an existing DuckDB database file, and shows the SQL it ran. Read-only; your files are never changed | *"Which items are still open, and how many per owner?"* |
 | [whisperrunner](packs/localops/skills/revenantworks-localops-whisperrunner/) | Transcribes local audio and video with whisper.cpp, with backend proof | *"Transcribe this meeting recording"* |
-| [hypervrunner](packs/localops/skills/revenantworks-localops-hypervrunner/) | Builds and proves Hyper-V VMs; tests untrusted files inside a disposable Windows Sandbox with networking off, never on your real machine | *"Test this download in Windows Sandbox"* |
 | [obsrunner](packs/localops/skills/revenantworks-localops-obsrunner/) | Drives OBS Studio, read-only by default, and cuts clips and chapters with FFmpeg | *"Why does my stream drop frames?"* |
 
 ### gamedev · the smiths
 
 Helper scripts use Python's built-in library only, when declared; no network at runtime. One
 exception: uismith's probe uses Playwright for Python if you install it, loads the page you name
-(and whatever that page requests), and works without it. Capstone: Forge Run. Featured: **pixelsmith**.
+(and whatever that page requests), and works without it. Featured: **pixelsmith**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
@@ -241,34 +234,6 @@ Installing the pack never starts either one; each README has its install steps.
 |---|---|---|
 | [godot-mcp](packs/gamedev/plugins/godot-mcp/) | A Godot MCP server: run and stop scenes, read game and editor output and errors, list the open scene, add nodes and set properties (undoable), save the scene. Eight tools; an editor plugin plus a Python stdlib server | Loopback only, a token per editor session, a read-only switch on both sides, logs returned as untrusted data; nothing deletes, writes other files or runs code sent to it |
 | [gdscript-lsp](packs/gamedev/plugins/gdscript-lsp/) | Godot's own GDScript language server (diagnostics after each edit, go-to-definition, hover), plus a check-only format hook | Loopback only; the hook never edits a file |
-
-## Capstones
-
-A **capstone** is a ready-made run card that chains the skills of one pack through one real job,
-start to finish, in a set order. Each skill alone does one step well; the capstone makes them
-hand work to each other, and says where it stopped if a skill is missing.
-
-**Why use one**
-- **No glue work.** You give one set of inputs; each leg hands its result to the next skill.
-- **A proven order.** Checks run before anything leaves your machine or reaches the public.
-- **Honest endings.** A run that stops early says so in plain words, such as *MADE, NOT CLEARED*
-  or *DECIDED, NOT SAID*, instead of claiming success.
-- **Skippable legs.** A missing skill is named, its leg is skipped, and the run carries on where
-  it safely can.
-
-**How to run one.** Install the pack. Open the card in the pack's `capstone/` folder, fill in the
-`{{inputs}}` at the top, and paste the whole card as your prompt. From a clone you can point Claude
-at the file instead: *"Run packs/warden/capstone/gatehouse-run-capstone-card-v1.0.0.md for this MCP
-server."*
-
-| Capstone | Pack | What it does, in plain words |
-|---|---|---|
-| **Hallmark Run** | foundation | Takes one new skill from idea to release: research, prompt and build, evals, token trim, config, then ship. |
-| **Upkeep Run** | foundation | Keeps a shipped pack healthy: fits the work to your usage limits, finds what Claude changed since the last release, audits every skill, fixes behind one approval, verifies, then releases or writes a handoff. |
-| **Herald Run** | scribe | Researches one decision into a graded verdict, then writes the announcement for each channel and checks it before you send. |
-| **Gatehouse Run** | warden | Lets one outside tool in safely: vet it, write its permissions and keys, watch its first use, and check for leaks before you push. |
-| **Workbench Run** | localops | Makes one piece of media on your own machine: checks memory and disk, tests downloaded files in Windows Sandbox, picks from your analytics data, records in OBS, transcribes, cuts, writes with a local model, renders in ComfyUI, then a leak check before you release it. |
-| **Forge Run** | gamedev | Takes one game scene end to end: art tested at every zoom, sound measured, and the Godot build proven. |
 
 ## How skills route
 
@@ -333,7 +298,7 @@ the featured copies and fails the check on drift. The pack tables in skillwright
 
 ```
 .claude-plugin/marketplace.json   # the catalog: one entry per pack and per featured plugin
-packs/<pack>/                     # a plugin: plugin.json · skills/ · README.md (the pack rule) · NOTICE · capstone/ · pack-evals/
+packs/<pack>/                     # a plugin: plugin.json · skills/ · README.md (the pack rule) · NOTICE · pack-evals/
 packs/<pack>/shared/              # localops and warden: pack-shared sources (holders.json); build.py writes each holder's copy
 packs/gamedev/plugins/<plugin>/   # opt-in Godot plugins beside the pack: godot-mcp (MCP server), gdscript-lsp
 featured/<skill>/                 # a one-skill plugin generated from its pack member

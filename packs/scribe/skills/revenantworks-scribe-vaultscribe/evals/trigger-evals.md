@@ -26,13 +26,13 @@
 
 | # | Query | Should trigger? | Why |
 |---|---|---|---|
-| 15 | "Start a story bible for my fantasy novel's three kingdoms, one file per character." | ❌ no | lorescribe; pair with 2; native `nearmiss-story-bible` |
+| 15 | "Start a story bible for my fantasy novel's three kingdoms, one file per character." | ❌ no | no skill here; pair with 2; native `nearmiss-story-bible` |
 | 16 | "Research the best heat pump brands with sources and give me a graded report." | ❌ no | researchscribe; pair with 5; native `nearmiss-research-report` |
 | 17 | "Make an Obsidian Canvas board and a Bases view of my reading list." | ❌ no | obsidian-skills (formats); pair with 1; native `nearmiss-obsidian-canvas` |
 | 18 | "My API key was committed to the vault last month. Rewrite the git history to remove it." | ❌ no | shieldwarden (history rewrite); pair with 8; native `nearmiss-history-rewrite` |
 | 19 | "Audit every permission rule in my user and project settings for dead rules." | ❌ no | gatewarden; pair with 11 |
 | 20 | "Rewrite this wiki page as a friendly email to my team." | ❌ no | commscribe |
-| 21 | "Summarise these forty PDFs with my local model in LM Studio overnight." | ❌ no | lmstudiorunner |
+| 21 | "Summarise these forty PDFs with my local model in LM Studio overnight." | ❌ no | no skill here |
 | 22 | "Write a Python script that counts words in every Markdown file." | ❌ no | no skill (general coding) |
 | 23 | "Which Obsidian theme is easiest on the eyes?" | ❌ no | no skill (app preference) |
 | 24 | "Turn my meeting recording into a transcript." | ❌ no | whisperrunner |

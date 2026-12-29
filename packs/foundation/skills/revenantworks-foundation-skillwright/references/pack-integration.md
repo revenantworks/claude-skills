@@ -16,14 +16,13 @@
 
 ## Why this entry exists
 
-Adding or changing a pack member used to end at the member's package, leaving the propagation manual: registry row, capstone roster line, a `pack.md` restamp in every sibling, rebuilt archives, per-surface uploads. Each touch is trivial; the set is error-prone and undocumented drift is the failure mode. Integrate makes the set one operation with an integrity contract.
+Adding or changing a pack member used to end at the member's package, leaving the propagation manual: registry row, a `pack.md` restamp in every sibling, rebuilt archives, per-surface uploads. Each touch is trivial; the set is error-prone and undocumented drift is the failure mode. Integrate makes the set one operation with an integrity contract.
 
 ## Touch-point table
 
 | Touch | Where | Rule |
 |---|---|---|
 | Registry row | `pack-registry.md` → pack members table | One row per member; add/amend first — everything else derives from it |
-| Capstone roster line | `pack-registry.md` capstone entry (and the stored capstone card, when reachable) | Member add updates the roster line **only**; a capstone re-run triggers on a member's next major version bump or on request — never on an add |
 | Roster manifest | `references/pack.md` in **every** member | Generated from the registry in one run: the same whole roster and one fresh Last-stamped date in all N, plus, when the registry declares seams, only the seam rows that name that member |
 | Packages | Per Packaging | Blast radius set by the pack's `restamp` policy (below) |
 | Uploads | Per surface | Checklist split *due now / rides next release* — see Surface modes |
@@ -59,9 +58,9 @@ Two riders. An **eval assert that encodes the old behaviour is a trap, not drift
   stayed green. Grep `tools/` (and any CI file) for the retired folder name, and keep one test
   that fails when a tracked tool names a retired folder.
 - **An ownership move greps for the old owner on every surface.** A script that moved from one
-  member to another kept the old owner in a README, a briefing reference and a capstone card.
-  Search the old owner's name beside the moved file's name across members, references, cards
-  (`packs/<pack>/capstone/`), the pack README and the registry, and clear each hit.
+  member to another kept the old owner in a README, a briefing reference.
+  Search the old owner's name beside the moved file's name across members, references, the
+  pack README and the registry, and clear each hit.
 
 ## Commit line template
 

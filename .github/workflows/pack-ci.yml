@@ -51,11 +51,10 @@ jobs:
   # Member script suites outside warden (obs 0643): before this job they ran only in
   # tools/ci_local.py on the rig, so a merge from a cloud session reached main unrun. Only the
   # Linux-safe suites are listed: their platform calls are guarded (os.name / getattr). The
-  # suites below need the rig (winreg, ctypes.windll, Hyper-V, Docker, duckdb), and so do the
+  # suites below need the rig (winreg, ctypes.windll, a GPU, OBS), and so do the
   # tests and selftests of .claude/hooks. tools/test_ci_local.py fails when a member with tests
   # stands in neither list. A suite that runs 0 tests fails, as in ci_local.
-  # Rig-only: dispatchwright comfyrunner dockerrunner duckrunner hypervrunner lmstudiorunner
-  # Rig-only: obsrunner whisperrunner
+  # Rig-only: dispatchwright comfyrunner obsrunner whisperrunner
   member-suites:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -77,7 +76,6 @@ jobs:
             gamedev/skills/revenantworks-gamedev-uismith \
             scribe/skills/revenantworks-scribe-brandscribe \
             scribe/skills/revenantworks-scribe-filmscribe \
-            scribe/skills/revenantworks-scribe-lorescribe \
             scribe/skills/revenantworks-scribe-researchscribe \
             scribe/skills/revenantworks-scribe-vaultscribe; do
             echo "::group::$s"

@@ -43,8 +43,8 @@ revenantworks-scribe-researchscribe/
 
 Web search and fetch; without them every product ships provisional and [unverified]. Optional:
 the Workflow tool or a subagent tool in Claude Code; claude.ai Research on paid plans; Python 3
-for the lint, the block log and the probe scorer. Optional pointers, never required: lorescribe, commscribe, a brand's `VOICE.md`,
-whisperrunner, duckrunner, lmstudiorunner. No package to install, no MCP server, no key.
+for the lint, the block log and the probe scorer. Optional pointers, never required: commscribe, a brand's `VOICE.md`,
+whisperrunner. No package to install, no MCP server, no key.
 
 ## Install
 

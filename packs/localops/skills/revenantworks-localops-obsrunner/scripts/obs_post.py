@@ -646,7 +646,7 @@ def main(argv=None) -> int:
                 "OBS streaming or recording on the hardware encoder (owner session)", a.hours * 60, ram,
                 a.lease_started if gate["state"] == "held" else None),
                    "note": "est_ram_bytes recorded" if ram is not None else
-                   "est_ram_bytes unknown: RAM readers (dockerrunner, hypervrunner) ask or refuse; pass "
+                   "est_ram_bytes unknown: programs that read it before taking RAM ask or refuse; pass "
                    "--est-ram-gib with OBS's working set to record it"}
     else:
         res = {"command": "release", "status": release_lease(a.lease_started)}

@@ -193,8 +193,8 @@ class RunnerEndToEnd(unittest.TestCase):
                 "--out", str(self.out), *extra]
 
     def test_lease_records_vram_and_ram_estimates(self):
-        # Owner Q24: every GPU holder writes est_ram_bytes, so RAM readers (dockerrunner,
-        # hypervrunner) reserve it instead of treating the lease as unknown.
+        # Owner Q24: every GPU holder writes est_ram_bytes, so a program that reads it
+        # before taking RAM reserves it instead of treating the lease as unknown.
         from unittest import mock
         with mock.patch.object(whisper_run, "state_dir", return_value=self.lease.parent):
             whisper_run.take_lease("fixture", 30, 1024)

@@ -1156,7 +1156,7 @@ ROW_ID = re.compile(r"^\|\s*(\d+)\s*\|")
 # The head of an eval file — everything above its first `## ` heading, table or case — is where
 # provenance and count lines live, and re-anchor notes accrete there. History belongs in
 # RESULTS.md. 60 was set from the tree on 2026-10-01 (observation 0225): the longest head
-# then was 59 lines (lmstudiorunner's SUITE.md); the next longest ran 22.
+# then was 59 lines (a since retired member's SUITE.md); the next longest ran 22.
 EVAL_HEAD_MAX = 60
 COUNTS_FIXED = re.compile(r"\s*(?:[-*]\s*)?Counts:\s*(\d+)\s+queries\s*\(\s*(\d+)\s+should,\s*(\d+)\s+should-not,"
                           r"\s*(\d+)\s+pairs?(?:,\s*(\d+)\s+injection\s+probes?)?\s*\)", re.I)

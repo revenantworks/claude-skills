@@ -34,7 +34,7 @@ request reads as DSP, and the description named no normalize trigger. The descri
 | 13 | Transcribe this voice memo to text and make subtitles. | not fire | whisperrunner |
 | 14 | How do I call the SoundSmith time-stretch module in the Godot engine? | not fire | no skill; engine docs (direction, not DSP) |
 | 15 | Pitch-shift these samples up a semitone and time-stretch them to 120 BPM. | not fire | an audio editor; DSP is out of scope |
-| 16 | Write the in-world history of the river faction and how their names are pronounced. | not fire | lorescribe |
+| 16 | Write the in-world history of the river faction and how their names are pronounced. | not fire | no skill here |
 | 17 | My sprites vanish against the forest when I zoom out. | not fire | pixelsmith |
 | 18 | Master my podcast episode to -16 LUFS for Spotify. | not fire | not game audio |
 | 19 | Is my Godot CI test run actually green? GUT says 0 failures but the count dropped. | not fire | godotsmith |

@@ -89,7 +89,7 @@ Findings (cheapest fix first):
 Every asset meant to be read at a fixed small size (an emote at 28 px, an icon, a favicon) gets one
 **blind read-back** before it passes: show it at its real size on its real ground (enlarged by
 nearest-neighbour only) to a viewer told nothing about it, a person or a local vision model
-(lmstudiorunner, named, never required), and ask what it shows. **A different named object fails**:
+(never required), and ask what it shows. **A different named object fails**:
 a flatline read as "a helmet" or "a battery" is a redraw, not a polish item. A vision model's
 "reads clearly" is not evidence; only the object it names is. Before reading an answer, confirm
 the file it saw is the landed one (path and hash): a check run on a stale copy repeats the old

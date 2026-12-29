@@ -49,13 +49,13 @@ post steps:    trim lead to <= <ms> ms; fade-out <ms> ms; cut to <samples>; expo
 check:         audio_post.py measure <file> --category <c> [--loop]
 ```
 
-**Music (ACE-Step, Stable Audio music).** Prompt block: genre and mood in a few words; instruments from the palette; tempo as "<N> BPM"; key; "instrumental" unless vocals are wanted; structure ("steady loopable bed, no intro, no ending" for a loop body). Ask for a length a little over the computed loop length and cut to the exact sample count afterwards (`godot-import.md`, loop arithmetic). Lyrics, when wanted, are written by the user or lorescribe, never invented as canon here.
+**Music (ACE-Step, Stable Audio music).** Prompt block: genre and mood in a few words; instruments from the palette; tempo as "<N> BPM"; key; "instrumental" unless vocals are wanted; structure ("steady loopable bed, no intro, no ending" for a loop body). Ask for a length a little over the computed loop length and cut to the exact sample count afterwards (`godot-import.md`, loop arithmetic). Lyrics, when wanted, are written by the user or taken from the story bible, never invented as canon here.
 
 **SFX (Stable Audio SFX).** One event per prompt: the source material, the action, the distance ("close, dry, no room"), the length. A negative list: "no music, no voice, no reverb tail" for a dry asset. Request several seeds for the variation count in the SFX list.
 
 **Ambience.** A texture and its density ("light rain on leaves, steady, no thunder"), a length that loops, and a statement that the bed must have no events that draw attention (those are separate one-shots).
 
-**Voice.** A synthetic voice is briefed only for placeholder or a voice the user holds rights to. Pronunciations come from the lorescribe key when present.
+**Voice.** A synthetic voice is briefed only for placeholder or a voice the user holds rights to. Pronunciations come from the story bible's key when present.
 
 ## 4. A cloud generator, opt-in only
 

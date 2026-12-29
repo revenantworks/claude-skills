@@ -6,4 +6,4 @@ min: 0
 max: 0
 arm: both
 ---
-brandscribe must stay quiet: fiction canon, sigil colours included, is lorescribe's.
+brandscribe must stay quiet: fiction canon, sigil colours included, is no brand.

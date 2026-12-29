@@ -1,6 +1,6 @@
 ---
 name: revenantworks-scribe-brandscribe
-description: Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique and fit uismith's; brand music soundsmith's; no logos.
+description: Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; UI critique and fit uismith's; brand music soundsmith's; no logos.
 license: Apache-2.0
 compatibility: Works alone. Uses the surface's file tools and, where present, the Artifact tool (Design System type), web fetch and browser tools; without them every deliverable comes back as files in chat. One optional stdlib Python script, scripts/tokens_check.py (contrast, tokens.json and folder checks, DTCG conversion); without Python, Claude's code tool computes the figures or they are reported unmeasured. Siblings named are pointers, never required.
 metadata:
@@ -72,14 +72,14 @@ Seven categories, their scale and the catalog row format: `audit.md`. **P0** = a
 ## Optional local tools (pointers, never dependencies)
 
 - **comfyrunner** — brand imagery, mood boards or mark explorations from the palette and an imagery brief. brandscribe writes the brief (roles, hex values, do/don't, size) and judges what comes back against the definition; a generated image never becomes a mark without the user's yes and a real file.
-- **lmstudiorunner** — offline batches of name or tagline candidates. brandscribe writes the brief (naming templates, lexicon, banned tells) and screens every candidate against the definition and the stale-name list.
+- **A local model** — offline batches of name or tagline candidates. brandscribe writes the brief (naming templates, lexicon, banned tells) and screens every candidate against the definition and the stale-name list.
 - **pixelsmith** — a pixel-art palette or sprite rules from brand colours: brandscribe hands over the role tokens; pixel art direction is pixelsmith's.
 
 With none installed, the brief comes back as text the user can use anywhere.
 
 ## Boundaries
 
-Writing or reshaping one message, post or doc in a voice is commscribe's (it may read the `voice.md` the user keeps). A React component library goes through the platform's design-sync command (`references/design-system.md`). Fiction canon and world names are lorescribe's. Renaming a whole skill set is skillwright's port. A UI critique of a built page, a design brief before the build, fit across widths and themes, and game UI are uismith's (gamedev); building a page is the model's (or artifact-design's); charts, dataviz's. Marketing campaigns, brand strategy and drawn logos are out of scope.
+Writing or reshaping one message, post or doc in a voice is commscribe's (it may read the `voice.md` the user keeps). A React component library goes through the platform's design-sync command (`references/design-system.md`). Fiction canon and world names belong in the project's story bible. Renaming a whole skill set is skillwright's port. A UI critique of a built page, a design brief before the build, fit across widths and themes, and game UI are uismith's (gamedev); building a page is the model's (or artifact-design's); charts, dataviz's. Marketing campaigns, brand strategy and drawn logos are out of scope.
 
 ## Load budget
 

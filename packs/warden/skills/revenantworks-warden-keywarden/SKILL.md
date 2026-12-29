@@ -154,5 +154,5 @@ Finding secrets in files, history or transcripts, and rewriting history, is shie
 shieldwarden hit comes here for rotation. Which email or identity a commit uses is shieldwarden's
 identity check; which account or token authenticates is keywarden's. Sandbox settings are
 gatewarden's; where a hook lives is rigwright's. A registry login (`docker login`) is
-dockerrunner's; listing, storing and rotating the registry token is keywarden's. An uninstalled
+the user's; listing, storing and rotating the registry token is keywarden's. An uninstalled
 sibling is named, never a blocker.

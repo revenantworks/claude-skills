@@ -151,9 +151,9 @@ cost-sensitive pipeline.
   date, and marks any match that does as contaminated.
 - **How it reaches tiering:** as data only — the overlay and the budget decision file. A fan-out's
   tier table changes only by its own refresh or release.
-- **Trials proposed by scoutwright `fit`** are accepted as data: its replay figures (tokens, wall
+- **Trials proposed by a model watch** are accepted as data: the replay figures (tokens, wall
   time, check result, rework, the incumbent beside them) enter this table like any trial run.
-  `fit` proposes upstream; it never writes a tier table.
+  A watch proposes; it never writes a tier table.
 
 ## Lane rates and tokens per point — measured data, per tier
 

@@ -178,7 +178,7 @@ def lease(a) -> dict:
     os.replace(tmp, path)
     out = {"taken": True, "renewed": state == "ours", "lease": new}
     if new["est_ram_bytes"] is None:
-        out["note"] = ("est_ram_bytes unknown: RAM readers (dockerrunner, hypervrunner) ask or refuse; pass "
+        out["note"] = ("est_ram_bytes unknown: programs that read it before taking RAM ask or refuse; pass "
                        "--est-ram-gib (references/media-budgets.md, 'RAM in the lease')")
     return out
 
@@ -381,7 +381,7 @@ def selftest() -> int:
     assert lease_decision(None, now) == "free"
     assert lease_decision({"holder": HOLDER, "started": "s", "expires": "2026-09-29T00:00:00Z"}, now, "s") == "ours"
     assert lease_decision({"holder": HOLDER, "started": "s", "expires": "2026-09-29T00:00:00Z"}, now) == "held"
-    assert lease_decision({"holder": "lmstudiorunner", "expires": "2026-09-29T00:00:00Z"}, now) == "held"
+    assert lease_decision({"holder": "lm-studio", "expires": "2026-09-29T00:00:00Z"}, now) == "held"
     assert lease_decision({"holder": "owner", "expires": "2026-09-27T00:00:00Z"}, now) == "stale"
     assert lease_decision({"holder": "owner", "expires": "never"}, now) == "stale"
     nl = new_lease(None, 30, now, None, 12, 20)

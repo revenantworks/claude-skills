@@ -48,7 +48,7 @@
 | 39 | "Give me a prompt to hand off to a fresh session to do this work later." | ❌ no | A handoff request fires handoffwright directly, not this skill — handoffwright calls Entry — Model internally for the tier line (owner ruling, observation #0072; supersedes #0071's direct trigger, which made this a should-fire) |
 | 40 | "Write the handoff — commit it before I close this out." | ❌ no | This session's own already-done state, verified against git → handoffwright; no live task or plan needs a tier |
 | 41 | "Optimize this classification prompt against these six labelled test cases and keep whichever version passes most." | ✅ yes | Entry — Optimize: a prompt tuned by measured runs |
-| 42 | "Which of the models I have installed in LM Studio should run this summarization prompt?" | ❌ no | Picking among installed local models → lmstudiorunner; the description's exclusion sentence names it |
+| 42 | "Which of the models I have installed in LM Studio should run this summarization prompt?" | ❌ no | Picking among installed local models is no skill's job here |
 | 43 | "Tier the eight units in my dispatch run before the fan-out launches." | ❌ no | Units a fan-out dispatches are tiered from dispatchwright's own table; plan grain covers only plans no fan-out dispatches |
 | 44 | "promptwright slim — this system prompt is about 3,000 tokens and goes out on every request; get it under 1,500 without changing what it does." | ✅ yes | Entry — Slim by keyword; pair-mate of #47 |
 | 45 | "This system prompt costs too many tokens per call. Cut its token count without changing its behavior at all." | ✅ yes | Slim on a cost cue, behavior held constant; pair-mate of #48 |

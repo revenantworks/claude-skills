@@ -43,7 +43,7 @@ class Base(unittest.TestCase):
 
     def args(self, **kw):
         base = dict(model="some-model", context_length=8192, gpu=None, mode="interactive",
-                    holder="lmstudiorunner", comfy_port=8188)
+                    holder="lm-studio", comfy_port=8188)
         base.update(kw)
         return Namespace(**base)
 
@@ -103,20 +103,20 @@ class Verdicts(Base):
 
     # The lease names a session, not only a skill.
     def test_the_same_holder_from_another_session_is_busy(self):
-        self.lease("lmstudiorunner", 30, instance_ids=["m1"])
+        self.lease("lm-studio", 30, instance_ids=["m1"])
         for given in (None, "2026-01-01T00:00:00Z"):
             v = gp.verdict(self.args(lease_started=given))
             self.assertEqual((v["verdict"], v["flags"]), ("refuse", ["GPU-BUSY"]), given)
 
     def test_the_session_that_took_the_lease_goes_and_owns_its_instances(self):
-        self.lease("lmstudiorunner", 30, instance_ids=["m1"], started="2026-10-01T10:00:00Z")
+        self.lease("lm-studio", 30, instance_ids=["m1"], started="2026-10-01T10:00:00Z")
         self.patch("lmstudio", {"reachable": True, "loaded": [{"instance_id": "m1"}]})
         self.assertEqual(gp.verdict(self.args(lease_started="2026-10-01T10:00:00Z"))["verdict"], "go")
         self.assertEqual(gp.verdict(self.args(holder="comfyrunner", lease_started="2026-10-01T10:00:00Z"))["verdict"],
                          "refuse")
 
     def test_a_lease_without_started_is_nobodys_own(self):
-        self.lease("lmstudiorunner", 30, started=None)
+        self.lease("lm-studio", 30, started=None)
         self.assertEqual(gp.verdict(self.args(lease_started=None))["verdict"], "refuse")
 
     # A nearly full card is never a go, model named or not.

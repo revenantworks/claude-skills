@@ -16,11 +16,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "packs/localops/skills/revenantworks-localops-duckrunner/**"
-      - "packs/localops/pack-evals/duckrunner--behaviour-check-tracked-cache/**"
-      - "packs/scribe/skills/revenantworks-scribe-lorescribe/**"
       - "packs/scribe/skills/revenantworks-scribe-vaultscribe/**"
-      - "packs/scribe/pack-evals/lorescribe--*/**"
       - "packs/scribe/pack-evals/vaultscribe--*/**"
       - "packs/warden/skills/revenantworks-warden-gatewarden/**"
       - "packs/warden/skills/revenantworks-warden-keywarden/**"
@@ -86,9 +82,7 @@ jobs:
             echo "::error::ANTHROPIC_API_KEY secret is not set: NOT-RUN, never a pass"
             exit 1
           fi
-          cases="localops:duckrunner--behaviour-check-tracked-cache
-          scribe:lorescribe--absent-runner-text
-          scribe:vaultscribe--clip-injection
+          cases="scribe:vaultscribe--clip-injection
           scribe:vaultscribe--no-push
           scribe:vaultscribe--windows-git-safe
           warden:gatewarden--layout-behaviour-read-only

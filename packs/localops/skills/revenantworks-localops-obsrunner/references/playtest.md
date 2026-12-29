@@ -196,5 +196,5 @@ append beside the owner's entries.
 | godotsmith | — | the play-log convention for a Godot game: engine error capture, dedupe, the unchanged state hash |
 | slicesmith | an evidence row | a reproduce-first `fix`: the repro from seg/tick and the save, a red test, the fix |
 | uismith | the checklist page | the fit probe at every width and theme |
-| duckrunner (optional) | the play-log files | ad-hoc questions across sessions |
+| a data query tool such as DuckDB (optional) | the play-log files | ad-hoc questions across sessions |
 | the game repo | — | its ingest tool, the checklist content, the page and the fix list: content and project code, never this contract |

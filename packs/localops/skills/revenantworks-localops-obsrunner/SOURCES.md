@@ -69,9 +69,8 @@
 - `references/gpu-seam.md` and `scripts/gpu_preflight.py` — pack-shared, copied byte-identical
   from whisperrunner (itself identical to comfyrunner) at the 0.1.0 build. obsrunner's holder
   name, hold/release and the OBS-state rule live in `references/post-recipes.md`, section 6.
-- whisperrunner (transcripts, srt), comfyrunner (art), lmstudiorunner (local ranking),
-  commscribe (all words), brandscribe (overlay palette), duckrunner (analytics CSVs), soundsmith
-  (game audio), trustwarden (plugin vetting), keywarden (password inventory), gatewarden (a
+- whisperrunner (transcripts, srt), comfyrunner (art), commscribe (all words),
+  brandscribe (overlay palette), soundsmith (game audio), trustwarden (plugin vetting), keywarden (password inventory), gatewarden (a
   go-live block hook, follow-up) — named, never required.
 
 ## Parity register

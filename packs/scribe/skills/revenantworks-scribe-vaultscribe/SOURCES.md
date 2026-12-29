@@ -17,7 +17,7 @@ surface (90 days): re-run the incumbent scan when it ages out.
 | PowerShell aliases | `curl` and `wget` are aliases of `Invoke-WebRequest` in Windows PowerShell 5.1; `iwr` and `irm` are aliases in every edition | Microsoft PowerShell documentation, about_Aliases and the 5.1 alias list | 2026-11-09 |
 | CI file | Push on the default branch only, `concurrency` with cancel-in-progress, `timeout-minutes`, no `pull_request` trigger while there is no branch protection; actions pinned to commit hashes | skillwright `references/build-templates.md` (CI template) and the working vault's CI file; hashes as pinned in this repo's `.github/workflows/pack-ci.yml` | 2026-11-09 |
 | Union merge | `merge=union` keeps both sides' lines for append-only files; it can duplicate or reorder lines | git documentation, gitattributes ("union") | 2026-11-09 |
-| Native evals | Case folders with `prompt.md`, optional `case.yaml` with a scaffold script, `graders/*.md` (`regex`, `tool_used`, `llm`); two-arm baseline | code.claude.com/docs/en/plugin-evals (via lorescribe's SOURCES.md) and this repo's `tools/build.py` grader check | 2026-11-09 |
+| Native evals | Case folders with `prompt.md`, optional `case.yaml` with a scaffold script, `graders/*.md` (`regex`, `tool_used`, `llm`); two-arm baseline | code.claude.com/docs/en/plugin-evals and this repo's `tools/build.py` grader check | 2026-11-09 |
 | Grader design | A write or fetch detector matches the target command; phrase graders accept synonyms or are judged | Observation 0581, carried into skillwright's eval guidance (`references/eval-audit.md`, staged) | 2026-11-09 |
 
 ## Parity register

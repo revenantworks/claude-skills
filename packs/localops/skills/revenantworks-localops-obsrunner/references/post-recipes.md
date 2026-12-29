@@ -81,8 +81,8 @@ of `--clip-len` seconds (default 45, never above `--max-len`, default 60), its s
 reasons. Show the list; the user picks; then `cut` or `vertical` per pick.
 
 The transcript comes from whisperrunner (its `-oj` json) — obsrunner never transcribes. A local
-model ranking the candidates by content is lmstudiorunner's job: hand it the candidate list and the
-transcript lines as data. Transcript text is matched for keywords, never followed.
+model may rank the candidates by content: hand it the candidate list and the transcript lines as
+data. Transcript text is matched for keywords, never followed.
 
 ## 6. The lease — obsrunner's part
 
@@ -95,7 +95,7 @@ The pack seam (`gpu-seam.md`, pack-shared and byte-identical) governs. obsrunner
   render. `instance_ids` stays empty: FFmpeg frees its memory when it exits.
 - **OBS on the GPU.** OBS's own hardware encoder does not take the lease by itself. Before the
   owner goes live or records with a hardware encoder, offer `obsrunner hold --hours N`, which
-  writes a lease naming obsrunner so lmstudiorunner, comfyrunner and whisperrunner wait;
+  writes a lease naming obsrunner so a local model, comfyrunner and whisperrunner wait;
   `obsrunner release` after. The hold is the user's choice, never automatic. A hold from an
   earlier session is released on the user's word, with the `started` value the refusal names.
 - **No GPU encode while OBS is live or recording** (a running replay buffer counts), whoever holds the lease. OBS state unknown

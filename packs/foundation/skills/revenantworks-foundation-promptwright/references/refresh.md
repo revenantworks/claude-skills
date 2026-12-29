@@ -16,4 +16,4 @@
 4. **Hand back.** On claude.ai, repackage and hand back the `.skill`/zip; in Claude Code, edit in place.
 5. **End with a "seen, not applied" line:** each change on the verified pages that touches durable doctrine (a new default effort, a changed start-here pick), listed for the user, never acted on.
 
-Suggest a refresh when the snapshot stamp is more than 60 days old or a major model launches. **Staleness can arrive from outside:** a platform sweep or model watch (scoutwright, where installed) that sees a new, renamed or retired model flags `model-snapshot.md` stale and names `promptwright refresh`; this skill refreshes on that verb, never on the flag alone.
+Suggest a refresh when the snapshot stamp is more than 60 days old or a major model launches. **Staleness can arrive from outside:** a platform sweep or model watch that sees a new, renamed or retired model flags `model-snapshot.md` stale and names `promptwright refresh`; this skill refreshes on that verb, never on the flag alone.

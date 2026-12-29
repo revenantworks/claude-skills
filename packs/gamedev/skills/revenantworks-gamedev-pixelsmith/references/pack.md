@@ -1,6 +1,6 @@
 # Pack — gamedev *(standard profile)*
 
-> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-24** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
+> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-29** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
 
 | Member | Job | Route there when |
 |---|---|---|
@@ -22,7 +22,6 @@
 
 | Member | Other side (pack) | Line |
 |---|---|---|
-| pixelsmith | lorescribe (scribe) | Entity `visual:` tags are canon data lorescribe keeps, checks briefs against and hands to pixelsmith as a canon slice for a pixel-art project; directing the art from them — palette, spec block, acceptance — is pixelsmith's. Cold-listing: one description (lorescribe names pixelsmith, re-read 2026-10-01, RZ) |
 | pixelsmith | brandscribe (scribe) | Brand colour role tokens are an input brandscribe hands over; a pixel-art palette and per-band rules built from them are pixelsmith's. Cold-listing: one description (pixelsmith's description names brandscribe since 2026-10-01, unit PX; brandscribe's names pixelsmith in its body only). A web page's UI floor is uismith's (`critique`, moved from brandscribe `ui` on 2026-11-24); whether a sprite or icon reads against terrain at each zoom band is pixelsmith's (trigger row brandscribe N17, UIX). |
 
 **Pack conformance checks** (adopted 2026-08-29, scored on every member audit): **C-1 drift-audit verb** · **C-2 neutral default**.

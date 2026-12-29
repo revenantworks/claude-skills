@@ -1,6 +1,6 @@
 # Pack — gamedev *(standard profile)*
 
-> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-24** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
+> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-29** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
 
 | Member | Job | Route there when |
 |---|---|---|
@@ -23,7 +23,6 @@
 |---|---|---|
 | soundsmith | comfyrunner (localops) | Left (soundsmith) owns: the audio brief (palette, length, loop, licence gate) and the measured check of what comes back, whatever made it. Right (comfyrunner) owns: running the brief as a ComfyUI workflow on the local GPU, the model and recipe checks, and the GPU lease. Router keys on: direct and judge, or render. "Generate a jump sound" is soundsmith first (the brief), then comfyrunner (the run). Cold-listing: both descriptions (soundsmith's says a request to generate a game sound starts there with the brief, J1 E5, FX5; comfyrunner's names a game-sound brief as soundsmith's, J1 E6, FX4) |
 | soundsmith | whisperrunner (localops) | Left (soundsmith) owns: game audio direction — briefs, import rules, loudness, the measured check. Right (whisperrunner) owns: speech to text — transcripts and subtitles from audio. Router keys on: the direction of the audio. Sound out is soundsmith (via a runner); text out is whisperrunner. Cold-listing: both descriptions (re-read 2026-10-01, RZ) |
-| soundsmith | lorescribe (scribe) | Left (soundsmith) owns: turning motif lines and the pronunciation key into music and voice briefs. Right (lorescribe) owns: the canon itself — names, motifs, pronunciations. Router keys on: whether the deliverable is a brief or canon. soundsmith never edits canon. Cold-listing: both descriptions (re-read 2026-10-01, RZ) |
 | soundsmith | obsrunner (localops) | Left (soundsmith) owns: game audio direction. Right (obsrunner) owns: the stream mix audit (VOD track, loudness of a recording). Router keys on: game asset or stream. Cold-listing: none — table only. Left open 2026-10-01 (A5 PK-P3-1); reopen on a recorded misroute in J1 or a RESULTS run |
 | soundsmith | filmscribe (scribe) | Left (filmscribe) owns: the score inside a film it builds, composed in code. Right (soundsmith) owns: game and brand audio, its briefs and the measured file checks. Router keys on: a film's score or any other sound. Cold-listing: one description (filmscribe names soundsmith) |
 | soundsmith | brandscribe (scribe) | Left (brandscribe) owns: a brand's palette, type and voice. Right (soundsmith) owns: a brand's or website's theme, its loop and cuts, and who owns it. Router keys on: words and looks, or sound. "We need a jingle for our brand" is soundsmith. Cold-listing: one description (brandscribe names soundsmith) |

@@ -1,6 +1,6 @@
 # Pack — gamedev *(standard profile)*
 
-> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-24** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
+> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-29** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
 
 | Member | Job | Route there when |
 |---|---|---|
@@ -23,7 +23,6 @@
 
 | Member | Other side (pack) | Line |
 |---|---|---|
-| godotsmith | lorescribe (scribe) | Exported in-game strings are text for lorescribe `check`; build proof and engine conventions are godotsmith's |
 | godotsmith | gatewarden (warden) | Left (godotsmith) owns: the rule a hook enforces and its test — a run is verified only by its recorded script, test and failure counts against expected totals stated beforehand, never by a stamp file. Right (gatewarden) owns: placing and wiring the hook in settings, its install walkthrough, and the permission text around it. Router keys on: what must hold versus where it is wired |
 | godotsmith | skillwright (foundation) | Left (godotsmith) owns: GUT and CI assertions and guards in a game project — whether a test run can be believed. Right (skillwright, foundation) owns: trigger and assertion suites for a skill, a prompt or an agent spec (its evals entry, from the retired evalwright, re-pointed 2026-10-08). Router keys on: game code versus a skill package. godotsmith's trigger suite holds the near-misses (rows 15-16). Cold-listing: none — table only (neither description names the other, re-read 2026-10-08) |
 | godotsmith | landwright (foundation) | Left (godotsmith) owns: whether a Godot suite or build is green — the proof an addon release rests on (check A9 in landwright's `addon-ship.md`). Right (landwright) owns: the addon's release checks, the land, and a CI-time audit (`ci`); godotsmith keeps the proof that every shard of a sharded run ran. Router keys on: proof, release or CI time. Added 2026-11-24 with landwright 1.0.0; CI time added 2026-11-29. Cold-listing: both descriptions |

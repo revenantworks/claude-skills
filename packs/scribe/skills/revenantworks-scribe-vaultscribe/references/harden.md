@@ -86,7 +86,7 @@ each as a possible exfiltration or hiding route until the user says otherwise.
 
 ## What this does not cover
 
-- Deny rules narrow the tools; they are not a sandbox. A script the user runs, or a shell command not on the list, can still reach the network. Running ingests of untrusted clips inside a sandboxed machine is hypervrunner's (localops pack).
+- Deny rules narrow the tools; they are not a sandbox. A script the user runs, or a shell command not on the list, can still reach the network. Untrusted clips are safest ingested inside a virtual machine or container the user keeps for it.
 - Auditing the resulting settings across every level (user, project, local, managed), dead rules and hook safety is gatewarden's.
 - A leak already committed, or one in the history, is shieldwarden's.
 

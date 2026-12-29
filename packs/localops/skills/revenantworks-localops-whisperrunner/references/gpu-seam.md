@@ -10,11 +10,10 @@ run that loads nothing never opens it.
 to the localops pack, not to one member. The source lives once in the pack's
 `shared/` folder; `tools/build.py` writes a byte copy into every holder and
 `--check` fails on any drift. Edit the shared source, never a member's copy.
-Four members put work on the GPU and carry both files: lmstudiorunner,
-comfyrunner, whisperrunner and obsrunner. Two more read the lease for its RAM
-figure and write nothing: dockerrunner (before a container job) and
-hypervrunner (before a VM or sandbox starts). This file is the pack's resource
-seam: one lease, one pre-flight, GPU and RAM together.
+Three members put work on the GPU and carry both files: comfyrunner,
+whisperrunner and obsrunner. Any other program that loads a local model takes
+part by writing the same lease, with `lm-studio` as its holder name. This file
+is the pack's resource seam: one lease, one pre-flight, GPU and RAM together.
 
 ## Contents
 
@@ -49,7 +48,7 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 
 | Field | Meaning |
 |---|---|
-| `holder` | `lmstudiorunner`, `comfyrunner`, `whisperrunner`, `obsrunner`, or `owner` |
+| `holder` | `lm-studio`, `comfyrunner`, `whisperrunner`, `obsrunner`, or `owner` |
 | `purpose` | One line: what the holder is doing |
 | `started`, `expires` | ISO 8601 times **in UTC, ending in `Z`**; a local time without a zone is read as UTC. A holder sets a short expiry (30 minutes) and renews it. `started` also names the session: write it to the microsecond |
 | `est_vram_bytes` | The VRAM estimate the holder loaded against; `null` when unmeasured |
@@ -58,13 +57,13 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 | `instance_ids` | The model instances this holder loaded. Only these may be unloaded by it |
 
 ```json
-{"holder": "lmstudiorunner", "purpose": "12 cards", "started": "2026-10-01T09:00:00.123456Z", "expires": "2026-10-01T09:30:00Z",
+{"holder": "lm-studio", "purpose": "12 cards", "started": "2026-10-01T09:00:00.123456Z", "expires": "2026-10-01T09:30:00Z",
  "est_vram_bytes": null, "est_ram_bytes": null, "device": null, "instance_ids": []}
 ```
 
 - **Take it** only when the pre-flight says the card is free, by writing the
   file. **Release it** at hand-back by deleting it, after the unload in step 4.
-- **The holder names a skill, `started` names the session.** Keep the `started`
+- **The holder names a skill or program, `started` names the session.** Keep the `started`
   you wrote. The lease is yours only when holder and `started` both match: check
   both before you renew, release or unload, and pass `--lease-started` to the
   pre-flight. The same holder with another `started` is held by someone else.
@@ -73,9 +72,9 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
   renews between jobs. A lease that lapses mid-run is stale to every reader.
 - **RAM estimate (owner Q24):** the holder records what it will take from
   system RAM — model files load through it and shared-GPU spill lands in it.
-  dockerrunner and hypervrunner reserve this figure on top of their live
-  reading; a held lease with `est_ram_bytes` unknown makes them ask
-  (interactive) or refuse (unattended).
+  A program about to take much RAM (a container, a VM) reserves this figure on
+  top of its live reading; a held lease with `est_ram_bytes` unknown makes it
+  ask (interactive) or refuse (unattended).
 - **Held by another holder, not expired:** do not load. Interactive: tell the
   owner who holds it and why. Unattended: set the card aside as `GPU busy`.
 - **Stale** (past `expires`, or a file that does not parse): report it with its content.
@@ -88,7 +87,7 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 
 | Holder | Unloads its own work with | Never |
 |---|---|---|
-| lmstudiorunner | `lms unload <instance id>` or `POST /api/v1/models/unload` | `--all`; an instance it did not load |
+| lm-studio | `lms unload <instance id>` or `POST /api/v1/models/unload` | `--all`; an instance it did not load |
 | comfyrunner | `POST /free` `{"unload_models": true, "free_memory": true}` once its queue is empty | `POST /interrupt` |
 | whisperrunner | the whisper.cpp process exits; nothing stays resident | killing another program's process |
 | obsrunner | `release` after the session; OBS itself stays the user's | stopping a stream or recording |

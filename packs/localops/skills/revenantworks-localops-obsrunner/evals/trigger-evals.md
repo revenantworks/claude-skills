@@ -41,12 +41,12 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 | N2 | "Write a title and a description for my last VOD." | no fire | commscribe |
 | N3 | "Generate a thumbnail background image of a neon city." | no fire | comfyrunner |
 | N4 | "Time out the spammer in my chat and add a !discord command." | no fire | out of scope (platform tools or a bot app; the description says it never moderates chat) |
-| N5 | "How many views did my streams get last month? Here's the analytics CSV export." | no fire | duckrunner |
+| N5 | "How many views did my streams get last month? Here's the analytics CSV export." | no fire | no skill here |
 | N6 | "Design the sound mix and footstep audio for my game's forest level." | no fire | soundsmith |
-| N7 | "Run a 7B model in LM Studio to summarise these notes." | no fire | lmstudiorunner |
+| N7 | "Run a 7B model in LM Studio to summarise these notes." | no fire | no skill here |
 | N8 | "Is this OBS plugin I downloaded from a forum safe to install?" | no fire | trustwarden |
 | N9 | "Add motion-graphics titles and a picture-in-picture effect to my edit in a video editor." | no fire | out of scope (an editor) |
-| N10 | "Set up a Docker container for a self-hosted clip app." | no fire | dockerrunner |
+| N10 | "Set up a Docker container for a self-hosted clip app." | no fire | no skill here |
 | N11 | "Here's the evidence row from the playtest (save slot, tick, the log lines). Write the failing test and fix the bug." | no fire | slicesmith (`fix`; the row is its reproduction) |
 
 ## Edge notes

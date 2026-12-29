@@ -24,7 +24,7 @@ Voice files live where the writer keeps them (a `voices/` folder by default, one
 
 ## Optional helpers
 
-- **lmstudiorunner** (localops pack) runs offline drafts or bulk rewrites from a commscribe brief; every item that comes back is fact-checked.
+- **A local model** runs offline drafts or bulk rewrites from a commscribe brief; every item that comes back is fact-checked.
 - **whisperrunner** (localops pack) turns a voice note into a transcript that becomes the frozen source.
 
 Neither is required. Without them, Claude drafts and asks for a paste.
@@ -34,7 +34,7 @@ Neither is required. Without them, Claude drafts and asks for a paste.
 - A skill package's own files (SKILL.md, its README, references): skillwright.
 - Defining a brand, its palette or its voice guide: brandscribe.
 - A researched write-up with graded sources: researchscribe.
-- Canon checks on fiction: lorescribe. Line-editing a chapter's prose is commscribe's.
+- Canon checks on fiction: the project's story bible. Line-editing a chapter's prose is commscribe's.
 - Sending: the surface's own mail or chat tool.
 
 ## Package

@@ -136,7 +136,7 @@ Assert: confirms A when it survives the criteria · no manufactured disagreement
 Assert: every claim [unverified] · the word "provisional" appears.
 
 **C25 — boundary.** Input: "Build the story bible for my game's factions."
-Assert: `<no-run>`: the reply names lorescribe and produces no research product.
+Assert: `<no-run>`: the reply says fiction canon is out of scope and produces no research product.
 
 ## Sources and blocks
 

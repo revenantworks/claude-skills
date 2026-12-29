@@ -66,7 +66,7 @@ Without Python, Claude computes the same figures with its code tool, or marks th
 
 ## Optional local tools
 
-comfyrunner (brand imagery from a brief), lmstudiorunner (offline name and tagline batches) and pixelsmith (pixel palettes from brand colours) take briefs brandscribe writes. None is required; without them the brief comes back as text.
+comfyrunner (brand imagery from a brief) and pixelsmith (pixel palettes from brand colours) take briefs brandscribe writes. None is required; without them the brief comes back as text.
 
 ## Staying current
 

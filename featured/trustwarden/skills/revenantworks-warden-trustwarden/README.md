@@ -30,7 +30,8 @@ data route before it is adopted.
   `references/install-walkthrough.md`.
 - Send candidate content to a remote scanner or an LLM analyzer without your yes.
 - Write a settings file, a marketplace file or a hook. It names the rules; gatewarden writes them.
-- Run an unknown author's binary on the host. That goes to a sandbox (hypervrunner).
+- Run an unknown author's binary on the host. `trustwarden sandbox` opens a throwaway Windows for it,
+  with networking off.
 
 ## Package
 

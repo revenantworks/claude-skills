@@ -1,6 +1,6 @@
 # foundation pack
 
-**Ten wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
+**Nine wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
 standalone profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
@@ -23,13 +23,8 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 | `revenantworks-foundation-handoffwright` | Committed session handoffs and forward task briefs | *"Write the handoff"* |
 | `revenantworks-foundation-landwright` | Lands committed work on main; checks a Godot addon before it ships | *"Land the parser branch"* |
 | `revenantworks-foundation-pacewright` | Subscription usage pacing across the meters | *"I'm at 70% weekly, what can still run?"* |
-| `revenantworks-foundation-scoutwright` | Searches the web for what is new in Claude and brings back an adopt list to improve your skills, projects and setup; blocked sites via researchscribe | *"What changed in Claude Code since last month, and what should I adopt?"* |
 
 **Featured:** pacewright also ships on its own as a one-skill plugin (`/plugin install pacewright@revenantworks`).
-
-**Capstones** in `capstone/` drive the wrights end to end (all ten wrights, landwright as the land step): Hallmark Run (build one skill) and
-Upkeep Run (maintenance: pace the sweep, find what is stale, audit, fix behind one gate, verify,
-release or hand off).
 
 ## Pack rule
 
@@ -54,7 +49,6 @@ blocker.
 | Cut what a skill package costs, behavior held constant; score its waste; budget a set | skillwright | "get this SKILL.md under 300 lines", `skillwright slim` |
 | Why a skill did not fire, or why a run cost too much | skillwright | "why didn't my skill trigger", `skillwright diagnose` |
 | Build, test or audit the MCP tools our plugin or mod ships: routing names, input schemas, the output shape the host checks, error results, one contract test per tool | skillwright | "my plugin's tool fails the output check", `skillwright mcp` |
-| Build a `build` row from scoutwright's bench (a skill the public repos lack) | skillwright | "build bench row 3 with skillwright", `skillwright` + the bench row (Entry — Build) |
 | Write, fix, red-team or score a prompt; cut a prompt's tokens with behavior held constant | promptwright | "improve this prompt", `promptwright slim` |
 | Which model or tier runs a task, or a per-subtask target table for a plan | promptwright | `promptwright model`, "tier my plan" |
 | Stress-test a request before anything is built; write the settled decisions; resume an open grill; questions for someone else | grillwright | "grill me", `grillwright resume`, `grillwright questionnaire` |
@@ -66,9 +60,6 @@ blocker.
 | Check every unit against its brief, then for quality, before it lands; keep a decision map for a run longer than one session | dispatchwright | "review each unit before it lands", `dispatchwright` |
 | Pace subscription usage: the 5-hour, weekly, per-model and CI meters, spend modes, a leak check, a new model's baseline | pacewright | "I'm at 70% weekly, what can still run", `pacewright` |
 | Where the tokens went: spend by skill, subagent and expensive prompt, read from local transcripts | pacewright | "which skill is eating my usage", `pacewright spend` |
-| What changed on the Claude platform and what it means for this setup; stale model tables in skills | scoutwright | "what changed in Claude Code since last month", `scoutwright sweep` |
-| Whether a new model or feature fits a kind of work, and where to use it | scoutwright | "can the new model handle coding work", `scoutwright fit` |
-| Bench your skill roster against public skill and plugin repos: one build, adopt or skip verdict per find (build rows go to skillwright, adopt rows to trustwarden first) | scoutwright | "bench my skills against what's out there", `scoutwright bench` |
 | A committed session handoff or a forward task brief, on demand or before a pause | handoffwright | "write the handoff", "pause here", `handoffwright` |
 | Hand the work to a fresh background agent now, its state verified against git | handoffwright | "hand this to a fresh agent", `handoffwright now` |
 | Land committed work on main: local CI, the branch to `origin`, the PR, hosted CI, a merge commit, the run on main read back | landwright | "land it", "get this merged", `landwright` |
@@ -121,9 +112,7 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
   durability contract and reconciled against origin. A plan's target table with nothing to dispatch,
   or a single tier pick, stays promptwright's. dispatchwright never places its own trigger hook
   (rigwright) and never runs anything unattended (agentwright).
-- **scoutwright judges a new model's fit; dispatchwright changes its tiers.** A new model's
-  per-class fit is `scoutwright fit`; a change to the fan-out tier table goes only through
-  `dispatchwright refresh`.
+- **A new model changes a fan-out tier only through `dispatchwright refresh`.**
 - **dispatchwright runs the fan-out; pacewright paces the account.** Units, the plan table and the
   stop before launch are dispatchwright's; the week's budget per meter, spend modes, window fit, leak
   check and model baselines are pacewright's. The seam is a data file, never a file load: pacewright

@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-promptwright
-description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; to cut a prompt that costs too many tokens, behavior held; or say promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; interviews grillwright's; installed local models lmstudiorunner's.
+description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; to cut a prompt that costs too many tokens, behavior held; or say promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; interviews grillwright's.
 license: Apache-2.0
 compatibility: Ships no code; no bash or installs in a build. Web search only for an external fact a prompt needs and for refresh, the one entry that writes files (references/model-snapshot.md, plus this skill's version, CHANGELOG and eval stamps). A savable prompt card is an opt-in HTML artifact. No packages.
 metadata:
@@ -207,7 +207,7 @@ Keep going: harden + examples · switch model · generate savable prompt card ·
 
 ## Entry — Model
 
-**"promptwright model"** (or "which model / tier for X" — a live task, not a prompt to build). No prompt: one recommendation, `Tier X — model · effort · one-line why`, with the flip condition. **Plan grain** ("tier my plan") delivers a target table with a living-table contract, a standing rule and fan-out agent counts, after asking whether any allowance should be *used*, not just stayed under. It covers only plans no fan-out dispatches; handoffwright calls it for a brief's `Model:` line. A new model's per-class fit is scoutwright `fit`; a tier change still goes only through Refresh. Read `model-routing.md` for the steps and contracts.
+**"promptwright model"** (or "which model / tier for X" — a live task, not a prompt to build). No prompt: one recommendation, `Tier X — model · effort · one-line why`, with the flip condition. **Plan grain** ("tier my plan") delivers a target table with a living-table contract, a standing rule and fan-out agent counts, after asking whether any allowance should be *used*, not just stayed under. It covers only plans no fan-out dispatches; handoffwright calls it for a brief's `Model:` line. A tier changes only through Refresh. Read `model-routing.md` for the steps and contracts.
 
 ## Behavior notes
 

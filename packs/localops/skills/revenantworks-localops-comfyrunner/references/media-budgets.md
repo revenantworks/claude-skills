@@ -12,7 +12,7 @@
 4. Owner values in `gpu-config.json`
 5. Tiled decode values
 6. The test run and the projection
-7. Unloading the LLM first — the lmstudiorunner seam
+7. Unloading the LLM first — the LM Studio seam
 8. Hand-back
 9. Verdicts and modes
 
@@ -121,13 +121,13 @@ grid), stops the full run: report it with the node and the exception.
 **No full run without a clean test run in the same session** — unless the same workflow,
 at the same size, already finished cleanly on this machine and the user says so.
 
-## 7. Unloading the LLM first — the lmstudiorunner seam
+## 7. Unloading the LLM first — the LM Studio seam
 
 Run `python scripts/gpu_preflight.py --holder comfyrunner --mode <mode>` (no `--model`:
 this is an occupancy read). It reads the pack lease, LM Studio's loaded instances and
 ComfyUI's queue. Then:
 
-- **Lease held by another holder and live** (lmstudiorunner mid-run, or `owner`): its work
+- **Lease held by another holder and live** (`lm-studio` mid-run, or `owner`): its work
   is in flight. Do not unload anything. Interactive: say who holds it and why.
   Unattended: set the job aside as `GPU busy`.
 - **Stale lease:** report its content. The user clears it; never taken over unattended.
@@ -146,9 +146,10 @@ ComfyUI's queue. Then:
 run, R is at least the sum of the workflow's model files (checkpoint, text encoders, VAE —
 each loads through system RAM, and offloaded weights stay there), plus a few GiB for a video
 decode. State the figure and how it was summed. Without it the lease records RAM as
-unknown, and dockerrunner and hypervrunner ask or refuse until the lease is released.
+unknown, and a program that reads the lease before it takes RAM has to ask or refuse until
+it is released.
 
-This is the mirror of lmstudiorunner's rule in `gpu-seam.md` section 4: each runner frees
+This is the mirror of LM Studio's rule in `gpu-seam.md` section 4: each runner frees
 its own models at hand-back, and touches the other's only when the lease or the user
 says it may.
 
@@ -156,7 +157,7 @@ says it may.
 
 When the run, or the batch of runs the user asked for, is done: `comfy_client.py free`
 (refuses while anything is queued), then `comfy_client.py lease release --lease-started S`. Never reload the
-LLM; lmstudiorunner loads what it needs. Report what was freed.
+LLM; its own program loads what it needs. Report what was freed.
 
 ## 9. Verdicts and modes
 

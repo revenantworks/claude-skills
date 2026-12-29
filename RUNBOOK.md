@@ -211,7 +211,7 @@ prints a conformance line for every pack, so a pack without its own clause
 gets the stated default. Before 2026-08-07 it silently got the *first* pack's
 line instead, so a pack's `pack.md` stated another pack's conformance checks as
 its own. Optional but expected:
-`**<pack> capstone:**`, `**<pack> canonical repo:**`, a `**<pack> seam notes:**`
+`**<pack> canonical repo:**`, a `**<pack> seam notes:**`
 block, and a routing guide in the pack README (an installed plugin never loads a
 pack `CLAUDE.md`).
 
@@ -256,4 +256,4 @@ command. A NOT-RUN is not a pass.
 ## Policies
 Restamp per pack (registry Notes; default lazy): rebuild/upload only changed
 members + the registry carrier. Release bar: discoverability pass, no open
-P0/P1, repo/release/account parity, current capstone card.
+P0/P1, repo/release/account parity.

@@ -34,8 +34,7 @@
 - `references/gpu-seam.md` and `scripts/gpu_preflight.py` — pack-shared, copied byte-identical
   from comfyrunner at the 0.1.0 build. whisperrunner's holder name, release verb and CPU rule
   live in `references/checks.md`, section 6, because the shared copy is not edited per member.
-- lmstudiorunner (unload; work on a finished transcript), comfyrunner (audio generation),
-  soundsmith (game audio direction), researchscribe (transcripts as sources), trustwarden
+- comfyrunner (audio generation), soundsmith (game audio direction), researchscribe (transcripts as sources), trustwarden
   (vetting a third-party binary) — named in the body, never required.
 
 ## Parity register *(dated 2026-12-24; re-check every 90 days)*

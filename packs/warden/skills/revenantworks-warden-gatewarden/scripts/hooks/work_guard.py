@@ -32,7 +32,7 @@ Rules (every one hard: guard in every mode, since each was already a standing ru
                            `git read-tree --reset -u`, when the tree there has changes; and `git clean -f`
                            (any spelling, not `-n` or `-i`) when it would remove something. The note
                            names the files the command would destroy, measured first with
-                           `git diff --name-only` and `git clean -n` (scoutwright bench 2026-11-30,
+                           `git diff --name-only` and `git clean -n` (tool bench 2026-11-30,
                            idea from anthropics/claude-code-playground blast-radius). A one-file
                            `git restore <file>` passes: it is the fix the other notes name.
   work_guard.live_task     `Register-ScheduledTask`, `Set-ScheduledTask`, `Unregister-ScheduledTask` or

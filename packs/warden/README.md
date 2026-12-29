@@ -39,13 +39,10 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 | Write or review a hook that gates a command | gatewarden `hooks` | agentwright (the design of the agent) |
 | One map of every settings level, rule and hook, with a proposed home for each | gatewarden `layout` | rigwright (writing the config) |
 | Too many approval prompts or hook refusals; which rule or hook caused them; is a quieter settings file still safe | gatewarden `friction` | pacewright (usage, not prompts) |
-| Disk space, or where Claude read and wrote against what it is granted | gatewarden `map`, `footprint` | dockerrunner (a growing Docker disk image) |
+| Disk space, or where Claude read and wrote against what it is granted | gatewarden `map`, `footprint` | shieldwarden (what the files hold) |
+| Open an unknown download where it cannot touch your files | trustwarden `sandbox` | shieldwarden (scanning what comes back) |
 
 **Featured:** trustwarden also ships on its own as a one-skill plugin (`/plugin install trustwarden@revenantworks`).
-
-**Capstone:** the Gatehouse Run in `capstone/` lets one outside tool in on written terms: vetted,
-admitted with the narrowest permissions and credentials, watched through first use, and checked for
-leaks before anything it touched is pushed.
 
 ## Pack rule
 

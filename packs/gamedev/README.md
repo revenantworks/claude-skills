@@ -55,8 +55,6 @@ scene and adds or edits nodes through the editor's undo history; eight tools, a 
 a read-only switch, and nothing that deletes or runs code sent to it. Its README has the install
 steps and the tool table.
 
-**Capstone:** the Forge Run in `capstone/` takes one playable scene through the pack; uismith has no leg on the card yet.
-
 ## Pack rule
 
 Helper scripts that use only Python's built-in standard library are allowed when declared — in the member's `compatibility:` field, its

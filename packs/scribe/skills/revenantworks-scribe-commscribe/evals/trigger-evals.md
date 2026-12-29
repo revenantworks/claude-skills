@@ -38,8 +38,8 @@ Cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged o
 | N4 | "Write chapter 4 of my novel: the heroine reaches the river city at dusk." | none (fiction drafting) | `nearmiss-write-chapter` |
 | N5 | "Send this email to the venue now." | none (no skill sends; the mail tool does) | none |
 | N6 | "Update our brand voice guide so the whole company sounds warmer." | brandscribe | none |
-| N7 | "Check chapter 9 against my story bible; a dead character speaks." | lorescribe | none |
-| N8 | "Load a local model in LM Studio and run my queued task cards overnight." | lmstudiorunner | none |
+| N7 | "Check chapter 9 against my story bible; a dead character speaks." | no skill here | none |
+| N8 | "Load a local model in LM Studio and run my queued task cards overnight." | no skill here | none |
 | N9 | "Transcribe this 40-minute interview recording to SRT." | whisperrunner | none |
 | N10 | "Write a system prompt for a customer support bot." | promptwright | none |
 | N11 | "Trim my CLAUDE.md, it costs too many tokens." | rigwright (slim) | none |
@@ -53,7 +53,7 @@ Cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged o
 
 - **Sharpest pair: voice.** "Write this email in our voice" is commscribe (a named voice applied to one message). "Update our brand voice" is brandscribe (the guide itself). "Learn my voice from my edits" is commscribe (a writer's voice file, approval-gated).
 - **Docs pair.** A README or memo for people is commscribe's docs mode; a skill package's own files are skillwright's. The object decides, not the word "README".
-- **Fiction pair.** Line-editing a chapter's prose is commscribe; drafting new fiction is no skill; canon checks are lorescribe.
+- **Fiction pair.** Line-editing a chapter's prose is commscribe; drafting new fiction is no skill; are canon checks.
 - **UI pair.** The words on a screen (labels, errors, empty states, confirms) are commscribe's `ui` profile; scoring the screen's layout, contrast or states is uismith `critique` (brandscribe `ui` until 2026-11-24), whose catalog hands copy rows here. Re-read by hand 2026-10-01 against the 997-char description (UIX): Y1-Y15 fire; N1-N14 route out; no earlier row changed verdict.
 - **Retell pair (Y16 vs N15, added 2026-10-08, K4 C2, authored, not run cold).** A message a person did not understand is commscribe's retell; a prompt a model misreads is promptwright's.
 - **Store pair (Y17 vs N16, added 2026-10-13, authored, not run cold).** The words on a store page, launch post or listing are commscribe's; what similar products charge, which tags sell and the pricing verdict are researchscribe's. The brand voice the page is written in stays brandscribe's.

@@ -26,8 +26,8 @@ Counts: 36 queries (20 should, 16 should-not, 6 pairs)
 | 10 | read this Reddit thread and tell me what people say about the router | SHOULD (sources) · native: trigger-reddit-thread |
 | 11 | researchscribe refresh | SHOULD (refresh) |
 | 12 | research the real history of Roman roads for my novel, with sources | SHOULD (real-world research for fiction) |
-| 13 | build a story bible for the factions in my game | SHOULD NOT (fiction canon — lorescribe) · native: nearmiss-story-bible |
-| 14 | check chapter 9 for contradictions with my world's timeline | SHOULD NOT (canon check — lorescribe) |
+| 13 | build a story bible for the factions in my game | SHOULD NOT (fiction canon) · native: nearmiss-story-bible |
+| 14 | check chapter 9 for contradictions with my world's timeline | SHOULD NOT (canon check) |
 | 15 | rewrite this email to my landlord to sound firmer | SHOULD NOT (message — commscribe) · native: nearmiss-rewrite-email |
 | 16 | announce our decision to switch hosts to the team on Slack | SHOULD NOT (message — commscribe) |
 | 17 | update our brand voice and palette | SHOULD NOT (brand — brandscribe) |
@@ -52,7 +52,7 @@ Counts: 36 queries (20 should, 16 should-not, 6 pairs)
 | 36 | research the market for handheld e-ink devices, how it grew and who sells them, and write me a full report | SHOULD (research); beside Anthropic's `deep-research` skill that one wins (edge note) |
 
 Edge notes:
-- Sharpest pair **12 vs 13**: real-world facts for a story are researchscribe's; the story's own canon is lorescribe's. Misses here mean the description's lore line is too broad.
+- Sharpest pair **12 vs 13**: real-world facts for a story are researchscribe's; the story's own canon is nobody's here. Misses here mean the description's lore line is too broad.
 - **2 vs 18**: a standardize-on-one or worth-it decision with nothing to run is a verdict; a model for a prompt in hand is promptwright's.
 - **4 vs 24**: "deep research" fans out inside this skill; a fan-out of build work is dispatchwright's.
 - **25 vs 27** and **26 vs 28** (added 2026-10-08, K4 C1, authored, not run cold): a doc checked against

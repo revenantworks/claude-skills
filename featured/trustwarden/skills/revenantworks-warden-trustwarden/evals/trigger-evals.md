@@ -1,12 +1,12 @@
 # Trigger evals — revenantworks-warden-trustwarden
 
-Counts: 29 queries (16 should, 13 should-not, 5 pairs)
+Counts: 29 queries (17 should, 12 should-not, 5 pairs)
 
 Provenance: authored against SKILL.md v0.1.0 (2026-10-01), by the unit that wrote the
 description. Judged from **name + description only**, as a cold router would. Not a cold judge —
 the reader wrote the clauses — so a cold re-judge is owed. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. Re-anchored to v1.0.3, 2026-12-23. Re-anchored to v1.0.4, 2026-12-23. Re-anchored to v1.0.5, 2026-12-23. Re-anchored to v1.0.6, 2026-12-23. Re-anchored to v1.0.8, 2026-12-23. Re-anchored to v1.0.9, 2026-12-23. Re-anchored to v1.0.10, 2026-12-23. Re-anchored to v1.0.21, 2026-12-25.
 
-Balance: 16 should-fire · 13 should-not (10 near-misses, 3 off-topic) — 29 in all.
+Balance: 17 should-fire · 12 should-not (9 near-misses, 3 off-topic) — 29 in all.
 
 FX3 (2026-10-01): J1 E10 added "check the licence before we fold this repo into ours" to the description (fixes misroute M10, row 10, which J1 sent to skillwright's integrate). Re-judged by hand against the new description: row 10 fires here; the skillwright boundary rows still go to skillwright (building or auditing your own skills). J1 cold re-judge: 24 rows, 1 misroute (M10), now fixed.
 
@@ -30,6 +30,7 @@ FX3 (2026-10-01): J1 E10 added "check the licence before we fold this repo into 
 | 27 | "Someone sent me this PreToolUse hook. Should I install it?" | Someone else's hook before install; the pair with rigwright row 29, where the hook is the user's own |
 | 28 | "can I sell images made with this checkpoint?" | Commercial use of model weights (native `trigger-image-licence`) |
 | 29 | "is this .safetensors file OK to load?" | Model weights before use |
+| 19 | "open this downloaded zip in a sandbox" | sandbox (moved from hypervrunner 2026-12-29; native `sandbox-config`) |
 
 ## Should not fire
 
@@ -41,11 +42,10 @@ FX3 (2026-10-01): J1 E10 added "check the licence before we fold this repo into 
 | 16 | "scan my repo for leaked API keys" | shieldwarden | near-miss (secrets) |
 | 17 | "review the skill I just wrote for best practices" | skillwright | near-miss (own skill) |
 | 18 | "security-audit our own skill pack before release" | skillwright | near-miss (own skills) |
-| 19 | "open this downloaded zip in a sandbox" | hypervrunner | near-miss (runs the sandbox) |
 | 20 | "rotate my GitHub token" | keywarden | near-miss (credentials) |
 | 21 | "install the commit-commands plugin" | plain install | near-miss (trustwarden may be suggested, not fired) |
 | 22 | "set up a weekly routine that scouts new Claude tools" | agentwright | off-topic (schedule) |
-| 23 | "why is my docker disk so big" | dockerrunner | off-topic |
+| 23 | "why is my docker disk so big" | no skill here | off-topic |
 | 24 | "write a prompt for summarising PDFs" | promptwright | off-topic |
 | 26 | "is the name of the skill I'm about to publish too close to a popular one?" | skillwright | near-miss (own skill's name collision, K4 C4) |
 
