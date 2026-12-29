@@ -1808,6 +1808,75 @@ def sync_member_notice(pack: str, roster: list[str], root: Path | None = None, w
     return n
 
 
+INSTALL_MARK = "<!-- install -->"
+INSTALL_BLOCK = re.compile(r"<!-- install:begin.*?<!-- install:end -->", re.S)
+
+
+def render_install(pack: str, member: str, repo: str, market: str) -> str:
+    """The install steps of one member, the same for every member. The repo's name and the marketplace's name come
+    from marketplace.json, so a new name is one edit there and one build."""
+    return f"""<!-- install:begin, written by tools/build.py -->
+## Install
+
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
+
+```
+npx skills add {repo} --skill {member} -g
+```
+
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
+
+**In Claude Code, with the rest of its pack:**
+
+```
+/plugin marketplace add {repo}
+/plugin install {pack}@{market}
+```
+
+**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- install:end -->"""
+
+
+def sync_install(pack: str, roster: list[str], root: Path | None = None, write: bool = False) -> int:
+    """Write (write=True) or verify the install steps in every member's README.
+
+    A README holds the line `<!-- install -->` once; the build turns it into the block and keeps the block fresh. A README
+    with neither fails, because then nobody outside Claude Code learns how to install the skill (found in all 21 on
+    2026-12-29). A repo whose marketplace names no repository is a no-op."""
+    root = root or ROOT
+    mkt = root / ".claude-plugin" / "marketplace.json"
+    cat = json.loads(_read(mkt)) if mkt.is_file() else {}
+    url = next((p["repository"] for p in cat.get("plugins", []) if p.get("name") == pack and p.get("repository")), "")
+    if not url:
+        return 0
+    n = 0
+    for full in roster:
+        readme = root / "packs" / pack / "skills" / full / "README.md"
+        if not readme.is_file():
+            continue
+        n += 1
+        text = _read(readme)
+        block = render_install(pack, full, "/".join(url.rstrip("/").split("/")[-2:]), cat["name"])
+        if INSTALL_BLOCK.search(text):
+            new = INSTALL_BLOCK.sub(lambda _: block, text, count=1)
+        elif INSTALL_MARK in text:
+            new = text.replace(INSTALL_MARK, block, 1)
+        else:
+            fail(f"{full}/README.md has no install steps: add the line {INSTALL_MARK} and run tools/build.py")
+            continue
+        if new == text:
+            continue
+        if write:
+            _write_text(readme, new)
+            print(f"  ✎ install steps → {full}/README.md")
+        else:
+            fail(f"{full}/README.md: install steps drift — run tools/build.py (edit render_install, never a copy)")
+    return n
+
+
 PACK_EVAL_SEP = "--"
 # The generated pack suite's folder, named in each pack's plugin.json `experimental.evals` (unit K8e,
 # owner M7). Never "evals": under the default name `claude plugin eval` opens every folder with an
@@ -2628,6 +2697,8 @@ def main() -> int:
         if n_notice:
             print(f"registry[{pack}]: {n_notice} member NOTICE cop{'y' if n_notice == 1 else 'ies'} "
                   f"from packs/{pack}/NOTICE")
+        if not FOOTPRINT:
+            sync_install(pack, [m for m, _, _ in members], ROOT, write=not CHECK)
         for folder in folders:
             if not folder.is_dir():
                 continue
