@@ -15,7 +15,7 @@ Tiers rank **value to the role**, never how many incumbents the field holds — 
 - **high-value** — real recurring need, less frequent or less load-bearing. Build after must-haves.
 - **nice-to-have** — plausible but unproven need. Default: record, don't build. A nice-to-have earns a build only when the user asks for it by name at the gate.
 
-An incumbent never moves a candidate off the roster. Where strong incumbents own a job, the candidate is built to **parity-plus-margin** (`rubrics.md` — Parity verdict): the Parity plan cell names the strongest incumbents, the margin the member will add, and the iterate proposals that beat the field. Two cases are not candidates at all, and the map records them on their own rows:
+An incumbent never moves a candidate off the roster. Where strong incumbents own a job, the candidate is built to **parity-plus-margin** (`rubrics.md` — Is it worth building): the Parity plan cell names the strongest incumbents, the margin the member will add, and the iterate proposals that beat the field. Two cases are not candidates at all, and the map records them on their own rows:
 
 - **tool** — runtime infrastructure (an MCP server, a CLI, an API) that does the job. It is adopted as a tool a member drives, never rebuilt; the row names the member that drives it, and that member's parity line is *drives it as well as the best skill that drives it*.
 - **sibling** — a job another registered pack already owns. It routes there by a boundary sentence and a seam: routing, not a gap.

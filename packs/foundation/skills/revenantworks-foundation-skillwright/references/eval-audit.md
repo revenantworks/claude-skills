@@ -4,7 +4,7 @@ Read on an evals audit, beside `suite-standards.md` (the standards each check sc
 
 ## Audit scoring
 
-The checks and the P0 line live in SKILL.md's Entry — Evals (audit; anchors: `rubrics.md` — Scoring anchors) and bind whether or not this file is open. Overall = average of the checks scored, one decimal: five, plus **claims** when the target has a parity register (rules in `claim-cases.md`), minus boundary pairs when it is N/A.
+The checks and the P0 line live in SKILL.md's Entry — Evals (audit; anchors: `rubrics.md` — Scoring) and bind whether or not this file is open. Overall = average of the checks scored, one decimal: five, plus **claims** when the target has a parity register (rules in `claim-cases.md`), minus boundary pairs when it is N/A.
 
 **A case no-skill output would pass is non-discriminating.** For each case, read every assert and ask whether a plausible run with no skill loaded would pass it. A case whose every assert passes that test proves nothing about the skill: file it P1 and name the assert to sharpen (the skill's own mechanism, an exact count, a required flag), never add more generic asserts. This is the static form of skill-creator's analyst pass, done before any run is paid for. Scoring self-containment means running the suite the way its reader would: a human with the file, no tooling, no skillwright — if any case stalls waiting for something to be installed, that is the finding.
 

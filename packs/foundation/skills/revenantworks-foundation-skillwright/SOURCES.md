@@ -4,6 +4,21 @@ Last verified: 2026-12-24 (the parity registers below; upkeep reads this stamp).
 
 This skill is assembled from public, citable material. Each section below carries its own verification date; there is no single file-wide date. The Rubric A baseline in `references/rubrics.md` carries its own Last-verified stamp; a build re-researches it, an audit when it is due — run "skillwright refresh" to regenerate it.
 
+## The rubric: four companies, the open format, three studies (read 2026-12-29)
+
+*Applies to: `references/rubrics.md`.* Pages marked (s) were read partly through a summary; a limit from them is checked again before it decides a finding.
+
+| Source | Taken from it |
+|---|---|
+| Agent Skills format and guides — https://agentskills.io/specification · /skill-creation/best-practices · /optimizing-descriptions · /evaluating-skills · /using-scripts | the limits, the six keys, trigger tests, rules for scripts |
+| Anthropic — https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices · /overview · https://code.claude.com/docs/en/skills (s) · skill-creator in https://github.com/anthropics/skills | length, structure, feedback loops, tests with and without; Claude Code's limits |
+| OpenAI — https://learn.chatgpt.com/docs/build-skills (s) · skill-creator in https://github.com/openai/skills (repo marked as replaced by openai/plugins) | folders, the shared budget, names-only listing, `agents/openai.yaml` |
+| Google — https://antigravity.google/docs/skills | folders, the 20,000-token budget, reading limits, one purpose per skill |
+| xAI — https://docs.grok.com/build/features/skills-plugins-marketplaces | folders, which keys are read, that extra keys are ignored |
+| SkillsBench — https://arxiv.org/html/2602.12670v1 (s) | gain with and without skills, number and length of skills, skills a model wrote itself |
+| SKILL.md anatomy and smells — https://arxiv.org/html/2607.01456 (s) | the common weaknesses in 238 popular skills |
+| OpenSkillEval — https://arxiv.org/html/2605.23657v2 | how often agents open a skill they have; cost |
+
 ## Skill authoring — Anthropic primary sources (verified 2026-07-12; the pages named in the `references/rubrics.md` stamp re-read 2026-12-23)
 
 *Applies to: `references/rubrics.md` (Rubric A), `references/build-templates.md`, `references/description-crafting.md`, `references/eval-doctrine.md`.*

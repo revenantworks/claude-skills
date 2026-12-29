@@ -16,7 +16,7 @@ and never as a requirement: skillwright's own audit is the verdict either way.
 - **Vet it first.** A scanner is third-party code that reads every file it is pointed at.
   Before its first run, it goes through trustwarden's vet (warden pack, optional) like any other
   install, and runs under the terms that vet sets. Without trustwarden, apply this skill's
-  Third-party adoption rules (`rubrics.md` — Audit application notes) to the scanner itself, or
+  Third-party adoption rules (`rubrics.md` — Security) to the scanner itself, or
   skip it and say "scanner not vetted, not run".
 - **Run it on the checkout, read-only.** Point it at the repository copy of the skill, never an
   installed or linked copy, and use its offline mode where it has one, so no file content leaves

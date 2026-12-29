@@ -138,7 +138,7 @@ Contract tests are code tests: they live in the plugin's own test folder, not in
 
 ## Audit rows
 
-Catalog per `rubrics.md` — Audit catalog rows; IDs `MCP-n`.
+Catalog per `rubrics.md` — What a finding must carry; IDs `MCP-n`.
 
 | Sev | Finding |
 |---|---|

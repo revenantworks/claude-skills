@@ -49,7 +49,7 @@ The rule that generates the map: each calendar surface is refreshed by its ownin
 
 **The refresh itself** (0978). Read repository facts (state, licence, last release, renamed or archived) from one saved API answer: a page summary leaves them out and does not say so. To prove that a page lacks something, search its raw text for the exact words. List what the new date will cover, read all of it, and set the date last. A page that mixes facts read and facts tried names both dates in its head, and a row that was not read again keeps its own older date.
 
-One surface class breaks the owning-verb rule on purpose: a member's **parity register** (`SOURCES.md`, 90-day calendar, `rubrics.md` — Parity verdict). The user of that re-check is skillwright, not the member, because re-running an incumbent scan is skillwright's Audit step 4 whatever the member's job. Upkeep runs it score-only: the register's stamp and rows move for what the scan actually checked, and any finding it raises — a lost margin, an untested claim, an OVERTAKEN verdict — is reported for an Audit on that member, never applied here.
+One surface class breaks the owning-verb rule on purpose: a member's **parity register** (`SOURCES.md`, 90-day calendar, `rubrics.md` — Is it worth building). The user of that re-check is skillwright, not the member, because re-running an incumbent scan is skillwright's Audit step 4 whatever the member's job. Upkeep runs it score-only: the register's stamp and rows move for what the scan actually checked, and any finding it raises — a lost margin, an untested claim, an OVERTAKEN verdict — is reported for an Audit on that member, never applied here.
 
 ## Degradation by environment
 
