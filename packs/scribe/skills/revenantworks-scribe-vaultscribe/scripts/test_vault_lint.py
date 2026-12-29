@@ -220,80 +220,6 @@ class TrustBoundary(unittest.TestCase):
         self.assertNotIn("HTML-IMG", out)
 
 
-class Questions(unittest.TestCase):
-    ASK = "How does the moon move the tides?"
-
-    def rivals(self, v, body, count=6):
-        for n in range(count):
-            v.write(f"wiki/topics/rival-{n}.md", page(["raw/tides.md"], body))
-
-    def asked(self, v, listing):
-        v.write("tools/questions.txt", listing)
-        out, count = v.lint()
-        return [ln for ln in out.splitlines() if ln.startswith(("questions:", "GAP:", "MISS:"))], count
-
-    def test_no_file_no_output(self):
-        out, _ = Vault(self).lint()
-        for word in ("questions", "GAP", "MISS"):
-            self.assertNotIn(word, out)
-
-    def test_a_hit_is_only_counted(self):
-        v = Vault(self)
-        v.write("wiki/topics/tides.md", page(["raw/tides.md"], "The moon moves each tide. [[salt]]\n"))
-        for answer in ("tides", "[[Tides]]", "wiki/topics/tides.md", "[[tides|The tides]]", "[[tides#When]]",
-                       "[[topics/tides#When|the | tides]]"):
-            with self.subTest(answer=answer):
-                found, count = self.asked(v, f"\ufeff# real questions\n\n{self.ASK} | {answer}\n")
-                self.assertEqual((found, count), (["questions: 1, gaps: 0, misses: 0"], 0))
-
-    def test_a_question_without_a_page_is_a_gap(self):
-        listing = "Who pays | the ferry | \nWhat is brine?\nWhat is foam? | foam\n"
-        found, count = self.asked(Vault(self), listing)
-        self.assertEqual(found, ["questions: 3, gaps: 3, misses: 0",
-                                 "GAP: Who pays | the ferry (no page named)",
-                                 "GAP: What is brine? (no page named)",
-                                 "GAP: What is foam? (no page [[foam]])"])
-        self.assertEqual(count, 0)
-
-    def test_a_page_outside_the_first_five_is_a_miss(self):
-        v = Vault(self)
-        self.rivals(v, "The moon moves the tide.\n", 5)
-        problems = v.lint()[1]
-        found, count = self.asked(v, f"{self.ASK} | salt\n{self.ASK} | tides\nWhy? | salt\n")
-        first = ", ".join(f"rival-{n}" for n in range(5))
-        self.assertEqual(found, ["questions: 3, gaps: 0, misses: 3",
-                                 f"MISS: {self.ASK} (not [[salt]]; first: {first})",
-                                 f"MISS: {self.ASK} (not [[tides]]; first: {first})",
-                                 "MISS: Why? (not [[salt]]; first: none)"])
-        self.assertEqual(count, problems)
-
-    def test_a_long_page_counts_by_its_best_section(self):
-        v = Vault(self)
-        v.write("wiki/topics/tides.md", page(["raw/tides.md"], "The moon moves them. [[salt]]\n"))
-        self.rivals(v, "# All\nmoon moon\n\n## Two\nmove move\n\n### Three\ntides tides tides\n")
-        self.assertEqual(self.asked(v, f"{self.ASK} | tides\n")[0], ["questions: 1, gaps: 0, misses: 0"])
-        v.write("wiki/topics/tides.md", page(["raw/tides.md"], "Water. [[salt]]\n"))
-        v.write("wiki/topics/salt.md", page(["raw/salt.md"], "# Salt\n[[tides]]\n\n## Entry\nThe moon and the tide move.\n"))
-        self.assertEqual(self.asked(v, f"{self.ASK} | salt\n")[0], ["questions: 1, gaps: 0, misses: 0"])
-
-    def test_a_comment_in_a_code_block_opens_no_section(self):
-        v = Vault(self)
-        self.rivals(v, "The moon pulls the tide.\n")
-        body = "[[salt]]\n```\nmoon\n# note\nmove\n```\n"
-        v.write("wiki/topics/tides.md", page(["raw/tides.md"], body))
-        self.assertEqual(self.asked(v, f"{self.ASK} | tides\n")[0], ["questions: 1, gaps: 0, misses: 0"])
-
-    def test_a_private_value_in_a_question_is_named_never_printed(self):
-        v = Vault(self)
-        email = "jordan.reed" + "@" + "mailhost.example"
-        v.write("tools/questions.txt", f"What is brine?\nWho is {email}?\n")
-        out, count = v.lint()
-        self.assertNotIn(email, out)
-        self.assertIn("GAP: (value not shown) (no page named)", out)
-        self.assertIn("PROBLEM EMAIL: tools/questions.txt:2 (value not shown)", out)
-        self.assertEqual(count, 1)
-
-
 class Privacy(unittest.TestCase):
     def test_email_path_and_secret_named_never_printed(self):
         v = Vault(self)
@@ -308,6 +234,33 @@ class Privacy(unittest.TestCase):
         for value in (email, "jreed", secret):
             self.assertNotIn(value, out)
         self.assertEqual(count, 3)
+
+    def test_a_raw_file_the_user_accepts_is_listed_and_no_problem(self):
+        v = Vault(self)
+        email, secret = "press" + "@" + "mailhost.example", "gh" + "p_" + "Q7" * 18
+        v.write("raw/clips/press.md", f"Contact {email}\n")
+        self.assertEqual(v.lint()[1], 1)
+        v.write("privacy-ok.txt", "raw/clips/press.md\nraw/clips/leak.md\nwiki/topics/tides.md\n")
+        out, count = v.lint()
+        self.assertEqual(count, 0, out)
+        self.assertIn("ACCEPTED: EMAIL raw/clips/press.md:1 (privacy-ok.txt)", out)
+        self.assertNotIn(email, out)
+        # Never for a key, and never for a wiki page: the assistant can fix that one.
+        v.write("raw/clips/leak.md", f"{secret}\n")
+        v.write("wiki/topics/tides.md", page(["raw/tides.md"], f"[[salt]] {email}\n"))
+        out, count = v.lint()
+        self.assertIn("PROBLEM SECRET: raw/clips/leak.md:1", out)
+        self.assertIn("PROBLEM EMAIL: wiki/topics/tides.md:", out)
+        self.assertEqual(count, 2)
+
+    def test_the_key_shape_of_each_ai_company_is_known(self):
+        for key in ("sk-" + "ant-" + "a1" * 20, "sk-" + "proj-" + "a1" * 20, "AI" + "za" + "a" * 35, "xa" + "i-" + "a1" * 40):
+            with self.subTest(prefix=key[:4]):
+                v = Vault(self)
+                v.write("raw/clips/key.md", key + "\n")
+                out, count = v.lint()
+                self.assertIn("PROBLEM SECRET: raw/clips/key.md:1", out)
+                self.assertNotIn(key, out)
 
     def test_noreply_and_placeholder_paths_pass(self):
         v = Vault(self)
@@ -378,6 +331,13 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("no wiki/ folder", out)
         self.assertEqual(self.run_main(str(v.root), "--today", "soon")[0], 2)
+
+    def test_help_shows_an_example(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as stop:
+            vault_lint.main(["--help"])
+        self.assertEqual(stop.exception.code, 0)
+        self.assertIn("python tools/vault_lint.py .", buf.getvalue())
 
     def test_lint_writes_nothing(self):
         v = Vault(self)

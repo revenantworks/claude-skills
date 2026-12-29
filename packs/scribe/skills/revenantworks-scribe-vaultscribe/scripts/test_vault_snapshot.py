@@ -127,6 +127,26 @@ class Copy(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("no raw/ folder", out)
 
+    def test_a_list_that_is_no_utf_8_is_named(self):
+        f = Fixture(self)
+        f.put(f.vault / "tools/snapshot-sources.txt", b"team/h\xffndbook:README.md\n")
+        code, out = f.run()
+        self.assertEqual(code, 2)
+        self.assertIn("snapshot-sources.txt is not UTF-8 text", out)
+
+    def test_a_target_that_cannot_be_written_is_one_line(self):
+        f = Fixture(self)
+        f.put(f.vault / "raw/snapshots", b"a file stands where the folder goes\n")
+        code, out = f.run("--date", "2026-11-01")
+        self.assertEqual((code, out.count("\n")), (2, 1), out)
+
+    def test_help_shows_an_example(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as stop:
+            vault_snapshot.main(["--help"])
+        self.assertEqual(stop.exception.code, 0)
+        self.assertIn("python tools/vault_snapshot.py --check --root", buf.getvalue())
+
 
 class Check(unittest.TestCase):
     def test_no_snapshot_is_not_run(self):

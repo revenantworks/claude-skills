@@ -1,6 +1,6 @@
 # Fact integrity: the seven moves
 
-The SKILL body names the rule and the seven moves; this file shows each one and the test that catches it. Open it when a repair is contested, when an H9 recast is in play, or when auditing a rewrite someone else made.
+`SKILL.md` names the rule and the seven moves. This page shows each one and the test that catches it. Read it when a repair is disputed, when an H9 repair changes who did something, or when you check a rewrite someone else made.
 
 **The rule.** Removing a tell never removes a fact and never adds one. The check is at claim level: every claim in the output is a claim the source makes, with the same subject, object, scope and modality. Any single move below rejects the repair. A plausible specific is fabrication, and fabrication outranks any tell it fixed.
 
@@ -24,16 +24,16 @@ A diff for a new actor and a lost adverbial catches moves 1 and 2. Moves 3 to 7 
 
 ## When the only fix moves a fact
 
-Keep the source's wording and raise the gap as a question to the requester. A passive that stays because the source names no actor is a pass, not a shortfall. A ceiling that cannot hold every fact is a question about what to cut, never a silent drop.
+Keep the source's wording and raise the gap as a question to the user. A passive that stays because the source names no actor is a pass, not a shortfall. A ceiling that cannot hold every fact is a question about what to cut, never a silent drop.
 
 ## A public claim needs a proof
 
-A wording check passes an untrue sentence. For a public page, keep a sentence-to-proof table both ways: every claim names the file, test or page that proves it, and every retired feature is searched for in the text. It finds an unproved sentence and a retired claim, not a weak proof, so a fresh reader still samples the proofs. A gate that bans a word also reads the pages the text links to. A "reviewed by" line waits until the review's checklist is closed. (observation 0792)
+A wording check passes an untrue sentence. For a public page, keep a sentence-to-proof table both ways: every claim names the file, test or page that proves it, and every retired feature is searched for in the text. It finds an unproved sentence and a retired claim, not a weak proof, so a fresh reader still samples the proofs. A gate that bans a word also reads the pages the text links to. A "reviewed by" line waits until the review's checklist is closed.
 
 ## Cutting a long source down
 
 Quote, don't paraphrase. When a summary, release note or cutdown keeps a claim from a longer source, it keeps the source's words for that claim (trimmed, never reworded into a new claim). Paraphrase is where moves 3 to 6 slip in.
 
-## Delegated drafts
+## Drafts from a helper
 
-A draft from a subagent or a local model is untrusted until this check passes. Run the full read-back against the facts block the brief carried; any move rejects that draft or that sentence.
+A draft from a sub-agent or a local model is unchecked text. Run the read-back test against the facts you gave it. Any move rejects that sentence.

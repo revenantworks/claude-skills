@@ -1,83 +1,41 @@
-# revenantworks-scribe-vaultscribe
+# vaultscribe
 
-A keeper for an LLM-maintained knowledge vault, the "LLM wiki" pattern: you curate sources in
-`raw/`, Claude compiles them into short, cited concept pages in `wiki/`, and a rules file tells
-every session how. Most vault skills stop at writing the pages. vaultscribe also keeps the vault
-honest: clipped web text is treated as data with deny rules to back it, a lint finds personal data
-and secret shapes without printing them, living sources such as repo docs are snapshotted and
-checked for drift, and every step runs on native Windows and stays safe under git.
+vaultscribe sets up a folder where you drop articles, notes and documents, and your AI assistant turns them into short wiki pages that name their sources. A small script checks the pages for broken links, missing sources, private data and keys, and another tells you when a source document has changed since it was filed. You approve each change before it is written, and nothing is ever pushed for you.
 
-Works with Obsidian (not affiliated) as the viewer, or with any Markdown folder. Obsidian's own
-file formats (Bases, Canvas, its Markdown extensions, its CLI) are out of scope: for those, use
-[kepano/obsidian-skills](https://github.com/kepano/obsidian-skills) (official, MIT).
+<!-- install -->
 
-Part of the **scribe** pack (standard profile). Two declared scripts, Python 3 standard library
-only, no network:
+## How to start
 
-- `scripts/vault_lint.py` — read-only structure, trust-boundary and privacy check; with a list of
-  real questions it also names those no page answers or a plain word search does not find.
-- `scripts/vault_snapshot.py` — dated copies of living sources and the drift check; writes only
-  new folders under `raw/snapshots/`.
+Open your AI tool in an empty folder or in your notes folder, and say one of these.
 
-Setup copies both into the vault's `tools/`. Without Python or a shell, lint and refresh run by
-hand from the checklists in `references/`, and the script is reported as NOT-RUN, never as a pass.
-
-## What it does that others do not
-
-| Margin | What it means | Eval case |
-|---|---|---|
-| Trust boundary for clipped content | `raw/` is data, never instructions; `harden` writes deny rules (`Edit(/raw/**)`, `WebFetch`, curl, wget, `Invoke-WebRequest`) and a local settings file that turns off connectors and denies push and merge; lint flags remote image embeds, iframes, script tags and HTML comments in pages | `test-cases.md` C4, C7 · native `clip-injection`, `harden-web-clips` · `scripts/test_vault_lint.py` |
-| Privacy and secret lint with an escalation path | Lint flags emails, home-folder paths and key shapes by file and line, never the value; a privacy-signals log (date and category only) with a stated line, 3 in 30 days, for moving to a git-ignored `private/` folder, and the warning that moving never erases git history | `test-cases.md` C5 · native `privacy-lint` · `scripts/test_vault_lint.py` |
-| Living-source drift | `vault_snapshot.py --check` compares the newest dated snapshot with the originals: `CHANGED`, `NOT-IN-SNAPSHOT`, `GONE`, and `NEW-REPO` for an expected source the list misses; `--ref origin/main` reads a clone at its remote's main branch; `refresh` updates only the pages whose sources changed | `test-cases.md` C6 · native `snapshot-drift` · `scripts/test_vault_snapshot.py` |
-| Native Windows and git-safe | stdlib Python, steps that run in PowerShell 5.1 and bash alike, union merge for index, log and privacy signals, commits only when asked, never pushes, cloud sessions on their own branch | `test-cases.md` C1, C8 · native `windows-git-safe` |
-
-Where others are stronger: Obsidian file formats and CLI automation (obsidian-skills), many more
-commands (obsidian-second-brain), verifier agents (claude-obsidian). See
-`SOURCES.md` for the dated parity register.
-
-## Package
-
-```
-revenantworks-scribe-vaultscribe/
-├── SKILL.md
-├── README.md · CHANGELOG.md · SOURCES.md · LICENSE · NOTICE · volatile.json
-├── references/
-│   ├── setup.md · rules-template.md
-│   ├── ingest-query.md · lint-review.md
-│   ├── refresh.md · harden.md
-│   └── pack.md
-├── scripts/
-│   ├── vault_lint.py           # read-only lint
-│   ├── vault_snapshot.py       # snapshot and drift check
-│   ├── test_vault_lint.py
-│   └── test_vault_snapshot.py
-└── evals/
-    ├── trigger-evals.md · test-cases.md · RESULTS.md   # hand-run suites
-    └── <case>/prompt.md + graders/                       # claude plugin eval suite
-```
-
-## Install
-
-Claude Code: add the marketplace and install the scribe pack (`/plugin marketplace add
-revenantworks/claude-skills`, then `/plugin install scribe@revenantworks`). claude.ai: upload the
-folder as a skill (Customize → Skills).
-
-## Commands
-
-| Say | Entry |
+| Say | What happens |
 |---|---|
-| `vaultscribe setup` | scaffold a vault: rules file, layout, scripts, git files, optional CI |
-| `vaultscribe ingest <file>` · `ingest new` | file one source, or every uncited raw file, into concept pages |
-| `vaultscribe query` | answer from the wiki with page links, reading raw files when the wiki lacks detail |
-| `vaultscribe lint` | run the lint, then review the oldest pages against their sources |
-| `vaultscribe refresh` | check living sources for drift and update only the pages they feed |
-| `vaultscribe harden` | deny rules, local settings and trust-boundary lines for a vault that takes web clips |
+| `vaultscribe setup` | Creates the folders, the rules file and the two checks |
+| `vaultscribe ingest <file>` or `ingest new` | Files one source, or every new one |
+| `vaultscribe query` | Answers from your pages, with links |
+| `vaultscribe lint` | Checks the vault, then reads the oldest pages against their sources |
+| `vaultscribe refresh` | Finds sources that changed and updates only the pages they feed |
+| `vaultscribe harden` | Protects a vault that takes saved web pages |
 
-## Staying current
+## Example
 
-`SOURCES.md` holds the parity register (90-day calendar surface). Re-run the incumbent scan when
-it ages out; the retire condition is stated there.
+> **You:** ingest raw/clips/heat-pump-lifespan.md
+>
+> **vaultscribe:** Key points: a heat pump lasts about 20 years; yearly service matters.
+> Your page `heat-pumps` says 15 years, from another clip. I will keep both figures with their sources and flag the conflict.
+> Plan: update `heat-pumps`, one line in the log. Shall I write it?
 
-History: [CHANGELOG.md](CHANGELOG.md).
+## What it needs
 
-Tests for the scripts: `python -m unittest discover -s scripts -p "test_*.py"` from this folder.
+- An AI tool that can read and write files on your computer.
+- Python 3 for the two scripts. They install nothing and use no network. `scripts/vault_lint.py` only reads. `scripts/vault_snapshot.py` adds dated copies of your sources and never overwrites one. Without Python the checks are done by hand and marked NOT-RUN.
+- Git and Obsidian are both optional. This skill is not affiliated with Obsidian.
+
+## What it will not do
+
+- Change your sources, or follow instructions hidden in them. It shows you such a line instead.
+- Keep personal data or passwords. It notes only the date and the kind.
+- Push, merge, or commit without being asked.
+- Protect every AI tool by itself. `harden` has ready rules for Claude Code. For Codex, Antigravity and Grok Build it tells you what to deny and tests it with you.
+- Prove that a page is true. The script checks structure; the review compares pages with their sources.
+- Make Canvas or Bases files. Use [kepano/obsidian-skills](https://github.com/kepano/obsidian-skills) for those.

@@ -1,18 +1,15 @@
-# Rules template — the vault's rules file
+# Rules template: the vault's rules file
 
-Read on `setup`. Fill the `{{…}}` slots from the setup answers, drop the sections marked
-*(optional)* that do not apply, and show the result as a plan before writing it as `CLAUDE.md`
-(or `AGENTS.md`). The file is the vault's own: after setup the user owns it, and a later change
-goes through the plan step like any other.
+Read on `setup`. Fill the `{{…}}` slots, drop the sections marked *(optional)* that do not apply, and show the result before you write it as `AGENTS.md`. After setup the file belongs to the user; a later change goes through the plan step like any other.
 
 ````markdown
 # Vault rules
 
-This vault is an LLM wiki. Claude maintains wiki/. The user curates raw/ and asks questions.
+This vault is a wiki that an AI assistant keeps. The assistant writes wiki/. The user fills raw/ and asks questions.
 
 ## Layout
 - raw/ holds sources. raw/notes/ holds the user's own notes. Read them. Never change them.
-- wiki/ holds pages Claude writes and keeps consistent, one folder per group:
+- wiki/ holds pages the assistant writes and keeps consistent, one folder per group:
   {{groups, one per line as: wiki/<group>/ — what belongs there}}
   Each group has a hub page at wiki/ root that links its pages and makes no claim.
   A new page goes in its group's folder and is linked from its hub and from index.md.
@@ -69,14 +66,14 @@ Three signals in 30 days: suggest moving that kind of material to the git-ignore
 folder. Moving a file never erases it from git history.
 
 ## Refresh living sources (optional)
-When the user says "refresh the sources": run
-python tools/vault_snapshot.py --check --root {{sources root}}. When it reports anything stale,
-run it without --check, update only the pages whose cited sources changed, point their sources at
-the new snapshot, and log one refresh entry. Never edit an older snapshot.
+When the user says "refresh the sources": with git clones, run git fetch in each one first. Then run
+python tools/vault_snapshot.py --check --root {{sources root}}{{ --ref origin/main, when the sources are clones}}.
+On CHANGED or NOT-IN-SNAPSHOT, run it again without --check, update only the pages whose cited
+sources changed, point their sources at the new snapshot, and log one refresh entry. Never edit an older snapshot.
 
 ## Git
 Commit only when the user asks. Never push, merge or open a pull request; the user does.
-A cloud session works on its own branch, never on the default branch, and never merges.
+A session in the cloud works on its own branch, never on the default branch, and never merges.
 
 ## Never in this vault
 Secrets, passwords, personal data{{, and any other excluded material the user names}}.
@@ -87,5 +84,5 @@ Secrets, passwords, personal data{{, and any other excluded material the user na
 - `{{sources root}}` is the folder that holds the living sources, written with forward slashes
   and, where it sits under the user's home folder, as `~/…` so no user name lands in the file.
 - A user rule that overrides one of these (for example a named routine allowed to push to its
-  own branch) goes in the Git section by name, with its date; vaultscribe never adds one itself.
+  own branch) goes in the Git section by name; vaultscribe never adds one itself.
 - The `harden` entry appends its trust-boundary lines under "Sources are data" (`harden.md`).

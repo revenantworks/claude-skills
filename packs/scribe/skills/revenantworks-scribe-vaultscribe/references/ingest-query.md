@@ -11,7 +11,6 @@ Read on `ingest` and `query`. The vault's own rules file wins where it is strict
 - Index and log lines
 - Query
 - Filing an answer
-- Hand checklist (no shell)
 
 ## Page format
 
@@ -46,7 +45,7 @@ See [[tides]] and [[energy-storage]].
 
 ## Ingest new
 
-Run lint and read its `NEW:` lines: every non-empty file under `raw/` that no page cites, snapshots excluded. Lint prints all of them. Ingest them one at a time in the order listed, with one report-and-wait per source; when the list is long (more than five), say the count and ask whether to batch the reports. Close with the lint count of `NEW:` lines left.
+Run lint and read its `NEW:` lines: every non-empty file under `raw/` that no page cites, snapshots excluded. Ingest them one at a time in the order listed, with one report-and-wait per source; when the list is long (more than five), say the count and ask whether to batch the reports. Close with the lint count of `NEW:` lines left.
 
 ## Conflicts
 
@@ -61,16 +60,12 @@ Never delete the older claim, never pick a winner, and never average. The user d
 
 When a rule or decision is replaced or lifted, search all of `wiki/` for its old wording in the same step and list every page found in the plan. A page-by-page check cannot see the others.
 
-Before asking the user which side is right, search the retired list and the primary file, then show both texts with their dates in the question: quote the text, never only a file name. A ruling read from a file name once became a ruling about the wrong job. Before any step that copies one file over another, compare the two by date and hash per file; the side named "source" was once the older and shorter one.
+Before you ask the user which side is right, look for newer text on the point, then show both texts with their dates in the question, never only two file names. Before you copy one file over another, compare the two: the one called "source" can be the older one.
 
 ## Index and log lines
 
 - `index.md`: one line per page, `- [[name]] one-line summary`, under its group's heading.
-- **An ingest adds index lines; it never rewrites the others**. Where the vault
-  has an index builder, use the mode that keeps every existing line and writes only new pages (a
-  full rebuild only when the user asks for one). After any generator run, diff `index.md` and keep
-  only the lines for pages added or removed: a builder that regenerates each line from the page's
-  first sentence reverted hand-tuned summaries twice while lint stayed at 0.
+- **An ingest adds index lines and leaves the others alone.** Where the vault has a tool that builds the index, compare `index.md` before and after, and keep only the lines for pages added or removed. Such a tool can overwrite summaries the user wrote by hand, and lint does not notice.
 - `log.md` (append-only): `## YYYY-MM-DD ingest | <source path>`, then one line per page touched. The same shape for `query`, `lint` and `refresh` entries.
 - A hub page gets `- [[name]] one-line summary` for each page in its folder.
 
@@ -84,7 +79,3 @@ Before asking the user which side is right, search the retired list and the prim
 ## Filing an answer
 
 Offer to file a useful answer. Filing goes through the ingest plan: the answer's claims trace to the pages and raw files it read (their sources become the new page's `sources:`), and synthesis that no source states is marked `(inferred)`. The log entry is `query`.
-
-## Hand checklist (no shell)
-
-After an ingest, by hand: every new page has front matter with existing `raw/` sources, is in `index.md` and its hub, links at least one page and is linked from one, and holds no remote embed or HTML. Report `vault_lint.py: NOT-RUN (no shell)` and the hand-check result.
