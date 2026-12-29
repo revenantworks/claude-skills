@@ -1,6 +1,6 @@
 ---
 name: revenantworks-localops-dockerrunner
-description: Runs Docker Desktop and its WSL2 layer, checking RAM and disk before container work. Trigger when Docker Desktop or a container won't start, vmmem eats RAM or the Docker disk keeps growing; to set a WSL memory cap in .wslconfig; to list or install WSL distros; to bring a compose stack up or down; to prune images and build cache; to run a command in a container; to log in to a registry; or say /rw-dockerrunner (audit, check, up, down, prune, status, refresh). Local LLMs (Docker Model Runner too) are lmstudiorunner's; images comfyrunner's; VMs and sandboxes hypervrunner's; Docker's MCP catalog its MCP Toolkit's; registry tokens keywarden's.
+description: Runs Docker Desktop and its WSL2 layer, checking RAM and disk before container work. Trigger when Docker Desktop or a container won't start, vmmem eats RAM or the Docker disk keeps growing; to set a WSL memory cap in .wslconfig; to list or install WSL distros; to bring a compose stack up or down; to prune images and build cache; to run a command in a container; to log in to a registry; or say dockerrunner (audit, check, up, down, prune, status, refresh). Local LLMs (Docker Model Runner too) are lmstudiorunner's; images comfyrunner's; VMs and sandboxes hypervrunner's; Docker's MCP catalog its MCP Toolkit's; registry tokens keywarden's.
 license: Apache-2.0
 compatibility: Requires Docker Desktop on the WSL2 backend (Windows 10/11) and the docker CLI on PATH. Optional, declared - Python 3 for scripts/docker_preflight.py and wslconfig_plan.py (stdlib only), plus the wsl and tasklist commands. Without a shell it hands over the read commands and marks each check NOT-RUN. No packages, no cloud network. Reads the localops lease and gpu-config.json, never writes them. Siblings are named, never required.
 metadata:
@@ -25,8 +25,6 @@ Two stdlib helpers, run and never read into context: `docker_preflight.py` (mode
 ## Load budget
 
 `audit`, `check` and a WSL cap question read `references/wslconfig.md`. `check` with a RAM size reads `references/ram-lease.md`. `prune` and any disk question read `references/disk-reclaim.md`. `up`, `down`, `status`, `docker exec`, pulls, and working without a shell read `references/commands.md`. A missing Docker Desktop, WSL or distro opens `references/install-walkthrough.md`. `references/pack.md` only on boundary doubt.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## The two modes
 

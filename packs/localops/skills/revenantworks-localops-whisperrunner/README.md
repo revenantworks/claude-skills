@@ -42,7 +42,6 @@ revenantworks-localops-whisperrunner/
 │   ├── checks.md                # backend proof, transcript check, speed record, config, lease
 │   ├── install-walkthrough.md   # owner-run steps, each with a verify command and a rollback
 │   ├── gpu-seam.md              # pack-shared, byte-identical across the GPU runners
-│   ├── mods.md                  # what the optional mods show, pack-shared
 │   └── pack.md                  # the localops roster
 ├── scripts/
 │   ├── whisper_run.py           # backend · plan · run · check · audit · status · configure

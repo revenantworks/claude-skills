@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-rigwright
-description: Decides where a standing rule lives and builds the config Claude reads before work — CLAUDE.md, AGENTS.md, Project instructions and knowledge files, profile preferences, .claude/rules and agents, hooks, .mcp.json. Trigger on 'where should this rule live', 'set up a Claude Project', 'write or trim my CLAUDE.md', 'my rules get ignored', 'audit my setup for bloat or stale status', 'cut my CLAUDE.md token cost', 'add what we learned to CLAUDE.md', or say /rw-rigwright (place, build, audit, learn, slim, refresh). Permissions, hook safety and config maps are gatewarden's; skills, skillwright's; unattended work, agentwright's.
+description: Decides where a standing rule lives and builds the config Claude reads before work — CLAUDE.md, AGENTS.md, Project instructions and knowledge files, profile preferences, .claude/rules and agents, hooks, .mcp.json. Trigger on 'where should this rule live', 'set up a Claude Project', 'write or trim my CLAUDE.md', 'my rules get ignored', 'audit my setup for bloat or stale status', 'cut my CLAUDE.md token cost', 'add what we learned to CLAUDE.md', or say rigwright (place, build, audit, learn, slim, refresh). Permissions, hook safety and config maps are gatewarden's; skills, skillwright's; unattended work, agentwright's.
 license: Apache-2.0
 compatibility: Ships no code. In Claude Code it runs /init, /doctor and /doctor prompt-audit first where they exist; elsewhere it works from the pasted or named config. Writes config files only on build, after the gate; without file tools it delivers pasteable blocks. Web search only for refresh (references/surface-notes.md). No packages.
 metadata:
@@ -29,8 +29,6 @@ The rig is what a session opens with, every time. rigwright decides which layer 
 ## Load budget
 
 `place` opens **no** reference: the layer table is body-resident, because a rule whose threshold lives in an unloaded file is not a rule. `build` opens `surface-notes.md` and `artifact-templates.md`. `audit` opens `surface-notes.md`, plus `audit-evidence.md` when the target holds hooks, controls, fixtures, pattern lists or usage counts. `learn` opens `learn.md`. `slim` opens `slim.md`. `refresh` regenerates `surface-notes.md` and opens nothing else. `pack.md` only on boundary doubt. Volatile: `surface-notes.md` (60-day; a number past the stamp is quoted with its age) and `SOURCES.md` (90-day parity register), both in `volatile.json`.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Placement — the layer table
 

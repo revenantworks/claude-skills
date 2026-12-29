@@ -27,15 +27,8 @@ Claude API, or in any compatible agent.
   <img alt="Bar chart of skills per pack, with each pack's version. The packs table below lists the same counts." src="docs/assets/skills-per-pack-light.svg" width="720">
 </picture>
 
-> [!NOTE]
-> **New: mods.** [`mods/`](mods/README.md) adds two optional Claude Code plugins. `vigil` is one
-> dashboard that counts how the skills fire, fail and misroute, shows the meters, and suggests
-> what to change (it never builds anything). `shroud` masks the secrets it recognises before Claude
-> reads them: a safety net, not a guarantee.
-> Installing one is the opt-in; no skill needs one.
-
 **Contents:** [Quick start](#quick-start) · [Packs](#the-packs) · [Featured](#featured-skills) ·
-[Godot tooling](#godot-tooling) · [Mods](#mods) · [Capstones](#capstones) ·
+[Godot tooling](#godot-tooling) · [Capstones](#capstones) ·
 [How skills route](#how-skills-route) · [Safety](#safety-posture) ·
 [Testing](#testing-and-contributing) · [Licence](#licence)
 
@@ -249,43 +242,6 @@ Installing the pack never starts either one; each README has its install steps.
 | [godot-mcp](packs/gamedev/plugins/godot-mcp/) | A Godot MCP server: run and stop scenes, read game and editor output and errors, list the open scene, add nodes and set properties (undoable), save the scene. Eight tools; an editor plugin plus a Python stdlib server | Loopback only, a token per editor session, a read-only switch on both sides, logs returned as untrusted data; nothing deletes, writes other files or runs code sent to it |
 | [gdscript-lsp](packs/gamedev/plugins/gdscript-lsp/) | Godot's own GDScript language server (diagnostics after each edit, go-to-definition, hover), plus a check-only format hook | Loopback only; the hook never edits a file |
 
-## Mods
-
-Mods are optional Claude Code plugins in [`mods/`](mods/README.md). A skill tells Claude how to do
-a job; a mod watches the session while it runs. Mods are function-hook plugins, so they need Claude
-Code 2.1.287 or later and run in Claude Code only. VS Code gets a small local extension that keeps
-the dashboard in its status bar.
-
-| Plugin | Holds | At install |
-|---|---|---|
-| `vigil` | Skill fires (slash or automatic), failures, likely misroutes, tokens and cost by skill; the 5-hour, weekly, context and cache meters; health; background tasks; short `/rw-<skill>` commands; a suggestion queue that proposes, never builds | On; records opt-in |
-| `shroud` | Secret and stream-key masking, the rotate tripwire, untrusted-content and received-message markers | On |
-
-**Installing a mod is the opt-in.** Its features run from install, as with any Claude Code plugin;
-`/rw-vigil off <name>` turns any off and `/rw-vigil off` stops them all. `/rw-shroud on|off <feature>`
-does the same for shroud's features, with or without vigil. The mods block two things only;
-all other blocking lives in hooks and permissions. Both mods refuse a tool call that would change the
-switch file (a guard against a careless edit, not a lock). `shroud` refuses a save or shell write that would put a placeholder over a real secret.
-You can overrule that one by typing a command; Claude cannot. `/rw-shroud allow` lets the
-next refused save through, once, and the real value in that file is lost. `/rw-shroud off` pauses
-masking for 10 minutes (`off 30` for 30, 60 at most), so Claude can read the real value and keep it;
-`/rw-shroud on` ends the pause. shroud cannot see a script, or a tool of an MCP server, that does its
-own writing. No mod sends your data anywhere, and no mod keeps a record of your
-work on disk until you say yes: the dashboard asks once, and `/rw-vigil records on` answers it. Its
-records hold counts, names, hashes and shapes, never prompt or command text. No mod contacts GitHub
-or any other service.
-
-```
-/plugin install vigil@revenantworks
-```
-
-```
-/plugin install shroud@revenantworks
-```
-
-[mods/README.md](mods/README.md) covers all 15 features, the commands, the suggestion thresholds,
-the surfaces, and the files the mods write. Each skill a mod feeds carries `references/mods.md`.
-
 ## Capstones
 
 A **capstone** is a ready-made run card that chains the skills of one pack through one real job,
@@ -321,7 +277,7 @@ server."*
   the next job over ("prompt text is promptwright's"), so two skills do not fight for one request.
 - **By name.** Say the skill's name, often with a mode: *"skillwright audit"*, *"pacewright check"*,
   *"trustwarden vet"*. Each skill's description lists its modes. As a slash command, type
-  `/<pack>:revenantworks-<pack>-<skill>`; the short `/rw-<skill>` form needs the vigil mod.
+  `/<pack>:revenantworks-<pack>-<skill>`.
 - **Alone or together.** Every skill works with no sibling installed. A sibling it names is optional,
   and when one is missing the skill says so and carries on.
 - **Router (optional).** The foundation pack's routing table is the "Which skill does what" section

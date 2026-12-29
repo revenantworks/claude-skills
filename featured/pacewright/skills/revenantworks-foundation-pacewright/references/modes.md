@@ -91,8 +91,7 @@ Three modes can start by themselves: **pace** (by the gap), **overnight** (by th
 {"schema": 1, "written_at": "2026-10-23T05:00:00Z", "auto": {"pace": true, "overnight": false, "reset-eve": true}}
 ```
 
-- **The user is the one writer**: by hand, or through vigil's spend-mode switch (`/rw-vigil spend
-  auto <mode> on|off`, or the button on its Spend mode tile). pacewright reads it at every check
+- **The user is the one writer**, by hand. pacewright reads it at every check
   and never writes it.
 - **A mode switched off is entered only on the user's word**, the way turbo is. The check that
   would have entered it says so in one line ("overnight is switched off; staying in normal") and

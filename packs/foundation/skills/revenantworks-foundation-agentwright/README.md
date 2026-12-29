@@ -26,7 +26,6 @@ revenantworks-foundation-agentwright/
 │   ├── audit-questions.md        # the questions only an audit asks
 │   ├── live-edits.md             # rules for changing a live task's stored prompt or config
 │   ├── platform-notes.md         # calendar-volatile, stamped — what platforms provide to enforce the checklist (loaded when a run names a platform mechanism)
-│   ├── mods.md                   # what the optional mods write for this skill
 │   └── pack.md                   # foundation-pack advisory manifest (stamped)
 └── evals/                        # in full folder-zips, excluded from .skill
     ├── trigger-evals.md          # 36 should/shouldn't queries

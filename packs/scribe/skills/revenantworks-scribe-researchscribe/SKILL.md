@@ -1,6 +1,6 @@
 ---
 name: revenantworks-scribe-researchscribe
-description: Researches a question to something usable — a verdict with a flip condition, a versioned playbook or a graded report — every claim tagged by evidence. Trigger on which X should I pick or what's the best X (even from pasted pages), is Y worth it, compare A vs B, go/no-go, research this, deep research, review the studies or literature on X, a sourced report on a market or trend, fact-check a doc, write or merge a reference guide or playbook, grade a research report, read a bot-blocking source (Reddit, YouTube, X), or map an unfamiliar repo before contributing (entry points, flows, where to change X); or say /rw-researchscribe (verdict, playbook, research, verify, sources, map, refresh). Story canon is lorescribe's; messages commscribe's; model picks promptwright's; skills skillwright's; Claude updates scoutwright's; vaults vaultscribe's; config rigwright's; brands brandscribe's.
+description: Researches a question to something usable — a verdict with a flip condition, a versioned playbook or a graded report — every claim tagged by evidence. Trigger on which X should I pick or what's the best X (even from pasted pages), is Y worth it, compare A vs B, go/no-go, research this, deep research, review the studies or literature on X, a sourced report on a market or trend, fact-check a doc, write or merge a reference guide or playbook, grade a research report, read a bot-blocking source (Reddit, YouTube, X), or map an unfamiliar repo before contributing (entry points, flows, where to change X); or say researchscribe (verdict, playbook, research, verify, sources, map, refresh). Story canon is lorescribe's; messages commscribe's; model picks promptwright's; skills skillwright's; Claude updates scoutwright's; vaults vaultscribe's; config rigwright's; brands brandscribe's.
 license: Apache-2.0
 compatibility: Works alone. Needs web search and fetch; without them products ship provisional, except `map` (local checkout only). Claude Code adds an optional saved workflow (workflows/research.js, owner opt-in), optional stdlib scripts (workflow_lint.py, block_log.py, source_eval.py) and subagents when workflows are off. claude.ai adds the Research hand-off. lorescribe, commscribe, brandscribe voice files, whisperrunner, duckrunner and lmstudiorunner are optional pointers, never required.
 metadata:
@@ -54,8 +54,6 @@ list and a confidence line, and **nothing unchecked disappears**.
 `verdict-mode.md` and `playbook-mode.md` never load together. A verdict that needs a broad sweep
 runs `research` first and loads `verdict-mode.md` for the product. `pack.md` only on boundary
 doubt.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Entries
 

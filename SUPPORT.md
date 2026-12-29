@@ -21,7 +21,7 @@ dates for every version are listed here.
 | Line | Covers | Security fixes until | Status |
 |---|---|---|---|
 | 1.x | every pack (`foundation`, `scribe`, `warden`, `localops`, `gamedev`) and every featured plugin in `featured/` | 2027-11-23 | supported |
-| 1.x | the mods `vigil` and `shroud`, and the VS Code extension in `mods/vscode` | 2027-11-23 | supported |
+| 1.x | the mods `vigil` and `shroud`, and their VS Code extension: retired, no longer in the marketplace. The last source is `mods/` at commit `baf09c6e` | 2027-11-23 | security fixes only |
 | 1.x | the Godot plugins `godot-mcp` and `gdscript-lsp` in `packs/gamedev/plugins/` | 2027-11-23 | supported |
 
 A new major version gets its own row and its own date, set when it ships. The date may be renewed

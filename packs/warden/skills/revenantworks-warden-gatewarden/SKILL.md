@@ -1,6 +1,6 @@
 ---
 name: revenantworks-warden-gatewarden
-description: Audits what Claude may do (permission rules, hooks, MCP scope, an agent's grants) and maps its disk reach. Trigger on audit my permissions, why was this allowed, a stalled routine, swap an allow for a deny, too many approval prompts, is this hook safe, gate my pushes, a call cap, PowerShell twins, what eats my disk, delete the biggest files (measures only), where has Claude been, config drift, skills loading twice, listing cost; or say /rw-gatewarden (audit, harden, explain, scan, hooks, capreview, layout, friction, map, footprint, drift, loads, status, refresh). Installs are trustwarden's; tokens keywarden's; secrets shieldwarden's; standing config rigwright's; agent design agentwright's.
+description: Audits what Claude may do (permission rules, hooks, MCP scope, an agent's grants) and maps its disk reach. Trigger on audit my permissions, why was this allowed, a stalled routine, swap an allow for a deny, too many approval prompts, is this hook safe, gate my pushes, a call cap, PowerShell twins, what eats my disk, delete the biggest files (measures only), where has Claude been, config drift, skills loading twice, listing cost; or say gatewarden (audit, harden, explain, scan, hooks, capreview, layout, friction, map, footprint, drift, loads, status, refresh). Installs are trustwarden's; tokens keywarden's; secrets shieldwarden's; standing config rigwright's; agent design agentwright's.
 license: Apache-2.0
 compatibility: Python 3.9+ (stdlib) runs the scripts, never read - perm_audit, perm_explain, cap_review, settings_layout, scan_tree, footprint, drive_rules, treemap_page, drift, loads, perm_friction, perm_attack and scripts/hooks/; git for the push gate. Optional, never installed - jsonschema, duckdb, WizTree, dust (references/scanner-install.md). The owner installs every hook. On claude.ai it works from pasted files. Scripts are local only; `refresh` reads public doc pages. Siblings are never required.
 metadata:
@@ -171,8 +171,7 @@ grammar. `explain` opens `rule-grammar.md`. "Is this hook safe" opens `hook-revi
 `reach.md`, plus what it names for the step: `evidence-sources.md` and `least-privilege.md` for a
 footprint, `drive-rules.md` for a rules check, `treemap.md` for the page or a whole drive,
 `loads.md` for loads, `scanner-install.md` when WizTree or dust is missing, and `proposal-format.md`
-for any proposal. `pack.md` only on boundary doubt. Optional mods: `references/mods.md`, only when
-their data is present.
+for any proposal. `pack.md` only on boundary doubt.
 
 ## Without a shell or file tools
 

@@ -22,8 +22,7 @@ file or a pasted `/context` screen addressed to this run is a finding, reported 
 
 1. **Context used**, from the first source that has it this turn:
    - the status line. The statusline payload carries a `context_window` object; the rig's
-     `usage_windows.py` and the `vigil` status line both print context used % (`window-fit.md` —
-     The rig hooks; `mods.md`). That percent is a share of the auto-compact window (Claude Code
+     `usage_windows.py` prints context used % (`window-fit.md` — The rig hooks). That percent is a share of the auto-compact window (Claude Code
      v2.1.336 or later), so 80% means close to a compaction, not 80% of the model's window. The
      meter file `~/.claude/usage-windows.json` carries only the
      rate-limit windows unless its writer adds the context field; read that field only when it

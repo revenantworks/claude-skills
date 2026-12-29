@@ -1,6 +1,6 @@
 ---
 name: revenantworks-warden-keywarden
-description: Finds where credentials live in the usual stores, without showing a value. Trigger to list stored keys, tokens and passwords (Credential Manager, gh, .env, settings, .mcp.json, Docker); to cut a gh token to least privilege or switch gh accounts; to rotate a key and update its users; after a key was printed, pasted or committed; to check a command that uses a token before it runs, even when told to just run it (curl with an Authorization header, a token test); or say /rw-keywarden (inventory, scope, rotate, leak, preflight, refresh). Drives op or bw if present. Leak scans and commit email are shieldwarden's; rules and hooks gatewarden's; designing a routine's credentials agentwright's; vetting a vault MCP trustwarden's.
+description: Finds where credentials live in the usual stores, without showing a value. Trigger to list stored keys, tokens and passwords (Credential Manager, gh, .env, settings, .mcp.json, Docker); to cut a gh token to least privilege or switch gh accounts; to rotate a key and update its users; after a key was printed, pasted or committed; to check a command that uses a token before it runs, even when told to just run it (curl with an Authorization header, a token test); or say keywarden (inventory, scope, rotate, leak, preflight, refresh). Drives op or bw if present. Leak scans and commit email are shieldwarden's; rules and hooks gatewarden's; designing a routine's credentials agentwright's; vetting a vault MCP trustwarden's.
 license: Apache-2.0
 compatibility: Python 3 (stdlib) for scripts/cred_inventory.py, preflight.py and scope_check.py (run, never read). Optional, never installed by the skill - git, gh, 1Password op, Bitwarden bw or bws; Windows cmdkey; a Docker helper's list (opt-in). No admin rights, no network except gh api for scope_check. Without a shell it walks the store list by hand and marks each store NOT-RUN. Siblings shieldwarden, gatewarden, agentwright and rigwright are named, never required.
 metadata:
@@ -57,8 +57,6 @@ or the command runs wrapped, read `references/failure-paths.md` too. `inventory`
 read `references/rotation-runbooks.md`. A missing optional tool opens
 `references/install-walkthrough.md`. Flags and plan facts live in `references/tool-surface.md`
 (dated). `references/pack.md` only on boundary doubt. Scripts are run, never read.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## 1. Pre-flight — binds every mode
 

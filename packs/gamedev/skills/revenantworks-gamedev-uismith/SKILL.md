@@ -1,6 +1,6 @@
 ---
 name: revenantworks-gamedev-uismith
-description: Directs screens, critiques built ones and proves they fit — game menus and HUD, dashboards, artifacts, store pages, plugin panes. Trigger to design or lay out a menu, HUD, dashboard, settings screen or panel, or review its mockup; for UI direction before a build, even unasked; to critique or score a built page or dist/ before it ships (hierarchy, spacing, states, generic look); when a page scrolls sideways on a phone, text clips or a dark theme breaks; to audit a game's whole UI (taps, touch, overlays); or say /rw-uismith (direct, critique, probe, audit). Palettes, type and brand passes are brandscribe's; sprites pixelsmith's; Godot scenes godotsmith's; words commscribe's; test-first building slicesmith's.
+description: Directs screens, critiques built ones and proves they fit — game menus and HUD, dashboards, artifacts, store pages, plugin panes. Trigger to design or lay out a menu, HUD, dashboard, settings screen or panel, or review its mockup; for UI direction before a build, even unasked; to critique or score a built page or dist/ before it ships (hierarchy, spacing, states, generic look); when a page scrolls sideways on a phone, text clips or a dark theme breaks; to audit a game's whole UI (taps, touch, overlays); or say uismith (direct, critique, probe, audit). Palettes, type and brand passes are brandscribe's; sprites pixelsmith's; Godot scenes godotsmith's; words commscribe's; test-first building slicesmith's.
 license: Apache-2.0
 compatibility: Optional, declared - stdlib Python runs scripts/ui_check.py (critique); Python 3 with Playwright for Python and Chromium runs scripts/probe.py (headless). Both run, not read; the user installs Playwright. Without one, its step reports NOT-RUN with the install line and work goes on from source, screenshots or a description. Loads the named file or URL plus what it requests; sends nothing. Named siblings and a task observer are optional; without one, Candidates stay in the report.
 metadata:
@@ -66,7 +66,7 @@ Any request to design, lay out or review the design of a screen: "design the pau
 
 ## Entry — Audit
 
-`uismith audit`, an existing page, artifact, pane or game screen: "audit the vigil pane", "why does this page scroll sideways on my phone".
+`uismith audit`, an existing page, artifact, pane or game screen: "audit this settings pane", "why does this page scroll sideways on my phone".
 
 1. **Generated page first** (law 4), only when a generator builds the page: rebuild and probe that build. When the copy is older than its generator, the reply opens with the stale line, both commits named (the user's word counts when git cannot confirm), plans a rebuild from the generator into a scratch folder, and probes that build, never the copy. Fixes target the generator (`probe.md` section 1). A hand-written page, or a copy no older than its generator, gets no stale line.
 2. **Probe** it (web surfaces), or take the user's screenshots per resolution, with a floor for the smallest text (game UI, `surfaces.md`).

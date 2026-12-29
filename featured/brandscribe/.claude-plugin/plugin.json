@@ -2,7 +2,7 @@
   "name": "brandscribe",
   "displayName": "Revenantworks Brandscribe",
   "version": "1.1.23",
-  "description": "Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say /rw-brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique and fit uismith's; brand music soundsmith's; no logos.",
+  "description": "Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique and fit uismith's; brand music soundsmith's; no logos.",
   "author": {
     "name": "Revenantworks"
   },

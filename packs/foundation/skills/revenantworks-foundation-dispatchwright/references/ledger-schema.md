@@ -195,7 +195,7 @@ header block carries all three of those words in its header.
   the run is claimed and rewritten when a resumed session takes it over. The run's actuals belong
   to that session only: a cost record or hook that writes "for the active run" checks this line
   (or the dispatch flag's session id, or `CLAUDE_DISPATCH_LEDGER`), never the newest ledger by
-  modification time (`references/mods.md`, D7).
+  modification time.
 - **Rules file** (observation 0962) — `rules: <path> @ <commit or hash>`, written at the start and
   compared before each wave (`git log -1 --format=%h -- <path>`; an untracked file takes a hash). On
   a change, read the difference and log in Rulings what it means for the running and the next units.
@@ -418,7 +418,7 @@ dir>/…})`"* is exact only for the session that wrote it. Paste `script_archive
 the new `script_launch_handle` onto the row. The quieter danger: a session that edits the run-dir
 copy and relaunches by a still-valid harness path runs the stale script.
 
-Optional mods write beside the ledger (an `actuals.jsonl` sidecar, never the ledger itself) and
-never stand in for the forcing hooks: `references/mods.md`, only when their data is present.
+A tool that records actual use writes beside the ledger (an `actuals.jsonl` sidecar), never into
+it, and never stands in for the forcing hooks.
 
 

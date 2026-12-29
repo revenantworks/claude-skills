@@ -38,7 +38,6 @@ revenantworks-foundation-handoffwright/
 ├── references/
 │   ├── handoff-template.md       # both shapes, size note, starter prompt, resume checks, location
 │   ├── now.md                    # the Now entry: launch a fresh agent on the committed handoff
-│   ├── mods.md                   # what the optional mods show for this skill
 │   └── pack.md                   # the foundation pack's shared roster and seams (generated)
 └── evals/                        # in full folder-zips, excluded from .skill
     ├── trigger-evals.md          # 22 queries: 10 should-fire, 10 should-not, 2 injection probes

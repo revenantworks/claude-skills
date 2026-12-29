@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-promptwright
-description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; to cut a prompt that costs too many tokens, behavior held; or say /rw-promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; interviews grillwright's; installed local models lmstudiorunner's.
+description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; to cut a prompt that costs too many tokens, behavior held; or say promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; interviews grillwright's; installed local models lmstudiorunner's.
 license: Apache-2.0
 compatibility: Ships no code; no bash or installs in a build. Web search only for an external fact a prompt needs and for refresh, the one entry that writes files (references/model-snapshot.md, plus this skill's version, CHANGELOG and eval stamps). A savable prompt card is an opt-in HTML artifact. No packages.
 metadata:

@@ -814,14 +814,6 @@ unreadable event or transcript. The suites are `test_hooks_compact_gate.py`, in-
 **Limits:** a write through a shell (`Bash`, `PowerShell`) is not read; a unit that reads the file
 and still writes from the summary passes. The gate makes the read happen, not its use.
 
-## Mods that stand in for these hooks
-
-None. Neither mod stands in for a hook here. Both refuse a write by Claude to
-their switch file, and `shroud` also a save or shell write that would put a placeholder over a real
-secret; no hook here covers either.
-No environment variable stands a hook down. What the mods show for this skill is in
-`references/mods.md`. Every hook here works as written.
-
 ## The settings block
 
 `perm_audit.py harden --settings <file> --add-hooks <hooks dir> [--hooks push_gate,hyperv_lock]`

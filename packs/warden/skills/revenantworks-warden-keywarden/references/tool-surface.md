@@ -75,6 +75,6 @@ standard behaviour, not on that page (2026-09-28).
 ## Fingerprint method
 
 HMAC-SHA-256 of `value.lower()` under the salt, first 12 hex (the report's `fingerprint` field
-says `hmac-sha256`), the same as shieldwarden's `shield_scan.py` and the shroud mod, so a
+says `hmac-sha256`), the same as shieldwarden's `shield_scan.py`, so a
 keywarden row and a shieldwarden hit compare when both read the same salt variable (default
 `SHIELD_SALT`). Lower-casing trades a tiny collision risk for comparability with shieldwarden.

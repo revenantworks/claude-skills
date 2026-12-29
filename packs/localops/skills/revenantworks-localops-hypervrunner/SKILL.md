@@ -1,6 +1,6 @@
 ---
 name: revenantworks-localops-hypervrunner
-description: Runs Hyper-V VMs and Windows Sandbox. Trigger to create, start, stop, check or delete a VM (Gen2, secure boot, virtual TPM, settings proved); to take, list or restore a checkpoint; to test a plugin install on a clean machine from a golden checkpoint; to open a suspicious file or zip in a disposable sandbox with networking off; when Hyper-V says access denied; or say /rw-hypervrunner (audit, setup, vm, checkpoint, teardown, cleanroom, sandbox, status). Runs as a Hyper-V Administrators member, never self-elevated. Containers and WSL are dockerrunner's; whether code is trustworthy trustwarden's; secrets in returned files shieldwarden's.
+description: Runs Hyper-V VMs and Windows Sandbox. Trigger to create, start, stop, check or delete a VM (Gen2, secure boot, virtual TPM, settings proved); to take, list or restore a checkpoint; to test a plugin install on a clean machine from a golden checkpoint; to open a suspicious file or zip in a disposable sandbox with networking off; when Hyper-V says access denied; or say hypervrunner (audit, setup, vm, checkpoint, teardown, cleanroom, sandbox, status). Runs as a Hyper-V Administrators member, never self-elevated. Containers and WSL are dockerrunner's; whether code is trustworthy trustwarden's; secrets in returned files shieldwarden's.
 license: Apache-2.0
 compatibility: Windows 10 or 11 Pro, Enterprise or Education with Hyper-V; the sandbox mode needs the Windows Sandbox feature (the wsb CLI needs Windows 11 24H2 or later; a .wsb file works earlier). Python 3 runs the stdlib scripts (run, not read), which call Windows PowerShell 5.1 and its Hyper-V module. Without a shell it hands back the PowerShell and marks each check NOT-RUN. No packages. Siblings dockerrunner, trustwarden and shieldwarden are named, never required.
 metadata:
@@ -25,8 +25,6 @@ The scripts are run, never read into context: `hyperv_audit.py`, `hyperv_setup.p
 ## Load budget
 
 `audit` and `setup` read `references/admin-split.md`. `vm` and `checkpoint` read `references/gen2-profile.md`. `teardown` and `purge` read `references/teardown.md`. `cleanroom` reads `references/cleanroom.md`. `sandbox` reads `references/sandbox.md`. Any start of a VM or sandbox reads `references/ram-preflight.md`. A missing feature or tool opens `references/install-walkthrough.md`. `references/pack.md` only on boundary doubt.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## The two modes
 

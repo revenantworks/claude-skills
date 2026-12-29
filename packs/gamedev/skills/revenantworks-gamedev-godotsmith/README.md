@@ -77,7 +77,6 @@ SKILL.md                          the ten laws and five entry points
 references/gut-traps.md           what a disagreement between two numbers means
 references/ci-guards.md           the assertion shapes, with worked bash
 references/test-tiers.md          build, join and land tiers, and sharded CI
-references/mods.md                what the optional vigil and shroud mods show here
 references/gate-doctrine.md       the two kinds of gate, the four verdicts, populations, attribution
 references/perf-figures.md        cold and warm calls, interleaved A/B, headroom, frame figures
 references/probes.md              headless probe conventions: reasons, counts, pinned inputs

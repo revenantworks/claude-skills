@@ -1,6 +1,6 @@
 ---
 name: revenantworks-localops-lmstudiorunner
-description: Hands work to a local model served by LM Studio and verifies what comes back. Trigger to offload, delegate or batch work to a local, offline or on-device model; to queue unattended runs that keep only what passes; to ask which installed model fits a job or whether to switch; to size a task before delegating; when a local model returns nothing, repeats itself or drifts on a long list; when LM Studio shares the GPU with an image tool, or to free its hold; or say /rw-lmstudiorunner (audit, size, queue, run, status). Reads models from the live LM Studio API. Cloud model picks and prompt text are promptwright's; a schedule's guardrails agentwright's.
+description: Hands work to a local model served by LM Studio and verifies what comes back. Trigger to offload, delegate or batch work to a local, offline or on-device model; to queue unattended runs that keep only what passes; to ask which installed model fits a job or whether to switch; to size a task before delegating; when a local model returns nothing, repeats itself or drifts on a long list; when LM Studio shares the GPU with an image tool, or to free its hold; or say lmstudiorunner (audit, size, queue, run, status). Reads models from the live LM Studio API. Cloud model picks and prompt text are promptwright's; a schedule's guardrails agentwright's.
 license: Apache-2.0
 compatibility: Requires a running LM Studio server reachable over HTTP on this machine (port discovered). Optional, declared - the lms CLI (ps, unload, load --estimate-only; without it the v1 REST calls, and the memory estimate reads unmeasured) and Python 3 to run scripts/gpu_preflight.py, a read-only GPU pre-flight (run, not read). Without a shell it hands back exact curl commands. No packages, no cloud network.
 metadata:
@@ -25,8 +25,6 @@ It ships one helper, `scripts/gpu_preflight.py`: read-only, stdlib, run and neve
 ## Load budget
 
 Discover and Report read `references/api-surface.md`. Classify, Match and Verify read `references/work-classes.md`. `queue`, `run` and `status` read `references/task-cards.md`. **Any step that loads a model** reads `references/gpu-seam.md` first. `references/pack.md` only on boundary doubt.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## The two modes, and why the difference is real
 

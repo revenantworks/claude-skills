@@ -18,15 +18,6 @@
       "comfyrunner",
       "whisperrunner",
       "obsrunner"
-    ],
-    "references/mods.md": [
-      "comfyrunner",
-      "dockerrunner",
-      "duckrunner",
-      "hypervrunner",
-      "lmstudiorunner",
-      "obsrunner",
-      "whisperrunner"
     ]
   }
 }

@@ -13,8 +13,7 @@ What it reads (references/layout.md):
   plugins    hooks/hooks.json of each plugin that is on, from its install record, and what the
              `hooks` key of its plugin.json holds or names, one row per source; with no record,
              every one under the plugins folder, marked "cached, may be inactive". One with a
-             "modules" list is a Revenantworks mod (mods/ in the skills repo), shown by name
-             with the switch file
+             "modules" list is a Claude Code mod, shown by name
   events     gatewarden's event log (GATEWARDEN_EVENTS, else <state>/events.jsonl and its .1
              rotation; <state> is GATEWARDEN_STATE, else <home>/.claude/gatewarden) and the
              modes file beside it, for which rules interrupt most

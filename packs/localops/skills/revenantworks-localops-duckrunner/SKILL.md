@@ -1,6 +1,6 @@
 ---
 name: revenantworks-localops-duckrunner
-description: Answers plain-word questions from a repo's CSV, JSON, Parquet and YAML files, or a .duckdb file, with DuckDB, and shows the SQL it ran. Read-only. Trigger to query, count, join, filter or summarise data files, including analytics CSVs exported from a video platform; to build a Parquet or DuckDB cache; to check no .duckdb, .wal or .parquet cache is committed or stale; when a query hits a locked database file; or say /rw-duckrunner (ask, cache, check, refresh). Needs the user-installed duckdb Python package; never a database server. DuckDB docs, S3 and MotherDuck are the duckdb-skills plugin's; outside research researchscribe's.
+description: Answers plain-word questions from a repo's CSV, JSON, Parquet and YAML files, or a .duckdb file, with DuckDB, and shows the SQL it ran. Read-only. Trigger to query, count, join, filter or summarise data files, including analytics CSVs exported from a video platform; to build a Parquet or DuckDB cache; to check no .duckdb, .wal or .parquet cache is committed or stale; when a query hits a locked database file; or say duckrunner (ask, cache, check, refresh). Needs the user-installed duckdb Python package; never a database server. DuckDB docs, S3 and MotherDuck are the duckdb-skills plugin's; outside research researchscribe's.
 license: Apache-2.0
 compatibility: Requires git and Python 3.9+ to run scripts/duck_run.py (run, not read). ask and cache need the duckdb Python package at the pin in references/readers.md; without it they return the plan and NOT-RUN. Optional - the DuckDB yaml community extension and PyYAML (the two YAML paths). Owner installs only (references/install-walkthrough.md). Local files only, no network, no GPU. Siblings researchscribe and trustwarden are named, never required.
 metadata:
@@ -25,8 +25,6 @@ One helper does the work, run and never read into context: `scripts/duck_run.py`
 ## Load budget
 
 `ask` reads `references/readers.md` when a source is YAML or a `.duckdb` file, or a query fails in the sandbox, and `references/analytics-csv.md` when the sources are a platform's analytics exports. `cache` and `check` read `references/data-rules.md`. A missing engine, extension or PyYAML opens `references/install-walkthrough.md`. `references/pack.md` only on boundary doubt.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Ask — a question over files
 

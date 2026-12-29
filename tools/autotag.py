@@ -10,7 +10,7 @@ on the rig. The autotag workflow runs this after every green pack-ci run on main
 current pack tag that has no Release one, with the member zips, as the tag-push `release` job does.
 
 For each pack in .claude-plugin/marketplace.json whose source is under ./packs/ (featured
-plugins and mods carry a member's version and are never tagged):
+plugins carry a member's version and are never tagged):
   - the tag `<pack>-v<version>` already on origin: nothing to do (tools/release.py got there first)
   - the root CHANGELOG has no `## [<pack>-v<version>]` entry, it still reads "(fill in)", or a
     Breaking item has no "Migrate:" line: refused, the same gate as release.py step 2

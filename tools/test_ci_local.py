@@ -19,8 +19,6 @@ def make_tree(root: Path) -> None:
     for pack in ("foundation", "warden"):
         (root / "packs" / pack / ".claude-plugin").mkdir(parents=True)
         (root / "packs" / pack / ".claude-plugin" / "plugin.json").write_text("{}")
-    (root / "mods" / "vigil" / ".claude-plugin").mkdir(parents=True)
-    (root / "mods" / "vigil" / ".claude-plugin" / "plugin.json").write_text("{}")
     s = root / "packs" / "foundation" / "skills" / "m-one" / "scripts"
     s.mkdir(parents=True)
     (s / "test_one.py").write_text("")
@@ -56,9 +54,7 @@ class Steps(unittest.TestCase):
         names = self.names()
         self.assertEqual(names[:4], ["build-check", "tools-tests", "warden-suites", "pii-tree"])
         self.assertLess(names.index("pii-tree"), names.index("name-leak"))
-        self.assertIn("mods-sync", names)
         self.assertIn("validate:packs/foundation", names)
-        self.assertIn("validate:mods/vigil", names)
         self.assertEqual(names[-1], "suite:m-one")
 
     def test_the_pii_step_reads_the_commit_identities_too(self):
@@ -90,14 +86,6 @@ class Steps(unittest.TestCase):
         self.assertTrue(files)
         self.assertEqual([f for f in files if f.parent not in cwds], [])
 
-    def test_every_tracked_mod_test_file_has_a_step(self):
-        """The real tree: shroud's Python tests ran in no check at all until 2026-12-23."""
-        run = {(s.cwd / s.cmd[s.cmd.index("-s") + 1]).resolve() for s in ci_local.plan(which=lambda n: n)
-               if s.suite and "-s" in s.cmd}
-        files = sorted(ci_local.ROOT.glob("mods/**/test_*.py"))
-        self.assertTrue(files)
-        self.assertEqual([f for f in files if f.parent.resolve() not in run], [])
-
     def test_stored_hooks_get_their_suite_and_a_selftest_each(self):
         hooks = self.root / ".claude" / "hooks"
         hooks.mkdir(parents=True)
@@ -117,10 +105,9 @@ class Steps(unittest.TestCase):
                               "selftest:dispatch_budget_write", "selftest:usage_windows"}, names)
 
     def test_missing_tools_are_not_run(self):
-        steps = ci_local.plan(self.root, which=lambda n: None if n in ("claude", "node") else n)
+        steps = ci_local.plan(self.root, which=lambda n: None if n == "claude" else n)
         nr = {s.name for s in steps if s.not_run}
         self.assertIn("validate:packs/foundation", nr)
-        self.assertIn("vscode-node", nr)
         self.assertNotIn("build-check", nr)
 
     def test_the_warden_suites_need_the_programs_they_start(self):
@@ -217,13 +204,13 @@ class Main(unittest.TestCase):
         self.assertIn("ci_local: FAIL", out)
 
     def test_a_line_carries_the_skips_and_the_time(self):
-        fake = Fake({"tools-tests": (0, "Ran 9 tests in 1s\n\nOK (skipped=2)\n"), "mods-sync": (0, "clean\n")})
-        _, out = self.go(["--only", "tools-tests", "mods-sync"], fake)
+        fake = Fake({"tools-tests": (0, "Ran 9 tests in 1s\n\nOK (skipped=2)\n"), "name-leak": (0, "clean\n")})
+        _, out = self.go(["--only", "tools-tests", "name-leak"], fake)
         self.assertRegex(out, r"(?m)^tools-tests: exit 0, 9 tests, 0 failures, 2 skipped, \d+\.\ds$")
-        self.assertRegex(out, r"(?m)^mods-sync: exit 0, \d+\.\ds$")
+        self.assertRegex(out, r"(?m)^name-leak: exit 0, \d+\.\ds$")
 
     def test_the_five_slowest_steps_come_before_the_verdict(self):
-        order = ["warden-suites", "build-check", "pii-tree", "tools-tests", "mods-sync"]
+        order = ["warden-suites", "build-check", "pii-tree", "tools-tests", "name-leak"]
         fake = Slow(slow={n: 0.9 - 0.15 * i for i, n in enumerate(order)})
         _, out = self.go([], fake)
         lines = out.splitlines()
@@ -303,9 +290,7 @@ class Main(unittest.TestCase):
             self.go(["--jobs", "0"], Fake())
 
 
-class PluginTests(unittest.TestCase):
-    """A mod gets `claude plugin test` where pack-ci's mods job runs it, right after its validate."""
-
+class ValidateStep(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -314,59 +299,13 @@ class PluginTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def mod(self, name, files=()):
-        d = self.root / "mods" / name
-        (d / ".claude-plugin").mkdir(parents=True, exist_ok=True)
-        (d / ".claude-plugin" / "plugin.json").write_text("{}")
-        for rel, text in files:
-            (d / rel).parent.mkdir(parents=True, exist_ok=True)
-            (d / rel).write_text(text)
-
-    def plan(self, which=lambda n: n):
-        return {s.name: s for s in ci_local.plan(self.root, which=which)}, \
-            [s.name for s in ci_local.plan(self.root, which=which)]
-
-    def test_each_trigger_adds_the_step_after_validate(self):
-        self.mod("hooked", [("hooks/hooks.json", "{}")])
-        self.mod("mcp", [(".mcp.json", "{}")])
-        self.mod("tooled", [("lib/a.ts", "$.tool.register({})")])
-        self.mod("tested", [("tests/x.test.ts", "")])
-        steps, names = self.plan()
-        for m in ("hooked", "mcp", "tooled", "tested"):
-            s = steps[f"test:mods/{m}"]
-            self.assertEqual(s.cmd, ["claude", "plugin", "test", f"mods/{m}"])
-            self.assertEqual(names.index(f"test:mods/{m}"), names.index(f"validate:mods/{m}") + 1)
-
-    def test_a_plain_mod_gets_no_test_step(self):
-        self.mod("plain", [("README.md", "registers no tool")])
-        self.mod("tool-in-tests", [("tests/helper.ts", "tool.register(")])
-        self.mod("vendored", [("node_modules/x/y.test.ts", "")])
-        _, names = self.plan()
-        for m in ("plain", "tool-in-tests", "vendored"):
-            self.assertNotIn(f"test:mods/{m}", names)
-        self.assertNotIn("test:mods/vigil", names)        # make_tree's vigil holds only a manifest
-
-    def test_mcp_servers_in_the_manifest_counts(self):
-        self.mod("inline", [(".claude-plugin/plugin.json", '{"mcpServers": {}}')])
-        self.assertIn("test:mods/inline", self.plan()[1])
-
-    def test_packs_get_no_test_step(self):
-        (self.root / "packs" / "foundation" / "hooks").mkdir(parents=True)
-        (self.root / "packs" / "foundation" / "hooks" / "hooks.json").write_text("{}")
-        self.assertNotIn("test:packs/foundation", self.plan()[1])
-
-    def test_no_claude_is_not_run(self):
-        self.mod("hooked", [("hooks/hooks.json", "{}")])
-        steps, _ = self.plan(which=lambda n: None if n == "claude" else n)
-        self.assertEqual(steps["test:mods/hooked"].not_run, "claude not on PATH")
-
     def test_a_failed_validate_counts_its_type_errors(self):
         log = "x\n  ❯ line 1, column 2: error TS2339: a\n  ❯ line 3, column 4: error TS2322: b\n✘ failed\n"
         out = io.StringIO()
         with redirect_stdout(out):
-            ci_local.main(["--only", "validate:mods/vigil"], root=self.root,
-                          run=Fake({"validate:mods/vigil": (1, log)}), which=lambda n: n)
-        self.assertRegex(out.getvalue(), r"validate:mods/vigil: exit 1, 2 type errors, \d+\.\ds -> FAIL")
+            ci_local.main(["--only", "validate:packs/foundation"], root=self.root,
+                          run=Fake({"validate:packs/foundation": (1, log)}), which=lambda n: n)
+        self.assertRegex(out.getvalue(), r"validate:packs/foundation: exit 1, 2 type errors, \d+\.\ds -> FAIL")
 
 
 class HostedSuites(unittest.TestCase):
@@ -407,14 +346,14 @@ class Drift(unittest.TestCase):
     def pin(self):
         wf = self.root / ".github" / "workflows"
         wf.mkdir(parents=True)
-        (wf / "pack-ci.yml").write_text("jobs:\n  mods:\n    steps:\n" + self.PIN)
+        (wf / "pack-ci.yml").write_text("jobs:\n  validate:\n    steps:\n" + self.PIN)
 
     def go(self, local):
-        fake = Fake({"validate:mods/vigil": (1, "✘ Validation failed\n"),
+        fake = Fake({"validate:packs/foundation": (1, "✘ Validation failed\n"),
                      ci_local.VERSION_STEP: (0, f"{local} (Claude Code)\n")})
         out = io.StringIO()
         with redirect_stdout(out):
-            rc = ci_local.main(["--only", "validate:mods/vigil"], root=self.root, run=fake,
+            rc = ci_local.main(["--only", "validate:packs/foundation"], root=self.root, run=fake,
                                which=lambda n: n)
         return rc, out.getvalue(), fake
 
@@ -429,7 +368,7 @@ class Drift(unittest.TestCase):
         self.pin()
         rc, out, _ = self.go("2.1.323")
         self.assertEqual(rc, 1)
-        self.assertIn("validate:mods/vigil: exit 1, Ns -> FAIL (claude drift: local 2.1.323, "
+        self.assertIn("validate:packs/foundation: exit 1, Ns -> FAIL (claude drift: local 2.1.323, "
                       "pack-ci pins 2.1.290)", re.sub(r"\d+\.\ds", "Ns", out))
         self.assertIn("claude drift: local 2.1.323, pack-ci pins 2.1.290", out.splitlines()[-1])
 
@@ -448,7 +387,7 @@ class Drift(unittest.TestCase):
         self.pin()
         fake = Fake()
         with redirect_stdout(io.StringIO()):
-            ci_local.main(["--only", "validate:mods/vigil"], root=self.root, run=fake,
+            ci_local.main(["--only", "validate:packs/foundation"], root=self.root, run=fake,
                           which=lambda n: n)
         self.assertNotIn(ci_local.VERSION_STEP, fake.calls)
 

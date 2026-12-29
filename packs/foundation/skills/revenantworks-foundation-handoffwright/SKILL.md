@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-handoffwright
-description: Writes handoffs — a committed session state verified against git, or a forward task brief for a later session or agent — each ending with a paste-ready starter prompt. Trigger on 'write the handoff', 'hand off', 'give me a prompt to hand off', 'pause here', 'holding position', a usage-limit or compaction warning, or closing a session with work open; '/rw-handoffwright resume' reads one back; 'now' passes it to one fresh agent. Not for an active dispatchwright fan-out (its ledger holds the state), landing on main (landwright's), a hook that writes handoffs (rigwright's), or a chat with no filesystem (task-observer's handoff-doc mode).
+description: Writes handoffs — a committed session state verified against git, or a forward task brief for a later session or agent — each ending with a paste-ready starter prompt. Trigger on 'write the handoff', 'hand off', 'give me a prompt to hand off', 'pause here', 'holding position', a usage-limit or compaction warning, or closing a session with work open; 'handoffwright resume' reads one back; 'now' passes it to one fresh agent. Not for an active dispatchwright fan-out (its ledger holds the state), landing on main (landwright's), a hook that writes handoffs (rigwright's), or a chat with no filesystem (task-observer's handoff-doc mode).
 license: Apache-2.0
 compatibility: 'Ships no code. git runs the verify, stash-check and commit steps; without it the handoff still writes, unverified claims are marked, and the commit is reported skipped. Commits in the same call and never pushes; the push is the landing step''s job (landwright when installed). Optional: a background-agent tool for `now` (else a paste prompt); promptwright (absent, a Model line reads "unassigned"); dispatchwright (no ledger read). No packages; the network only for `git fetch`.'
 metadata:
@@ -34,8 +34,7 @@ Dependencies (standalone profile): as the `compatibility` field states — `git`
 check and commit (absent: each State now claim marked *unverified*, commit reported skipped); native file tools
 (absent: in-chat content the user saves, said so); promptwright and dispatchwright optional.
 
-Optional mods: `references/mods.md`, only when their data is present. `references/pack.md`: only
-on boundary doubt about a sibling.
+`references/pack.md`: only on boundary doubt about a sibling.
 
 ## Entry points
 

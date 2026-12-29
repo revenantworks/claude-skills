@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-skillwright
-description: Builds, audits and packages Agent Skills, with their evals. Trigger to build, audit (security too), score or package a skill or SKILL.md; to design or integrate a pack; whether a skill beats incumbents; for trigger evals, test cases or assertion suites (skill, prompt card, agent spec); to slim a skill; when a skill did not fire or a run cost too much; for a prose pass on a skill's own files; to port or sanitize a skill set; to build or contract-test the MCP tools a plugin or mod ships; or say /rw-skillwright (evals, slim, diagnose, mcp, refresh, port, pack, integrate, upkeep). Prompt tuning is promptwright's; running a suite, claude plugin eval's; config slims, rigwright's; other docs, commscribe's; brands, brandscribe's; runtime grants, gatewarden's.
+description: Builds, audits and packages Agent Skills, with their evals. Trigger to build, audit (security too), score or package a skill or SKILL.md; to design or integrate a pack; whether a skill beats incumbents; for trigger evals, test cases or assertion suites (skill, prompt card, agent spec); to slim a skill; when a skill did not fire or a run cost too much; for a prose pass on a skill's own files; to port or sanitize a skill set; to build or contract-test the MCP tools a plugin or mod ships; or say skillwright (evals, slim, diagnose, mcp, refresh, port, pack, integrate, upkeep). Prompt tuning is promptwright's; running a suite, claude plugin eval's; config slims, rigwright's; other docs, commscribe's; brands, brandscribe's; runtime grants, gatewarden's.
 license: Apache-2.0
 compatibility: Ships no code. Web search for research and refresh; file tools for delivery, else in-chat file content to save. Slim counts need a counting method, else counts read unmeasured. A skill scanner runs first in an audit only when installed. An optional shell (zip) and stdlib python3 skip cleanly when absent. Writes, on approval or by a named entry, the package, a plugin's MCP tool and test files, the pack registry and pack.md files (integrate) and dated reference files (refresh, upkeep).
 metadata:
@@ -45,8 +45,6 @@ Read what the entry lists and nothing else; never load the whole folder.
 | MCP | `mcp-tools.md` |
 
 `release-doctrine.md` is release-only: read it when the deliverable is a pack release or the close of a versioned pass, never per build. `pack.md` is read on boundary doubt about a sibling or when stamping a manifest. `evals/` is skillwright's own maintenance archive, never loaded at runtime.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Volatile surfaces
 

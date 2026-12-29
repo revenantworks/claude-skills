@@ -127,5 +127,15 @@ class LintTests(unittest.TestCase):
         self.assertIsNone(rn.section(clog, "a-v3.0.0"))
 
 
+class WindowsConsole(unittest.TestCase):
+    def test_a_refusal_prints_on_a_console_that_is_not_utf8(self):
+        """The ✗ line raised UnicodeEncodeError on a plain Windows console (2026-12-29)."""
+        import os
+        r = subprocess.run([sys.executable, str(Path(rn.__file__)), "lint", "nope-v0.0.0"],
+                           capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+        self.assertNotIn(b"UnicodeEncodeError", r.stderr)
+        self.assertEqual(r.returncode, 1, r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

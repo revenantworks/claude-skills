@@ -41,7 +41,6 @@ revenantworks-foundation-skillwright/
 │   ├── diagnose.md               # did-not-fire and cost diagnosis: evidence rule, cause → owning fix
 │   ├── mcp-tools.md              # a plugin's MCP tools: output shape, errors, no cast, contract tests
 │   ├── scanner-stage.md          # the optional, vetted scanner as stage 1 of the security pass
-│   ├── mods.md                   # what the optional mods write for this skill
 │   └── pack.md                   # foundation-pack advisory manifest (stamped)
 └── evals/                        # maintenance / QA assets — in full folder-zips, excluded from .skill
     ├── test-cases.md             # assertion-only regression suite

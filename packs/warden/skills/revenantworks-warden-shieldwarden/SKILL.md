@@ -1,6 +1,6 @@
 ---
 name: revenantworks-warden-shieldwarden
-description: Keeps the user's identity and secrets out of anything public. Trigger on what should not be published in a repo, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions across your skills, hooks and prompts; for artifacts Claude made; for files named like secrets; after a leak, to plan a history rewrite; or say /rw-shieldwarden (scan, plan, rewrite, land, after, policy, check, identity, signposts, refresh). Rules and hooks are gatewarden's; rotation and gh sign-in keywarden's; brand words brandscribe's; one skill's posture skillwright's; schedules agentwright's.
+description: Keeps the user's identity and secrets out of anything public. Trigger on what should not be published in a repo, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions across your skills, hooks and prompts; for artifacts Claude made; for files named like secrets; after a leak, to plan a history rewrite; or say shieldwarden (scan, plan, rewrite, land, after, policy, check, identity, signposts, refresh). Rules and hooks are gatewarden's; rotation and gh sign-in keywarden's; brand words brandscribe's; one skill's posture skillwright's; schedules agentwright's.
 license: Apache-2.0
 compatibility: Requires git and Python 3 to run the stdlib scripts, never read - shield_scan.py, identity_check.py, signposts.py and warden_private.py (private lists in ~/.warden). Optional, declared - gitleaks (second secret pass, NOT-RUN when absent), git filter-repo (rewrite only), gh (read-only checks), PyYAML for a YAML policy (owner-installed). Cloud surfaces use the session's connected tools. Without a shell each script step is NOT-RUN and the cloud review still runs. No network from the scripts.
 metadata:
@@ -60,7 +60,7 @@ fresh clone, each behind a gate. It never pushes, never force-pushes, and never 
 list is missing or refused. `references/tool-surface.md` holds the version-sensitive flags.
 `references/pack.md` only on boundary doubt. `references/probe-hygiene.md` when a probe, test or
 review imports, runs or rehearses a product, or reviews a tool that redacts. Scripts are run, never
-read into context. Optional mods: `references/mods.md`, only when their data is present.
+read into context.
 
 ## Entry points
 

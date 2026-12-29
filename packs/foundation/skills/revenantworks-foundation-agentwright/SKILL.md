@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-agentwright
-description: Designs, hardens and audits the system around an agent that runs on its own — bot, scheduled task, routine, automation. Trigger for guardrails, kill switches, cadence and loop pacing (cron, wake, /loop), retries and failures, output contracts, protected resources, handoffs between agents, or isolating untrusted email and web content; to emit a spec as a Cowork task, routine, scheduled task or CI job; or say /rw-agentwright (emit, audit, refresh); it never schedules or runs one. Prompt text is promptwright's; CLAUDE.md, rigwright's; a built agent's grants, gatewarden's scan; a leaked key, keywarden's.
+description: Designs, hardens and audits the system around an agent that runs on its own — bot, scheduled task, routine, automation. Trigger for guardrails, kill switches, cadence and loop pacing (cron, wake, /loop), retries and failures, output contracts, protected resources, handoffs between agents, or isolating untrusted email and web content; to emit a spec as a Cowork task, routine, scheduled task or CI job; or say agentwright (emit, audit, refresh); it never schedules or runs one. Prompt text is promptwright's; CLAUDE.md, rigwright's; a built agent's grants, gatewarden's scan; a leaked key, keywarden's.
 license: Apache-2.0
 compatibility: Ships no code. Web search verifies refresh; without it refresh reports and does not restamp. File tools deliver a spec or an emitted task definition; without them it is in-chat content to save. Writes only on emit (the target's native task or routine definition) and refresh (references/platform-notes.md). Never schedules, enables or runs what it emits. No packages.
 metadata:
@@ -30,8 +30,6 @@ Dependencies (standalone profile): web search for Entry — Refresh verification
 ## Load budget
 
 Design and audit open `design-checklist.md` — the ten control areas with their options and defaults — and open `platform-notes.md` as well whenever the spec or audit names a concrete platform mechanism (enforcement surfaces, schedulers, kill-switch layers); a spot-check opens the checklist for the named area only. An audit also opens `audit-questions.md`. `live-edits.md` opens only when a live task's stored prompt or config is changed, saving one fails, or a new or changed runbook is about to run unattended. Two files is the ceiling, three for an audit. An **emit** opens `platform-notes.md` always — it is a rendering into a named platform, so the named-mechanism condition is satisfied by definition — and adds `design-checklist.md` whenever its enforcement-gap table cites an area by number, which is the common case for any target thinner than Claude Code. Refresh regenerates `platform-notes.md` and opens no other reference. A bare invocation and a declined run open none. Reach for `pack.md` only on boundary doubt about a sibling's territory.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Volatile surfaces
 
@@ -96,7 +94,6 @@ An agent whose reader can also act is one crafted email away from being someone 
 - **A scheduled agent with no zero-signal line.** Silence is a failure mode, not a result — every scheduled spec states what a no-findings run outputs, and the default is one dated line, "no signal", to the same destination as findings, so a dead run is distinguishable from a quiet one.
 - **A scheduled agent holding its own terminal date.** The date, count or threshold that ends an unattended agent is read from state it already loads, never a literal in the instructions, and reaching one is a hold that announces itself to the output contract's destination — test every stop condition with *if this fires while nobody is watching, what does the user see* (observation #0052).
 - **A green gate read as the whole contract met.** A gate certifies exactly what it encodes, so an unattended generator's spec puts every mechanically checkable constraint into the gate and names the rest as owed to a reading pass — see *Output contracts* in `design-checklist.md` (observation #0084).
-
 
 ## Behavior notes
 

@@ -21,7 +21,6 @@ revenantworks-foundation-rigwright/
 │   ├── audit-evidence.md       # audit-only: usage evidence, controls, fixtures, rule backtest
 │   ├── slim.md                 # slim-only: load graph, ladder, preservation contract, per-turn arithmetic
 │   ├── learn.md                # learn-only: a session's lessons, placed and gated
-│   ├── mods.md                 # optional mods, only when their data is present
 │   └── pack.md                 # sibling boundaries, read on boundary doubt only
 └── evals/
     ├── trigger-evals.md        # 39 routing queries (1–20 judged cold 20/20 before 2026-10-08, 35 on 2026-11-24; the rest owed)

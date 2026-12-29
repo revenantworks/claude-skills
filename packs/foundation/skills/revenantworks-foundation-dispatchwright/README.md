@@ -52,7 +52,6 @@ revenantworks-foundation-dispatchwright/
 │   ├── unit-review.md            # the two-stage review per unit and the multi-session decision map
 │   ├── tracker.md                # the run tracker page and intake batches from other sessions
 │   ├── desktop-lanes.md          # lanes that run as desktop sessions
-│   ├── mods.md                   # what an installed mod's data may and may not do
 │   └── pack.md                   # the foundation pack's generated roster and seams
 ├── scripts/                      # five optional stdlib helpers and their tests
 ├── assets/tracker.html           # the tracker page's template

@@ -1,6 +1,6 @@
 ---
 name: revenantworks-scribe-brandscribe
-description: Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say /rw-brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique and fit uismith's; brand music soundsmith's; no logos.
+description: Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique and fit uismith's; brand music soundsmith's; no logos.
 license: Apache-2.0
 compatibility: Works alone. Uses the surface's file tools and, where present, the Artifact tool (Design System type), web fetch and browser tools; without them every deliverable comes back as files in chat. One optional stdlib Python script, scripts/tokens_check.py (contrast, tokens.json and folder checks, DTCG conversion); without Python, Claude's code tool computes the figures or they are reported unmeasured. Siblings named are pointers, never required.
 metadata:
@@ -84,8 +84,6 @@ Writing or reshaping one message, post or doc in a voice is commscribe's (it may
 ## Load budget
 
 Read only what the Modes table lists for the mode, plus `definition-schema.md` on setup, `measurement.md` when a figure is published or checked, and `pack.md` on boundary doubt only.
-
-Optional mods: `references/mods.md`, only when their data is present.
 
 ## Volatile surfaces
 

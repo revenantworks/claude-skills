@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         # No lockfile in this repo; caching off keeps a poisoned cache out of the run.
         with: { node-version: "22", package-manager-cache: false }
-      # The same pin as pack-ci.yml's mods job; move both together.
+      # The same pin as pack-ci.yml's validate job; move both together.
       - run: npm install -g @anthropic-ai/claude-code@2.1.323
       # The shell sandbox backend `--allow-tools Bash` needs on Linux. Without it the eval refuses
       # the grant (the 2026-10-15 cloud run). ubuntu-latest has passwordless sudo and apt.

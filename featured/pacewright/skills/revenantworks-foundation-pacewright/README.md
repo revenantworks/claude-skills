@@ -43,7 +43,6 @@ revenantworks-foundation-pacewright/
 │   ├── plan-profiles.md          # every plan-dependent number (volatile, 60-day cadence)
 │   ├── accounting.md             # UBA, CI minutes, model baselines, scoreboard, dashboard, overlay
 │   ├── context.md                # in-session context: compact, clear or neither; auto-compact
-│   ├── mods.md                   # what the optional mods write for this skill
 │   └── pack.md                   # the foundation pack's shared roster and seams (generated)
 └── evals/
     ├── trigger-evals.md          # should-fire, should-not-fire and injection probes

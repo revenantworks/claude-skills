@@ -82,7 +82,6 @@ revenantworks-warden-gatewarden/
 │   ├── loads.md                   # skills that load twice or sit on the wrong surface, listing cost
 │   ├── treemap.md                 # the page, WizTree and dust
 │   ├── scanner-install.md         # optional disk scanners, owner-run
-│   ├── mods.md                    # what the optional mods add
 │   └── pack.md                    # warden roster and seams (generated)
 ├── scripts/
 │   ├── perm_audit.py  perm_explain.py  perm_common.py  cap_review.py  settings_layout.py  perm_friction.py  perm_attack.py

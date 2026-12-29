@@ -45,7 +45,7 @@ revenantworks-foundation-landwright/
 
 ## Install
 
-Part of the `foundation` pack: `/plugin install foundation@revenantworks`. Say `/rw-landwright`
+Part of the `foundation` pack: `/plugin install foundation@revenantworks`. Say "landwright"
 or "land it".
 
 ## Dependencies
