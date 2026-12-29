@@ -100,7 +100,7 @@ against its budget. It never changes a setting.
 **3. Then just ask.** A skill loads when your request matches its description. For example:
 
 - *"Is this skill safe to install?"* loads trustwarden.
-- *"Turn this style guide into a Claude Design System."* loads brandscribe.
+- *"Write a DESIGN.md and a VOICE.md from this style guide."* loads brandscribe.
 
 <details>
 <summary><b>Other surfaces: claude.ai, the Claude API, a plain folder</b></summary>
@@ -162,7 +162,7 @@ or voice: nothing exists until you build one or hand one in. Featured: **brandsc
 | Skill | What it does | Try it with |
 |---|---|---|
 | [researchscribe](packs/scribe/skills/revenantworks-scribe-researchscribe/) | Researches a question into a verdict with a flip condition, a playbook or a graded report; every claim tagged | *"Compare A and B and give me a go/no-go"* |
-| [brandscribe](packs/scribe/skills/revenantworks-scribe-brandscribe/) | Keeps brand definitions and builds a live Claude Design System from one, plus DESIGN.md and VOICE.md; re-syncs it when the brand changes | *"Turn this style guide into a Claude Design System"* |
+| [brandscribe](packs/scribe/skills/revenantworks-scribe-brandscribe/) | Keeps your brand in one file and makes a DESIGN.md, a VOICE.md, a brand guide or a Claude Design System from it, and checks pages against it | *"Write a DESIGN.md and a VOICE.md from this style guide"* |
 | [commscribe](packs/scribe/skills/revenantworks-scribe-commscribe/) | Writes and reshapes messages and docs for their channel and reader, and never moves a fact | *"Make this release note sound less like AI"* |
 | [vaultscribe](packs/scribe/skills/revenantworks-scribe-vaultscribe/) | Sets up and keeps an LLM-maintained knowledge vault (works with Obsidian, not affiliated): cited pages, a lint that catches personal data and keys, drift checks on living sources, deny rules for web clips | *"Set up a second brain in Obsidian that Claude keeps up to date"* |
 | [filmscribe](packs/scribe/skills/revenantworks-scribe-filmscribe/) | Builds narrated films as full-screen web pages: map films with a 1080p MP4, and 3D science films you can pause and explore | *"Make a narrated map film of the Battle of Hastings"* |
@@ -210,7 +210,7 @@ evals. Install it **or** its pack, never both.
 
 | Skill | Pack | What sets it apart | Install |
 |---|---|---|---|
-| [brandscribe](featured/brandscribe/) | scribe | Builds a live Claude Design System from one written brand, and re-syncs it without losing page edits | `/plugin install brandscribe@revenantworks` |
+| [brandscribe](featured/brandscribe/) | scribe | Keeps a brand in one written file, makes DESIGN.md, VOICE.md or a design system from it, and finds what has drifted | `/plugin install brandscribe@revenantworks` |
 | [trustwarden](featured/trustwarden/) | warden | Vets a skill, plugin, MCP server or Action before install; lists every file no scanner read, and ends with a verdict and install terms | `/plugin install trustwarden@revenantworks` |
 | [whisperrunner](featured/whisperrunner/) | localops | Local transcripts with proof the GPU did the work; a silent CPU fallback or a looping transcript fails | `/plugin install whisperrunner@revenantworks` |
 | [pixelsmith](featured/pixelsmith/) | gamedev | Pixel-art rules and a look test for every zoom level of one game camera, with contrast as a number | `/plugin install pixelsmith@revenantworks` |

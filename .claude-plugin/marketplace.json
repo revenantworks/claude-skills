@@ -140,7 +140,7 @@
     {
       "name": "brandscribe",
       "source": "./featured/brandscribe",
-      "description": "Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; UI critique and fit uismith's; brand music soundsmith's; no logos.",
+      "description": "Keeps a brand's written definition (names, colours, type, marks, voice) in plain files, turns it into what other work reads, and checks that work against it. Use to define a brand from a style guide, PDF or website; write a repo's DESIGN.md, VOICE.md or a one-page brand guide; build or re-sync a Claude Design System; audit a repo or site for off-palette colours and old names; pass or fail a page against the brand; apply a stored brand to a README or generated output; or say brandscribe (build, export, sync, audit, gate). Not for wording a message (commscribe), a screen's layout or fit (uismith), brand music (soundsmith) or drawing a logo.",
       "version": "1.1.23",
       "license": "Apache-2.0",
       "category": "productivity",

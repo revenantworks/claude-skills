@@ -15,7 +15,7 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 | Skill | What it does | Try it with |
 |---|---|---|
 | `revenantworks-scribe-researchscribe` | Researched verdicts, playbooks and graded reports, every claim tagged | *"Compare A and B and give me a go/no-go"* |
-| `revenantworks-scribe-brandscribe` | Brand definitions built into a live Claude Design System (and re-synced when the brand changes), DESIGN.md and VOICE.md and drift audits | *"Turn this style guide into a Claude Design System"* |
+| `revenantworks-scribe-brandscribe` | Keeps your brand in one file and makes a DESIGN.md, a VOICE.md, a brand guide or a Claude Design System from it, and checks pages against it | *"Write a DESIGN.md and a VOICE.md from this style guide"* |
 | `revenantworks-scribe-commscribe` | Messages and docs shaped to their channel and reader, with a claim-level fact check | *"Make this release note sound less like AI"* |
 | `revenantworks-scribe-vaultscribe` | An LLM-maintained knowledge vault (a second brain or LLM wiki, works with Obsidian, not affiliated): setup, ingest, cited answers, a lint with privacy and secret checks, living-source drift, and deny rules for web clips | *"Set up a second brain in Obsidian that Claude keeps up to date"* |
 | `revenantworks-scribe-filmscribe` | Narrated films as full-screen web pages: map films with a 1080p MP4, and 3D science films with a pause-and-explore camera | *"Make a narrated map film of the Battle of Hastings"* |
