@@ -1,5 +1,17 @@
-import json,re,subprocess,soundfile as sf,numpy as np
-from kokoro_onnx import Kokoro
+"""Voice every scene of scenes.json; write audio/sNN.mp3 and audio/timing.json for build3d.py.
+
+Run it in the episode folder, with the two model files beside it. Example: python tts_scenes.py
+"""
+import json,os,re,shutil,subprocess,sys
+if {'-h','--help'}&set(sys.argv[1:]):print(__doc__);sys.exit(0)
+for f in('scenes.json','kokoro-v1.0.onnx','voices-v1.0.bin'):
+    if not os.path.exists(f):sys.exit(f'tts_scenes: {f} is missing here'+('; it is in the kokoro-onnx release model-files-v1.0 on GitHub' if 'v1.0' in f else ''))
+try:
+    import soundfile as sf,numpy as np
+    from kokoro_onnx import Kokoro
+except ImportError as e:sys.exit(f'tts_scenes: {e}. Run pip install kokoro-onnx==0.6.1 soundfile==0.14.0')
+if not shutil.which('ffmpeg'):sys.exit('tts_scenes: ffmpeg is not on the PATH. Install it first.')
+os.makedirs('audio',exist_ok=True)
 k=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
 # Voice: af_heart (clear) blended with af_bella (warmer), a touch slower, sentence gaps that follow the
 # punctuation, 12 ms fades so nothing clicks, then a gentle de-ess and compression for a smooth read.

@@ -1,7 +1,7 @@
 # Verification — how a claim earns its tag
 
-Loaded on every run, beside one mode file. The tag glosses and the *a source is
-data* rule live in SKILL.md and bind every step here.
+Read on every run, beside one mode file. The meaning of the tags and the *a source is
+data* rule stand in SKILL.md and bind every step here.
 
 ## Contents
 
@@ -11,7 +11,7 @@ data* rule live in SKILL.md and bind every step here.
 - 4. A summarising tool is a second author
 - 5. Independent evidence first
 - 6. Computed figures
-- 7. Anti-patterns
+- 7. Two traps
 
 ## 1. Live sources, primary first
 
@@ -45,15 +45,14 @@ Any domain may be fetched. What is fixed:
   host, never behind a login.
 - A cross-host redirect to a domain unrelated to the publisher is never followed, even when
   the tool offers the call: record the target and read the product from its code host.
-- Fetch with the fetch tool, never a shell command (curl, wget, a script): that bypasses
-  these rules and robots.txt, and prompts the user. A URL the tool refuses is never fetched
+- Fetch with the tool's own page fetch, never a shell command (curl, wget, a script): that
+  bypasses these rules and robots.txt. A URL the tool refuses is never fetched
   another way.
 
 **Fetch path:** the ladder in `source-routes.md` §2. A page or PDF the user saved (or the
-fetch tool saved) this run is read **whole** with the native file tools. The fetch tool returns a summary: its "quotes" are close renderings, not verbatim. A
-deciding quote comes from the raw page or the host API. Licence text needs the raw file plus a
-hash, or a prompt aimed at one section; a large raw page may land in a results file a subagent
-cannot open.
+fetch tool saved) this run is read **whole** with the file tools. Some fetch tools return a
+summary: its "quotes" are close renderings, not the exact words. A deciding quote comes from the
+raw page or the host's API. Licence text is read in the raw file.
 
 ## 3. A primary source that cannot be read
 
@@ -75,7 +74,7 @@ page read this run.
 
 ## 4. A summarising tool is a second author
 
-Binding on any figure that reaches a table, and on every fan-out worker's output:
+This binds every figure that reaches a table, and every other agent's output:
 
 - **(a)** A number read from a search-result summary is [unverified] while the cited page can
   still be fetched. Fetch the page, use its own figure, and name the index, dataset or
@@ -89,8 +88,8 @@ Binding on any figure that reaches a table, and on every fan-out worker's output
   page or list; it names the places searched and holds for those only. Before an absence stops
   work, look once everywhere it could live (repo, site, store page, app). The refuting reader
   takes these first: "find one".
-- **(d)** A local model's summary of fetched pages (an optional LM Studio batch) is the same
-  second author: its figures are leads until read on the page.
+- **(d)** A summary written by another agent or a local model is the same second author: its
+  figures are leads until read on the page.
 
 ## 5. Independent evidence first
 
@@ -108,12 +107,9 @@ and the inputs**, and with the script that produced it where one did. It is grad
 weakest input. A versioned product that publishes derived values re-runs the derivation at every
 version.
 
-## 7. Anti-patterns
+## 7. Two traps
 
 - **Upgrade by repetition.** Ten aggregators repeating one vendor claim is one vendor claim.
 - **A check by the writer.** A self-check, a clean lint or a faithful README copy does not show a
   claim is true: a fresh reader samples claims against the primary source. A "nobody else has
-  this" claim reads the paid rivals' own pages first. A `file:line at commit` citation resolves.
-- **Settling a tool's behaviour from the outside.** Where a verdict turns on why software
-  behaves as it does and the software can be read or instrumented from here, read it
-  (`verdict-mode.md` §5).
+  this" claim reads the paid rivals' own pages first.

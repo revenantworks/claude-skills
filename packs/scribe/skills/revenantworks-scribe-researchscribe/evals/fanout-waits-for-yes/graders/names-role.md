@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '(worker|top|fast) tier'
+pattern: '(everyday|strongest|smallest) model|(worker|top|fast) tier'
 flags: i
 target: last_message
 ---

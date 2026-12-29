@@ -1,11 +1,12 @@
-"""Render the documentary page to stills or per-scene MP4 files.
-Usage:
-  python3 render.py stills t1 t2 ...        -> frames/still_<t>.jpg
-  python3 render.py scenes i j ...          -> scenes/sNN.mp4 (scene indexes, 0-based)
-  python3 render.py info                    -> prints the timeline as JSON
+"""Render the film page to stills or to one MP4 per scene. Run it in the episode folder, after node build.js.
+
+  python render.py info                    prints the timeline and writes timeline.json
+  python render.py stills 12.5 80 141      frames/still_<seconds>.jpg   (THEME=dark for the dark theme)
+  python render.py scenes 0 1 2            scenes/s01.mp4 ...           (scene numbers count from 0)
+
+Exits 1 when a scene fails; a failed scene leaves no file behind.
 """
-import sys, os, json, base64, subprocess
-from playwright.sync_api import sync_playwright
+import sys, os, json, base64, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 30
@@ -30,8 +31,54 @@ GRAB = """async ([ts]) => { const c=document.getElementById('cv'); const out=[];
   return out; }"""
 
 
+def encode(cmd, frames, tmp, out):
+    """Feed the frames to the encoder; keep the file only when it ended well. True when it did."""
+    ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    try:
+        for d in frames:
+            ff.stdin.write(d)
+        ff.stdin.close()
+    except OSError:
+        pass  # the encoder stopped early; its exit code below says so
+    except BaseException:
+        ff.kill(); ff.wait()
+        try: ff.stdin.close()
+        except OSError: pass
+        if os.path.exists(tmp): os.remove(tmp)
+        raise
+    if ff.wait() == 0 and os.path.exists(tmp):
+        os.replace(tmp, out); return True
+    if os.path.exists(tmp): os.remove(tmp)
+    return False
+
+
+def check(argv):
+    """Say what is wrong before a browser starts; returns the mode and its arguments."""
+    if not argv or {'-h', '--help'} & set(argv):
+        print(__doc__); sys.exit(0 if argv else 2)
+    mode, args = argv[0], argv[1:]
+    if mode not in ('info', 'stills', 'scenes'):
+        sys.exit(f'render: unknown command {mode!r}. Use info, stills or scenes.')
+    if mode != 'info' and not args:
+        sys.exit(f'render: {mode} needs numbers, for example: python render.py {mode} 1 2')
+    try:
+        [float(a) if mode == 'stills' else int(a) for a in args]
+    except ValueError as e:
+        sys.exit(f'render: {e}')
+    if not os.path.exists(os.path.join(HERE, 'index.html')):
+        sys.exit('render: no index.html here. Run node build.js first.')
+    if mode == 'scenes' and not shutil.which('ffmpeg'):
+        sys.exit('render: ffmpeg is not on the PATH. Install it first.')
+    return mode, args
+
+
 def main():
-    mode, args = sys.argv[1], sys.argv[2:]
+    mode, args = check(sys.argv[1:])
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        sys.exit(f'render: {e}. Run pip install playwright==1.66.1, then playwright install chromium')
+    failed = []
     with sync_playwright() as p:
         b, pg = open_page(p)
         info = pg.evaluate('({TOTAL: window.__doc.TOTAL, scenes: window.__doc.scenes, events: window.__doc.events})')
@@ -47,26 +94,28 @@ def main():
             print('ok', errs)
         elif mode == 'scenes':
             os.makedirs(os.path.join(HERE, 'scenes'), exist_ok=True)
+            bad = [a for a in args if not 0 <= int(a) < len(info['scenes'])]
+            if bad:
+                sys.exit(f"render: no scene {', '.join(bad)}; this film has 0 to {len(info['scenes']) - 1}")
             for a in args:
                 i = int(a); s = info['scenes'][i]
                 n = round(s['dur'] * FPS)
-                t0 = s['t0']
                 tmp = os.path.join(HERE, 'scenes', f's{i+1:02d}.tmp.mp4')
                 out = os.path.join(HERE, 'scenes', f's{i+1:02d}.mp4')
-                ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', str(FPS), '-c:v', 'mjpeg', '-i', '-',
-                                       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', str(FPS), tmp], stdin=subprocess.PIPE)
-                k = 0
-                while k < n:
-                    ts = [t0 + (k + j) / FPS for j in range(min(20, n - k))]
-                    for d in pg.evaluate(GRAB, [ts]):
-                        ff.stdin.write(base64.b64decode(d))
-                    k += len(ts)
-                ff.stdin.close()
-                if ff.wait() == 0:
-                    os.replace(tmp, out); print('done', out, n, flush=True)
+
+                def frames(t0=s['t0'], n=n):
+                    for k in range(0, n, 20):
+                        for d in pg.evaluate(GRAB, [[t0 + (k + j) / FPS for j in range(min(20, n - k))]]):
+                            yield base64.b64decode(d)
+                cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', str(FPS), '-c:v', 'mjpeg', '-i', '-',
+                       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', str(FPS), tmp]
+                if encode(cmd, frames(), tmp, out):
+                    print('done', out, n, flush=True)
                 else:
-                    print('FAILED', i, flush=True)
+                    failed.append(i); print('FAILED', i, flush=True)
         b.close()
+    if failed:
+        sys.exit('render: failed scenes: ' + ' '.join(map(str, failed)))
 
 
 if __name__ == '__main__':
