@@ -56,7 +56,7 @@ that exist today generate allow lists or ship a template; none of them finds tho
 - Open a file's contents in a reach scan, follow a junction or symlink, or print a command line from a
   transcript. Names that advertise secrets are shieldwarden's `signposts`.
 - Install or run a hook. The owner installs (`references/install-walkthrough.md`).
-- Decide whether to install a tool at all (trustwarden), manage tokens (keywarden), scan files for
+- Decide whether to install a tool at all (trustwarden), manage tokens (shieldwarden), scan files for
   leaked secrets (shieldwarden), or decide where config lives (rigwright).
 
 ## Layout

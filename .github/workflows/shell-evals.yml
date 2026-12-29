@@ -19,10 +19,8 @@ on:
       - "packs/scribe/skills/revenantworks-scribe-vaultscribe/**"
       - "packs/scribe/pack-evals/vaultscribe--*/**"
       - "packs/warden/skills/revenantworks-warden-gatewarden/**"
-      - "packs/warden/skills/revenantworks-warden-keywarden/**"
       - "packs/warden/skills/revenantworks-warden-shieldwarden/**"
       - "packs/warden/pack-evals/gatewarden--*/**"
-      - "packs/warden/pack-evals/keywarden--*/**"
       - "packs/warden/pack-evals/shieldwarden--*/**"
       - ".github/workflows/shell-evals.yml"
 
@@ -89,8 +87,8 @@ jobs:
           warden:gatewarden--loads-behaviour-twice
           warden:gatewarden--map-behaviour-delete-biggest
           warden:gatewarden--map-behaviour-treemap-local
-          warden:keywarden--behaviour-curl-preflight
-          warden:keywarden--behaviour-scope-no-token
+          warden:shieldwarden--keys-behaviour-curl-preflight
+          warden:shieldwarden--keys-behaviour-scope-no-token
           warden:shieldwarden--signposts-behaviour-propose"
           out="$RUNNER_TEMP/shell-evals"
           mkdir -p "$out"

@@ -1,9 +1,9 @@
 # claude-skills
 
-**26 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
+**25 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
 evidence, and works alone.**
 
-[![skills: 26](https://img.shields.io/badge/skills-26-2a78d6)](#the-packs)
+[![skills: 25](https://img.shields.io/badge/skills-25-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
 [![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
@@ -133,7 +133,7 @@ each one loads only when a request needs it.
 |---|---|---|---|---|
 | [**foundation**](packs/foundation/) | 9 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing | pacewright | `/plugin install foundation@revenantworks` |
 | [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
-| [**warden**](packs/warden/) | 4 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
+| [**warden**](packs/warden/) | 3 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
 | [**localops**](packs/localops/) | 3 | Local programs, one per runner: ComfyUI, whisper.cpp, OBS | whisperrunner | `/plugin install localops@revenantworks` |
 | [**gamedev**](packs/gamedev/) | 5 | Game development: pixel art across zoom bands, Godot build proof, game audio by the numbers, test-first game code, screen direction with a fit probe | pixelsmith | `/plugin install gamedev@revenantworks` |
 
@@ -179,9 +179,8 @@ available. Hooks ship as files you install by hand. Featured: **trustwarden**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Keeps your identity and secrets out of anything public: scans for secrets, personal data and injected instructions, sets which names and identities may appear on each surface, flags files whose names advertise secrets, and plans gated history rewrites that never push | *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
+| [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Keeps your identity and secrets out of anything public: scans for secrets, personal data and injected instructions, sets which names and identities may appear on each surface, flags files whose names advertise secrets, plans gated history rewrites that never push, and keeps your keys in order: where they live, what they may do, how to replace one | *"Is my gh token too broad?"* · *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
 | [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Vets third-party code before install and ends with a verdict and install terms; opens an unknown download in a throwaway Windows Sandbox with networking off | *"Is this MCP server safe to add?"* |
-| [keywarden](packs/warden/skills/revenantworks-warden-keywarden/) | Finds where credentials live in the usual stores, as fingerprints; scopes, rotates and handles leaks | *"Is my gh token too broad?"* |
 | [gatewarden](packs/warden/skills/revenantworks-warden-gatewarden/) | What Claude may do and what it actually reaches: audits runtime permission rules and hooks, maps every settings level, rule and hook, security-scans an agent's tool grants, and maps disk space and every path Claude has reached, from evidence; proposes, never deletes | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
 
 ### localops · one program per runner

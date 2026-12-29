@@ -24,7 +24,7 @@ a place and a fingerprint, as in every scan.
 After the flip every past commit, path, branch name and tag is public too, so a hit in any blocks. A history hit
 goes to the rewrite (`plan`) **before** the flip: while the repo is private, no outside clone can
 hold the old commits yet, which makes this the cheapest moment to rewrite. A secret is rotated
-first, whatever the rewrite does (keywarden's runbook). `owner-name: NOT-RUN` and `gitleaks: NOT-RUN` are
+first, whatever the rewrite does (`rotate`). `owner-name: NOT-RUN` and `gitleaks: NOT-RUN` are
 blockers, never a pass. The `exposure` rules (secrets reaching logs and dumps) are blockers in code that ships.
 
 **Every release runs the tree scan too, public repo or not** (#0646). The pii_guard hook reads the

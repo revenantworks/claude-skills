@@ -1,4 +1,4 @@
-"""Tests for keywarden's scripts: the canary gate.
+"""Tests for the credential scripts: the canary gate.
 
 Run: python -m unittest discover -s <member>/scripts -p "test_*.py"
 

@@ -24,7 +24,7 @@ SHARED_REGISTRY = MINI_REGISTRY.replace(
     "| `acme-tools-hammerwright` | Hammers | Nails |\n"
     "| `acme-tools-sawwright` | Saws | Boards |\n"
     "| `acme-tools-drillwright` | Drills | Holes |\n\n"
-    "**tools capstone:** none.\n\n## Cross-pack")
+    "## Cross-pack")
 
 SEAM = b"# Seam\n\nOne card, several holders.\n"
 PRE = b"#!/usr/bin/env python3\nprint('preflight')\n"

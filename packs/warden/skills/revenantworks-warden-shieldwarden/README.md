@@ -97,7 +97,7 @@ printed.
 3. `verify` exits 0 with no file left unread, and the build and tests pass.
 4. The user's explicit go. The user runs the push.
 
-A secret is rotated before any of this (keywarden holds the runbook). A rewrite does not
+A secret is rotated before any of this (`shieldwarden rotate`). A rewrite does not
 un-leak it. The rewrite keeps filter-repo's commit map, and `after` re-points old commit ids
 cited in tracked records at a gate. `rewrite_tools.py` does the counting for these steps:
 `repoint` (old commit ids) and `restore` (files that must stay on disk) list first and write only

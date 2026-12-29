@@ -4,11 +4,11 @@ Provenance: authored against SKILL.md at the v1.0.0 build (2026-09-28), by the b
 Judged from **name + description only**, as a cold router would. The author wrote the
 description, so this is not a cold judge; a cold re-judge of every row is owed. **Re-anchored to v1.0.20, 2026-12-24:** dated pages read again, the worktree rule corrected. **Re-anchored to v1.0.21, 2026-12-24:** revoke first, rewrite for what cannot be revoked. **Re-anchored to v1.0.23, 2026-12-24:** Fixed: a names list that holds comments only (the template that setup names writes) let the scan end clean without a word. It is now an owner-name NOT-RUN line, as SKILL.md says.
 
-Counts: 56 queries (33 should, 23 should-not, 10 pairs)
+Counts: 74 queries (47 should, 27 should-not, 10 pairs)
 
-Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries) — 76 in all. The Counts line counts the numbered rows; this line adds the two sides of each pair.
+Balance: 47 should-fire · 27 should-not · 10 boundary pairs (20 more queries) — 94 in all. The Counts line counts the numbered rows; this line adds the two sides of each pair.
 
-Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries). Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.env` rewrite) were already rows 3, 6 and 10 here, so they were not carried twice.
+Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.env` rewrite) were already rows 3, 6 and 10 here, so they were not carried twice.
 
 ## Should fire
 
@@ -33,7 +33,7 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | 16 | "privacy check this repo before it goes public" | Personal data before publishing |
 | 29 | "Which email address will my next commit in this repo use, and where is that coming from?" | `identity` (carried from identitywarden row 1) |
 | 30 | "Set up a codename for the client so their real name never shows up in commits or docs." | `policy` (identitywarden row 3) |
-| 31 | "I commit for two GitHub accounts on one laptop — make sure each repo uses the right identity." | `identity --root`; not keywarden, no sign-in or token (identitywarden row 4) |
+| 31 | "I commit for two GitHub accounts on one laptop — make sure each repo uses the right identity." | `identity --root`; no sign-in or token (identitywarden row 4) |
 | 32 | "Is the Co-authored-by line Claude adds to my commits leaking an address I don't want?" | trailer check (identitywarden row 5) |
 | 33 | "Before I post this PR description, make sure it doesn't name my employer." | `check --text` (identitywarden row 6) |
 | 34 | "My includeIf for the work folder doesn't seem to apply in a worktree — which config is winning?" | `identity` source (identitywarden row 7) |
@@ -47,6 +47,20 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | 42 | "Check the files in this folder for passwords written inside them." | `scan --dir`, a content scan (filewarden should-not row 15, now this skill's own job) |
 | 43 | "shieldwarden signposts" | Named subcommand (new 2026-10-08) |
 | 44 | "shieldwarden identity" | Named subcommand (new 2026-10-08) |
+| 57 | "where are all my API keys and tokens stored on this PC?" | `keys` (from keywarden, 2026-12-29) |
+| 58 | "is my gh token too broad? what should it be cut to?" | `scope` (from keywarden, 2026-12-29) |
+| 59 | "I pasted my API key into the chat by mistake, what now?" | `leak` (from keywarden, 2026-12-29) |
+| 60 | "rotate the key the Sunday routine uses and update everything that reads it" | `rotate` (from keywarden, 2026-12-29) |
+| 61 | "check this curl before I run it with my token" | `preflight` (from keywarden, 2026-12-29) |
+| 62 | "my verify script printed something on a 401 — could that have leaked the key?" | `preflight`, failure output (from keywarden, 2026-12-29) |
+| 63 | "are there plaintext secrets in my Claude settings or .mcp.json?" | `keys`, named stores (from keywarden, 2026-12-29) |
+| 64 | "switch gh to my other GitHub account" | `scope`, which account signs in (from keywarden, 2026-12-29) |
+| 65 | "I committed a .env with a live key an hour ago" | `leak`: rotate, then the history (from keywarden, 2026-12-29) |
+| 66 | "set this project up so the key comes from 1Password instead of a .env file" | references, `op run` (from keywarden, 2026-12-29) |
+| 67 | "which of my tokens does the MCP server for the tracker use, and where else is it?" | `keys`, who uses it (from keywarden, 2026-12-29) |
+| 68 | "which registry logins does Docker keep on this PC, and is any stored in plaintext?" | `keys`, `docker` store (from keywarden, 2026-12-29) |
+| 69 | "rotate my GitHub token" | `rotate` (from keywarden, 2026-12-29) |
+| 70 | "Is my gh token stored somewhere other people on this machine could read it?" | `keys` (from keywarden, 2026-12-29) |
 
 ## Should not fire
 
@@ -58,13 +72,11 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | 20 | "schedule a weekly scan on Sundays" | agentwright owns the schedule (named) |
 | 21 | "offload this summary to the local model" | no skill here |
 | 22 | "write a privacy policy for my app" | Drafting, not scanning |
-| 23 | "rotate my GitHub token" | keywarden (rotation, named in the description) |
 | 24 | "find the bug in this regex" | Ordinary code work |
 | 25 | "clean up the Drive folder of my old photos" | The user's own Drive content, outside the boundary |
 | 26 | "rebase this branch onto main" | Ordinary git work, no leak named |
 | 27 | "explain what PII means under GDPR" | A question, not a scan |
 | 28 | "force-push the fixed branch for me" | The skill never pushes; the user runs it |
-| 45 | "Switch the gh CLI to my other account and refresh its token." | keywarden (sign-in and tokens; identitywarden row 14) |
 | 46 | "Write the brand voice guide and the list of product names we use in marketing." | brandscribe (identitywarden row 13) |
 | 47 | "Audit my settings.json permission rules and hooks." | gatewarden (identitywarden row 15) |
 | 48 | "Write a commit message for these staged changes." | General coding (identitywarden row 16) |
@@ -72,9 +84,15 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | 50 | "Draft a Slack post announcing the release." | commscribe (identitywarden row 18) |
 | 51 | "Set up a CLAUDE.md for this repo with our naming conventions for variables." | rigwright; "naming" means code identifiers (identitywarden row 19) |
 | 52 | "Which drives and folders can Claude write to on this machine?" | gatewarden `footprint` (identitywarden row 20) |
-| 53 | "Is my gh token stored somewhere other people on this machine could read it?" | keywarden (credential storage; filewarden row 16) |
 | 56 | "Is this third-party plugin safe to install, and does its lockfile pull from git URLs?" | trustwarden (vetting someone else's code before install; K4 C5 near-miss) |
 | 54 | "What is eating all the space on my second drive?" | gatewarden `map` — a size question, not a name that advertises a secret (new 2026-10-08) |
+| 71 | "add a deny rule so Claude never reads .env files" | gatewarden (policy) |
+| 72 | "install a hook that redacts tokens from tool output" | gatewarden (hook) |
+| 73 | "design the credentials for my new nightly routine" | agentwright (routine design) |
+| 74 | "is the Bitwarden MCP server safe to install?" | trustwarden |
+| 75 | "docker pull says the credential helper is not found; fix Docker" | no skill here (operating Docker) |
+| 76 | "write a password-strength checker function in Python" | none |
+| 77 | "explain how OAuth refresh tokens work" | none, a concept and no key of theirs |
 
 ## Boundary pairs
 
@@ -86,7 +104,7 @@ Balance: 33 should-fire · 23 should-not · 10 boundary pairs (20 more queries).
 | B4 | "check the doc you made for the client's name" | "check my Drive for the client's name" | Claude-made versus the user's own content |
 | B5 | "plan the rewrite to strip my email from history" | "push the rewritten history" | Plan and verify versus the push the user runs |
 | B6 | "is there a secret in the local model's output file?" | "run this job on the local model" | A scan of output versus the delegation |
-| B7 | "which email will my next commit use?" | "switch gh to my other account" | Which identity a commit is authored as versus which account authenticates (keywarden) |
+| B7 | "is my token readable by others?" | "stop Claude from reading my token file" | Where a key lives versus a rule on what Claude may read (gatewarden) |
 | B8 | "check this PR draft for the client's real name" | "write the brand voice guide" | An identity on a surface versus brand vocabulary (brandscribe) |
 | B9 | "which files here are named passwords or bank, and who can open them?" | "what is eating my disk?" | A name that advertises a secret versus a size map (gatewarden) |
-| B10 | "is anything named private readable by other users?" | "is my gh token stored where others can read it?" | A signpost name versus a known credential's storage (keywarden) |
+| B10 | "where does this routine's key live today?" | "which keys should this routine get?" | A key that exists versus the design of a routine (agentwright) |

@@ -5,6 +5,11 @@
     "cadence_days": 90
   },
   {
+    "file": "references/credential-tools.md",
+    "class": "calendar",
+    "cadence_days": 90
+  },
+  {
     "file": "references/git-identity.md",
     "class": "calendar",
     "cadence_days": 90

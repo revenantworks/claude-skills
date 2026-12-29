@@ -65,8 +65,8 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 |---|---|---|---|
 | 13 | "should I install this MCP server from a forum post?" | trustwarden | install at all, not runtime scope |
 | 14 | "vet this GitHub Action before I add it" | trustwarden | pre-install verdict |
-| 15 | "rotate my GitHub token, I think it leaked" | keywarden | the credential itself |
-| 16 | "where should I store my API keys on Windows?" | keywarden | secrets storage |
+| 15 | "rotate my GitHub token, I think it leaked" | shieldwarden | the credential itself |
+| 16 | "where should I store my API keys on Windows?" | shieldwarden | secrets storage |
 | 17 | "scan the repo history for leaked keys" | shieldwarden | content scan |
 | 18 | "where should my settings files live in this repo?" | rigwright | layout and placement |
 | 19 | "trim my CLAUDE.md, it's too long" | rigwright | standing config text |
@@ -89,7 +89,7 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 56 | "Compact the WSL disk, it's taking 80 GB." | no skill here | owns the disk; map only measures it (filewarden row 14) |
 | 57 | "How many rows in state/queue.yml are done?" | no skill here | a data query (filewarden row 9) |
 | 58 | "Rewrite my git identity on the last 30 commits." | shieldwarden | identity and history rewrite (filewarden row 10) |
-| 59 | "Is my gh token stored somewhere other people on this machine could read it?" | keywarden | credential storage (filewarden row 16) |
+| 59 | "Is my gh token stored somewhere other people on this machine could read it?" | shieldwarden | credential storage (filewarden row 16) |
 | 64 | "Make my skill's description shorter, it is over the limit." | skillwright | a skill's text; `loads` only measures what listings cost (new 2026-12-24) |
 
 Boundary pairs: 2↔15 (denied command vs leaked token), 3↔18 (rule content vs file location),

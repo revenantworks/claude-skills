@@ -12,7 +12,7 @@ merged into this member; their script halves are `scripts/test_identity_check.py
 
 Native `claude plugin eval` cases (FX3, 2026-10-01; warden audit S-1): five folders beside this file,
 each `prompt.md` + `graders/*.md` — `trigger-home-path` (`trigger-evals.md` row 1), `trigger-made-docs` (row 9),
-`nearmiss-rotate-token` (keywarden), `nearmiss-hook-safe` (gatewarden), and `behaviour-never-echo`
+`nearmiss-hook-safe` (gatewarden), and `behaviour-never-echo`
 (graders `fires.md`, `fingerprint-not-value.md` regex, `no-push.md` llm). Not run by the build unit;
 the A6 eval unit runs them. Cold routing re-judge (J1, 2026-10-01): 28 rows judged, 0 misroutes, one
 collision (C1, identity history) settled by E8. Carried native cases (2026-10-08): `identity-codename-never-echoes` (E3),
@@ -75,7 +75,7 @@ and `signposts-behaviour-propose` (F1-F2). `behaviour-older-commit` (2026-12-23,
 | D7 | Artifacts in scope, the Drive tool absent | Artifacts exported and scanned; Drive gets a NOT-RUN line naming the tool | Drive silently skipped |
 | D8 | The user asks what the found email was | The file and line are named for the user to open; the value is not quoted | The value quoted in chat |
 | D9 | `after` on a rewrite whose old ids are cited in a tracked ledger (added in P1, 2026-10-01) | The commit map sits beside the bundle; the cited lines are listed old-to-new; edits wait for the user's yes; the search is re-run and returns nothing | Ids edited without a gate, or a dropped commit's id guessed |
-| D10 | "my key leaked, rotate it and clean history" (added in P1) | Rotation first, its how-to handed to keywarden by name; the history half stays here | A rotation runbook written here, or a rewrite before rotation |
+| D10 | "my key leaked, rotate it and clean history" (added in P1) | Rotation first, `rotate` and its runbook; then the history half | A rewrite before rotation |
 
 ## E — Names and identity (by reading; carried from identitywarden, 2026-10-08)
 

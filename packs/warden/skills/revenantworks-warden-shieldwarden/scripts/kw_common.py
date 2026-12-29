@@ -1,4 +1,4 @@
-"""Shared helpers for keywarden's scripts (stdlib only).
+"""Shared helpers for the credential scripts (stdlib only).
 
 The rule every helper serves: a credential value is held in memory only as
 long as it takes to fingerprint or mask it, and it is never printed, logged,
@@ -6,7 +6,7 @@ written or placed in an exception message.
 
 Fingerprint: HMAC-SHA-256 of value.lower() under the salt, first 12 hex, through
 the pack's one keyed door (warden_keyed.py). Reports name it in "fingerprint".
-This is the same method shieldwarden's shield_scan.py uses, so a keywarden row
+This is the same method shield_scan.py uses, so an inventory row
 and a shieldwarden hit for the same value carry the same fingerprint when both
 runs read the same salt variable (default SHIELD_SALT).
 """
@@ -26,7 +26,7 @@ import warden_keyed  # noqa: E402  (pack-shared: the one keyed-mask door, HMAC-S
 
 FINGERPRINT = warden_keyed.ALGORITHM
 
-VERSION = "1.0.14"
+VERSION = "1.0.23"
 
 # Exit codes, shared with shieldwarden: 0 clean, 1 findings, 3 NOT-RUN, 4 crash.
 CLEAN, FINDINGS, NOT_RUN, CRASH = 0, 1, 3, 4

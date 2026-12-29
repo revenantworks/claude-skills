@@ -47,7 +47,7 @@ candidate's provenance is in doubt, through its Docker image. snyk agent-scan st
 - **Check:** `pinact --version`; inside a scratch clone, `pinact run --check --no-api`.
 - **Way back:** delete the binary, or the package manager's uninstall.
 - **Note:** resolving tags to SHAs for a term needs the GitHub API; a token avoids rate limits and
-  comes from the environment (keywarden), never typed into a command.
+  comes from the environment (shieldwarden), never typed into a command.
 
 ## 4. OpenSSF Scorecard (Docker, on demand)
 

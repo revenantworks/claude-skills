@@ -21,7 +21,7 @@ print in the fixed order. A red step prints each failing test's `(fail)` line an
 it before its last 25 lines, so the name survives a long suite. A step still running after a minute writes one stderr
 line a minute, `ci_local: warden-suites still running (4m00s)`, so a slow step
 reads apart from a hung one; `CI_LOCAL_HEARTBEAT=<seconds>` sets the interval and
-`0` turns it off (stdout and the exit codes do not change). `tools/warden_suites.py` runs the four warden suites in
+`0` turns it off (stdout and the exit codes do not change). `tools/warden_suites.py` runs the three warden suites in
 parallel, splits gatewarden into balanced shards, and its warden-suites line shows
 the summed test count. ci_local hands warden-suites the cpus its other step slots
 leave (`--jobs` = cpu count - (N - 1), at least 1; serial under `--jobs 1`), so the

@@ -27,8 +27,7 @@ jobs:
         with: { python-version: "3.12" }
       # Each suite runs from its own scripts folder: packs/warden has no __init__.py, so a
       # discover from the pack root finds 0 tests and exits 0. A run that fails, or that ran
-      # 0 tests, fails the job. Totals at 8471a70 (local Windows run): gatewarden 320,
-      # keywarden 36, shieldwarden 91, trustwarden 57.
+      # 0 tests, fails the job.
       - name: Run every warden member's script suite
         run: |
           set +e -u  # the default bash -e would stop at the first red suite; every suite reports

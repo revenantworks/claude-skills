@@ -36,7 +36,7 @@ is generally not needed for it: rewrite for what cannot be revoked, such as a na
 email or client data. When a revoked secret is the only hit, the plan says so and the rewrite is
 the user's choice. The plan states this even when no secret was found, so the reader knows it was
 checked. How to rotate (where the credential lives, the user's issue and revoke steps, the swap)
-is keywarden's runbook; shieldwarden names it and keeps the rotation-first rule.
+is `rotate` (`credentials.md`); rotation comes first.
 
 ## Plan: measure and pick the mode
 

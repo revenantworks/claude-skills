@@ -1,6 +1,6 @@
 ---
 name: revenantworks-warden-gatewarden
-description: Audits what Claude may do (permission rules, hooks, MCP scope, an agent's grants) and maps its disk reach. Trigger on audit my permissions, why was this allowed, a stalled routine, swap an allow for a deny, too many approval prompts, is this hook safe, gate my pushes, a call cap, PowerShell twins, what eats my disk, delete the biggest files (measures only), where has Claude been, config drift, skills loading twice, listing cost; or say gatewarden (audit, harden, explain, scan, hooks, capreview, layout, friction, map, footprint, drift, loads, status, refresh). Installs are trustwarden's; tokens keywarden's; secrets shieldwarden's; standing config rigwright's; agent design agentwright's.
+description: Audits what Claude may do (permission rules, hooks, MCP scope, an agent's grants) and maps its disk reach. Trigger on audit my permissions, why was this allowed, a stalled routine, swap an allow for a deny, too many approval prompts, is this hook safe, gate my pushes, a call cap, PowerShell twins, what eats my disk, delete the biggest files (measures only), where has Claude been, config drift, skills loading twice, listing cost; or say gatewarden (audit, harden, explain, scan, hooks, capreview, layout, friction, map, footprint, drift, loads, status, refresh). Installs are trustwarden's; keys and leaks shieldwarden's; standing config rigwright's; agent design agentwright's.
 license: Apache-2.0
 compatibility: Python 3.9+ (stdlib) runs the scripts, never read - perm_audit, perm_explain, cap_review, settings_layout, scan_tree, footprint, drive_rules, treemap_page, drift, loads, perm_friction, perm_attack and scripts/hooks/; git for the push gate. Optional, never installed - jsonschema, duckdb, WizTree, dust (references/scanner-install.md). The owner installs every hook. On claude.ai it works from pasted files. Scripts are local only; `refresh` reads public doc pages. Siblings are never required.
 metadata:
@@ -184,7 +184,7 @@ commands, read back the pasted JSON, mark every figure not in it NOT-RUN, and es
 
 - **trustwarden** decides whether to install anything, and on what terms; a rule its terms name
   (`deniedMcpServers`, a `bin/` deny), gatewarden writes.
-- **keywarden** owns what the credentials are and their rotation; gatewarden denies reads of
+- **shieldwarden** owns what the credentials are and their rotation; gatewarden denies reads of
   credential paths and names a credential file in a footprint by path only.
 - **shieldwarden** scans **inside** files and history for secrets and names, and owns `signposts`;
   settings and hook findings come here, a footprint's unexpected writes go there.

@@ -1,7 +1,7 @@
 # warden pack
 
-**Four wardens that guard what Claude writes or manages: identity and secrets, third-party code,
-credentials, and what Claude may do and actually reaches.** On the `-warden` motif, standard profile. The current version is in `.claude-plugin/plugin.json`.
+**Three wardens that guard what Claude writes or manages: identity, secrets and keys, third-party
+code, and what Claude may do and actually reaches.** On the `-warden` motif, standard profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
 /plugin marketplace add revenantworks/claude-skills
@@ -14,9 +14,8 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| `revenantworks-warden-shieldwarden` | Keeps identity and secrets out of anything public: leak and injection scans, the naming and identity policy per surface, names that advertise secrets, gated history rewrites that never push | *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
+| `revenantworks-warden-shieldwarden` | Keeps identity and secrets out of anything public: leak and injection scans, the naming and identity policy per surface, names that advertise secrets, gated history rewrites that never push; where keys live, their scope and rotation, by fingerprint only | *"Is my gh token too broad?"* · *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
 | `revenantworks-warden-trustwarden` | Pre-install vets of third-party code, ending in a verdict and install terms | *"Is this MCP server safe to add?"* |
-| `revenantworks-warden-keywarden` | The credential lifecycle, fingerprints only | *"Is my gh token too broad?"* |
 | `revenantworks-warden-gatewarden` | What Claude may do and what it actually reaches: runtime permission policy, the runtime security scan, owner-installed hooks, one map of every settings level, rule and hook, and disk space and Claude's reach read from evidence | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
 
 ## Which skill for which need
@@ -25,16 +24,16 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 
 | When you need to… | Use | Not this one |
 |---|---|---|
-| Scan a repo, branch or its history for a home path, email, real name or secret before publishing | shieldwarden `scan` | keywarden (it rotates a key once one is found) |
-| Find secrets leaking through log calls, whole env or config dumps, or an object's printed form | shieldwarden `scan` (exposure rules) | keywarden (where the credential is stored) |
+| Scan a repo, branch or its history for a home path, email, real name or secret before publishing | shieldwarden `scan` | trustwarden (code coming in, not going out) |
+| Find secrets leaking through log calls, whole env or config dumps, or an object's printed form | shieldwarden `scan` (exposure rules) | shieldwarden `keys` (where the credential is stored) |
 | Decide whether a repo is ready to go public | shieldwarden `ready` | trustwarden (code coming in, not going out) |
 | Which email the next commit uses; a per-repo identity or a codename policy | shieldwarden `identity`, `policy` | gatewarden (rules about actions, not names) |
-| After a leak, plan, dry-run and verify a history rewrite | shieldwarden `plan`, `rewrite` | keywarden `leak` (revoke and rotate the value) |
+| After a leak, plan, dry-run and verify a history rewrite | shieldwarden `plan`, `rewrite` | shieldwarden `leak` (revoke and rotate the value, always first) |
 | Is a skill, plugin, MCP server or GitHub Action safe to install | trustwarden `vet` | gatewarden (what it may do once installed) |
 | A missing or foreign lockfile, unpinned dependencies, a copied name with inflated installs | trustwarden `vet` | shieldwarden (secrets inside the code) |
 | An installed plugin updated: what changed | trustwarden `revet` | skillwright (your own skills) |
-| Where every key and token lives; is a token too broad | keywarden `inventory`, `scope` | shieldwarden (secrets written into files) |
-| Rotate a key after it was printed, pasted or committed | keywarden `rotate`, `leak` | shieldwarden (cleaning the history) |
+| Where every key and token lives; is a token too broad | shieldwarden `keys`, `scope` | shieldwarden `scan` (secrets written into files) |
+| Rotate a key after it was printed, pasted or committed | shieldwarden `rotate`, `leak` | shieldwarden `plan` (cleaning the history) |
 | Why a command was allowed; dead or bypassable permission rules | gatewarden `explain`, `audit` | rigwright (where a config file lives) |
 | Write or review a hook that gates a command | gatewarden `hooks` | agentwright (the design of the agent) |
 | One map of every settings level, rule and hook, with a proposed home for each | gatewarden `layout` | rigwright (writing the config) |

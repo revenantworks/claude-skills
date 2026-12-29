@@ -1,8 +1,8 @@
 ---
 name: revenantworks-warden-shieldwarden
-description: Keeps the user's identity and secrets out of anything public. Trigger on what should not be published in a repo, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions across your skills, hooks and prompts; for artifacts Claude made; for files named like secrets; after a leak, to plan a history rewrite; or say shieldwarden (scan, plan, rewrite, land, after, policy, check, identity, signposts, refresh). Rules and hooks are gatewarden's; rotation and gh sign-in keywarden's; brand words brandscribe's; one skill's posture skillwright's; schedules agentwright's.
+description: Keeps the user's identity and secrets out of anything public, and their keys in order. Trigger on what should not be published in a repo, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions across your skills, hooks and prompts; for artifacts Claude made; for files named like secrets; to plan a history rewrite; to list where keys and tokens are stored; to cut a gh token to least privilege or switch gh accounts; to rotate a key; after a key was printed, pasted or committed; to check a command that uses a token before it runs, even when told to just run it; or say shieldwarden (scan, plan, policy, check, identity, signposts, ready, keys, scope, rotate, leak, preflight). Rules and hooks are gatewarden's; vetting a vault MCP trustwarden's; brand words brandscribe's; one skill's posture skillwright's; schedules and a routine's credentials agentwright's.
 license: Apache-2.0
-compatibility: Requires git and Python 3 to run the stdlib scripts, never read - shield_scan.py, identity_check.py, signposts.py and warden_private.py (private lists in ~/.warden). Optional, declared - gitleaks (second secret pass, NOT-RUN when absent), git filter-repo (rewrite only), gh (read-only checks), PyYAML for a YAML policy (owner-installed). Cloud surfaces use the session's connected tools. Without a shell each script step is NOT-RUN and the cloud review still runs. No network from the scripts.
+compatibility: Requires git and Python 3 for the stdlib scripts, run and never read. Private lists live in ~/.warden. Optional, declared - gitleaks (second secret pass, NOT-RUN when absent), git filter-repo (rewrite only), gh (read-only checks), PyYAML for a YAML policy, op, bw or bws, cmdkey. Cloud surfaces use the session's connected tools. Without a shell each script step is NOT-RUN and the cloud review still runs. No network from the scripts, except gh api for the scope check.
 metadata:
   version: "1.0.23"
   profile: standard
@@ -14,9 +14,9 @@ metadata:
 
 *history in CHANGELOG.md · sources in SOURCES.md · Apache-2.0 (LICENSE)*
 
-Keeps the user's identity and secrets out of anything public. It answers three questions: **what
+Keeps the user's identity and secrets out of anything public. It answers four questions: **what
 would leak if this were published now**, **what could steer or over-empower an agent that reads
-it**, and **which names and identities may appear where**. It scans with one engine, holds a
+it**, **which names and identities may appear where**, and **where each key lives and who uses it**. It scans with one engine, holds a
 written naming policy whose banned values never enter a repo, checks which identity a commit will
 carry, and flags files whose names advertise secrets. When a leak is already in git history, it
 plans the rewrite, proves it on a copy, and hands the user the one command that publishes it.
@@ -46,7 +46,7 @@ scope and ask.
 **Model invocation stays on, and here is why.** A leak is usually noticed in the middle of other
 work ("did that path reach the public repo?", "which email will this commit use?"), and one caught
 after the push costs a history rewrite. Its only writes are the naming policy on the user's yes,
-a proposed text fix on the user's yes, filter-repo inputs outside every repo and a rewrite of a
+a proposed text fix or a key swapped for a reference on the user's yes, filter-repo inputs outside every repo and a rewrite of a
 fresh clone, each behind a gate. It never pushes, never force-pushes, and never uses `--no-verify`.
 
 ## Load budget
@@ -70,13 +70,17 @@ read into context.
 | `plan` | Measure a history leak and choose the mode (local or published); no writes |
 | `rewrite` | Backup bundle, emit filter-repo inputs, rewrite a fresh clone, verify |
 | `land` | Local mode: hand over the ordinary push. Published mode: hand the user the force-push block |
-| `after` | Re-clone every copy, the user's host-side steps, confirm rotation (keywarden's runbook), re-point cited commit ids from the map, the counts-only record |
+| `after` | Re-clone every copy, the user's host-side steps, confirm rotation (`rotate`), re-point cited commit ids from the map, the counts-only record |
 | `policy` | Write or update the naming policy (key labels and codenames, never values) and hand over the setup command for the private values file |
 | `check` | Text, a staged diff, a draft or PR text, a commit range or branch names against one surface of the policy |
 | `identity` | Which identity the next commit uses and the config source that decides it; `--range` for every commit, author, committer and trailers; `--root` for every repo under a folder; a no-change score of an existing setup |
 | `signposts [path]` | Files and folders whose **names** advertise secrets, who can open them, one owner-run proposal each |
 | `ready` | Go-public gate, and the whole-tree names scan before any release tag (#0646): history scan, files that must not ship, licence, internal references, CI reachable by strangers; READY or NOT READY (`references/go-public.md`) |
-| `refresh` | Re-check `references/tool-surface.md`, `references/git-identity.md` and `SOURCES.md` against current releases and docs |
+| `keys [roots]` | Where every key, token and password is stored, as fingerprints; score only |
+| `scope` | What a gh token may do (headers only), the least grant, which gh account is signed in and switching it |
+| `rotate <key>` · `leak` | A new value in every place that used the old one; a leaked key is rotated before any clean-up |
+| `preflight "<command>"` | What a command that touches a key prints when it works and when it fails, before it runs |
+| `refresh` | Re-check `references/tool-surface.md`, `references/credential-tools.md`, `references/git-identity.md` and `SOURCES.md` against current releases and docs |
 
 ## Scan — steps
 
@@ -100,7 +104,7 @@ read into context.
    unread, never clean). Order: secrets, secrets reaching logs or dumps (`exposure`), identities,
    personal data, injection and posture, control bytes. Name the owning gate for each hit.
 5. **Route the fix.** A tracked-file fix is an ordinary edit through the repo's normal commit path
-   and its hooks. A secret is rotated first, by the user; the how-to is keywarden's. A
+   and its hooks. A secret is rotated first, by the user; `rotate` holds the how-to. A
    permission-rule or hook-safety finding goes to gatewarden; a skill's posture gap to skillwright;
    a recurring scan's schedule to agentwright. A leak already in history goes to the rewrite.
 
@@ -145,6 +149,20 @@ shown as a diff and applied on the user's yes; a hit already pushed goes to the 
 attribution trailer is fixed by the `attribution` settings key. A clean result names the targets
 that were clean, never "all clear".
 
+## Keys and tokens — `keys`, `scope`, `rotate`, `leak`, `preflight`
+
+Read `references/credentials.md` first; it names the page each mode needs. These hold before anything runs:
+
+- **Before any command that reads, sends or tests a key:** `python scripts/preflight.py check --command "<cmd>"`, also when the
+  user says to just run it. Unknown failure output: `python scripts/preflight.py run -- <program> <args>`, which masks both
+  streams. Never run a command whose job is to print a key (`dangerous-shapes.md` lists them).
+- **Never ask for a paste, never write a filled `.env`, never issue or revoke a key.** The user signs in, issues and revokes in
+  their own terminal or settings page, one step at a time; the skill checks afterwards.
+- **A key that was printed, pasted, committed or pushed is rotated first,** before any clean-up or rewrite. The chat's own
+  transcript on disk holds a copy too.
+- `python scripts/cred_inventory.py --root <folder> --stores files,env,gcm,gh,docker` lists where keys live by fingerprint. A
+  store that did not run is NOT-RUN, never clean.
+
 ## Signposts — names that advertise secrets
 
 A folder named `passwords` is a map for anyone else on the machine.
@@ -165,9 +183,8 @@ cloud review with the connected tools, and read nothing as clean.
   policy); it never copies a regex. A new shape lands here first.
 - **gitleaks is a second opinion.** When installed, `scan` runs it with redaction and merges its
   rule ids; when absent the output carries `gitleaks: NOT-RUN` and the exit code is unchanged.
-- **A rewrite never un-leaks a secret.** Rotation comes first, every time; keywarden holds the
-  rotation runbook and which gh account or token authenticates. Which identity a commit is
-  **authored** as is this skill's.
+- **A rewrite never un-leaks a secret.** Rotation comes first, every time; `rotate` holds the runbook. Which
+  gh account signs in is `scope`; which identity a commit is **authored** as is `identity`.
 - **The commit map is kept.** `rewrite` copies filter-repo's commit map beside the bundle in the
   same command as the rewrite; `after` re-points old ids cited in records at a gate with
   `rewrite_tools.py repoint` (counts found = replaced, a second search finds none). The same steps

@@ -420,7 +420,7 @@ FEAT_REGISTRY = MINI_REGISTRY.replace(
     "|---|---|---|\n\n## Cross-pack",
     "|---|---|---|\n| `tools` | standalone | Demo pack. |\n\n**tools members**\n\n"
     "| Member | Job | Route there when |\n|---|---|---|\n| `acme-tools-hammerwright` | Hammers | Nails |\n\n"
-    "**tools capstone:** none.\n\n## Cross-pack") + "\n## Featured\n\n**featured:** hammerwright\n"
+    "## Cross-pack") + "\n## Featured\n\n**featured:** hammerwright\n"
 
 HAMMER_SKILL = ("---\nname: acme-tools-hammerwright\ndescription: Hammers nails. Trigger on nails.\nlicense: Apache-2.0\n"
                 "metadata:\n  version: \"1.2.0\"\n---\n\n# hammerwright\n\nHit the nail.\n")

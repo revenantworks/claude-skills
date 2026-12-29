@@ -15,7 +15,7 @@ The routing-seam table rides the same registry pipeline as the roster (1.2.0 ite
 authored once under `**<pack> seams**`, and boundary-pair checked — both members in the
 roster, no self-pairs, no empty ownership or signal cell, no pair declared twice with
 conflicting ownership. Each member's pack.md gets the rows that name it, and only those;
-the seam notes and the capstone line stay in the registry.
+the seam notes stay in the registry.
 
 Usage:
   python3 tools/build.py            sync pack.md -> all members in all packs, validate, build dist/ zips
@@ -254,7 +254,7 @@ def pack_members(text: str, pack: str) -> list[tuple[str, str, str]]:
     # row was counted as a second roster entry and count integrity read 16 = 16 = 16 for an
     # eight-member pack. The seams table is naturally disjoint (no backticked first cell); this
     # one is not, so the stop is what keeps them apart.
-    block = _cut(block, (f"**{pack} budgets**", f"**{pack} seams**", f"**{pack} capstone:**", "\n## ", "\n**"))
+    block = _cut(block, (f"**{pack} budgets**", f"**{pack} seams**", "\n## ", "\n**"))
     rows = []
     for line in block.splitlines():
         m = re.match(r"\|\s*`([^`]+)`\s*\|([^|]+)\|([^|]+)\|", line)
@@ -281,7 +281,7 @@ def pack_budgets(text: str, pack: str) -> dict[str, tuple[int, str]]:
     # freshly scaffolded pack) used to read on into the next pack's budgets — scribe's parse
     # returned warden's shieldwarden row. A bare "\n**" stop would cut foundation's table,
     # which has bold prose between its marker and its rows, so the stops are named.
-    block = _cut(block, (f"**{pack} seams**", f"**{pack} capstone:**", f"**{pack} canonical repo:**", "\n## "))
+    block = _cut(block, (f"**{pack} seams**", f"**{pack} canonical repo:**", "\n## "))
     nxt = re.search(r"\n\*\*[\w-]+ (?:members|budgets)\*\*", block)
     block = block[:nxt.start()] if nxt else block
     out = {}
@@ -500,38 +500,13 @@ NUM_WORDS = {w: i for i, w in enumerate(
     "sixteen seventeen eighteen nineteen twenty".split())}
 
 
-def _count_word(word: str) -> int | None:
-    return int(word) if word.isdigit() else NUM_WORDS.get(word.lower())
-
-
 def validate_registry_counts(text: str, pack: str, rosters: dict[str, list[str]]) -> None:
     """Observation 0227: numbers the registry states about a pack, checked against the pack.
 
-    - The capstone line's "a N-member pack" / "N-member roster" must equal the roster size.
-    - Its "all N members" must equal the roster plus any other pack's registered members the
-      line names (a capstone may drive a member across packs, as the Workbench Run does).
-    - Quoted text ("the line read \\"…\\"") is history and is not checked.
     - Every budget row must name a roster member (fail: a stale row outlived its member);
       a roster member with no row warns (the gate then falls back to the 5k advisory).
     """
     roster = rosters.get(pack, [])
-    cap_m = re.search(rf"\*\*{re.escape(pack)} capstone:\*\*(.+)", text)
-    if cap_m:
-        cap = re.sub(r"\"[^\"]*\"|“[^”]*”", "", cap_m.group(1))
-        named = [m for p, ms in rosters.items() if p != pack for m in ms
-                 if re.search(rf"\b{re.escape(m.rsplit('-', 1)[-1])}\b", cap)]
-        for mm in re.finditer(r"(?i)\b(\w+)-member\s+(?:pack|roster)\b", cap):
-            n = _count_word(mm.group(1))
-            if n is not None and n != len(roster):
-                fail(f"[{pack}] capstone line says '{mm.group(0)}' but the roster has {len(roster)} — "
-                     f"update the line with the roster (observation 0227)")
-        for mm in re.finditer(r"(?i)\ball\s+(\w+)\s+members\b", cap):
-            n = _count_word(mm.group(1))
-            want = len(roster) + len(named)
-            if n is not None and n != want:
-                fail(f"[{pack}] capstone line says '{mm.group(0)}' but the roster has {len(roster)}"
-                     + (f" plus {len(named)} named across packs ({', '.join(named)})" if named else "")
-                     + " — update the line with the roster (observation 0227)")
     budgets = pack_budgets(text, pack)
     for member in budgets:
         if member not in roster:
@@ -2062,7 +2037,7 @@ def new_pack(name: str, motif: str | None, profile: str | None, root: Path | Non
              today: str | None = None) -> int:
     """Scaffold an empty pack: `packs/<name>/.claude-plugin/plugin.json` (0.1.0), its marketplace
     entry, a README stub, the Pack registry row and the per-pack registry block (empty members
-    and budgets tables, capstone, canonical repo). Each part is created only when absent, so a
+    and budgets tables, canonical repo). Each part is created only when absent, so a
     re-run is a no-op; `--check` passes on the result with zero members."""
     root = root or ROOT
     today = today or date.today().isoformat()
@@ -2146,8 +2121,6 @@ def new_pack(name: str, motif: str | None, profile: str | None, root: Path | Non
                      f"**{name} budgets** *(body-footprint table — one row per member; `build.py` validates each "
                      "member's measured SKILL.md body against its row)*\n\n"
                      "| Member | Budget (tokens) | Why |\n|---|---|---|\n\n"
-                     f"**{name} capstone:** none — scaffolded {today} with no members; revisit when the roster "
-                     "reaches three.\n\n"
                      f"**{name} canonical repo:** {repo} — source of truth for member drift audits "
                      f"(registered {today}).\n\n")
             at = text.find("\n## Cross-pack seams")

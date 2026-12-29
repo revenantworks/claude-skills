@@ -93,7 +93,7 @@
       "name": "warden",
       "displayName": "Revenantworks Warden",
       "source": "./packs/warden",
-      "description": "Skills that guard what Claude writes or manages. Four members: shieldwarden (leak and injection scans, naming and identity policy, names that advertise secrets, gated history rewrites that never push), trustwarden (pre-install vets of third-party code), keywarden (credential lifecycle, fingerprints only), gatewarden (runtime permission policy, owner-installed hooks, a settings map, and disk space and Claude's reach from evidence). Each routes on its own description and works alone.",
+      "description": "Skills that guard what Claude writes or manages. Three members: shieldwarden (leak and injection scans, naming and identity policy, names that advertise secrets, gated history rewrites that never push, and where keys live, their scope and rotation), trustwarden (pre-install vets of third-party code), gatewarden (runtime permission policy, owner-installed hooks, a settings map, and disk space and Claude's reach from evidence). Each routes on its own description and works alone.",
       "version": "1.6.0",
       "license": "Apache-2.0",
       "category": "productivity",

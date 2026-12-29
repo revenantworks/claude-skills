@@ -99,7 +99,7 @@ a privileged tier only through a **validated boundary** — a typed schema with 
   separation — **P1**, **P0** when it reaches an untrusted-content tier.
 - **Revocation is the hard kill switch's substrate.** A credential nobody can revoke without taking
   down other systems: **P1**; the fix is a dedicated per-agent credential. What the credentials are and
-  how they rotate is keywarden's; this class scores only how the agent holds them.
+  how they rotate is shieldwarden's; this class scores only how the agent holds them.
 
 ## S5 — Failure and retry as a security surface
 

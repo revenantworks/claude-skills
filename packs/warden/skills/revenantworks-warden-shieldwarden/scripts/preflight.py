@@ -517,7 +517,7 @@ def check(command: str, salt: str) -> dict:
         findings.append({
             "rule": "literal-secret",
             "why": "a credential typed into a command line is already in the transcript and the shell history",
-            "safe_rewrite": "treat it as leaked: keywarden leak (rotate first); reference it from a store next time"})
+            "safe_rewrite": "treat it as leaked: shieldwarden leak (rotate first); reference it from a store next time"})
     return {"tool": "preflight", "version": kw_common.VERSION,
             "verdict": "NO-KNOWN-SHAPE" if not findings else "REWRITE",
             "findings": findings, "literal_secrets": literals,

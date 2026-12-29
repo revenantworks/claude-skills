@@ -29,7 +29,7 @@
 
 | Member | Other side (pack) | Line |
 |---|---|---|
-| agentwright | keywarden (warden) | Left (keywarden) owns: where a routine's credential is held today, its rotation and the swap. Right (agentwright) owns: designing what credentials a routine needs and how it receives them (agentwright step 5: network secrets, never environment variables). Router keys on: design or lifecycle; a key pasted into a routine's instructions is a leak, so keywarden. Cold-listing signal: both descriptions. |
+| agentwright | shieldwarden (warden) | Left (shieldwarden) owns: where a routine's credential is held today, its rotation and the swap. Right (agentwright) owns: designing what credentials a routine needs and how it receives them. Router keys on: design or lifecycle; a key pasted into a routine's instructions is a leak, so shieldwarden. Cold-listing signal: both descriptions |
 | agentwright | gatewarden (warden) | Left (gatewarden) owns: `scan` — what a built agent may do at runtime (five classes). Right (agentwright) owns: designing and emitting the agent and its routine — cadence, guardrail and kill-switch design, output contract. Router keys on: score a built agent's grants, or design one. Cold-listing: both descriptions (agentwright's names gatewarden's scan and no longer lists `security-scan` since P1c). |
 
 **Pack conformance checks** (adopted 2026-07-13, scored on every member audit): **C-1 drift-audit verb** · **C-2 neutral default**.

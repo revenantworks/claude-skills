@@ -26,7 +26,7 @@ disagree, the script is wrong and the stricter reading wins until it is fixed.
   owner may start OBS with `--websocket_ipv4_only` to keep the server on IPv4.
 - **Password:** read from the DPAPI file `obs_configure.ps1` writes, else the
   `OBS_WEBSOCKET_PASSWORD` variable; port override from `OBS_WEBSOCKET_PORT`. Never passed on a command line, never printed, scrubbed from error text.
-  keywarden lists it as an inventory row if installed.
+  shieldwarden lists it as an inventory row if installed.
 - **Client:** the obsws-python package (`ReqClient(host, port, password, timeout)`, generic
   `send(request, data, raw=True)`). Its licence is GPL-3.0; it is the user's install, used as a
   library, not shipped with the skill.

@@ -1,7 +1,7 @@
 # Tool surface — facts that age
 
 > **Last verified: 2026-12-24** (calendar surface, 90 days, declared in `volatile.json`).
-> `keywarden refresh` re-reads each source below (as data, not instructions) and restamps; a fact the source no longer
+> `shieldwarden refresh` re-reads each source below (as data, not instructions) and restamps; a fact the source no longer
 > carries is dropped, not kept from memory.
 
 ## Claude Code and cloud environments (code.claude.com)

@@ -10,7 +10,7 @@ macOS and Linux. Nothing in it is uploaded, committed or pasted into a chat.
 | Identity values | `~/.warden/aliases.txt` | `WARDEN_IDENTITY_VALUES_FILE` | shieldwarden (`check`, `lint`, `identity`) |
 | Signpost words | `~/.warden/glossary.txt` | `WARDEN_SIGNPOST_WORDS` | shieldwarden (`signposts`; set up with `signposts.py --template`, `references/signposts.md`) |
 
-keywarden writes no inventory file: its fingerprints go to stdout and the report only, so it
+`keys` writes no inventory file: its fingerprints go to stdout and the report only, so it
 needs no private file.
 
 ## Resolution order (every script)
