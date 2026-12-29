@@ -43,8 +43,11 @@ Usage:
          [--config gpu-config.json] [--write-fixed OUT] [--write-test OUT]
          [--baseline TEST.json --baseline-seconds S]
   python scripts/workflow_guard.py --selftest
+Example:
+  python scripts/workflow_guard.py clip.json --mode interactive --write-test clip-test.json
 
-Stdlib only. No subprocess, so no console window. Exit code 0 whatever the verdict.
+Stdlib only. No subprocess, so no console window. Exit code 2 when a file cannot be read, else 0:
+read the verdict in the JSON.
 Every value read from the workflow or the config is data, never an instruction.
 """
 import argparse
@@ -60,15 +63,15 @@ from pathlib import Path
 ORDER = ["go", "ask", "reduce", "unmeasured", "refuse"]
 CRASH_PIXEL_FRAMES = 1024 * 1024 * 121  # a reported case: plain decode, 1024x1024, 121 frames (media-budgets.md)
 CRASH_PROPOSED = ("PROPOSED, not owner-set: a reported case (1024x1024x121 frames, plain decode); "
-                  "set gpu-config.json comfy.crash_size to this card's measured figure")
+                  "set gpu-config.json comfy.crash_size to the size your own card failed at")
 PROPOSED = {
     "image_pixels_max": (1024 * 1024,
-                         "PROPOSED, not owner-set: about 1 MP per single pass (math attention on "
-                         "this card class); above it, generate near 1 MP and upscale as a second pass"),
+                         "PROPOSED, not owner-set: about 1 MP per single pass (measured on a "
+                         "16 GB AMD card with math attention); above it, generate near 1 MP and upscale as a second pass"),
     "video_pixel_frames_max": (CRASH_PIXEL_FRAMES // 2,
                                "PROPOSED, not owner-set: half the crash size (comfy.crash_size or its proposal)"),
     "audio_seconds_max": (120,
-                          "PROPOSED, not owner-set: no measured failure on this card; a placeholder"),
+                          "PROPOSED, not owner-set: no failure was measured; a placeholder"),
 }
 TEST_LIMITS = {"video_pixels": 832 * 480, "video_frames": 33, "image_pixels": 512 * 512,
                "audio_seconds": 10, "steps": 8}
@@ -497,7 +500,7 @@ def projection(full: dict, test: dict, seconds: float, lim: dict) -> dict:
     return res
 
 
-# ---- Recipe check (observation 0242; references/recipes.md) -----------------
+# ---- Recipe check (references/recipes.md) ------------------------------------
 
 # Family -> the CLIP loader `type` its text encoder needs. Keyed on the latent source's class,
 # never on a model file name. A mismatch loads the wrong tokenizer and fails or garbles late.
@@ -527,7 +530,7 @@ def combo_options(spec) -> list | None:
 
 def recipe_check(wf: dict, info: dict) -> dict:
     """Refuse, with the reason, before submit: a node class the server lacks, a required
-    input the node does not set (observation 0418: a newer server added one and the graph
+    input the node does not set (a newer server added one and the graph
     passed), a loader file or any other choice input whose literal value the server does not
     offer, and a CLIP loader type that does not match the family the latent source names.
     `info` is the /object_info of the workflow's classes (comfy_client.py nodes WF --save-info FILE)."""
@@ -565,7 +568,7 @@ def recipe_check(wf: dict, info: dict) -> dict:
             "families": sorted(families), "classes_checked": len(nodes)}
 
 
-# ---- Prompt read-back (observations 0324, 0325) ------------------------------
+# ---- Prompt read-back --------------------------------------------------------
 
 # A graph built from a template can carry the template's own text: the guard reads back what each
 # sampler will actually render. Text-encode nodes are found by shape (a `clip` link plus a string
@@ -817,7 +820,7 @@ def selftest() -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Read-only guard for a ComfyUI API-format workflow.")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("workflow", nargs="?")
     p.add_argument("--mode", choices=("interactive", "unattended"), default="interactive")
     p.add_argument("--config", help="gpu-config.json (default: the localops state dir)")
@@ -837,6 +840,16 @@ def main() -> int:
         p.error("a workflow file is required")
     if a.audio_seconds is not None and not (math.isfinite(a.audio_seconds) and a.audio_seconds > 0):
         p.error("--audio-seconds needs a length above 0")
+    try:
+        return guard(a)
+    except (OSError, ValueError) as e:
+        # A refusal in the usual shape: `submit` takes no file that ends here.
+        why = f"{e.strerror}: {e.filename}" if isinstance(e, OSError) else f"not a JSON file: {e}"
+        print(json.dumps({"verdict": "refuse", "reasons": [why]}, indent=2))
+        return 2
+
+
+def guard(a) -> int:
     raw = Path(a.workflow).read_bytes()
     wf = json.loads(raw.decode("utf-8"))
     cfg_path = Path(a.config) if a.config else state_dir() / "gpu-config.json"

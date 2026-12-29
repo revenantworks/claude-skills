@@ -1,6 +1,6 @@
 """Tests for comfy_client.py (stdlib unittest; run from this folder or by discover). No server is called.
 
-K7-5-10: fetch with no --out once wrote server outputs into the current folder, which may be a
+fetch with no --out once wrote server outputs into the current folder, which may be a
 repo. It now refuses before any network call.
 """
 import argparse
@@ -10,7 +10,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -172,6 +172,28 @@ class LeasePerSession(TempState):
             self.assertEqual((out["taken"], out["state"]), (False, "stale"), text)
             self.assertFalse(self.cli("lease", "release")[1]["released"])
             self.assertEqual(self.file.read_text(encoding="utf-8"), text)
+
+
+class PlainMistakes(unittest.TestCase):
+    def test_a_bad_file_is_one_clear_line_and_never_a_server_fault(self):
+        with tempfile.TemporaryDirectory() as td:
+            for text, want in (("x", "unreadable"), ("[1]", "Save (API)"), (None, "wf.json")):
+                f = Path(td) / "wf.json"
+                f.write_text(text, encoding="utf-8") if text else f.unlink()
+                buf = io.StringIO()
+                with mock.patch.object(sys, "argv", ["comfy_client.py", "nodes", str(f)]), redirect_stdout(buf):
+                    self.assertEqual(comfy_client.main(), 1)
+                out = json.loads(buf.getvalue())
+                self.assertIn(want, out["error"])
+                self.assertNotIn("reachable", out)
+
+    def test_a_command_without_its_target_stops_before_any_call(self):
+        for cmd in ("submit", "wait", "upload", "fetch"):
+            with mock.patch.object(sys, "argv", ["comfy_client.py", cmd]), redirect_stderr(io.StringIO()) as err, \
+                    self.assertRaises(SystemExit) as stop:
+                comfy_client.main()
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn(f"{cmd} needs a", err.getvalue())
 
 
 class FetchNeverOverwrites(TempState):

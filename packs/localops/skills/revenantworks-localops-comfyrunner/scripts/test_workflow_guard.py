@@ -1,7 +1,7 @@
 """Tests for workflow_guard.py (stdlib unittest; run from this folder or by discover).
 
 The guard's own --selftest covers classification, budgets, rewrites and the recipe
-check; these tests run it and add the crash-size config (audit C-4): the crash
+check; these tests run it and add the crash-size config: the crash
 reference is read from gpu-config.json "comfy" -> "crash_size", and the built-in
 figure is a labelled proposal, never an owner value.
 """
@@ -43,6 +43,20 @@ class SelftestTest(unittest.TestCase):
         with redirect_stdout(buf):
             self.assertEqual(wg.selftest(), 0)
         self.assertIn("selftest: ok", buf.getvalue())
+
+
+class PlainMistakes(unittest.TestCase):
+    def test_a_file_that_cannot_be_read_is_a_refusal_not_a_traceback(self):
+        with tempfile.TemporaryDirectory() as td:
+            good, bad = Path(td) / "good.json", Path(td) / "bad.json"
+            good.write_text(json.dumps(wan(832, 480, 33)), encoding="utf-8")
+            bad.write_text("x", encoding="utf-8")
+            for args in ([bad], [Path(td) / "gone.json"], [good, "--object-info", Path(td) / "gone.json"]):
+                buf = io.StringIO()
+                with mock.patch.object(sys, "argv", ["workflow_guard.py", *map(str, args)]), redirect_stdout(buf):
+                    self.assertEqual(wg.main(), 2)
+                out = json.loads(buf.getvalue())
+                self.assertEqual((out["verdict"], len(out["reasons"])), ("refuse", 1))
 
 
 class CrashSizeTest(unittest.TestCase):
