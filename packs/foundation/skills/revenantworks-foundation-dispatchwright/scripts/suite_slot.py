@@ -7,7 +7,7 @@
     python scripts/suite_slot.py clear N
     python scripts/suite_slot.py report [--log FILE]
 
-Optional helper for dispatchwright's suite cap (owner ruling 2026-10-16, observation 0446):
+Optional helper for dispatchwright's suite cap:
 one cap of suite processes on the whole machine, across every session and thread, and every
 background suite at below-normal priority with no window. It admits a suite when fewer than 2
 suites run (nothing starves), or when fewer than the hard cap run AND the machine's CPU over a
@@ -17,8 +17,7 @@ code. With no CPU reading, the hard cap alone decides.
 
 The hard cap: --cap if given, else `~/.dispatch/suite-cap.json` {"cap": N, "until": ISO-8601
 UTC, "cpu_target": P} while unexpired, else 4. A missing, expired or malformed file, or a cap
-under 1, means 4. The CPU target is that file's "cpu_target" (1-100), else 75 (owner
-2026-10-16: "maybe just like 75% of CPU"). Both are re-read on every poll, so a change reaches
+under 1, means 4. The CPU target is that file's "cpu_target" (1-100), else 75. Both are re-read on every poll, so a change reaches
 runs already waiting.
 
 A suite process is one whose command line runs unittest, pytest, a ci_local runner,
@@ -99,7 +98,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     `cap` is the explicit --cap or the default (for display); `cap_override` is the explicit
     one only, None when the cap file or the default decides."""
     ap = argparse.ArgumentParser(prog="suite_slot.py",
-                                 description="Run a suite under a machine-wide suite cap.")
+                                 description="Run a suite under a machine-wide suite cap.",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog="examples:\n"
+                                        "  python suite_slot.py -- python -m unittest discover -s tests\n"
+                                        "  python suite_slot.py --full --label U2 -- python tools/ci.py\n"
+                                        "  python suite_slot.py who        (the queue of full checks)\n"
+                                        "  python suite_slot.py clear 3    (remove ticket 3)\n"
+                                        "  python suite_slot.py report     (waits, run times and load so far)")
     ap.add_argument("--cap", type=int, default=None,
                     help=f"suite processes allowed at once (default: the cap file, else {DEFAULT_CAP})")
     ap.add_argument("--cwd", default=None, help="folder to run the command in")

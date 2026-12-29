@@ -91,7 +91,7 @@ function render(){var r=D.run||{},items=D.items||[],w=word(),h="";
  h+='<h2>Landed</h2><div class="box">'+list(D.landed,function(l){return '<li>'+esc(l.sha||"")+' '+esc(l.text||l.title||"")+'</li>'})+'</div>';
  var log=(D.log||[]).slice().reverse();
  h+='<h2>Status log</h2><div class="box">'+list(log.slice(0,5),function(e){return '<li>'+esc(e.at||"")+' '+esc(e.text)+'</li>'})+(log.length>5?'<details><summary>Earlier ('+(log.length-5)+')</summary>'+list(log.slice(5),function(e){return '<li>'+esc(e.at||"")+' '+esc(e.text)+'</li>'})+'</details>':'')+'</div>';
- var m=D.meters;h+='<h2>Meters</h2><div class="box">'+(m?'<p>Weekly all models '+esc(m.weekly_all)+'% · weekly top tier '+esc(m.weekly_fable)+'% · resets '+esc(m.resets||"?")+(m.ci_min!=null?' · CI minutes '+esc(m.ci_min):'')+' <span class="muted">(read '+esc(m.at||"?")+')</span></p>':'<p class="muted">No meter line in the ledger.</p>')+'</div>';
+ var m=D.meters;h+='<h2>Meters</h2><div class="box">'+(m?'<p>Weekly all models '+esc(m.weekly_all)+'% · weekly top model '+esc(m.weekly_top)+'% · resets '+esc(m.resets||"?")+(m.ci_min!=null?' · CI minutes '+esc(m.ci_min):'')+' <span class="muted">(read '+esc(m.at||"?")+')</span></p>':'<p class="muted">No meter line in the ledger.</p>')+'</div>';
  var s=D.stamp||{};h+='<footer><p class="muted">Built by '+esc(s.built_by||"hand")+' from '+esc(s.from||"?")+(r.ledger_sha?' at '+esc(r.ledger_sha):'')+'. Schema '+esc(D.schema||"?")+'.</p></footer>';
  document.getElementById("app").innerHTML=h;
  var pal=document.getElementById("pal"),mode=document.getElementById("mode");pal.value=ROOT.getAttribute("data-ck-pal");mode.value=ROOT.getAttribute("data-ck-mode");

@@ -4,10 +4,10 @@
     python worktree_remove.py <worktree>            dry run: list its links, change nothing
     python worktree_remove.py <worktree> --apply    unlink every link, check, then `git worktree remove`
 
-A junction or symlink is the rig's way to share an install (`node_modules`) between worktrees, and a
+A junction or symlink is a common way to share an install (`node_modules`) between worktrees, and a
 link can just as well point at another worktree or a main clone. A recursive delete that follows one
-empties the folder behind it for every tree. In one cleanup a shared install lost most of its packages
-and its worktree's `.git` file (observation 0802). So this script:
+empties the folder behind it for every tree. That
+has emptied a shared install and removed a worktree's `.git` file. So this script:
 
 1. refuses the main worktree, a folder that is not a worktree root, and a tree with uncommitted
    changes (the links themselves aside), before it touches anything;
@@ -92,7 +92,10 @@ def norm(p: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="worktree_remove.py", description=(__doc__ or "").split("\n")[0])
+    ap = argparse.ArgumentParser(prog="worktree_remove.py", description=(__doc__ or "").split("\n")[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog="example:\n  python worktree_remove.py ../shop-u2            (lists links, changes nothing)\n"
+                                        "  python worktree_remove.py ../shop-u2 --apply    (removes it)")
     ap.add_argument("worktree")
     ap.add_argument("--apply", action="store_true", help="unlink and remove; without it, list only")
     a = ap.parse_args(argv)

@@ -1,4 +1,4 @@
-"""Tests for worktree_remove.py (observation 0802): links are unlinked, never followed.
+"""Tests for worktree_remove.py: links are unlinked, never followed.
 
     python -m unittest discover -s scripts -p "test_*.py"
 

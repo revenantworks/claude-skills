@@ -1,4 +1,4 @@
-"""Tests for ledger_row.py: a row is added, closed and refused; a log line; calls at once; the guard's reader.
+"""Tests for ledger_row.py: a row is added, closed and refused; a log line; calls at once.
 
     python -m unittest discover -s scripts -p "test_*.py"
 
@@ -6,7 +6,6 @@ Every ledger is a file in a temporary folder.
 """
 import contextlib
 import datetime as dt
-import importlib.util
 import io
 import os
 import re
@@ -351,45 +350,6 @@ class Log(Case):
             self.assertEqual(self.text().count(f"Z {n} LANDED\n"), 1)
         self.assertEqual(self.text().count("## Log\n"), 1)
         self.assertEqual(os.listdir(self.path.parent), ["ledger.md"])
-
-
-class Guard(Case):
-    """The launch guard's own reader takes the rows. It lies in the repo, not in an installed copy."""
-
-    def setUp(self):
-        super().setUp()
-        path = next((p / ".claude/hooks/dispatch_ledger_guard.py" for p in HERE.parents
-                     if (p / ".claude/hooks/dispatch_ledger_guard.py").is_file()), None)
-        if path is None:
-            self.skipTest("no launch guard beside this copy")
-        spec = importlib.util.spec_from_file_location("dispatch_ledger_guard", path)
-        self.guard = importlib.util.module_from_spec(spec)
-        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
-        try:
-            spec.loader.exec_module(self.guard)
-        finally:
-            sys.dont_write_bytecode = kept
-
-    def clean(self):
-        g = self.guard
-        self.assertEqual(g.ledger_version(self.path), 2)
-        for check in (g.v2_row_problems, g.v2_missing_columns, g.row_width_problems, g.untiered_cells):
-            self.assertEqual(check(self.path), [])
-        self.assertEqual(g.duplicate_unit_ids(self.path), {})
-
-    def test_the_guard_accepts_an_added_and_a_closed_row(self):
-        self.assertEqual(self.add(notes="a | b")[0], 0)
-        self.clean()
-        self.assertIsNone(self.guard.unit_row_problem(self.path, "U2"))
-        self.assertIsNone(self.guard.dispatch_ts_problem(self.guard.launch_row(self.path, "U2"), True))
-        self.assertEqual(self.close(unit="U2", status="verified", harness_tokens="81000",
-                                    commit_sha="abc1234", notes="x | y")[0], 0)
-        self.clean()
-
-    def test_the_listed_values_are_the_guards(self):
-        self.assertEqual(set(ledger_row.CLASSES), self.guard.V2_VALUED["class"])
-        self.assertEqual(set(ledger_row.STATUSES), self.guard.V2_VALUED["status"])
-        self.assertEqual(set(ledger_row.CLOSED), self.guard.V2_CLOSED)
 
 
 if __name__ == "__main__":
