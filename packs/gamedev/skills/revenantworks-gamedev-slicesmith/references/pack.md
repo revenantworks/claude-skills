@@ -1,6 +1,6 @@
 # Pack — gamedev *(standard profile)*
 
-> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-24** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
+> Advisory only — consulted on boundary doubt; initial routing stays at the name + description level. **Last stamped: 2026-12-29** (five-member roster + canonical repo; generated from the registry in skillwright's `pack-registry.md`).
 
 | Member | Job | Route there when |
 |---|---|---|
@@ -20,7 +20,7 @@
 
 | Member | Other side (pack) | Line |
 |---|---|---|
-| slicesmith | grillwright (foundation) | Left (grillwright) owns: the interview before a game feature is built and the settled-decisions record. Right (slicesmith) owns: the spec built from that record, then the slices. Router keys on: whether the request is still open or already settled. Cold-listing: one description (neighbour list trimmed 2026-11-24) (2026-10-08) |
+| slicesmith | handoffwright (foundation) | Left (handoffwright) owns: the interview before a game feature is built and the settled-decisions record. Right (slicesmith) owns: the spec built from that record, then the slices. Router keys on: whether the request is still open or already settled. Cold-listing: one description (neighbour list trimmed 2026-11-24) (2026-10-08) |
 | slicesmith | dispatchwright (foundation) | Left (slicesmith) owns: one coding loop, one writer at a time. Right (dispatchwright) owns: a fan-out across many agents — tiers, write scopes, the ledger and reconcile. Router keys on: one loop or many agents. Cold-listing: one description (slicesmith names dispatchwright, 2026-10-08) |
 | slicesmith | researchscribe (scribe) | Left (researchscribe) owns: the `map` of an unfamiliar repo — entry points, flows, where to change X, how to build and test it. Right (slicesmith) owns: building the change test first once the user wants that loop (spec, plan, slices, red first, the done gate). Router keys on: where things are, or build the change. researchscribe's `map-mode.md` hands a test-first build to slicesmith; slicesmith's description hands repo maps to researchscribe. Added 2026-10-13 (U6 carry-over, landed by U7a). Cold-listing: one description (slicesmith names researchscribe) |
 

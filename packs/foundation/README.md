@@ -1,6 +1,6 @@
 # foundation pack
 
-**Nine wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
+**Eight wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
 standalone profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
@@ -15,12 +15,11 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 | Skill | What it does | Try it with |
 |---|---|---|
 | `revenantworks-foundation-promptwright` | Prompts and model-tier picks | *"Red-team this system prompt"* |
-| `revenantworks-foundation-grillwright` | The interview before any build, ending in a settled-decisions record | *"Grill me on this plan before we start"* |
 | `revenantworks-foundation-skillwright` | Builds, audits, ports and packs Agent Skills; writes and audits their evals; slims a skill package; diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"*, *"Write trigger evals for this skill"* |
 | `revenantworks-foundation-agentwright` | The system around an autonomous or scheduled agent | *"Add a kill switch and retries to this nightly routine"* |
 | `revenantworks-foundation-rigwright` | Where a standing rule lives, and the config Claude reads before work | *"My CLAUDE.md rules get ignored"* |
 | `revenantworks-foundation-dispatchwright` | A session's fan-out: plan, tier, dispatch, reconcile | *"Plan this change across six repos"* |
-| `revenantworks-foundation-handoffwright` | Committed session handoffs and forward task briefs | *"Write the handoff"* |
+| `revenantworks-foundation-handoffwright` | The interview before a build, committed session handoffs and forward task briefs | *"Grill me on this plan before we start"* · *"Write the handoff"* |
 | `revenantworks-foundation-landwright` | Lands committed work on main; checks a Godot addon before it ships | *"Land the parser branch"* |
 | `revenantworks-foundation-pacewright` | Subscription usage pacing across the meters | *"I'm at 70% weekly, what can still run?"* |
 
@@ -51,8 +50,8 @@ blocker.
 | Build, test or audit the MCP tools our plugin or mod ships: routing names, input schemas, the output shape the host checks, error results, one contract test per tool | skillwright | "my plugin's tool fails the output check", `skillwright mcp` |
 | Write, fix, red-team or score a prompt; cut a prompt's tokens with behavior held constant | promptwright | "improve this prompt", `promptwright slim` |
 | Which model or tier runs a task, or a per-subtask target table for a plan | promptwright | `promptwright model`, "tier my plan" |
-| Stress-test a request before anything is built; write the settled decisions; resume an open grill; questions for someone else | grillwright | "grill me", `grillwright resume`, `grillwright questionnaire` |
-| Check a grill's answers against the repo's glossary and decision records | grillwright | "grill this against our docs", `grillwright docs` |
+| Stress-test a request before anything is built; write the settled decisions; resume an open grill; questions for someone else | handoffwright | "grill me", `handoffwright grill resume`, `handoffwright questionnaire` |
+| Check a grill's answers against the repo's glossary and decision records | handoffwright | "grill this against our docs", `handoffwright grill docs` |
 | Design, harden or audit an autonomous or scheduled agent; render its spec into the surface that runs it | agentwright | "kill switch for my agent", "make this a weekly Cowork task", `agentwright emit` |
 | Set up or trim a Claude Project, `CLAUDE.md` or a repo's Claude config; which layer a rule belongs in; score a setup for bloat; cut what it costs, every rule kept | rigwright | "trim my CLAUDE.md", "rule, skill or hook?", `rigwright slim` |
 | Capture this session's lessons (a correction, a working command, a repeat gotcha) into the right config layer | rigwright | "save what we learned", `rigwright learn` |

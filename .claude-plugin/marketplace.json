@@ -10,7 +10,7 @@
       "name": "foundation",
       "displayName": "Revenantworks Foundation",
       "source": "./packs/foundation",
-      "description": "Nine standalone wrights: skillwright (skills & packs, their eval suites, slims and trigger diagnosis), promptwright (prompts & model tiers), grillwright (the interview before any build), agentwright (agent systems), rigwright (standing Claude config), dispatchwright (fan-out dispatch), handoffwright (committed session handoffs), landwright (landing on main), pacewright (usage pacing). Each works alone.",
+      "description": "Eight standalone wrights: skillwright (skills & packs, their eval suites, slims and trigger diagnosis), promptwright (prompts & model tiers), agentwright (agent systems), rigwright (standing Claude config), dispatchwright (fan-out dispatch), handoffwright (the interview before a build, committed session handoffs), landwright (landing on main), pacewright (usage pacing). Each works alone.",
       "version": "1.6.0",
       "license": "Apache-2.0",
       "category": "productivity",

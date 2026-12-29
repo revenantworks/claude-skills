@@ -1,6 +1,6 @@
 # Trigger Evals — description tuning
 
-- Provenance: derived from revenantworks-foundation-promptwright v1.0.0; last re-anchored to v1.0.7, 2026-12-24. Full re-anchor history moved to evals/RESULTS.md. P1 apply 2026-10-01 (no version bump): rows 16 and 20 reworded to drop other-vendor products (decision 35), expected verdicts unchanged; the description changed only lorewright → researchscribe, so no row moved; retired sibling names updated in the reasons. Count unchanged at 43. Authored, not run. 2026-10-08 (no version bump): rows 35-36 flipped to should-not when the grill moved to grillwright.
+- Provenance: derived from revenantworks-foundation-promptwright v1.0.0; last re-anchored to v1.0.7, 2026-12-24. Full re-anchor history moved to evals/RESULTS.md. P1 apply 2026-10-01 (no version bump): rows 16 and 20 reworded to drop other-vendor products (decision 35), expected verdicts unchanged; the description changed only lorewright → researchscribe, so no row moved; retired sibling names updated in the reasons. Count unchanged at 43. Authored, not run. 2026-10-08 (no version bump): rows 35-36 flipped to should-not when the grill moved to handoffwright.
 - Counts: 51 queries (22 should, 29 should-not, 16 pairs), judged cold against name + description only (method notes moved to evals/RESULTS.md).
 - 2026-10-08 (no version bump, owner-approved consolidation): tokenwright retired and this skill gained `slim`; rows 44-49 added (the slim seam by object), row 23 re-pointed. Authored, not run.
 - Owed: the cold re-judge owed since 1.5.9 is still owed, now against the current text (description byte-identical since).
@@ -41,8 +41,8 @@
 | 32 | "Mid-project we've added a data-migration subtask — what tier should that one run at?" | ✅ yes | Living table: an emergent subtask is a live-task tier pick, no prompt in play |
 | 33 | "Break this project into subtasks for me." | ❌ no | Decomposition with no targets ask — planning is the caller's; promptwright targets the subtasks it is handed |
 | 34 | "Set up a .claude/agents roster — a haiku scout, a sonnet executor, an opus architect." | ❌ no | Standing config a session opens with → rigwright; promptwright picks targets, never emits the tree |
-| 35 | "promptwright grill" | ❌ no | The grill moved to grillwright on 2026-10-08; the shared verb routes there (grillwright row 2) |
-| 36 | "Grill me on this before you write the prompt — I don't want you guessing at the output format." | ❌ no | The grill is grillwright's since 2026-10-08; its record then replaces Phase 4 here |
+| 35 | "promptwright grill" | ❌ no | The grill moved to handoffwright on 2026-10-08; the shared verb routes there (handoffwright row 2) |
+| 36 | "Grill me on this before you write the prompt — I don't want you guessing at the output format." | ❌ no | The grill is handoffwright's since 2026-10-08; its record then replaces Phase 4 here |
 | 37 | "Grill my nightly backup agent on what it's allowed to delete." | ❌ no | What a running agent may delete is its runtime blast radius → gatewarden's scan (agentwright only for the kill-switch and guardrail design around it; route re-judged by J1 S1, FX1); the shared "grill" verb is the seam, the object decides |
 | 38 | "Interview me about my product and then write the launch copy." | ❌ no | The interview is incidental to content the user wants produced — no prompt artifact wanted |
 | 39 | "Give me a prompt to hand off to a fresh session to do this work later." | ❌ no | A handoff request fires handoffwright directly, not this skill — handoffwright calls Entry — Model internally for the tier line (owner ruling, observation #0072; supersedes #0071's direct trigger, which made this a should-fire) |

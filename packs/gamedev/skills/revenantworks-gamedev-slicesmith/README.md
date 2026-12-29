@@ -57,7 +57,7 @@ writes slices, and marks every verify step NOT-RUN.
 ## Boundaries
 
 Whether a run can be believed, CI guards and the gate ruling are **godotsmith's**; art
-**pixelsmith's**; audio **soundsmith's**. A requirements interview is **grillwright's** and a
+**pixelsmith's**; audio **soundsmith's**. A requirements interview is **handoffwright's** and a
 multi-agent fan-out **dispatchwright's** (foundation pack). A map of an unfamiliar repo is
 **researchscribe's** `map` (scribe pack); reviewing a diff belongs to a code-review skill.
 

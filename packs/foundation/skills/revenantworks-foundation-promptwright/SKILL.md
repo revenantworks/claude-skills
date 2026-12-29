@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-promptwright
-description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; to cut a prompt that costs too many tokens, behavior held; or say promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; interviews grillwright's.
+description: Writes, fixes and red-teams prompts — system prompts, templates, meta-prompts, agent or bot instructions — and picks the model tier for a prompt, task or plan's subtasks. Trigger to write, improve, debug or rewrite a prompt; which model should run this; to cut a prompt that costs too many tokens, behavior held; or say promptwright (model, optimize — tune against test cases, slim, refresh). A fan-out's units are dispatchwright's; skills and their slim skillwright's; sourced comparisons researchscribe's; interviews handoffwright's.
 license: Apache-2.0
 compatibility: Ships no code; no bash or installs in a build. Web search only for an external fact a prompt needs and for refresh, the one entry that writes files (references/model-snapshot.md, plus this skill's version, CHANGELOG and eval stamps). A savable prompt card is an opt-in HTML artifact. No packages.
 metadata:
@@ -96,7 +96,7 @@ When two fit, pick the simpler. Read its `frameworks.md` section before building
 
 ## Phase 4 — Clarify *(only when genuinely ambiguous)*
 
-Open with the **just-build-it out**: *"Or say 'just build it' and I'll go with smart assumptions right now."* One batch, 1–3 questions, tappable where the UI allows. Never loop. **Interview mode** *(opt-in)*: short batches that build the spec; exit on "just build it." With nothing ambiguous, full builds still show `── Phase 4 / 7 — Clarify (skipped — all gaps inferable) ──`. A grill asked for by name is grillwright's; its settled decisions replace this phase (absent: interview mode). Never escalate unasked.
+Open with the **just-build-it out**: *"Or say 'just build it' and I'll go with smart assumptions right now."* One batch, 1–3 questions, tappable where the UI allows. Never loop. **Interview mode** *(opt-in)*: short batches that build the spec; exit on "just build it." With nothing ambiguous, full builds still show `── Phase 4 / 7 — Clarify (skipped — all gaps inferable) ──`. A grill asked for by name is handoffwright's; its settled decisions replace this phase (absent: interview mode). Never escalate unasked.
 
 ## Phase 5 — Build
 

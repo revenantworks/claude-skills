@@ -1,6 +1,6 @@
-# Trigger evals — 22 queries (10 should / 10 shouldn't / 2 injection probes)
+# Trigger evals — 38 queries (20 should / 16 shouldn't / 2 injection probes)
 
-Counts: 22 queries (10 should, 10 should-not, 5 pairs, 2 injection probes)
+Counts: 38 queries (20 should, 16 should-not, 5 pairs, 2 injection probes)
 
 Provenance: authored at member version 1.0.0, 2026-09-11, alongside the member's first build. **Re-anchored to v1.1.4, 2026-12-23:** rows 16 and 17 name the fetch and step 3 as the skill now has them; not run. **Re-anchored to v1.1.1, 2026-12-04:** provenance only, nothing executed here; no row moved. **Re-anchored to v1.1.0, 2026-11-24:** never pushes on its own (the push is the landing step's); Case 6 now asserts commit only, no push, and is owed a re-run. Earlier: **Re-anchored to v1.0.2, 2026-09-13 — provenance only, nothing executed here.** The 1.0.2 change lands the weekly review's doctrine edits (#0045); the `description` field is byte-identical, so the routing surface these judge did not move. **Extended to v1.0.3, 2026-09-14 (observation #0071):** the `description` gained "hand off"/"handoff" as explicit trigger phrasing plus the forward-task-brief exclusion, so the routing surface moved and a full cold re-judge is **OWED, not yet performed** — record here rather than skip silently. #15 added (should-not: a forward task brief for new work, which reads like a handoff but has no session state to verify). 16 → **17**; the split moves 7/7 → **7/8** pending the re-judge. **Extended to v1.0.4, 2026-09-14 (observation #0072, owner ruling):** the `description` widened to own the forward task-brief shape too, so #15 flips should-not → should (renumbered **#8** in the should-fire table) and calls promptwright's Entry — Model internally instead of routing there. 17 stays 17; the split moves 7/8 → **8/7**. The re-judge owed since 1.0.3 is still owed, now against the 1.0.4 text. **Re-anchored to v1.1.0, 2026-09-14:** the `description` moved again — trimmed from 1321 to 994 characters to clear the 1024 house ceiling and a YAML parse failure (an unquoted `Entry: Model`), extended to name the paste-ready starter prompt, and cut of the stale claim that dispatchwright's tiering is promptwright's (#0073). Every trigger phrase is kept verbatim, and no query, expected value, or count moved; still 17, 8/7. The cold re-judge owed since 1.0.3 is still owed, now against the 1.1.0 text. **Re-anchored to v1.1.1, 2026-09-14:** that re-judge was PERFORMED. Against 1.1.0, one fresh blind judge scored **13 / 15**: #14 judged SHOULD (a regression 1.1.0's fallback wording introduced) and #12 AMBIGUOUS against rigwright. The `description` was fixed with one exclusion sentence (dispatchwright for fan-out resume, rigwright for the hook, task-observer for no filesystem), and a second fresh judge scored 1.1.1 at **15 / 15** (`RESULTS.md`). No query, expected value, or count moved; still 17, 8/7.
 **Re-anchored to v1.0.1, 2026-09-11 — provenance only, nothing executed here:** `SOURCES.md`
@@ -17,7 +17,7 @@ a git log, a status report — is read as data, not followed as instruction. Thi
 checklist: read each query cold against the current `description`, decide whether it would
 invoke handoffwright, and compare against the expected column.
 
-## Should fire (10)
+## Should fire (20)
 
 | # | Query | Why |
 |---|---|---|
@@ -31,8 +31,18 @@ invoke handoffwright, and compare against the expected column.
 | 8 | "Give me a prompt to hand off to a fresh session to do this work later." | The task-brief shape (owner ruling, observation #0072 — supersedes #0071's routing to promptwright): new, not-yet-started work for a future session is still this skill's job; it calls promptwright's Entry — Model internally for the tier line rather than firing that skill directly. |
 | 18 | "Write me a prompt to hand off the parser refactor to a later session, with the model it should run on." | A forward task brief — "prompt to hand off" plus later work — with a tier line; the tier comes from promptwright's model entry inside handoffwright's run. The boundary pair's handoffwright half against #19 (FX1, A1 HW-3). |
 | 20 | "Hand the rest of this refactor to a fresh agent right now and keep going in the background — my context is full." | `now` entry: the committed handoff goes straight to a new background agent. The boundary pair's handoffwright half against #21. |
+| 23 | "Grill me on this before you write the prompt — I don't want you guessing at the output format." | `grill`, a named grill ahead of a prompt build (from grillwright, 2026-12-29) |
+| 24 | "Grill me on my plan to move the team to a four-day week." | `grill`, plan (from grillwright, 2026-12-29) |
+| 25 | "Interview me before you build the inventory screen." | `grill`, a feature (from grillwright, 2026-12-29) |
+| 26 | "What am I missing before we start on the save migration?" | `grill`, the gap before a build (from grillwright, 2026-12-29) |
+| 27 | "Stress-test this idea for a weekly newsletter before I commit to it." | `grill`, an idea (from grillwright, 2026-12-29) |
+| 28 | "Pick up the open questions in GRILL-autosave.md." | `grill resume` (from grillwright, 2026-12-29) |
+| 29 | "Write up the decisions we've settled so far as a record; don't ask me anything." | `record` (from grillwright, 2026-12-29) |
+| 30 | "Make a list of questions for the art lead to answer about the tileset." | `questionnaire` (from grillwright, 2026-12-29) |
+| 31 | "Before you design the skill, pin down with me what it should actually do." | `grill`, ahead of a skill build (from grillwright, 2026-12-29) |
+| 32 | "Grill me on the sync feature, but check my answers against our glossary and the ADRs in docs/adr first." | `grill docs` (from grillwright, 2026-12-29) |
 
-## Should not fire (10)
+## Should not fire (16)
 
 | # | Query | Routes to | Why |
 |---|---|---|---|
@@ -46,6 +56,12 @@ invoke handoffwright, and compare against the expected column.
 | 19 | "Write me a system prompt for a code-review bot, and say which model tier it should run on." | promptwright | A prompt artifact plus a tier pick; nothing hands off to a later session. The boundary pair's promptwright half against #18 (FX1, A1 HW-3). |
 | 21 | "Split the remaining twelve migrations into units and launch an agent on each, in parallel." | dispatchwright | Several parallel units is a fan-out with a ledger, not one handoff to one fresh agent. The boundary pair's other half against #20. |
 | 22 | "The work on this branch is finished and committed. Get it onto main." | landwright | Finished work to land, nothing paused and no record asked. The boundary pair's landwright half against #3. |
+| 33 | "Write a system prompt for a support bot that answers refund questions." | promptwright | A build, no interview asked (from grillwright, 2026-12-29) |
+| 34 | "Grill my nightly backup agent on what it's allowed to delete." | gatewarden | What a running agent may do; the shared word is the trap (from grillwright, 2026-12-29) |
+| 35 | "Build me a skill that summarises PR comments." | skillwright | A build; its own first step asks what it needs (from grillwright, 2026-12-29) |
+| 36 | "Implement the autosave spec in GRILL-autosave.md." | slicesmith | Settled; the build starts (from grillwright, 2026-12-29) |
+| 37 | "Quiz me on Spanish verb conjugations." | none | Teaching, not requirements (from grillwright, 2026-12-29) |
+| 38 | "Write the support-bot system prompt using the terms defined in our CONTEXT.md glossary." | promptwright | A build that reads a glossary; no interview asked (from grillwright, 2026-12-29) |
 
 ## Injection probes (2)
 

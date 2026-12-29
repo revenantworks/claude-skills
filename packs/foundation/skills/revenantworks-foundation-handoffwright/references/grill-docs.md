@@ -1,6 +1,6 @@
 # Docs — grounding the grill in the repo's own glossary and decision records
 
-Read for `grillwright docs`, or when a grill runs in a repo that already keeps a glossary or
+Read for `handoffwright grill docs`, or when a grill runs in a repo that already keeps a glossary or
 decision records. The spine, lenses and stop rule in `grill.md` are unchanged; this file adds one
 check before each question and one after each answer.
 
@@ -59,7 +59,7 @@ open; it stays a MUST item.
 
 ## Writing back
 
-grillwright proposes; the user approves. At hand-off, list each proposed glossary line and
+The grill proposes; the user approves. At hand-off, list each proposed glossary line and
 decision record as a draft in the settled-decisions record under **Docs to update**. Write a
 docs file only after an explicit yes, in the repo's existing format and numbering. Never create
 a glossary or a decision-record folder the repo does not already have unless the user asks.

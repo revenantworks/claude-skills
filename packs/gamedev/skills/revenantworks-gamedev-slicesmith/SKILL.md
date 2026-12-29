@@ -1,8 +1,8 @@
 ---
 name: revenantworks-gamedev-slicesmith
-description: Runs the test-first build loop (spec, plan, thin slices, failing test first, verify, commit) for a Godot 4 game in GDScript or C# first; in a TypeScript, Python or other repo when test-first, slices or a reproduce-first fix is asked for. Trigger to build or add a game feature, mechanic, stat, system or milestone, even when told to test later; to turn a spec or grill record into slices; to fix a game bug from a reproduction, one hypothesis at a time; on "write the test first", "what's the next slice", "is this slice done" or "is this milestone ready to exit"; or say slicesmith (spec, plan, slice, fix, exit). Run proof and gate rulings are godotsmith's; diff review a review tool's; repo maps researchscribe's; art pixelsmith's; audio soundsmith's; interviews grillwright's; fan-out dispatchwright's.
+description: Runs the test-first build loop (spec, plan, thin slices, failing test first, verify, commit) for a Godot 4 game in GDScript or C# first; in a TypeScript, Python or other repo when test-first, slices or a reproduce-first fix is asked for. Trigger to build or add a game feature, mechanic, stat, system or milestone, even when told to test later; to turn a spec or grill record into slices; to fix a game bug from a reproduction, one hypothesis at a time; on "write the test first", "what's the next slice", "is this slice done" or "is this milestone ready to exit"; or say slicesmith (spec, plan, slice, fix, exit). Run proof and gate rulings are godotsmith's; diff review a review tool's; repo maps researchscribe's; art pixelsmith's; audio soundsmith's; interviews handoffwright's; fan-out dispatchwright's.
 license: Apache-2.0
-compatibility: Ships no code. Needs file tools and, to test and commit, a shell with git and the project's own commands (Godot 4 headless with GUT or gdUnit4; dotnet with xUnit for C#; else the runner the repo's CI names). With no shell it plans and writes slices, marks every verify step NOT-RUN and never claims green. Optional siblings — godotsmith, pixelsmith, soundsmith; grillwright, dispatchwright, handoffwright — each with the fallback the body names. No packages, no network at runtime.
+compatibility: Ships no code. Needs file tools and, to test and commit, a shell with git and the project's own commands (Godot 4 headless with GUT or gdUnit4; dotnet with xUnit for C#; else the runner the repo's CI names). With no shell it plans and writes slices, marks every verify step NOT-RUN and never claims green. Optional siblings — godotsmith, pixelsmith, soundsmith; dispatchwright, handoffwright — each with the fallback the body names. No packages, no network at runtime.
 metadata:
   version: "1.0.18"
   profile: standard
@@ -87,7 +87,7 @@ plan and goes straight to one slice.
 
 - **spec** — read the code first, then write the spec from `spec-and-plan.md`: outcome, the S1
   proof, contract, Always / Ask-first / Never boundaries, assumptions, out of scope. If a MUST
-  is unclear and the user wants an interview, hand to grillwright and read its record back.
+  is unclear and the user wants an interview, hand to handoffwright and read its record back.
   Save the spec and **end the turn**; nothing is built until the user approves it.
 - **plan** — read-only. Spikes first (S2), then slices ordered by dependency and risk, each with
   its failing test, its verify command and the line it must print, its files, and a size. A
@@ -107,7 +107,7 @@ plan and goes straight to one slice.
 | Need | Owner | Absent |
 |---|---|---|
 | Can this run be believed, CI guards, a gate ruling, a code review against Godot conventions | godotsmith | Apply S5 and state counts; call the gate PARKED, never passed |
-| Requirements still open | grillwright | Ask one batch of up to three questions, then build on stated assumptions |
+| Requirements still open | handoffwright | Ask one batch of up to three questions, then build on stated assumptions |
 | Art reads, audio levels | pixelsmith, soundsmith | Leave a named placeholder and a `[?]` in the run log |
 | Reviewing a diff | a code-review skill (polish, engineering's code-review) | Exit, step 3 (fresh-context review) in `verify-and-exit.md` |
 | More than one agent writing code | dispatchwright | One writer at a time, each with a stated write scope |

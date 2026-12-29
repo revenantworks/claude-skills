@@ -34,7 +34,7 @@
 | 13 | "Rule on whether the M4 gate can close." | godotsmith | Gate ruling |
 | 14 | "This hut vanishes against the grass when zoomed out." | pixelsmith | Art reads |
 | 15 | "What LUFS should my SFX hit?" | soundsmith | Audio level |
-| 16 | "Grill me on the autosave feature before we build it." | grillwright | Interview first, named |
+| 16 | "Grill me on the autosave feature before we build it." | handoffwright | Interview first, named |
 | 17 | "Split this milestone across six agents and run them in parallel." | dispatchwright | Fan-out |
 | 18 | "Review this scene for signal direction and node ownership." | godotsmith | Convention review |
 | 19 | "Write a prompt for an NPC dialogue generator." | promptwright | A prompt |

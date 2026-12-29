@@ -1,7 +1,7 @@
 # Record — the settled-decisions record and its log
 
 Read by `record`, `resume`, `questionnaire` and every grill from its first answer. The record is the only
-deliverable grillwright writes, and every build skill can read it without knowing grillwright.
+deliverable a grill writes, and every build skill can read it without knowing this one.
 
 ## Where it lives
 

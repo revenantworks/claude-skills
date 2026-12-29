@@ -1,9 +1,9 @@
 # claude-skills
 
-**25 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
+**24 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
 evidence, and works alone.**
 
-[![skills: 25](https://img.shields.io/badge/skills-25-2a78d6)](#the-packs)
+[![skills: 24](https://img.shields.io/badge/skills-24-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
 [![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
@@ -131,7 +131,7 @@ each one loads only when a request needs it.
 
 | Pack | Skills | What it covers | Featured | Install |
 |---|---|---|---|---|
-| [**foundation**](packs/foundation/) | 9 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing | pacewright | `/plugin install foundation@revenantworks` |
+| [**foundation**](packs/foundation/) | 8 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing | pacewright | `/plugin install foundation@revenantworks` |
 | [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
 | [**warden**](packs/warden/) | 3 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
 | [**localops**](packs/localops/) | 3 | Local programs, one per runner: ComfyUI, whisper.cpp, OBS | whisperrunner | `/plugin install localops@revenantworks` |
@@ -151,11 +151,10 @@ Featured: **pacewright**.
 |---|---|---|
 | [skillwright](packs/foundation/skills/revenantworks-foundation-skillwright/) | Builds, audits, ports and packs Agent Skills; writes and audits eval suites, slims a skill package and diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"* |
 | [promptwright](packs/foundation/skills/revenantworks-foundation-promptwright/) | Builds, scores, hardens and red-teams prompts; picks the model tier for a task | *"Red-team this system prompt"* |
-| [grillwright](packs/foundation/skills/revenantworks-foundation-grillwright/) | Interviews any request (code, plan, prompt, skill, agent, document) until nothing essential is left to guess, then hands a settled-decisions record to the builder | *"Grill me on this plan before we start"* |
 | [agentwright](packs/foundation/skills/revenantworks-foundation-agentwright/) | Designs and audits the system around an autonomous or scheduled agent: guardrails, kill switches, cadence, failure handling | *"Add a kill switch and retries to this nightly routine"* |
 | [rigwright](packs/foundation/skills/revenantworks-foundation-rigwright/) | Decides where a standing rule lives and builds the config Claude reads: CLAUDE.md, AGENTS.md, rules, Projects | *"My CLAUDE.md rules get ignored"* |
 | [dispatchwright](packs/foundation/skills/revenantworks-foundation-dispatchwright/) | Turns one large request into tiered, recoverable units, dispatches them and reconciles the result | *"Plan this change across six repos and show me the plan table"* |
-| [handoffwright](packs/foundation/skills/revenantworks-foundation-handoffwright/) | Writes a committed session handoff or a forward task brief, ending in a paste-ready starter prompt | *"Write the handoff"* |
+| [handoffwright](packs/foundation/skills/revenantworks-foundation-handoffwright/) | Interviews a request until nothing essential is left to guess, and writes committed handoffs and task briefs that end in a paste-ready starter prompt | *"Grill me on this plan before we start"* · *"Write the handoff"* |
 | [landwright](packs/foundation/skills/revenantworks-foundation-landwright/) | Lands committed work on main: local CI, the branch to `origin`, the PR, hosted CI, a merge commit and the run on main read back; checks a Godot addon before it ships | *"Land the parser branch"* |
 | [pacewright](packs/foundation/skills/revenantworks-foundation-pacewright/) | Paces subscription usage across the meters, with spend modes and a leak check | *"Something ate my usage overnight"* |
 

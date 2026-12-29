@@ -1,23 +1,12 @@
----
-name: revenantworks-foundation-grillwright
-description: Interviews a request until no essential choice is left to guess, then hands the settled decisions on. Trigger on 'grill me', 'interview me before you build', 'stress-test this idea', 'ask me questions until it's clear', 'what am I missing before we start', or a vague plan, feature, prompt or skill where a wrong build costs more than questions. Or say grillwright (grill, record, resume, questionnaire — for someone else to answer, docs — check against glossary and ADRs). Builds nothing — prompts are promptwright's, skills skillwright's, what a running agent may do gatewarden's, even asked as a grill.
-license: Apache-2.0
-compatibility: Ships no code. Uses file tools to read what a question can be answered from and to write the record; without them the record is delivered in chat. A tappable question tool is used where the surface has one. Optional siblings, each degrading to a hand-back of the record when absent — promptwright, skillwright, agentwright (foundation), slicesmith (gamedev). No packages, no network.
-metadata:
-  version: "1.0.12"
-  profile: standalone
-  pack: foundation
-  brand: revenantworks
----
+# Grill: the interview before a build
 
-# revenantworks-foundation-grillwright
+A question round is not an interview. A grill keeps asking until no **essential freedom of choice** is left for the
+builder to guess, then hands one **settled-decisions record** to the skill or person who builds. It works on any target
+(a feature, a plan, a prompt, a skill, an agent, a document) by swapping a lens over one fixed set of severities.
+A skill of its own, grillwright, until 2026-12-29.
 
-*history in CHANGELOG.md · sources and parity register in SOURCES.md · Apache-2.0 (LICENSE)*
-
-A question round is not an interview. grillwright keeps asking until no **essential freedom of
-choice** is left for the builder to guess, then hands one **settled-decisions record** to the
-skill or person who builds. It works on any target — a code feature, a plan, a prompt, a skill,
-an agent, a document — by swapping a lens over one fixed spine of severities.
+Read next: `grill.md` for every grill (severities, lenses, question form, stop rule); `grill-record.md` from the first
+answer on, and alone for `questionnaire`; `grill-docs.md` for `docs`.
 
 ## Turn shape
 
@@ -32,13 +21,6 @@ an agent, a document — by swapping a lens over one fixed spine of severities.
    `1A` answers question 1 with option A.
 4. **One record, written as answers land** — never reconstructed from memory at the end.
 
-## Load budget
-
-Every grill reads `references/grill.md` (spine, lenses, question form, stop rule). `record`,
-`resume` and a grill from its first answer read `references/record.md` (the record and its log). `questionnaire`
-reads `record.md` only. `docs` adds `references/docs.md`. `references/pack.md` only on boundary doubt about a sibling. `evals/` is
-a maintenance archive, never loaded at runtime.
-
 ## Restraint — when not to grill
 
 - **Already clear.** Say so, name the one or two assumptions you would make, offer the build.
@@ -49,9 +31,9 @@ a maintenance archive, never loaded at runtime.
   name the parts and grill the one the user picks.
 - **Never unasked.** A sibling may escalate to a grill only when the user named it.
 
-## Entry — Grill
+## The grill, step by step
 
-"grill me", "grillwright", or a named escalation from a sibling's clarify step.
+"grill me", `handoffwright grill`, or a named escalation from a sibling's clarify step.
 
 1. **Read first.** Open what the request points at. State a one-line **hypothesis** of what is
    wanted, a **confidence** percent (with the reason when under 70), and split **Said** from
@@ -80,7 +62,7 @@ leaves the request untouched; the record so far stays, and the reply names its p
 when a vague request arrives, and its one write is the record, kept as answers land and never committed unasked. A grill that ends with a MUST still open, or a
 request found not worth building, says so in the record's Outcome line.
 
-## Entry — Record · Resume · Questionnaire · Docs
+## record · resume · questionnaire · docs
 
 - **record** — write the record from the conversation so far, asking nothing. Every decision not
   stated by the user is marked Assumed.
@@ -120,7 +102,7 @@ with no Said or Assumed mark · a grill still running after the user's third "ju
 
 ## Behavior notes
 
-**Scope.** The record is the deliverable; grillwright never builds the thing. **Glossary and
+**Scope.** The record is the deliverable; a grill never builds the thing. **Glossary and
 decisions.** Where the repo already keeps a glossary or decision records, a settled term or a
-hard-to-reverse choice is offered as an addition there (`docs.md`); grillwright never creates
+hard-to-reverse choice is offered as an addition there (`grill-docs.md`); a grill never creates
 those files unasked. **Never pad.** The shortest grill that closes every MUST is the right one.
