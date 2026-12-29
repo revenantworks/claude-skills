@@ -1,12 +1,10 @@
-# Source routes — tiers, the fetch ladder and the stop rule
+# Source routes: which source first, and when to stop
 
-Last verified: 2026-12-24 (34 probes, `evals/fixtures/probe-2026-12-24.json`; status in
-`route-health.json`). A route marked † was not re-probed and keeps 2026-11-09. Calendar surface,
-30 days: `researchscribe refresh` re-probes the routes and updates that file and this stamp.
+Last verified: 2026-12-24. A route marked † was not tried again then and keeps 2026-11-09. Dated
+page, 30 days.
 
-Loaded by `verdict`, `playbook`, `verify`, `research`, `sources` and `refresh`, beside
-`verification.md`. Sites that block automated
-reading entirely (Reddit, YouTube transcripts, X) stay `hard-sources.md`'s.
+Read by every entry, beside `verification.md`. Sites that block automated reading altogether
+(Reddit, YouTube transcripts, X) are in `hard-sources.md`.
 
 ## Contents
 
@@ -14,8 +12,7 @@ reading entirely (Reddit, YouTube transcripts, X) stay `hard-sources.md`'s.
 - 2. The fetch ladder
 - 3. Route table per family
 - 4. The stop rule
-- 5. The block log (counts only)
-- 6. What the probe showed, and refresh
+- 5. Refresh
 
 ## 1. Source tiers
 
@@ -26,9 +23,9 @@ the evidence tag (SKILL.md) still decides how a claim reads.
 |---|---|---|
 | **1** | The record itself: the publisher's or maintainer's API, registry, release, standard text, primary dataset, the paper or filing | any deciding claim |
 | **2** | The authority's own human page: official docs, an advisory, a regulator's page, a recall database, a DOI registry record | any deciding claim |
-| **3** | Independent and curated: an independent test lab, a third-party index (endoflife.date, ADS), a downstream distro's advisory, an encyclopedia | an independent measurement (`verification.md` §5); background; never a version or date when tier 1 is readable |
-| **4** | Secondary: press, vendor blogs about other products, forums, Q&A, personal analysis | an opinion question, where the community is the subject; otherwise a lead only |
-| **5** | Do not read: SEO farms, a hijacked domain serving "best X" pages, spam issue trackers, `*.pages.dev` review mills, a copy of another site's paper or docs on a different host, a package mirror for a "latest" question, versioned docs older than the question | nothing; when search returns only tier 5, search again with the primary's name or domain |
+| **3** | Independent and curated: a test lab, a third-party index, an encyclopedia | an independent measurement (`verification.md` §5); background; never a version or date when tier 1 is readable |
+| **4** | Secondary: press, forums, Q&A, vendor blogs about other products | an opinion question, where the community is the subject; otherwise a lead only |
+| **5** | Do not read: "best X" farms, copies of another site's paper or docs, package mirrors for a "latest" question, docs older than the question | nothing; when search returns only tier 5, search again with the primary's name or domain |
 
 Tier 5 signs: the domain has nothing to do with the subject; the page copies a paper, RFC or doc
 whose home is elsewhere; the URL carries an old version (`/doc/1.14/`) for a "current" question;
@@ -44,10 +41,10 @@ project's own advisory beside the global record.
 
 For each deciding claim, take the first rung that applies and stop when the claim is read:
 
-1. **A built route in the session**: an authorised CLI or connector for that source (`gh` for
-   GitHub; a connected MCP server). Status `built` in `route-health.json`.
-2. **The family's first route** in §3 whose status is `ok`: usually a machine-readable record
-   (API JSON, `.txt`, registry page) the fetch tool can read.
+1. **A built route in the session**: a command-line tool or connector the user has authorised for
+   that source (`gh` for GitHub, a connected MCP server).
+2. **The family's first route** in §3: usually a machine-readable record (API JSON, `.txt`,
+   registry page) the fetch tool can read. **A route that fails today: take the next rung.**
 3. **The primary human page** of the same publisher.
 4. **The same publisher's other format**: `.txt`, `.pdf` or HTML twin, `/llms.txt` or a `.md`
    page, a Discourse `.json`, a redirect inside the same registrable domain (www.ncbi →
@@ -63,8 +60,10 @@ one same-host page in `verification.md` §2.
 
 ## 3. Route table per family
 
-**First** routes in order; **avoid** routes failed on every probe, or read once since (named),
-and are not tried with the fetch tool. Patterns and probe ids: `route-health.json`.
+**Tried on 2026-12-24 († on 2026-11-09), with one tool only: the page fetch of Claude Code.**
+Another tool may be refused elsewhere. The table says where to start; the ladder and the stop rule
+hold everywhere. **First** routes stand in order. "Flaky" routes failed on some tries. **Avoid**
+routes were refused or empty, or have been read only once since.
 
 | Family | First routes | Avoid (why) |
 |---|---|---|
@@ -85,17 +84,14 @@ and are not tried with the fetch tool. Patterns and probe ids: `route-health.jso
 | App store search | `itunes.apple.com/search?term=<q>&entity=software&limit=8` (keep `limit` small) | — |
 | Domain registry | RDAP of the registry itself: Verisign (.com, .net), Google Registry, CentralNic (2026-12-06) | `rdap.org` and the .org / Identity Digital servers (refused 2026-12-06) |
 
-When a bulk fetch is refused, fetch one page at a time; never route around the refusal (0801).
+When a bulk fetch is refused, fetch one page at a time; never route around the refusal. A family
+that is not listed runs the ladder from rung 3.
 
-A family not listed runs the ladder from rung 3. A refusal there is logged (§5); a host that
-refuses three runs in 30 days earns a row here at the next refresh.
-
-**Owner-run routes.** Some documented APIs refuse the fetch tool under robots.txt (arXiv's API,
-BLS, E-utilities, the Steam Web API). The skill never reaches them another way. Where
-the owner wants one, the route is a client the owner installs and authorises after a vet
-(trustwarden when installed), like `gh`; once connected it is rung 1, with the provider's own
-rate rule (arXiv: one request every three seconds; NCBI: three a second without a key; SEC: a
-declared user agent).
+**Routes the user sets up.** Some documented APIs refuse the fetch tool under robots.txt (arXiv's
+API, BLS, E-utilities, the Steam Web API). The skill never reaches them another way. Where the user
+wants one, the user installs and authorises a client, like `gh`, after checking it (trustwarden,
+when installed). Once connected it is rung 1, at the provider's own pace (arXiv: one request every
+three seconds; NCBI: three a second without a key; SEC: a declared user agent).
 
 ## 4. The stop rule
 
@@ -109,39 +105,12 @@ declared user agent).
 
 **Host breaker:** two refusals from one host in a run end fetching from that host for the run;
 the claims it held go down the ladder. Every refusal is an attempt in the product (URL, outcome,
-date) and a count in the block log.
+date).
 
-## 5. The block log (counts only)
+## 5. Refresh
 
-`scripts/block_log.py` keeps a local tally so refresh can see which hosts keep refusing. One
-line per run per host and outcome: date, host, outcome code, count. Never a path, query, page
-text, title or anything about the user.
-
-```
-python scripts/block_log.py add <host> <OUTCOME> [--n N]
-python scripts/block_log.py ingest <workflow result .json>
-python scripts/block_log.py report [--days 30]
-```
-
-The log lives at `RESEARCHSCRIBE_BLOCK_LOG` when set, else
-`~/.claude/researchscribe/block-log.jsonl`, outside every repo. Where file tools are absent the
-product's attempts list is the record. A scheduled run adds its counts and lists them in its
-report; `refresh` reads `report` before re-probing.
-
-## 6. What the probe showed, and refresh
-
-Ten questions across ten families, read with the fetch tool on 2026-11-09, then five new
-questions to check the table out of sample (`scripts/source_eval.py score`):
-
-- Search-then-read was rarely refused (5% to 15% not read), but only 21% to 32% of what it
-  read was tier 1 or 2, and 16% to 27% was tier 5.
-- Going straight to primary pages and well-known APIs failed on 15 of 40 fetches (37.5%), 9 of
-  them refusals: robots rules on documented APIs, captchas, JavaScript shells.
-- The routed table on new questions: 1 of 20 fetches not read (5%), no refusals, 79% of reads
-  tier 1 or 2, none tier 5.
-
-**Refresh** (`researchscribe refresh`): read `block_log.py report` first; fetch one URL per
-first and avoid route with the fetch tool; add the rows to a new probe file and run
-`source_eval.py routes`. A first route that fails on two refreshes moves to avoid; a flagged
-host earns a row; an avoid route that reads cleanly twice may move back. Update
-`route-health.json` and the stamp at the top together.
+Upkeep, not part of a user's run. Fetch one address per first route and per avoid route, once each.
+A first route that failed on two refreshes moves to avoid; an avoid route that reads cleanly twice
+may move back; a host that keeps refusing gets a row. Update the rows and the two dates (the stamp
+at the top and the line above the table) together. The tries behind the table and the script that
+scores them are in `evals/fixtures/` (`python evals/fixtures/source_eval.py --help`).

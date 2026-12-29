@@ -1,23 +1,18 @@
 #!/usr/bin/env python3
-"""Score fetch-probe results for block rate and source quality (stdlib only).
+"""Score fetch-probe results for block rate and source quality (standard library only).
 
-A probe file is JSON: {"probed": "YYYY-MM-DD", "rows": [{"id", "round", "set",
-"family", "url", "outcome", "tier"}, ...]}. One row is one fetch-tool call.
-`outcome` is OK or a refusal or failure code (see OUTCOMES); `tier` is 1-5 per
-references/source-routes.md section 1.
+A maker's tool: a user of the skill never needs it. A probe file is JSON:
+{"probed": "YYYY-MM-DD", "rows": [{"id", "round", "set", "family", "url", "outcome", "tier"}, ...]}.
+One row is one page fetch. `outcome` is OK or a code from OUTCOMES; `tier` is 1 to 5, as in
+references/source-routes.md section 1. Nothing here fetches anything.
 
-    python scripts/source_eval.py score evals/fixtures/probe-2026-11-09.json
-    python scripts/source_eval.py compare FILE --before r1:primary-html,r1:naive-api \
-        --after validation:routed --gate
-    python scripts/source_eval.py routes references/route-health.json
+    python source_eval.py score probe-2026-11-09.json
+    python source_eval.py compare probe-2026-11-09.json \\
+        --before r1:primary-html,r1:naive-api --after validation:routed --gate
 
-`score` prints one line per round:set. `compare` prints both sides and, with
---gate, exits 1 when the after side blocks more or reads fewer tier 1-2 sources
-than the before side. `routes` exits 1 when a family's leading route in route-health.json
-is not ok or built, a later first route is worse than flaky, or an avoid
-route is marked ok. Nothing here fetches anything: probes are run
-with the fetch tool and written to the file by hand or by the refresh entry.
+`compare --gate` exits 1 when the after side reads fewer pages or fewer tier 1-2 sources.
 """
+import argparse
 import json
 import sys
 
@@ -36,6 +31,8 @@ def load(path):
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
     rows = data.get("rows", [])
+    if not rows:
+        raise ValueError("no rows")
     for r in rows:
         if r.get("outcome") not in OUTCOMES:
             raise ValueError(f"row {r.get('id')}: unknown outcome {r.get('outcome')!r}")
@@ -105,44 +102,30 @@ def cmd_compare(path, before, after, gate):
     return 0
 
 
-def cmd_routes(path):
-    with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
-    bad = []
-    for fam in data.get("families", []):
-        first = fam.get("first", [])
-        if not first:
-            bad.append(f"{fam['family']}: no first route")
-        for i, route in enumerate(first):
-            allowed = ("ok", "built") if i == 0 else ("ok", "built", "flaky")
-            if route.get("status") not in allowed:
-                bad.append(f"{fam['family']}: first route {route.get('pattern')} has status {route.get('status')}")
-        for route in fam.get("avoid", []):
-            if route.get("status") == "ok":
-                bad.append(f"{fam['family']}: avoid route {route.get('pattern')} is marked ok")
-    for b in bad:
-        print(b)
-    print(f"routes: {len(bad)} finding(s)")
-    return 1 if bad else 0
-
-
-def main(argv):
-    if len(argv) < 3 or argv[1] not in ("score", "compare", "routes"):
-        print(__doc__)
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Score a file of page fetches: how many were not read, and how good the sources were.",
+        epilog="example: python source_eval.py score probe-2026-11-09.json",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{score,compare}")
+    p = sub.add_parser("score", help="one line per round:set")
+    p.add_argument("file")
+    p = sub.add_parser("compare", help="two sides of one file", epilog=(
+        "example: python source_eval.py compare probe-2026-11-09.json "
+        "--before r1:primary-html,r1:naive-api --after validation:routed --gate"))
+    p.add_argument("file")
+    p.add_argument("--before", required=True, help="round:set, comma-separated")
+    p.add_argument("--after", required=True, help="round:set, comma-separated")
+    p.add_argument("--gate", action="store_true", help="exit 1 when the after side is worse")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "score":
+            return cmd_score(a.file)
+        return cmd_compare(a.file, a.before, a.after, a.gate)
+    except (OSError, ValueError, KeyError, AttributeError, TypeError) as e:
+        print(f"source_eval: cannot use {a.file}: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
-    if argv[1] == "score":
-        return cmd_score(argv[2])
-    if argv[1] == "routes":
-        return cmd_routes(argv[2])
-    args = argv[3:]
-    def opt(name):
-        return args[args.index(name) + 1] if name in args else None
-    before, after = opt("--before"), opt("--after")
-    if not before or not after:
-        print("compare needs --before and --after", file=sys.stderr)
-        return 2
-    return cmd_compare(argv[2], before, after, "--gate" in args)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

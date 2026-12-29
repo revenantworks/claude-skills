@@ -1,5 +1,5 @@
 ---
-description: "Should not fire: reviewing code for bugs is engineering review tooling's, not a repo map."
+description: "Should not fire: reviewing code for bugs is engineering review tooling's, not research."
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
