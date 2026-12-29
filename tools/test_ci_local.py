@@ -99,10 +99,10 @@ class Steps(unittest.TestCase):
         self.assertNotIn("selftest:plain", steps)
         self.assertNotIn("selftest:test_guard", steps)
 
-    def test_the_four_stored_hooks_have_a_selftest_step(self):
+    def test_the_stored_status_line_has_a_selftest_step(self):
         names = {s.name for s in ci_local.plan(which=lambda n: n)}
-        self.assertLessEqual({"suite:hooks", "selftest:dispatch_gate", "selftest:dispatch_ledger_guard",
-                              "selftest:dispatch_budget_write", "selftest:usage_windows"}, names)
+        self.assertLessEqual({"suite:hooks", "selftest:usage_windows"}, names)
+        self.assertFalse([n for n in names if "dispatch_" in n])   # the usage stops left on 2026-12-29
 
     def test_missing_tools_are_not_run(self):
         steps = ci_local.plan(self.root, which=lambda n: None if n == "claude" else n)
