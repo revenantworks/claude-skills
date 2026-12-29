@@ -17,8 +17,8 @@ pack's fuller treatment of the same ladder and may be named as optional reading,
 
 CLAUDE.md (every level), AGENTS.md, `.claude/rules/`, Project instructions, profile preferences and
 the other standing config rigwright places. The rules stay where they are and say what they said:
-a line that belongs in another layer is `build` or `audit` work, not a slim. A SKILL.md is
-skillwright's slim, a prompt promptwright's. Runtime cutting — terser replies, compressed tool
+a line that belongs in another layer is `build` or `audit` work, not a slim. A SKILL.md or
+a prompt is skillwright's slim. Runtime cutting — terser replies, compressed tool
 output, a live session's context — is served by external tools such as caveman or rtk, optional and
 never required; placing one as a hook or output style is a `place` answer.
 

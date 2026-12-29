@@ -99,8 +99,8 @@ count — `write_text` on Windows turns LF into CRLF and the next exact-match ed
    Undo (risky steps only): <the command that reverses it, or the path holding the prior value>.
 
 ## Model
-Model: <tier/model and effort, from promptwright's Entry — Model>
-<Without promptwright: "Model: unassigned — tier with promptwright". Never a guessed tier.>
+Model: <tier/model and effort, from skillwright's Entry — Prompt · Model>
+<Without skillwright: "Model: unassigned — tier with skillwright". Never a guessed tier.>
 ```
 
 Rules for a brief:

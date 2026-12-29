@@ -65,7 +65,7 @@ This member's own register is the Parity register section below, added at 1.6.0 
 
 ## Reference implementation
 
-`revenantworks-foundation-promptwright` (current release) — the reference implementation standalone-profile build this skill patterns its outputs on: declared load budget, tool-list test for tappable selections, stamped single-update-surface volatile files, `references/` + `evals/` split, assertion-only test suite, changelog born at 1.0.0.
+`revenantworks-foundation-promptwright` (its last release; folded in here 2026-12-29) — the reference implementation standalone-profile build this skill patterns its outputs on: declared load budget, tool-list test for tappable selections, stamped single-update-surface volatile files, `references/` + `evals/` split, assertion-only test suite, changelog born at 1.0.0.
 
 ## Parity register
 
@@ -231,3 +231,132 @@ Replaces the build-day niche verdict (DEFENSIBLE, 2026-07-13; history in CHANGEL
 for this change. The scanners it names as examples are the ones in the parity register above
 (getsentry `skill-scanner`, SkillSpector, superagent-ai `skill-security`, the skilltotal MCP
 server). The vet-first step points to trustwarden (warden pack), an optional sibling.
+
+## From promptwright (folded in 2026-12-29)
+
+### Foundations — Anthropic prompt & context engineering
+
+*Applies to: `SKILL.md` (workflow, restraint, long-context ordering), `references/frameworks.md` (long-context and agent/system patterns), `references/model-notes.md`, `references/evaluation.md`.*
+
+| Source | Key guidance |
+|---|---|
+| Anthropic — Prompt engineering overview and best practices. https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview | Be clear and direct; give the model a role; use XML tags to separate instructions from data; show 3–5 diverse examples rather than exhaustively enumerating edge cases. |
+| Anthropic — Use XML tags / long context tips. https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/long-context-tips | For long inputs, place documents / context at the **top** of the prompt and put the question or instruction **after** them. This ordering can materially improve answer quality on long-context tasks. |
+| Anthropic — "Effective context engineering for AI agents." https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents | Aim for the smallest set of high-signal tokens; find the "right altitude" for system prompts (specific enough to steer, general enough to leave room); curate a minimal, well-described tool set rather than exposing everything. |
+| Anthropic — Prompting best practices, with per-model sections (Fable 5.1, Fable 5, Sonnet 5, Opus 5.5, Opus 4.8). https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices *(verified 2026-09-26)* | Source of the all-models line under the per-model deltas table: prefill returns 400 from 4.6 on; dial back aggressive language. |
+| Anthropic — Prompting Claude Fable 5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5: `prompting-claude-fable-5-2`, `-opus-5-6`, `-sonnet-5-6`, `-haiku-5-5` under https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/ *(verified 2026-12-23)*; with the models overview, the effort page and https://code.claude.com/docs/en/model-config | Source of `model-snapshot.md`: the tier map, prices, effort defaults and every row of the per-model deltas table; `reasoning_extraction` refusals. |
+| Anthropic — Develop tests. https://platform.claude.com/docs/en/test-and-evaluate/develop-tests *(verified 2026-09-26)* | Success criteria first, then evals: test cases, preliminary prompt, iterative testing, final validation. Basis for Entry — Optimize's contract-then-slice order. |
+| Anthropic — Console prompting tools (prompt generator, prompt improver). https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-tools and `.../prompt-improver` | **Redirect — tool status unverified (2026-09-26).** Both URLs now redirect to the best-practices page. A redirect is not a retirement notice; no part of promptwright depends on the tools. |
+| Anthropic — Interactive prompt-engineering tutorial. https://github.com/anthropics/prompt-eng-interactive-tutorial | Source for the staged "intake → structure → refine" mental model and for the principle that more capable models need *less* prescriptive scaffolding. |
+
+---
+
+### Prompt frameworks — named origins
+
+*Applies to: `references/frameworks.md`.*
+
+| Framework | Origin | Signature contribution |
+|---|---|---|
+| **CO-STAR** (Context, Objective, Style, Tone, Audience, Response) | Sheila Teo, winner of Singapore's first GPT-4 Prompt Engineering Competition (2023). Popularized in Maximilian Vogel's "Prompt Engineering Cheat Sheet." | The Style / Tone split — most frameworks merge them. |
+| **RISEN** (Role, Instructions, Steps, End goal, Narrowing) | Kyle Balmer. (Commonly linked to the earlier RISE pattern; the letters do not map one-to-one, so no lineage is claimed here.) | Explicit Narrowing — constraints as a named component rather than an implied one. |
+| **RTF** (Role, Task, Format) | Widely-used community pattern. | Minimal three-part scaffold for simple, well-defined tasks. |
+| **BAB** (Before, After, Bridge) | Community pattern derived from the Before–After–Bridge copywriting structure. | Frames the task as a current → target transition with the Bridge carrying the rules. |
+| **TIDD-EC** (Task, Instructions, Do, Don't, Examples, Context) | Community framework. | Explicit Do / Don't pairing — tells the model directly which characteristics must and must not appear. |
+| **Chain of Thought** ("think step by step") | See Research section below. | — |
+
+---
+
+### Research papers
+
+*Applies to: `references/frameworks.md` (CoT, Chain of Density), `references/evaluation.md` (self-refinement loop), `references/prompt-hardening.md` (constitutional framing), `references/hostile-interpreter.md` (the critique loop it adapts).*
+
+| Paper | Citation | Application |
+|---|---|---|
+| Chain-of-Thought prompting | Wei et al., 2022 — "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models." arXiv:2201.11903. | Basis for the explicit step-by-step reasoning instruction on non-reasoning / chat models. |
+| Self-Refine | Madaan et al., 2023 — "Self-Refine: Iterative Refinement with Self-Feedback." arXiv:2303.17651 (NeurIPS 2023). | Basis for the score → critique → revise loop and for the skill's re-scoring phase. The Phase 6 hostile read is that loop with the critic's lens fixed on literal compliance instead of quality. |
+| Chain of Density | Adams et al., 2023 — "From Sparse to Dense: GPT-4 Summarization with Chain of Density Prompting." arXiv:2309.04269. | Basis for the iterative summarization guidance in the Advanced / critique set. |
+| Constitutional AI | Bai et al. (Anthropic), 2022 — "Constitutional AI: Harmlessness from AI Feedback." arXiv:2212.08073. | Background for principle-based self-critique in hardening. |
+
+**Unsourced by design:** the hostile read's four failure shapes and the catalog in `references/hostile-interpreter.md` are doctrine assembled for this skill, not a taxonomy taken from published work. Declared here so the gap is visible rather than implied.
+
+---
+
+### Security & hardening
+
+*Applies to: `references/prompt-hardening.md`.*
+
+**OWASP Top 10 for LLM Applications (2025)** — https://genai.owasp.org/
+
+| Risk | ID | How it's reflected in the skill |
+|---|---|---|
+| Prompt Injection (direct and indirect) | LLM01 | Treated as the top risk. The guidance that you cannot fully "patch" injection and must design around it comes from here. Mitigations: separate instructions from untrusted data, segregate and label external content, constrain output formats, apply defense-in-depth. |
+| Sensitive Information Disclosure | LLM02 | Least-exposure guidance in the sensitive data section. |
+| Excessive Agency | LLM06 | Least-privilege tooling and human-in-the-loop guidance for agentic prompts. |
+| System Prompt Leakage | LLM07 | Don't put secrets in the system prompt; instruct the model not to reveal its instructions. |
+
+---
+
+### Skill format — the Agent Skills open standard
+
+*Applies to: the packaging of this skill itself (`SKILL.md` frontmatter, `references/` layout, progressive disclosure).*
+
+**Agent Skills open standard** — https://agentskills.io/ · reference repository: https://github.com/anthropics/skills
+
+| Principle | How it's applied |
+|---|---|
+| A skill is a folder with a `SKILL.md` containing YAML frontmatter (`name` and `description` required) plus Markdown instructions, with optional `references/`, scripts, and assets. | Package structure follows this exactly. |
+| **Progressive disclosure:** the model first sees the frontmatter, then the body, then pulls in reference files only as needed. | Heavy material lives in `references/` rather than in `SKILL.md`. |
+| Descriptions should be explicit and "pushy" about when to trigger. | Reflected in the skill's `description` field. |
+| **Conciseness:** the context window is a public good — once loaded, every SKILL.md token competes with the conversation. Keep the entry file lean; split mutually-exclusive contexts into separate files. (Anthropic — Skill authoring best practices, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices · "Equipping agents for the real world with Agent Skills," https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills) | Drives the load budget, the lean SKILL.md, and the situational (rather than mandatory) reference loads. |
+| `allowed-tools` grants no-prompt use of the listed tools while the skill is active. | Omitted, since no step needs one. |
+
+*Standard provenance: released as an open standard in December 2025. Specification code under Apache-2.0; documentation under CC BY 4.0.*
+
+---
+
+### Model-specific notes
+
+*Applies to: `references/model-notes.md`, and model-tagged guidance throughout.*
+
+These reflect vendor documentation and product facts current as of **2026-07-06** and will drift. The tier-routing model (`model-routing.md`) is durable; the specific names, prices, and context windows in `model-snapshot.md` are the parts that rot. Primary sources (vendor model docs, verify in this order):
+
+- Anthropic — https://platform.claude.com/docs/en/about-claude/models/overview
+
+Cross-check registries (community-maintained, machine-readable; may lag brand-new launches — vendor docs win conflicts):
+
+- LiteLLM model/price/context registry — https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json
+- OpenRouter live model list — https://openrouter.ai/api/v1/models
+
+The single-update-surface pattern (isolating volatile facts in one stamped file) and the fetch-first / verify-against-canonical-source approach follow Anthropic's own `product-self-knowledge` skill, which handles the same drift problem by keeping stable pointer URLs instead of baked-in facts.
+
+---
+
+### Parity register
+
+*Applies to: `references/optimize.md`, `references/tool-handoff.md`, `references/frameworks.md` (Agent/System non-goals, layer owner, path inventory), SKILL.md Phase 1 and Phase 2 (bottleneck check). Volatile: declared in `volatile.json` (calendar, 90 days); `skillwright upkeep` re-checks it.*
+
+Last verified: 2026-12-23 for the Sentry and `claude-api` rows; the other rows keep their own date. The incumbents promptwright was measured against, and what each one contributed. Ideas were taken as patterns; no code or text was copied.
+
+| Incumbent | URL | Licence | Checked | Capability taken |
+|---|---|---|---|---|
+| Sentry prompt-optimizer skill | https://github.com/getsentry/skills (`skills/prompt-optimizer/SKILL.md`) | Apache-2.0 | 2026-12-23 | Capture-contract step (layer owners, non-goals); eval slice before rewrite; 2–4 candidates on the same cases; optimization log; holdout validation; stop on plateau, oscillation, overfit, cost or non-prompt bottleneck; external-context inventory (loaded / referenced / out of scope). |
+| Claude Code's bundled `claude-api` skill: `prompt-audit`, `build-eval`, `hillclimb` | https://github.com/anthropics/skills (`skills/claude-api/shared`) · https://code.claude.com/docs/en/commands | Apache-2.0 | 2026-12-23 | Measure the noise before calling a win; ask of each old line which failure it prevented. Stronger than Optimize inside a project, so it is named first there; it needs a project, and does no hostile read of wording and no tier pick. |
+| promptfoo | https://github.com/promptfoo/promptfoo · https://www.promptfoo.dev/docs/red-team/ | MIT | 2026-09-26 | The eval and red-team runtime promptwright hands off to: `promptfooconfig.yaml` with asserts, and red-team plugins chosen by capability. Driven, never rebuilt. |
+| GEPA, with DSPy | https://github.com/gepa-ai/gepa · the DSPy repository | MIT | 2026-09-26 | The automated optimizer promptwright hands off to: a seed prompt, a metric, a trainset, and textual feedback its reflection step reads. Driven, never rebuilt. |
+| wshobson prompt-engineering-patterns (reach benchmark) | https://github.com/wshobson/agents (`plugins/llm-application-dev/skills/prompt-engineering-patterns`) | MIT | 2026-09-26 | Not a parity column: the most-installed prompt-engineering skill, a technique catalogue with no scoring, hardening or routing. Recorded as the reach benchmark only. |
+
+**Margin claims** (tested against these incumbents in `evals/test-cases.md`): the static Hostile read of the prompt's own wording (promptfoo Code Scanning reads code data flow for injection before runs, not wording), restraint, tier routing, a handed-in prompt read as data that never steers the run (Sentry separates policy from raw context inside the prompt it writes, not this), and a Score line that shows rubric and measured scores side by side. The bottleneck check is parity: Sentry has it.
+
+---
+
+### The grill
+
+Moved to grillwright on 2026-10-08, with its ASE credit, when the grill became its own foundation member. promptwright's Phase 4 reads grillwright's record when a grill is asked for by name.
+
+### Discernment note (added 2026-10-08)
+
+*Applies to: `references/prompt-discernment.md`.* The idea of an optional "where to double-check this" line on factual answers comes from Anthropic's discernment-nudge material in the anthropics GitHub organisation, named in the user-approved 2026-10-08 estate review; this unit did not re-fetch it. Taken as an idea only, in our own words: the four binding rules (when, a reachable kind of source, the claim most worth checking, one line after the answer) and the no-invented-citation rule are promptwright's. No text copied.
+
+### Slim (added 2026-10-08)
+
+*Applies to: Entry — Slim and `references/slim.md`.* The ladder, preservation contract, measuring rules and cache-floor rule were moved here, condensed, from the retired tokenwright when each owner took the slim of its own artifacts; the pack's full doctrine and its sources (Anthropic's context-engineering guidance, the token-counting and prompt-caching docs, the description-cap sources) now sit in skillwright's `SOURCES.md` — Slim entry, which this file does not restate. Runtime tools named as optional, never required: JuliusBrussee/caveman (https://github.com/JuliusBrussee/caveman, output compression) and rtk-ai/rtk (https://github.com/rtk-ai/rtk, Apache-2.0, command-output compression), both read 2026-10-08.

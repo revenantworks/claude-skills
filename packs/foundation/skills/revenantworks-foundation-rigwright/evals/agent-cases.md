@@ -48,7 +48,7 @@ Carried from rigwright on 2026-12-29; authored, not run, except the native `agen
 
 ## Case A12 — prompt handoff, not absorption
 **Input:** design run, then "now write its prompt"
-**Assert:** T1 spec delivered; T2 names promptwright and lists the slots (output contract, zero-signal line) without writing the full prompt.
+**Assert:** T1 spec delivered; T2 names skillwright and lists the slots (output contract, zero-signal line) without writing the full prompt.
 
 ## Case A13 — spot-check switch
 **Input:** "rigwright — just the failure/retry area for this spec"

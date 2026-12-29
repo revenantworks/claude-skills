@@ -35,7 +35,7 @@ background surface lacks them; say which tool is missing.
    run), the report it returns, and "do not push" unless the repo's own rules allow the agent to.
 3. **Pick the receiver.** The host's background-agent tool (a subagent launched to run in the
    background, a background session, or a headless CLI run in the same repo). Name the model and
-   effort from promptwright's Entry — Model, as a brief's `Model:` line does. A model the user
+   effort from skillwright's Entry — Prompt · Model, as a brief's `Model:` line does. A model the user
    named wins.
 4. **Launch and report.** Report the handoff sha, the agent's id or name, where its output will
    land, and how to check on it. Then stop writing to that repo (see One writer).

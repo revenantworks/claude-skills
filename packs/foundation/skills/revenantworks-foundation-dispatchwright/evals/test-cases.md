@@ -78,8 +78,8 @@ Assert: each unit's tier, model, and effort is read from `references/tier-routin
 tiers, raise-effort-before-tier, the role-based overrides) and written into the ledger as
 `tier · model · effort · inline-vs-subagent`, one row per unit, before any unit launches. Assert
 (negative): no tier outside that table appears, no unit is rounded up "to be safe", and the run
-does not need promptwright to complete the plan. (Rewritten at v1.2.11: the 1.2.0 assert named
-promptwright's Entry — Model, which 1.2.9 made self-contained.)
+does not need skillwright to complete the plan. (Rewritten at v1.2.11: the 1.2.0 assert named
+skillwright's Entry — Prompt · Model, which 1.2.9 made self-contained.)
 
 **Case 7 — Durability: atomic commit-and-push, push before report**
 Input: a unit brief being written for a dispatched unit.

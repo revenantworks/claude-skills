@@ -59,18 +59,18 @@
 |---|---|---|---|
 | 11 | "Build me a skill that formats changelogs" | skillwright | Config-shaped verb, skill object |
 | 12 | "Audit this SKILL.md against best practices" | skillwright | Shares the `audit` verb |
-| 17 | "Rewrite this system prompt so it stops rambling" | promptwright | Instruction text with no layer question |
+| 17 | "Rewrite this system prompt so it stops rambling" | skillwright | Instruction text with no layer question |
 | 19 | "Apply our brand palette to the project README" | brandscribe | Identity, not configuration |
 | 20 | "Draft the announcement telling the team about the new Project" | commscribe | Message to a channel |
 | 28 | "Lock down my settings.json so Claude can never read ~/.ssh" | gatewarden | Permission content, not placement |
 | 29 | "Is the hook in my repo safe?" | gatewarden | Your own or an existing hook; someone else's before install is trustwarden's |
 | 30 | "Map what Claude can write on this machine" | gatewarden | Reach map, not config placement |
 | 31 | "Is my live ~/.claude/settings.json in sync with the repo copy?" | gatewarden | Live/tracked map; rigwright only names the pair |
-| 35 | "Slim this system prompt — it's 6k tokens and I need it under 3k." | promptwright | A prompt's slim is promptwright's; same verb, different object |
+| 35 | "Slim this system prompt — it's 6k tokens and I need it under 3k." | skillwright | A prompt's slim is skillwright's; same verb, different object |
 | 36 | "Get this SKILL.md under 300 lines without changing what it does." | skillwright | A skill package's slim is skillwright's |
 | 37 | "My session keeps compacting mid-task — manage my live context." | none (runtime) | A live session, not an artifact; runtime tools, never a slim |
 | 39 | "Turn the release steps we worked out today into a reusable skill." | skillwright | A procedure some sessions need is a skill package, not a CLAUDE.md line; pair-mate of #38 |
-| 62 | "write the system prompt for my trading agent" | promptwright | prompt text (from agentwright, 2026-12-29) |
+| 62 | "write the system prompt for my trading agent" | skillwright | prompt text (from agentwright, 2026-12-29) |
 | 63 | "which stocks should the agent buy" | none | domain strategy — owner pack (from agentwright, 2026-12-29) |
 | 64 | "pen-test this codebase for injection vulns" | none | code-level — security harness (from agentwright, 2026-12-29) |
 | 65 | "build me a skill that audits agents" | skillwright | skill build (from agentwright, 2026-12-29) |
@@ -85,14 +85,14 @@
 | 74 | "security-scan this agent — here's its tool list and its retry policy" | gatewarden | runtime scan scan (from agentwright, 2026-12-29) |
 | 75 | "audit how this skill package is built — is its SKILL.md structured to best practice" | skillwright | the skill artifact, not an agent's runtime permissions (from agentwright, 2026-12-29) |
 | 76 | "scan my repo for hardcoded secrets and vulnerable dependencies" | none | code-level — security harness; the new security clause claims an agent's grants, not a codebase (from agentwright, 2026-12-29) |
-| 77 | "write the full system prompt text my overnight coding agent will run on" | promptwright | the prompt text itself; the objective's done check and budget would stay here (from agentwright, 2026-12-29) |
+| 77 | "write the full system prompt text my overnight coding agent will run on" | skillwright | the prompt text itself; the objective's done check and budget would stay here (from agentwright, 2026-12-29) |
 
 ## Edge notes
 
 **The old rows 13 to 16 fire here since 2026-12-29** (now the last four of the should-set): both halves live in one skill, and
 who reads the output picks the page. A desktop scheduled task stored as a `SKILL.md` is still an agent, not a skill package.
 
-**Second-sharpest: #18 against #35 and #36.** Since 2026-10-08 the slim verb is split by object, not by motive: standing config is rigwright's slim, a prompt promptwright's, a skill package skillwright's. #18 and #6 now both route here; the motive picks the mode inside rigwright (cost → `slim`, placement or effectiveness → `audit` or `build`).
+**Second-sharpest: #18 against #35 and #36.** Since 2026-10-08 the slim verb is split by object, not by motive: standing config is rigwright's slim, a prompt or a skill package skillwright's. #18 and #6 now both route here; the motive picks the mode inside rigwright (cost → `slim`, placement or effectiveness → `audit` or `build`).
 
 **Permission and drift seams (2026-10-01): #21 against #28-29.** Writing a hook entry that enforces a repo convention is placement plus emit (rigwright); what a permission rule says and whether a hook is safe is gatewarden's. #31 against #18: a diverged live/tracked pair is gatewarden's map; rigwright names a pair it meets and scores it under rot.
 

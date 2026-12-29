@@ -1,6 +1,6 @@
 # foundation pack
 
-**Six wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
+**Five wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
 standalone profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
@@ -14,8 +14,7 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| `revenantworks-foundation-promptwright` | Prompts and model-tier picks | *"Red-team this system prompt"* |
-| `revenantworks-foundation-skillwright` | Builds, audits, ports and packs Agent Skills; writes and audits their evals; slims a skill package; diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"*, *"Write trigger evals for this skill"* |
+| `revenantworks-foundation-skillwright` | Builds, audits, ports and packs Agent Skills; writes and audits their evals; slims a skill package; diagnoses a skill that did not fire; writes, fixes and red-teams prompts and picks model tiers | *"Audit this SKILL.md for best practice and security"*, *"Red-team this system prompt"*, *"Write trigger evals for this skill"* |
 | `revenantworks-foundation-rigwright` | Where a standing rule lives, the config an AI reads before work, and the controls around an agent that runs on its own | *"My CLAUDE.md rules get ignored"* · *"Add a kill switch and retries to this nightly routine"* |
 | `revenantworks-foundation-dispatchwright` | A session's fan-out: plan, tier, dispatch, reconcile; and usage pacing across the meters | *"Plan this change across six repos"* · *"I'm at 70% weekly, what can still run?"* |
 | `revenantworks-foundation-handoffwright` | The interview before a build, committed session handoffs and forward task briefs | *"Grill me on this plan before we start"* · *"Write the handoff"* |
@@ -45,8 +44,8 @@ blocker.
 | Cut what a skill package costs, behavior held constant; score its waste; budget a set | skillwright | "get this SKILL.md under 300 lines", `skillwright slim` |
 | Why a skill did not fire, or why a run cost too much | skillwright | "why didn't my skill trigger", `skillwright diagnose` |
 | Build, test or audit the MCP tools our plugin or mod ships: routing names, input schemas, the output shape the host checks, error results, one contract test per tool | skillwright | "my plugin's tool fails the output check", `skillwright mcp` |
-| Write, fix, red-team or score a prompt; cut a prompt's tokens with behavior held constant | promptwright | "improve this prompt", `promptwright slim` |
-| Which model or tier runs a task, or a per-subtask target table for a plan | promptwright | `promptwright model`, "tier my plan" |
+| Write, fix, red-team or score a prompt; cut a prompt's tokens with behavior held constant | skillwright | "improve this prompt", `skillwright prompt` |
+| Which model or tier runs a task, or a per-subtask target table for a plan | skillwright | `skillwright model`, "tier my plan" |
 | Stress-test a request before anything is built; write the settled decisions; resume an open grill; questions for someone else | handoffwright | "grill me", `handoffwright grill resume`, `handoffwright questionnaire` |
 | Check a grill's answers against the repo's glossary and decision records | handoffwright | "grill this against our docs", `handoffwright grill docs` |
 | Design, harden or audit an autonomous or scheduled agent; render its spec into the surface that runs it | rigwright | "kill switch for my agent", "make this a weekly Cowork task", `rigwright emit` |
@@ -71,16 +70,14 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
 
 - **Every member builds neutral and none applies a brand.** Renaming or re-labelling a whole skill
   set is skillwright's `port`; it takes a new name list as input and adds no brand line.
-- **Every artifact is slimmed by its owner.** A skill package is `skillwright slim`, a prompt
-  `promptwright slim`, standing config `rigwright slim`; the object decides, never the verb. Each
-  states its own rules; skillwright's `slim-doctrine.md` is the fuller reference, optional for the
-  other two. Runtime and output token cutting is served by external tools (caveman, rtk), named as
+- **Every artifact is slimmed by its owner.** A skill package or a prompt is `skillwright slim`,
+  standing config `rigwright slim`; the object decides, never the verb. Each states its own rules. Runtime and output token cutting is served by external tools (caveman, rtk), named as
   optional, never required.
 - **skillwright owns eval suites.** Its evals entry writes, audits and refreshes suites for skills,
-  prompt cards and agent specs, and every build ships its own; a prompt's tuning cases stay in
-  `promptwright optimize`, and running a suite is `claude plugin eval`'s.
-- **promptwright owns model data.** Every other member reasons in tier names (frontier / flagship /
-  balanced / fast) and defers to `promptwright model` for specifics. A plan's target table is living:
+  prompt cards and agent specs, and every build ships its own; a prompt's tuning cases belong to
+  `skillwright prompt optimize`, and running a suite is `claude plugin eval`'s.
+- **skillwright owns model data.** Every other member reasons in tier names (frontier / flagship /
+  balanced / fast) and defers to `skillwright model` for specifics. A plan's target table is living:
   a subtask created mid-session gets a row through the same tier logic before it is dispatched.
 - **skillwright `upkeep` sweeps freshness.** It reads every member's `volatile.json`, flags
   calendar surfaces past the cadence each one declares and refreshes the approved ones through each owner's
@@ -99,13 +96,13 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
 - **Always-on config is rigwright's; on-demand packages are skillwright's.** The split is whether the
   artifact is charged on every turn or only when relevant. A `SKILL.md` under `.claude/skills/` is
   skillwright's even though rigwright emits the tree around it.
-- **rigwright places; promptwright words.** Which layer a rule belongs in is rigwright's; the wording
-  of the block once its home is settled is promptwright's. A named surface carrying a layer question
+- **rigwright places; skillwright words.** Which layer a rule belongs in is rigwright's; the wording
+  of the block once its home is settled is skillwright's. A named surface carrying a layer question
   is rigwright's, including a Project instruction block.
-- **dispatchwright tiers what it dispatches; promptwright tiers everything else.** A fan-out is
+- **dispatchwright tiers what it dispatches; skillwright tiers everything else.** A fan-out is
   decomposed, tiered from dispatchwright's own `references/tier-routing.md`, dispatched with a
   durability contract and reconciled against origin. A plan's target table with nothing to dispatch,
-  or a single tier pick, stays promptwright's. dispatchwright never places its own trigger hook
+  or a single tier pick, stays skillwright's. dispatchwright never places its own trigger hook
   (rigwright) and never runs anything unattended (rigwright).
 - **A new model changes a fan-out tier only through `dispatchwright refresh`.**
 - **dispatchwright also paces the account.** The meters, spend modes, window fit, leak check and model

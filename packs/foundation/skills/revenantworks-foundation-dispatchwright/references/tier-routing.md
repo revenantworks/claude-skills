@@ -284,13 +284,13 @@ it launches, exactly as the living-table rule (SKILL.md §4) requires.
 
 ## Sources
 
-Model names and their tier mapping were first copied from `revenantworks-foundation-promptwright`'s
+Model names and their tier mapping were first copied from `revenantworks-foundation-skillwright`'s
 `references/model-snapshot.md` on 2026-09-14 — a one-time copy, not a live reference. Since then
 each refresh verifies this row against the live models overview directly (last: the stamp above).
 The default efforts, the alias versions and the binding order come from
 `https://code.claude.com/docs/en/model-config` and `https://code.claude.com/docs/en/sub-agents`,
 read the same day. The two files can drift after a refresh on either side; `dispatchwright refresh`
-re-verifies this file's own row independently rather than re-reading promptwright's copy.
+re-verifies this file's own row independently rather than re-reading skillwright's copy.
 
 ## Refresh
 

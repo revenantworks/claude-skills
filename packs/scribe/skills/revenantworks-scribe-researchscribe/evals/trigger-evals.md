@@ -31,7 +31,7 @@ Counts: 36 queries (20 should, 16 should-not, 6 pairs)
 | 15 | rewrite this email to my landlord to sound firmer | SHOULD NOT (message — commscribe) · native: nearmiss-rewrite-email |
 | 16 | announce our decision to switch hosts to the team on Slack | SHOULD NOT (message — commscribe) |
 | 17 | update our brand voice and palette | SHOULD NOT (brand — brandscribe) |
-| 18 | which model tier should I run this summarisation prompt on | SHOULD NOT (run-target pick — promptwright) · native: nearmiss-prompt-model |
+| 18 | which model tier should I run this summarisation prompt on | SHOULD NOT (run-target pick — skillwright) · native: nearmiss-prompt-model |
 | 19 | is there a niche for a skill that writes changelogs | SHOULD NOT (skill parity verdict — skillwright) |
 | 20 | document this Python module's API | SHOULD NOT (code docs) |
 | 21 | what's 17 times 23 | SHOULD NOT (trivial) |
@@ -53,7 +53,7 @@ Counts: 36 queries (20 should, 16 should-not, 6 pairs)
 
 Edge notes:
 - Sharpest pair **12 vs 13**: real-world facts for a story are researchscribe's; the story's own canon is nobody's here. Misses here mean the description's lore line is too broad.
-- **2 vs 18**: a standardize-on-one or worth-it decision with nothing to run is a verdict; a model for a prompt in hand is promptwright's.
+- **2 vs 18**: a standardize-on-one or worth-it decision with nothing to run is a verdict; a model for a prompt in hand is skillwright's.
 - **4 vs 24**: "deep research" fans out inside this skill; a fan-out of build work is dispatchwright's.
 - **25 vs 27** and **26 vs 28** (added 2026-10-08, K4 C1, authored, not run cold): a doc checked against
   official docs is a verify here unless the doc is Claude config (rigwright's); a cited research

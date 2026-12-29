@@ -1,9 +1,9 @@
 # claude-skills
 
-**22 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
+**21 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
 evidence, and works alone.**
 
-[![skills: 22](https://img.shields.io/badge/skills-22-2a78d6)](#the-packs)
+[![skills: 21](https://img.shields.io/badge/skills-21-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
 [![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
@@ -130,7 +130,7 @@ each one loads only when a request needs it.
 
 | Pack | Skills | What it covers | Featured | Install |
 |---|---|---|---|---|
-| [**foundation**](packs/foundation/) | 6 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, usage pacing | none | `/plugin install foundation@revenantworks` |
+| [**foundation**](packs/foundation/) | 5 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, usage pacing | none | `/plugin install foundation@revenantworks` |
 | [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
 | [**warden**](packs/warden/) | 3 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
 | [**localops**](packs/localops/) | 3 | Local programs, one per runner: ComfyUI, whisper.cpp, OBS | whisperrunner | `/plugin install localops@revenantworks` |
@@ -147,8 +147,7 @@ Lean and standalone: no tools beyond web search, and every core job works withou
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [skillwright](packs/foundation/skills/revenantworks-foundation-skillwright/) | Builds, audits, ports and packs Agent Skills; writes and audits eval suites, slims a skill package and diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"* |
-| [promptwright](packs/foundation/skills/revenantworks-foundation-promptwright/) | Builds, scores, hardens and red-teams prompts; picks the model tier for a task | *"Red-team this system prompt"* |
+| [skillwright](packs/foundation/skills/revenantworks-foundation-skillwright/) | Builds, audits, ports and packs Agent Skills, writes and audits their evals, slims a skill and finds why one did not fire; writes, fixes, scores and red-teams prompts and picks the model tier for a task | *"Audit this SKILL.md for best practice and security"* · *"Red-team this system prompt"* |
 | [rigwright](packs/foundation/skills/revenantworks-foundation-rigwright/) | Decides where a standing rule lives and builds the config an AI reads: CLAUDE.md, AGENTS.md, rules, Projects; designs and audits the controls around an agent that runs on its own | *"My CLAUDE.md rules get ignored"* · *"Add a kill switch and retries to this nightly routine"* |
 | [dispatchwright](packs/foundation/skills/revenantworks-foundation-dispatchwright/) | Turns one large request into tiered, recoverable units, dispatches them and reconciles the result; reads the usage meters and says what fits before a reset | *"Plan this change across six repos and show me the plan table"* · *"Something ate my usage overnight"* |
 | [handoffwright](packs/foundation/skills/revenantworks-foundation-handoffwright/) | Interviews a request until nothing essential is left to guess, and writes committed handoffs and task briefs that end in a paste-ready starter prompt | *"Grill me on this plan before we start"* · *"Write the handoff"* |
@@ -232,7 +231,7 @@ Installing the pack never starts either one; each README has its install steps.
 
 - **By description.** Claude reads each installed skill's description and loads the one that
   matches your request. Every description lists its trigger phrases and names the neighbour that owns
-  the next job over ("prompt text is promptwright's"), so two skills do not fight for one request.
+  the next job over ("prompt text is skillwright's"), so two skills do not fight for one request.
 - **By name.** Say the skill's name, often with a mode: *"skillwright audit"*, *"dispatchwright usage"*,
   *"trustwarden vet"*. Each skill's description lists its modes. As a slash command, type
   `/<pack>:revenantworks-<pack>-<skill>`.

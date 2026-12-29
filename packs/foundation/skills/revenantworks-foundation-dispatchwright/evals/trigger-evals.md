@@ -49,11 +49,11 @@
 
 | # | Query | Routes to | Why |
 |---|---|---|---|
-| 11 | "Which model should I use for this prompt?" | promptwright | A single live-task tier pick, no fan-out in play — `promptwright model`'s own job, not a plan. |
+| 11 | "Which model should I use for this prompt?" | skillwright | A single live-task tier pick, no fan-out in play — `skillwright model`'s own job, not a plan. |
 | 12 | "Design my nightly routine's guardrails." | rigwright | An unattended schedule's operating spec — rigwright's whole domain, not an in-session fan-out. |
 | 13 | "Where should this rule live — CLAUDE.md or a skill?" | rigwright | A placement question with nothing to dispatch; rigwright's layer stack answers it directly. |
-| 14 | "Tier this plan for me — assign each subtask a model." | promptwright | A targets ask over a plan is promptwright's plan grain; no dispatch, worktree, or ledger is in play. |
-| 15 | "Write a prompt for the units once I'm ready to run them." | promptwright | Prompt text itself, not the fan-out around it. |
+| 14 | "Tier this plan for me — assign each subtask a model." | skillwright | A targets ask over a plan is skillwright's plan grain; no dispatch, worktree, or ledger is in play. |
+| 15 | "Write a prompt for the units once I'm ready to run them." | skillwright | Prompt text itself, not the fan-out around it. |
 | 16 | "Should a Cowork task run this pipeline every morning, or is CLAUDE.md enough?" | rigwright | An unattended-vs-attended placement question, not a same-session fan-out. |
 | 17 | "Set up a Cowork task that runs this pipeline every morning." | rigwright | Scheduled, unattended — the object rigwright claims whole. |
 | 18 | "What's the capital of France?" | none | General knowledge, no scope or agent count of any kind. |
@@ -86,10 +86,10 @@
 **Boundary notes.** #1 is the description's own worked phrase and should be the least contested
 row in the set. #11–#13 are the three boundary pairs the pack's own build calls for — each names
 the sibling that owns the object once the scale words are subtracted. #14 is the sharpest
-pairing against promptwright: both dispatchwright and promptwright read a "plan," but promptwright
+pairing against skillwright: both dispatchwright and skillwright read a "plan," but skillwright
 tiers what it is handed and never dispatches, while dispatchwright tiers *and* dispatches its own
 units from its own table (self-contained since 1.2.9, observation #0073) — a query with a
-targets ask and no execution ask still stays with promptwright, since that half of promptwright's
+targets ask and no execution ask still stays with skillwright, since that half of skillwright's
 job (a standalone tier table for a plan nobody is asking to run) was never dispatchwright's to
 begin with. #20 is the sharpest internal boundary: it is dispatchwright's own Shape check (§2)
 that answers this kind of query out of scope, not a missing trigger clause — a future false fire

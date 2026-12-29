@@ -57,7 +57,7 @@ so the gap is visible rather than implied, matching this pack's own convention.
 The pattern is ported from **`ase-task-grill`** in the ASE agentic-engineering framework by
 Ralf S. Engelschall — https://github.com/rse/ase (Apache-2.0), read at
 `plugin/meta/ase-common-grill.md` and `plugin/skills/ase-task-grill/SKILL.md`; first ported into
-promptwright on 2026-09-09 and moved here on 2026-10-08. Re-read at v2.2.2, 2026-12-24.
+skillwright on 2026-09-09 and moved here on 2026-10-08. Re-read at v2.2.2, 2026-12-24.
 
 Taken: outside-in focus areas with severity fixed by area; the indicator list; sort-then-truncate
 rounds at 10; grounded answers with the current option flagged; the skip exit; rounds restart

@@ -101,7 +101,7 @@ rig that wants them. Nothing below depends on them.
 ## The seams
 
 - **Tiering is its own:** `references/tier-routing.md`, a
-  one-time copy of promptwright's snapshot, refreshed by `dispatchwright refresh` — no sibling
+  one-time copy of skillwright's snapshot, refreshed by `dispatchwright refresh` — no sibling
   is needed to complete a plan.
 - **Pacing is the other half** (`references/pace.md`). The weekly budget per meter, spend modes, calibrated window fit and
   model baselines live there. The two halves meet in one data file: pacing writes `~/.dispatch/budget-decision.json`, and
