@@ -1,5 +1,12 @@
-import html,json,re,sys
-# usage: python3 build3d.py [mark]   (mark: optional text shown top left, e.g. your site name)
+"""Join scenes.json and audio/timing.json with film.js and page.html into film3d.html.
+
+Run it in the episode folder after tts_scenes.py. The optional mark is shown top left.
+Examples: python build3d.py        python build3d.py example.com
+"""
+import html,json,os,re,sys
+if {'-h','--help'}&set(sys.argv[1:]):print(__doc__);sys.exit(0)
+for f in('scenes.json','audio/timing.json','page.html','film.js'):
+    if not os.path.exists(f):sys.exit(f'build3d: {f} is missing here'+('; run python tts_scenes.py first' if 'timing' in f else ''))
 MARK=html.escape(sys.argv[1]) if len(sys.argv)>1 else ''
 S=json.load(open('scenes.json',encoding='utf-8'));T=json.load(open('audio/timing.json',encoding='utf-8'))
 LEAD=1.0;out=[];t=0.0
@@ -9,12 +16,13 @@ SENT=re.compile(r'(?:St\.|Mt\.|Dr\.|\d\.\d|[^.!?])+(?:[.!?]+|$)')
 def split(n):
     return [x.strip() for x in SENT.findall(n) if x.strip()] or [n]
 for i,s in enumerate(S):
-    tm=T[s['id']];sents=split(s['narr']);assert len(sents)==tm['n'],(s['id'],len(sents),tm['n'])
+    sents=split(s['narr']);tm=T.get(s['id'])
+    if not tm or len(sents)!=tm['n']:sys.exit(f"build3d: the voice of scene {s['id']!r} does not fit its text; run python tts_scenes.py again")
     caps=[[round(LEAD+a,2),round(LEAD+b,2),x] for (a,b),x in zip(tm['caps'],sents)]
     def at(sub,end=False):
         for c in caps:
             if sub in c[2]:return c[1] if end else c[0]
-        raise SystemExit('no '+sub)
+        sys.exit(f"build3d: no sentence with {sub!r} in scene {s['id']!r}; change the key times in build3d.py")
     k={};tail=1.8
     if s['id']=='cold':k['bang']=at('began to grow',True)-.15;k['seed']=at('Everything you have');tail=6.0
     if s['id']=='open':tail=2.6

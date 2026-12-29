@@ -1,10 +1,20 @@
-# Derive the page engine from the export page so the two never drift.
+"""Derive the film page's engine.js from the export page src.html, so the two never drift.
+
+Run it in the episode folder, before node buildfilm.js. Example: python make_engine.py
+"""
+import os, sys
+if {'-h', '--help'} & set(sys.argv[1:]):
+    print(__doc__); sys.exit(0)
+if not os.path.exists('src.html'):
+    sys.exit('make_engine: no src.html here. Run it in the episode folder.')
 s=open('src.html', encoding='utf-8').read()
+for m in ('const G = /*GEO*/;','applyTheme(wantTheme());'):
+    if m not in s: sys.exit(f'make_engine: src.html changed; {m} is missing')
 a=s.index('const G = /*GEO*/;'); b=s.index('applyTheme(wantTheme());')
 e=s[a:b]
 def rep(x,y):
     global e
-    assert e.count(x)==1, x[:70]
+    if e.count(x)!=1: sys.exit(f'make_engine: src.html changed; this line is there {e.count(x)} times, not once: {x[:70]}')
     e=e.replace(x,y)
 rep("const VW=1920, VH=1080, BASE=2050, TAU=Math.PI*2;","let VW=1920, VH=1080, KF=1; const BASE=2050, TAU=Math.PI*2;")
 rep("proj.rotate([-lon,0]).scale(BASE*z)","proj.rotate([-lon,0]).scale(BASE*z*KF)")

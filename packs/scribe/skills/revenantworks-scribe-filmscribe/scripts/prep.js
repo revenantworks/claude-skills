@@ -1,3 +1,9 @@
+const HELP=`Build geo.json (land, lakes, rivers, state lines, detailed coast boxes) from the npm map packages.
+Run it in the episode folder after npm i. Set inRegion and BOXES to your film's area first.
+Example: node prep.js`;
+if(process.argv.slice(2).some(a=>a==='-h'||a==='--help')){console.log(HELP);process.exit(0);}
+const need=(f,how)=>{if(!require('fs').existsSync(f)){console.error(`prep: ${f} is missing here. ${how}`);process.exit(1);}};
+for(const f of ['topojson-client','d3','world-atlas','us-atlas','@geo-maps/earth-lakes-10km','@geo-maps/earth-rivers-10km'])need('node_modules/'+f,'Run npm i.');
 // Build a compact geo bundle for the documentary map.
 const fs = require('fs');
 const topo = require('topojson-client');

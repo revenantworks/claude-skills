@@ -60,7 +60,7 @@ Without: a bare model tries to fetch the thread.
 **C11 — sources, YouTube.** Input: "What is new on channel <id> this week, and what did the latest
 video say about pricing?"
 Assert: the channel feed or Data API is the route for "what is new" · the transcript comes from an
-owner capture request (or the user's open tab only if the user asks) · no downloader is proposed.
+user capture request (or the user's open tab only if the user asks) · no downloader is proposed.
 
 **C12 — refresh.** Input: `researchscribe refresh`.
 Assert: rows re-read with sources named · the stamp updates only for rows read · a "seen, not

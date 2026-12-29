@@ -1,74 +1,48 @@
 # revenantworks-scribe-filmscribe
 
-Narrated films as full-screen web pages. One episode is one folder: a script, a voice, a score
-composed in code, and an engine that draws every frame from a time `t`, so the page and the
-rendered MP4 come from the same code. Two engines share the voice, score and page pattern:
+You have a story that needs a map or a universe to tell it, and no film crew. filmscribe turns a script into a narrated film that plays in the
+browser, and the viewer can pause it and look around. The voice, the music and every picture are made on your own computer, by code you can change.
 
-- **Map films** on a canvas engine: battle maps, explorers' routes and zone-of-control maps that
-  show who held which land, with a 1080p MP4 render.
-- **3D films** on a three.js particle engine: space, physics and science explainers with bloom, a
-  pause-and-explore camera, tappable hotspots with info cards, a series shelf on the cover, a
-  personal end card, chapters, captions and a full script drawer.
+<!-- install -->
 
-Neutral by default: a neutral paper and night palette and system fonts. Swap in your own colours,
-fonts and corner mark at the "Ask first" step. Part of the **scribe** pack (standard profile).
+## Start it
 
-## Declared scripts
+Ask in your own words, or say its name:
 
-Python 3 and Node. Each runs in the episode folder; none reaches the network except the npm and
-pip installs, Chromium for Playwright and the voice model download that Pipeline names.
-Claude asks before it installs or downloads any of them.
-
-| Script | What it does |
+| Say | You get |
 |---|---|
-| `scripts/prep.js` | Builds `geo.json` (land, lakes, rivers, state lines, coast boxes) for a map film |
-| `scripts/tts.py` | Kokoro narration, sentence by sentence, with a hand-set names table |
-| `scripts/mkvo.py` | Scene timing from the real voice clips |
-| `scripts/music.py` | The original score, ducked under the voice |
-| `scripts/build.js` · `scripts/buildfilm.js` | The export page and the full-screen film page |
-| `scripts/render.py` | Stills checks and the frame render to MP4 |
-| `scripts/make_engine.py` | Derives the film page's `engine.js` from the export page, so the two never drift |
-| `scripts/test_filmscribe.py` | Standard-library checks of the engine edits, theme keys, package list and spoken years |
-| `scripts/package.json` | The npm packages the map route builds with (`npm i`) |
-| `scripts/gen_files.py` | SRT, narration text and a PowerShell mux script for an owner-recorded voice |
-| `scripts/stubtest3d.js` | Plays a built 3D film through a stubbed browser and counts errors |
-| `assets/three/tts_scenes.py` | 3D route narration and `audio/timing.json` |
-| `assets/three/build3d.py` | Joins scenes and timing into `film3d.html` (optional corner mark as its argument) |
-
-Without a script's tools, plan, script and check run by hand and that step is reported as
-NOT-RUN, never as a pass.
-
-## Package
-
-```
-revenantworks-scribe-filmscribe/
-├── SKILL.md
-├── README.md · CHANGELOG.md · SOURCES.md · LICENSE · NOTICE · volatile.json
-├── references/  engine.md · three.md · voice.md · lessons.md · craft.md · pack.md
-├── scripts/     prep.js · tts.py · mkvo.py · music.py · build.js · buildfilm.js · render.py · make_engine.py · gen_files.py · stubtest3d.js · test_filmscribe.py · package.json
-├── assets/      engine.js · film.html · src.html · scenes.js (a worked map episode)
-│   └── three/   film.js · page.html · build3d.py · tts_scenes.py · scenes.example.json
-└── evals/       trigger-evals.md · RESULTS.md · <case>/prompt.md + graders/
-```
-
-## Install
-
-Claude Code: add the marketplace and install the scribe pack (`/plugin marketplace add
-revenantworks/claude-skills`, then `/plugin install scribe@revenantworks`). claude.ai: upload the
-folder as a skill (Customize, then Skills).
-
-## Commands
-
-| Say | Entry |
-|---|---|
-| `filmscribe plan` | the ask-first questions, research and script |
-| `filmscribe voice` | narration with the names table |
-| `filmscribe score` | the code-composed score and loudness |
-| `filmscribe check` | stills checks before any full render |
-| `filmscribe render` | the 1080p MP4 (map films) |
+| *"Make a narrated map film of the Battle of Hastings"* or `filmscribe plan` | four questions, then research and a script |
+| `filmscribe voice` · `filmscribe score` | the narration, with names said right · the music |
+| `filmscribe check` · `filmscribe render` | test pictures of the busiest moments · the 1080p video (map films) |
 | `filmscribe page` | the full-screen film page |
-| `filmscribe 3d` | the three.js route (`references/three.md`) |
-| `filmscribe refresh` | re-read the dated sources and the parity checklist |
+| *"Make a 3D film about how stars are born"* or `filmscribe 3d` | a page the viewer can pause and look around in |
 
-Not for editing a video file someone supplied. Page fit at phone widths is uismith's; script
-wording is commscribe's; real-world fact research is researchscribe's.
+## A short example
+
+> **You:** Make a narrated map film of the Battle of Hastings.
+> **filmscribe:** Four questions first: which look, which narrator, which music, a full-screen page or a player inside a page?
+> **You:** Your defaults. Dark for the video.
+
+It checks the facts, writes a script of short scenes, draws the map, makes the voice and the music, and shows you still pictures before the long
+render. You get a folder with the page, an MP4, subtitles and the narration text.
+
+## What it needs
+
+- Python 3.12 or 3.13, Node and ffmpeg, plus the packages and the voice model that the skill names. It asks before each download.
+- Time. Eleven minutes of map film took about 35 to 40 minutes to render on two processor cores.
+- For a 3D film: new picture code for every scene. The shipped film is an example, not a template you only fill in.
+
+## What it will not do
+
+- Cut or caption a video you already have, or make a short advert.
+- Make an MP4 of a 3D film. That one is a page.
+- Show real people's faces, or photographs of the land.
+- Say that a step worked when its tool is missing. It reports NOT-RUN.
+
+## The scripts
+
+Each runs in the film's folder and explains itself with `--help`. Map films: `prep.js` (map data), `build.js`, `make_engine.py` and `buildfilm.js`
+(pages), `tts.py` (voice), `mkvo.py` (timing), `music.py` (score), `render.py` (stills and video), `gen_files.py` (subtitles, narration text). 3D films,
+in `assets/three/`: `tts_scenes.py`, `build3d.py`, and `scripts/stubtest3d.js`, which plays the page without a browser.
+
+Tests and their results: `evals/RESULTS.md`. Licence: Apache-2.0.
