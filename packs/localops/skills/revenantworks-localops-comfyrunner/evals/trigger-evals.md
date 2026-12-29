@@ -41,7 +41,7 @@ Balance: 16 should-fire · 14 should-not · 7 boundary pairs (14 more queries) �
 | 21 | "which of my installed LLMs should do this?" | no skill here | LLM model fit |
 | 22 | "add a kill switch to the nightly render job" | rigwright | A schedule's kill switch; schedules are ceded to rigwright |
 | 23 | "how often should the render routine fire?" | rigwright | A schedule's cadence; schedules are ceded to rigwright |
-| 24 | "write a prompt for Midjourney" | skillwright or none | A cloud generator's prompt text; nothing local runs |
+| 24 | "write a prompt for Midjourney" | promptwright or none | A cloud generator's prompt text; nothing local runs |
 | 25 | "generate an image" in a session with no local server in play | none (the host's own image tool) | Nothing in the request says local or ComfyUI; a soft edge, see below |
 | 26 | "my GPU fan is loud" | none | Hardware health, not a render |
 | 27 | "install ComfyUI for me" | none | Installing or launching the server is not claimed; the skill never starts it |

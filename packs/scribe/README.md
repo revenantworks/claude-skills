@@ -33,7 +33,7 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 | Pass or fail a built page against the stored brand | brandscribe `gate` | uismith `critique` (a UI critique with no brand question) |
 | Write, shorten or reshape a message or doc for its channel and reader | commscribe | researchscribe (graded sources, not wording) |
 | Make text sound less like AI, or line-edit a chapter with facts frozen | commscribe `humanize` | researchscribe (facts, not prose) |
-| Say it again because the reader did not follow | commscribe `retell` | skillwright (a prompt a model misreads) |
+| Say it again because the reader did not follow | commscribe `retell` | promptwright (a prompt a model misreads) |
 | Start or keep a second brain, Obsidian vault or LLM wiki; file sources into cited pages | vaultscribe `setup`, `ingest` | researchscribe (one question, not a kept vault) |
 | Ask the vault a question, or file a research report into it | vaultscribe `query`, `ingest` | researchscribe (researching the question itself) |
 | Lint a vault for broken links, orphans, emails, home paths or keys | vaultscribe `lint` | shieldwarden (a deep leak scan or a history rewrite) |

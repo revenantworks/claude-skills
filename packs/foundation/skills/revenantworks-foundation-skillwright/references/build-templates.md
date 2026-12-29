@@ -181,7 +181,7 @@ A pack may ship several skills designed to work together. Rules for every suite 
 
 ## Gold standard
 
-The last `revenantworks-foundation-promptwright` release (git history, before 2026-12-29) is the reference implementation for standalone-profile builds: lean SKILL.md with a declared load budget, turn-shape rules including the tool-list test, volatile facts behind a stamped snapshot with a refresh phrase, `references/` + `evals/` split, assertion-only test suite, changelog born at 1.0.0. Pattern outputs on it; don't copy its domain content.
+The current `revenantworks-foundation-promptwright` release is the reference implementation for standalone-profile builds: lean SKILL.md with a declared load budget, turn-shape rules including the tool-list test, volatile facts behind a stamped snapshot with a refresh phrase, `references/` + `evals/` split, assertion-only test suite, changelog born at 1.0.0. Pattern outputs on it; don't copy its domain content.
 
 ## Pack-time checklist
 

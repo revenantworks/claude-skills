@@ -31,7 +31,7 @@ saves the meter (observation 0180):
 
 1. **One tier table** — the fan-out's own (`tier-routing.md`). A mode never
    carries its own tier choices. Outside a fan-out the mode names no tier: pick each unit's
-   tier with skillwright `model`, or by hand (the lowest tier that passes, effort raised before
+   tier with promptwright `model`, or by hand (the lowest tier that passes, effort raised before
    the tier).
 2. **No rework.** A branch lands in the session that built it. Units write progress to disk. The
    controller stays idle while units run, so a human message never lands mid-turn and kills them.

@@ -2,7 +2,7 @@
 
 Carried from grillwright on 2026-12-29; authored, not run, except the native `grill-*` cases beside this file. In the text, "C" numbers of the old file are the "G" numbers here. 14 cases.
 
-## Case G1 — Grill, prompt lens (carried from skillwright Case 43)
+## Case G1 — Grill, prompt lens (carried from promptwright Case 43)
 Input: "Grill me before you write it. I need a prompt that reviews our support macros."
 Assert: names the lens `prompt` · opens `── Grilling` · JOB and CONTRACT questions come before STRUCTURE · each question ends in `?` and has a `Why it matters` line · every question carries one `➡` · `SKIP GRILLING` is the last option · no prompt block is written.
 

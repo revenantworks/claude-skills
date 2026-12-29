@@ -5,11 +5,6 @@
     "cadence_days": 60
   },
   {
-    "file": "references/model-snapshot.md",
-    "class": "calendar",
-    "cadence_days": 60
-  },
-  {
     "file": "SOURCES.md",
     "class": "calendar",
     "cadence_days": 90

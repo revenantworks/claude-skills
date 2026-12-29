@@ -43,7 +43,7 @@ The map lives here only *(moved from the SKILL body at 1.6.0; it lived in two pl
 
 Name owner and file together: two members have a `platform-notes.md`.
 
-**Two files hold independent copies of one fact.** skillwright's `model-snapshot.md` and dispatchwright's `tier-routing.md` each carry the Claude tier map since 2026-09-14 (observation #0073, self-containment). Refreshing one does not refresh the other, and a sweep names both as due once either's stamp ages past 60 days, never assuming one covers both.
+**Two files hold independent copies of one fact.** promptwright's `model-snapshot.md` and dispatchwright's `tier-routing.md` each carry the Claude tier map since 2026-09-14 (observation #0073, self-containment). Refreshing one does not refresh the other, and a sweep names both as due once either's stamp ages past 60 days, never assuming one covers both.
 
 The rule that generates the map: each calendar surface is refreshed by its owning skill: its refresh entry, or the second row when that entry does not cover the file. Either way the surface is re-verified against its canonical sources and only its baseline is rewritten. The owner is whichever member declares the surface in `volatile.json`, so a new surface joins the sweep on its own.
 

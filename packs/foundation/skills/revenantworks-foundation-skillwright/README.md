@@ -1,13 +1,12 @@
 # revenantworks-foundation-skillwright
 
-Builds, audits, and ports Agent Skills — from a one-line intent to a packaged, install-ready skill or multi-skill pack — and writes, fixes, scores and red-teams prompts. What separates it from skill scaffolders and creators:
+Builds, audits, and ports Agent Skills — from a one-line intent to a packaged, install-ready skill or multi-skill pack. What separates it from skill scaffolders and creators:
 
 - Every build starts with fresh best-practices research and a **parity verdict**: the skill is built best of breed — matching or beating the two or three strongest incumbents (skills, plugins, MCP servers, prompt libraries, dedicated tools) line by line, adding at least one named margin none of them has, and proposing a better way for each line. Every "better than" claim ships with an eval case the incumbent's approach would fail, and the dated scan lives in the skill's own `SOURCES.md` as a parity register that ages on a 90-day cadence.
 - It constructs to a declared **policy profile** rather than one-size rules (standalone by default: self-contained, lean, self-updating — but packs may allow tools, scripts, and sibling skills, all declared).
 - It ships every skill **born testable** — trigger evals and an assertion suite in the box — and writes, audits and refreshes suites for skills, prompt cards and agent specs that already exist (`skillwright evals`, folded in from the retired evalwright 2026-10-08).
 - It slims a skill package without changing what it does, under a waste taxonomy and a lossless/lossy ladder (`skillwright slim`, from the retired tokenwright), and diagnoses a skill that did not fire or cost too much (`skillwright diagnose`).
 - It builds and audits the MCP tools a plugin or mod ships — routing names, input schemas, the output shape the host checks, error results — with one contract test per tool and no type cast at the boundary (`skillwright mcp`).
-- It turns a rough idea into a scored, copy-paste-ready prompt, reads each line the way a bad-faith reader would, and names the model tier that should run it (`skillwright prompt`, `skillwright model`, from the former promptwright).
 
 It builds **spec-clean neutral**: no brand or voice is applied. It runs zero scripts of its own, so it behaves identically on claude.ai, Claude Code, and the API.
 
@@ -28,8 +27,6 @@ revenantworks-foundation-skillwright/
 │   ├── rubrics.md                # Rubric A baseline (calendar-volatile, refresh target) + security S-1..S-5 + generator G-1..G-3 + naming-class coverage + policy profiles
 │   ├── build-templates.md        # skeletons, naming render, suites & composition, gold standard
 │   ├── pack-registry.md          # structural registry (event-driven) — roster, naming template, profiles; build.py derives manifests here
-│   ├── prompt.md, prompt-*.md   # prompts: the build, frameworks, hardening, slim, optimize, card
-│   ├── model-*.md               # model tiers: routing, names per tier (stamped), per-model notes
 │   ├── description-crafting.md   # trigger writing, boundary sentences, discoverability test
 │   ├── pack-design.md            # whole-pack design: capability map, roster catalog, session staging
 │   ├── pack-integration.md       # integrate doctrine: registry → roster → manifests → release
@@ -61,10 +58,8 @@ Follows the [Agent Skills](https://agentskills.io/) open standard. Drop the fold
 |---|---|
 | **build** | Intent → research → parity verdict (parity table, named margin, iterate proposals, retire condition) → one design catalog + gate → package → self-audit → handback |
 | **audit** | Point at any existing skill: dual scoring (best practices + its declared profile), a run of the skill's own scripts, a parity re-check against the incumbent scan, re-run once a quarter (recommending the incumbent and retiring the skill when it has been overtaken), one fix catalog + gate, one consolidated rewrite. Carries the **security pass** — five build-time classes of the skill package itself (injection surface in its instructions, secrets in the artifact, undeclared or ungated capability, unsafe defaults in what it generates, personal data in the artifact or its history), reported as class-tagged rows in the same catalog; what an agent may do at runtime is gatewarden's scan. Carries the **prose pass** — a register-only rewrite of a skill's or pack's own files (SKILL.md, README, CLAUDE.md, reference docs, spec files) with every statement frozen and diffed; text written to an audience through a channel, and docs prose outside a skill package, stay commscribe's. Carries the **currency pass** — models, features and layout scored against the docs, read live when due, with any model version outside the skill's one dated reference file filed as a row |
-| **evals** | Generate, audit or refresh the trigger evals and assertion suite of a skill, prompt card or agent spec; the suite runs cold with no tooling. A prompt's tuning cases belong to `prompt optimize` |
-| **slim** | Cut what a SKILL.md, its references, a pack or a prompt costs with behavior held constant: lossless rungs apply, lossy cuts gate, every count names its method; `slim audit` scores only, `slim budget` plans a set. Standing config is rigwright's; runtime output cutting is served by external tools (caveman, rtk), optional |
-| **prompt** | Write, fix, score, harden or red-team a prompt, system prompt, template or agent instructions; `prompt optimize` tunes one by measured runs on test cases |
-| **model** | Which model tier runs a prompt, a task or each subtask of a plan, with the condition that would change the answer |
+| **evals** | Generate, audit or refresh the trigger evals and assertion suite of a skill, prompt card or agent spec; the suite runs cold with no tooling. Prompt tuning cases stay in promptwright's `optimize` |
+| **slim** | Cut what a SKILL.md, its references or a pack costs with behavior held constant: lossless rungs apply, lossy cuts gate, every count names its method; `slim audit` scores only, `slim budget` plans a set. Prompts are promptwright's `slim`, standing config rigwright's; runtime output cutting is served by external tools (caveman, rtk), optional |
 | **diagnose** | Why a skill did not fire or a run cost too much: one cause with its citation and the owning fix, nothing applied |
 | **mcp** | Build, test or audit the MCP tools our plugin or mod ships: the output shape the host checks, error results, no cast at the boundary, one contract test per tool run by `claude plugin test`. Third-party servers are trustwarden's, MCP permission scope gatewarden's |
 | **refresh** | Re-verifies the best-practices baseline against canonical sources; regenerates only the stamped section |
@@ -84,12 +79,9 @@ Named invocations — everything else routes on natural requests ("build me a sk
 | `skillwright` | Bare invocation — capability line, then asks what to build or check |
 | `skillwright evals [generate\|audit\|refresh]` | Write, score or refresh a suite for an existing skill, prompt card or agent spec |
 | `skillwright slim [audit\|budget]` | Slim a skill package, score its waste, or plan a set's budgets |
-| `skillwright prompt [optimize]` | Write, fix or red-team a prompt; tune one against test cases |
-| `skillwright model` | Pick the model tier for a prompt, task or plan |
 | `skillwright diagnose` | Find why a skill did not fire, or what made a run cost too much |
 | `skillwright mcp` | Build, contract-test or audit the MCP tools a plugin or mod ships |
 | `skillwright refresh` | Re-verify the best-practices baseline in `references/rubrics.md`; patch bump + repackage. Run at the 60-day stamp or when the skill format changes |
-| `skillwright refresh models` | Re-verify the model names behind each tier in `references/model-snapshot.md` |
 | `skillwright upkeep` | Sweep the whole pack for stale calendar surfaces (reads each member's `volatile.json`); report due/overdue, refresh the approved ones per their owning skill's verb, degrade by environment |
 | `skillwright port` | Re-issue a skill set for a new owner or purpose — sanitize sweep + rename + stale-ref refresh + PORT-REPORT; the source set is never modified |
 | `skillwright integrate [member]` | One-operation pack propagation with all-or-notes integrity and a count check; blast radius per the pack's `restamp: eager \| lazy` policy (default lazy) |

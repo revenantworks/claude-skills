@@ -18,7 +18,7 @@ What separates it from a chat summary or a plain saved file:
 - **Two shapes, one skill.** A resume states what already happened. A forward brief states what
   should happen next: dependencies landed or not, each step with a "done when" check and an undo
   for risky ones, portable commands, no session-scoped handle, and a `Model:` line from
-  skillwright.
+  promptwright.
 - **Resume checks the tree first.** `git stash list`, `git reflog -5` and an ancestry check on
   the handoff sha, then a four-line staleness report (age, commits since, ancestry, uncommitted
   files). It proposes the first Next step and waits for a go before any write.
@@ -54,9 +54,9 @@ skills directory, or upload the archive in Claude settings. Trigger it by saying
 position`, or `handoffwright resume`. Self-contained: no executable code ships. `git` turns State
 now into evidence and runs the commit; without it the handoff still writes, every claim it would
 have verified is marked unverified, and the commit is reported as skipped. The network is used
-only for `git fetch`. skillwright and
-dispatchwright are optional siblings: without skillwright a brief's Model line reads
-"unassigned — tier with skillwright"; without dispatchwright there is no ledger to read.
+only for `git fetch`. promptwright and
+dispatchwright are optional siblings: without promptwright a brief's Model line reads
+"unassigned — tier with promptwright"; without dispatchwright there is no ledger to read.
 
 ## Entry points
 

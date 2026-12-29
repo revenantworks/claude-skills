@@ -1,6 +1,6 @@
 # Slim Doctrine — Waste Taxonomy, Technique Ladder, Measuring *(durable doctrine)*
 
-The pack's one full reference for cutting what an LLM-facing artifact costs without changing what it does (moved 2026-10-08 from the retired tokenwright). Read on every `skillwright slim`. The prompt half (`prompt-slim.md`) and rigwright's `slim` state their rules in their own files and may name this one as optional, fuller reading — the foundation pack is standalone, so no member needs it installed. W-codes name the waste; the ladder orders the fixes; the contract names what never gets cut; the formats keep reports uniform.
+The pack's one full reference for cutting what an LLM-facing artifact costs without changing what it does (moved 2026-10-08 from the retired tokenwright). Read on every `skillwright slim`. promptwright's and rigwright's own `slim` entries state their rules in their own files and may name this one as optional, fuller reading — the foundation pack is standalone, so no member needs it installed. W-codes name the waste; the ladder orders the fixes; the contract names what never gets cut; the formats keep reports uniform.
 
 ## Contents
 
@@ -17,7 +17,7 @@ The pack's one full reference for cutting what an LLM-facing artifact costs with
 
 ## Who slims what
 
-Each artifact is slimmed by the member that owns it: a skill package (SKILL.md, references) by this page; a prompt, system prompt or agent instructions by `prompt-slim.md`; CLAUDE.md, Project instructions and other standing config by `rigwright slim`. A slim that would move behavior is not a slim: it is that owner's Audit or Build. Human-facing message length is commscribe's.
+Each artifact is slimmed by the member that owns it: a skill package (SKILL.md, references) by `skillwright slim`; a prompt, system prompt or agent instructions by `promptwright slim`; CLAUDE.md, Project instructions and other standing config by `rigwright slim`. A slim that would move behavior is not a slim: it is that owner's Audit or Build. Human-facing message length is commscribe's.
 
 ---
 

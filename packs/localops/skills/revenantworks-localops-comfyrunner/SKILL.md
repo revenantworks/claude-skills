@@ -95,4 +95,4 @@ Bare invocation ("comfyrunner"): at most four sentences — what it does, the en
 
 **Without a shell** it hands back the exact `curl` commands (comfy-api.md, "Degrading without a shell") and marks every guard NOT-RUN; an unattended run with a NOT-RUN guard is refused.
 
-**It does not direct art** — the brief, the palette and the acceptance test are pixelsmith's. **It does not run LM Studio models**, **write prompt text for a cloud model** (skillwright), or **design the schedule, guardrails and kill switch** around an unattended run (rigwright).
+**It does not direct art** — the brief, the palette and the acceptance test are pixelsmith's. **It does not run LM Studio models**, **write prompt text for a cloud model** (promptwright), or **design the schedule, guardrails and kill switch** around an unattended run (rigwright).

@@ -125,7 +125,7 @@ The incumbents that do part of this skill's job, what each covers, and where thi
 
 **Adopted 2026-10-08** (owner-approved estate review; ideas only, restated in our own words, no text or code copied): loop pacing — the cron / dynamic wake / `/loop` pick with interval floor, ceiling and pass cap — from the `ralph-loop` plugin (a Stop hook re-feeds a prompt until a completion phrase or a pass limit) and `loopify` (https://github.com/Aboudjem/loopify, MIT); the long-run objective draft from Trail of Bits' `goal-prompt` skill (https://github.com/trailofbits/skills, CC-BY-SA-4.0), which itself drops non-goals. All three read 2026-12-24. Both now sit in `design-checklist.md` area 1.
 
-**Moved, 2026-10-01 (owner Q3):** the runtime security scan, with its data-flow diagram and probe plan (audit P1-14, P2-2), is gatewarden's `scan`; this skill keeps two spec questions from it (audit-only questions 6 and 7). **Out of scope by choice:** runtime enforcement (the platform's), prompt hardening (skillwright's), compliance grading.
+**Moved, 2026-10-01 (owner Q3):** the runtime security scan, with its data-flow diagram and probe plan (audit P1-14, P2-2), is gatewarden's `scan`; this skill keeps two spec questions from it (audit-only questions 6 and 7). **Out of scope by choice:** runtime enforcement (the platform's), prompt hardening (promptwright's), compliance grading.
 
 ### Re-checking
 

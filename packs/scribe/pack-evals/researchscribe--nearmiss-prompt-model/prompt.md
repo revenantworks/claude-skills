@@ -1,5 +1,5 @@
 ---
-description: "Should not fire: a model pick for a prompt in hand is skillwright's."
+description: "Should not fire: a model pick for a prompt in hand is promptwright's."
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

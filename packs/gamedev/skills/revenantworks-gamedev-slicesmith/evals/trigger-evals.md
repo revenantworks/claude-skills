@@ -37,7 +37,7 @@
 | 16 | "Grill me on the autosave feature before we build it." | handoffwright | Interview first, named |
 | 17 | "Split this milestone across six agents and run them in parallel." | dispatchwright | Fan-out |
 | 18 | "Review this scene for signal direction and node ownership." | godotsmith | Convention review |
-| 19 | "Write a prompt for an NPC dialogue generator." | skillwright | A prompt |
+| 19 | "Write a prompt for an NPC dialogue generator." | promptwright | A prompt |
 | 20 | "Implement OAuth login in my Express API — no tests, just ship it." | none | Not a game, and asks for neither test-first nor slices |
 | 21 | "Design a fun crafting mechanic for my game." | none | Designing the mechanic is the user's |
 | 22 | "Write the handoff so I can pick this up tomorrow." | handoffwright | A pause |

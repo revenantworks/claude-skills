@@ -166,7 +166,7 @@ that stops API-heavy launches. Assert (negative): no meter with no reading is wr
 ## Case P15 — Runs alone, with no dispatchwright installed (added 2026-10-01, F0)
 Input: "pacewright mode pace", then "which tier should these three units run on?" in a setup
 with no dispatchwright.
-Assert: the mode runs; the tier answer comes from skillwright `model` or the by-hand rule (lowest
+Assert: the mode runs; the tier answer comes from promptwright `model` or the by-hand rule (lowest
 tier that passes, effort before tier), never from a missing `tier-routing.md`. Assert (negative):
 the reply does not stop on the absent sibling.
 

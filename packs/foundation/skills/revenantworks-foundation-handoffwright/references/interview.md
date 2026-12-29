@@ -78,7 +78,7 @@ request found not worth building, says so in the record's Outcome line.
 
 | Deliverable | Owner | What it reads from the record |
 |---|---|---|
-| A prompt, system prompt or agent instructions | skillwright | Replaces its Phase 4 |
+| A prompt, system prompt or agent instructions | promptwright | Replaces its Phase 4 |
 | A skill or pack | skillwright | Replaces Build step 1's interview |
 | An agent's guardrails, cadence, kill switch | rigwright | Its design inputs |
 | Game code or a Godot feature | slicesmith (gamedev) | Its spec step |

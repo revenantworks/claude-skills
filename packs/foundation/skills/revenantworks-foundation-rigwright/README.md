@@ -54,7 +54,7 @@ Twelve homes — four on claude.ai (profile preferences, Project instructions, k
 
 ## Boundaries
 
-Both halves of a setup are rigwright's: config a person reads in session, and the system around an agent that fires with nobody reading the result. Permission rule content, hook safety, a live/tracked config map and an inventory of installed skills and hooks are **gatewarden's**; which identity may drive which remote is **shieldwarden's** (both in the warden pack). A genuine Agent Skill package is **skillwright's**, and so is instruction wording once its home is settled. Trimming standing config for cost, every rule kept, is rigwright's own `slim` mode; a prompt's or a skill package's is **skillwright's**. rigwright emits spec-clean neutral.
+Both halves of a setup are rigwright's: config a person reads in session, and the system around an agent that fires with nobody reading the result. Permission rule content, hook safety, a live/tracked config map and an inventory of installed skills and hooks are **gatewarden's**; which identity may drive which remote is **shieldwarden's** (both in the warden pack). A genuine Agent Skill package is **skillwright's**. Instruction wording, once its home is settled, is **promptwright's**. Trimming standing config for cost, every rule kept, is rigwright's own `slim` mode; a prompt's slim is **promptwright's** and a skill package's **skillwright's**. rigwright emits spec-clean neutral.
 
 ## Staying current
 
