@@ -21,12 +21,11 @@ dates for every version are listed here.
 | Line | Covers | Security fixes until | Status |
 |---|---|---|---|
 | 1.x | every pack (`foundation`, `scribe`, `warden`, `localops`, `gamedev`) and every featured plugin in `featured/` | 2027-11-23 | supported |
+| 1.x | the mods `vigil` and `shroud`, and their VS Code extension: retired, no longer in the marketplace. The last source is `mods/` at commit `baf09c6e` | 2027-11-23 | security fixes only |
 | 1.x | the Godot plugins `godot-mcp` and `gdscript-lsp` in `packs/gamedev/plugins/` | 2027-11-23 | supported |
-| all | the mods `vigil` and `shroud`, and their VS Code extension | none | retired, end-of-life |
 
 A new major version gets its own row and its own date, set when it ships. The date may be renewed
-for a line that is still maintained; it is not shortened for a release already out, with one exception: `vigil` and `shroud` were first listed
-until 2027-11-23, then retired. They get no fixes of any kind; uninstall them.
+for a line that is still maintained; it is never shortened for a release already out.
 
 These projects are provided "AS IS" under the Apache License 2.0 (sections 7 and 8).
 Support here means the channels above and the security fixes in this period, nothing more. No
