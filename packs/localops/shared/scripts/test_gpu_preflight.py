@@ -75,7 +75,7 @@ class Verdicts(Base):
         self.assertIn("est_ram_bytes unknown", v["reasons"][0])
 
     def test_busy_comfyui_is_gpu_busy_once(self):
-        self.lease("obsrunner", 30, est_ram_bytes=GIB)
+        self.lease("whisperrunner", 30, est_ram_bytes=GIB)
         with mock.patch.object(gp, "comfyui", return_value={"reachable": True, "running": 1, "pending": 0,
                                                              "vram_total": 16 * GIB, "vram_free": 2 * GIB}):
             v = gp.verdict(self.args())

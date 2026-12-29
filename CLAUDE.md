@@ -1,7 +1,7 @@
 # CLAUDE.md — claude-skills
 
 The canonical home of every Revenantworks Agent Skill (repository
-`revenantworks/claude-skills`). Five packs, 21 members, live under `packs/`:
+`revenantworks/claude-skills`). Five packs, 20 members, live under `packs/`:
 
 - **foundation** — five `-wright` members, standalone profile.
 - **scribe** — five `-scribe` members (researchscribe, brandscribe, commscribe,

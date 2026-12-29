@@ -20,21 +20,20 @@
 ## 1. Chapters
 
 A major video platform's chapter rules (chapters help, read 2026-12-24): the first
-chapter starts at 00:00; at least three chapters; each at least 10 seconds. `post chapters`
+chapter starts at 00:00; at least three chapters; each at least 10 seconds. `chapters`
 applies all three and fails rather than ship a list the platform will ignore. The chapter words
-are commscribe's; obsrunner supplies the times.
+are commscribe's; `clip.py` supplies the times.
 
 ## 2. Thumbnails and vertical video
 
 - Thumbnails (same platform's help, read 2026-12-24): JPG or PNG, 16:9 and at least 640 px wide
   (short-form: 9:16, at least 640 px high), up to 50 MB; custom thumbnails need a verified account. Art from a frame grab is comfyrunner's; overlay type and
   colour are brandscribe's.
-- Vertical clips: 1080x1920 (9:16). obsrunner uses one fixed crop box per segment, chosen by the
-  owner.
+- Vertical clips: 1080x1920 (9:16). one fixed crop box per clip, chosen by the user.
 
 ## 3. Uploads stay with the user (v1)
 
-- obsrunner writes an upload sheet; the user uploads by hand.
+- The skill writes an upload sheet; the user uploads by hand.
 - Why not automate it: the video platform's developer policies forbid automated uploads,
   comments or likes without the user's prior express consent, and forbid downloading or caching
   platform audiovisual content without written approval. Since 2026-11-02
@@ -48,15 +47,14 @@ are commscribe's; obsrunner supplies the times.
 
 Platforms mute matched segments in archived broadcasts. OBS can send a separate audio track to
 the VOD (Advanced output, VOD track) so music played live can stay off the archive; the live
-audio is still exposed. The audit checks the routing; whether a track is licensed is the user's
+audio is still exposed. Whether a track is licensed is the user's
 question, not the skill's.
 
 ## 5. Sponsorship disclosure
 
 For a sponsored stream the US regulator's endorsement guide (read 2026-12-24) says: plain words
 ("Ad", "Sponsored by X"), best both spoken and on screen, repeated through the stream.
-obsrunner checks only that an on-screen disclosure source exists and is visible when the user
-flags a stream as sponsored; the wording is commscribe's.
+The upload sheet leaves the flag UNSET for the user; the wording is commscribe's.
 
 ## 6. Multistreaming
 

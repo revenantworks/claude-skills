@@ -249,7 +249,7 @@ not a commit: it stays out of the fix commit unless the repo keeps such notes.
 
 1. **Reproduce.** Find the smallest steps that show the bug and run them. Record what was
    expected and what happened. If it will not reproduce, stop and report what was tried; never
-   fix a bug nobody has seen. An evidence row from a recorded playtest (obsrunner `playtest`:
+   fix a bug nobody has seen. An evidence row from a recorded playtest (whisperrunner `playtest`:
    video time, frames, play-log lines, seg/tick and the save) is the starting reproduction: load
    its save, step to its tick, and confirm the symptom before step 2.
 2. **Failing test.** Write a test that reproduces it through the path the player or user hit.

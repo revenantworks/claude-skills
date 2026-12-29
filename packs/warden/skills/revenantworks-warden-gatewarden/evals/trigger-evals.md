@@ -75,7 +75,7 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 22 | "how fast can I spend usage this week?" | dispatchwright | pacing, not enforcement |
 | 23 | "write a Python function that parses JSON settings" | none | plain coding |
 | 24 | "what's the weather in Lisbon" | none | off-topic |
-| 26 | "switch my OBS scene to Gameplay and check dropped frames" | obsrunner | drives OBS; the block only guards go-live |
+| 26 | "switch my OBS scene to Gameplay and check dropped frames" | no skill here | drives OBS; the block only guards go-live |
 | 46 | "Scan this folder for keys before I zip it up." | shieldwarden | what is inside a file (filewarden row 12) |
 | 47 | "Find the files on my drive named passwords or bank and tell me who can open them." | shieldwarden | signposts moved there (new 2026-10-08) |
 | 48 | "Check the files in this folder for passwords written inside them." | shieldwarden | content scan (filewarden row 15) |

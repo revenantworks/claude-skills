@@ -153,7 +153,7 @@ never written here as a measured time.
 
 ## 4. Thumbnail brief
 
-For a video thumbnail generated in ComfyUI (obsrunner grabs frames from a recording; this is
+For a video thumbnail generated in ComfyUI (whisperrunner grabs frames from a recording; this is
 generating new art):
 
 - **Size:** 16:9 at 1280×720 or larger for a long video; 9:16 for a short. Generate near 1 MP

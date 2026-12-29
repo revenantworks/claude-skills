@@ -17,13 +17,13 @@ Blocked:
   - reading an OBS profile's service.json (it holds the stream key) through a shell command or
     the Read or Grep tool; any read of OBS's own folder that is not plainly harmless; and a read that
     goes down into it from a folder above (roaming, AppData, home and their parents);
-  - writing any of the above into a script file outside obsrunner's scripts folder (in gatewarden,
+  - writing any of the above into a script file (in gatewarden,
     only this hook by exact name, and the hook-test batteries: any `test_hooks*.py` in its scripts
     folder, hooklib.hook_test_file, observation 0375);
   - the unwrapped forms (hooklib.expand): spliced or concatenated names, -EncodedCommand, and a
     script file run or piped into an interpreter that holds a name.
 
-Allowed: `obs_ws.py classify <Name>` (prints a tier, sends nothing); read-only searches (grep, rg,
+Allowed: read-only searches (grep, rg,
 findstr, Select-String, git grep) that only name a request; in OBS's own folder a listing nothing
 reads on, a copy into it and one file named in full; from a folder above it a search that prints
 names or counts only, shuts *.json* or AppData out or ends above the file; everything else, GetStats
@@ -31,8 +31,8 @@ included.
 
 Fail mode: closed for anything that names a blocked request or service.json; open otherwise.
 Limit, stated plainly: it binds the calls Claude makes, not the owner's. Going live is the owner's
-button in OBS; obsrunner's own allow-list refuses the same requests inside its script, and this
-hook is the second lock for every other route (an ad-hoc one-liner, an installed OBS MCP server).
+button in OBS. No skill here drives OBS, so this hook covers every route: an ad-hoc one-liner, a
+script, an installed OBS MCP server.
 """
 from __future__ import annotations
 
@@ -64,12 +64,10 @@ CLI = re.compile(r"(?i)(?<![\w-])--start(?:streaming|virtualcam)(?![\w-])"
 SERVICE_JSON = re.compile(r"(?i)obs-studio[\\/].*service\.json")
 LISTING = re.compile(r"(?i)^\s*(?:ls|dir|get-childitem|gci|test-path)\b")
 SEARCH = re.compile(r"(?i)^\s*(?:grep|egrep|rg|findstr|select-string|sls|git\s+grep|git\s+log)\b")
-CLASSIFY = re.compile(r"(?i)^\s*(?:python3?|py)(?:\s+-\S+)*\s+\S*obs_ws\.py\s+classify\s+[A-Za-z]+\s*$")
-# obsrunner's scripts folder, gatewarden's own hook by exact name, and gatewarden's hook-test batteries by
+# gatewarden's own hook by exact name, and gatewarden's hook-test batteries by
 # one rule (hooklib.hook_test_file, observation 0375); nothing else under gatewarden (warden audit G-4: a
 # new file there was a way around the write check).
-OWN_FOLDER = re.compile(r"(?i)revenantworks-localops-obsrunner[\\/]scripts[\\/]"
-                        r"|revenantworks-warden-gatewarden[\\/]scripts[\\/]hooks[\\/]golive_block\.py$")
+OWN_FOLDER = re.compile(r"(?i)revenantworks-warden-gatewarden[\\/]scripts[\\/]hooks[\\/]golive_block\.py$")
 
 
 def own_file(path: str) -> bool:
@@ -308,11 +306,11 @@ def runs_filtered(text: str) -> bool:
 
 # Every refusal names its rule (`rule golive_block.<name>`) and one form that passes (observation 0789,
 # 2026-12-14): a unit that hits the block learns which check fired and how to go on without guessing.
-PASSES = ("What passes: `obs_ws.py classify <Name>`, a search that only names a request, GetStats and the other "
+PASSES = ("What passes: a search that only names a request, GetStats and the other "
           "read-only requests.")
 OWNER_FIX = "Tell the owner what to press in OBS instead."
 REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.request); "
-          f"obsrunner never sends them. {PASSES} {OWNER_FIX}")
+          f"no skill sends them. {PASSES} {OWNER_FIX}")
 SERVICE_REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.service-json): "
                   "this line can print an OBS profile's service.json, which holds the stream key. A read of OBS's own "
                   "folder is refused unless it is plainly harmless, and so is a search that goes down into it from a "
@@ -322,7 +320,7 @@ SERVICE_REASON = ("go-live block: go-live and stream-key requests are the owner'
                   "file if it is needed.")
 WRITE_REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.write): "
                 "writing one into a script file is the same request. What passes: a Markdown (.md) note that names "
-                f"the request, or obsrunner's own scripts. {OWNER_FIX}")
+                f"the request. {OWNER_FIX}")
 MCP_REASON = ("go-live block: go-live and stream-key requests are the owner's button (rule golive_block.mcp): this "
               "MCP tool starts, stops or keys a stream. What passes: an OBS MCP tool that only reads, such as stats "
               f"or scenes. {OWNER_FIX}")
@@ -342,7 +340,7 @@ def segment_blocked(seg: str) -> str:
         if m and not LISTING.search(seg):
             return m.group(0)
         m = NAMES.search(text) or CLI.search(text)
-        if m and not (SEARCH.search(seg) or CLASSIFY.search(seg)):
+        if m and not SEARCH.search(seg):
             return m.group(0)
     return ""
 

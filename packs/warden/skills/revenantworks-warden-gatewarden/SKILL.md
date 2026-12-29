@@ -191,5 +191,6 @@ commands, read back the pasted JSON, mark every figure not in it NOT-RUN, and es
 - **rigwright** owns where standing config lives; permission and hook content, the settings map and
   drift are gatewarden's. It also designs an agent and its routine; gatewarden scores what the built agent
   may do.
-- **obsrunner** owns go-live; the go-live block and the Hyper-V lock are second locks. A pacing skill sets the usage bands; `launch_throttle.py`
+- **Going live** is the user's button in the recording program; no skill drives it, and the go-live block refuses
+  every route to it. A pacing skill sets the usage bands; `launch_throttle.py`
   only enforces them.

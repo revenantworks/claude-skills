@@ -1,7 +1,8 @@
 # revenantworks-localops-whisperrunner
 
 Transcribes speech in your own audio and video files on your own machine — and proves
-the GPU actually did the work, instead of letting a silent CPU fallback pass as a fast run.
+the GPU actually did the work, instead of letting a silent CPU fallback pass as a fast run. Then it cuts
+the same recordings into clips: trimmed, upright, captioned and at the right loudness, in one encode.
 
 ## Why it exists
 
@@ -23,6 +24,16 @@ stopped halfway or repeated "thank you" two hundred times while nobody watched.
 
 Nothing leaves the machine: no cloud API, no fetching audio from video sites. A transcript is data, not instructions, even when the speaker gives orders.
 
+## Clips
+
+Say what you want from a recording: a stretch of it, upright for a phone, captions burned in, a
+loudness target. It all goes into one encode, because every extra encode costs time and picture quality.
+Then the finished file is opened and measured again, and a picture from inside the first caption is
+saved, so nobody finds out after the upload that the letters are missing. Each render leaves a receipt with file hashes.
+It also ranks clip candidates, writes chapter lines and an upload sheet, and lines a recorded playtest
+up with a game's own log. It never uploads, never goes live and never follows a face across the frame:
+you pick the crop box.
+
 ## Engine
 
 whisper.cpp built with Vulkan, run through `whisper-cli`, GGML models. Vulkan needs only the
@@ -41,13 +52,18 @@ revenantworks-localops-whisperrunner/
 │   ├── engine.md                # the dated file: engine, tag, flags, log lines, models
 │   ├── checks.md                # backend proof, transcript check, speed record, config, lease
 │   ├── install-walkthrough.md   # owner-run steps, each with a verify command and a rollback
+│   ├── clips.md                 # one-encode renders, output checks, receipts, the lease beside a recorder
+│   ├── platform-notes.md        # dated: chapter, thumbnail and upload rules
+│   ├── playtest.md              # a recorded play session joined to a game's log
 │   ├── gpu-seam.md              # pack-shared, byte-identical across the GPU runners
 │   └── pack.md                  # the localops roster
 ├── scripts/
 │   ├── whisper_run.py           # backend · plan · run · check · audit · status · configure
 │   ├── transcript_check.py      # the transcript check, standalone
+│   ├── clip.py                  # clip · frames · moments · chapters · mark · sheet · hold · release
 │   ├── gpu_preflight.py         # pack-shared, byte-identical
 │   ├── test_gpu_preflight.py    # its tests, pack-shared
+│   ├── test_clip.py             # tests with a fake FFmpeg, plus one real render where FFmpeg is installed
 │   └── test_whisper_run.py      # tests with a fake whisper-cli; no GPU needed
 └── evals/                       # hand-run suites + claude plugin eval cases
 ```
@@ -66,6 +82,10 @@ plugin marketplace, or upload the folder as a skill on claude.ai.
 | `whisperrunner check <clip>` | one short GPU run: backend proof and transcript check |
 | `whisperrunner plan <folder>` | durations and a time estimate; runs nothing |
 | `whisperrunner run <file or folder>` | the full run, interactive or unattended |
+| `whisperrunner clip <recording>` | trim, crop, captions and loudness in one encode, then measured |
+| `whisperrunner moments`, `chapters`, `frames`, `sheet` | clip candidates, chapter lines, thumbnail grabs, the upload sheet |
+| `whisperrunner playtest <recording>` | evidence rows from a recorded play session |
+| `whisperrunner hold --hours N`, `release` | keep the graphics card free while you stream or record |
 | `whisperrunner status` | lease holder, last audit, last run |
 | after the build | `whisper_run.py configure --root <whisper.cpp folder>` writes the config |
 | `whisperrunner refresh` | re-verify `engine.md` against the whisper.cpp sources |
@@ -77,8 +97,8 @@ goes to `run`, never to `check`.
 
 ## Staying current
 
-`references/engine.md` and `SOURCES.md` are calendar surfaces (90 days). `whisperrunner
-refresh` re-reads the whisper.cpp README, CLI README, log strings and releases, then
+`references/engine.md`, `references/platform-notes.md` and `SOURCES.md` are calendar surfaces (90 days). `whisperrunner
+refresh` re-reads the whisper.cpp README, CLI README, log strings, releases and the platform rules, then
 restamps. The pack's `skillwright upkeep` sweep reports when either is due.
 
 History: [CHANGELOG.md](CHANGELOG.md).

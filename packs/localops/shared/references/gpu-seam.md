@@ -2,7 +2,7 @@
 
 **Read this file when:** any step is about to load a model or start GPU work
 (`run`, a `size` probe, an `audit` that loads to confirm context, a render, a
-transcription, an OBS session), when the user asks what is on the GPU or
+transcription, a recording session), when the user asks what is on the GPU or
 whether it is free, or when a load fails for memory or the device is lost. A
 run that loads nothing never opens it.
 
@@ -11,7 +11,7 @@ to the localops pack, not to one member. The source lives once in the pack's
 `shared/` folder; `tools/build.py` writes a byte copy into every holder and
 `--check` fails on any drift. Edit the shared source, never a member's copy.
 Three members put work on the GPU and carry both files: comfyrunner,
-whisperrunner and obsrunner. Any other program that loads a local model takes
+and whisperrunner. Any other program that loads a local model takes
 part by writing the same lease, with `lm-studio` as its holder name. This file
 is the pack's resource seam: one lease, one pre-flight, GPU and RAM together.
 
@@ -32,7 +32,7 @@ is the pack's resource seam: one lease, one pre-flight, GPU and RAM together.
 
 ## 1. Why this exists
 
-One graphics card serves LM Studio, ComfyUI, whisper.cpp and OBS's hardware
+One graphics card serves LM Studio, ComfyUI, whisper.cpp and a recorder's hardware
 encoder. A whole-machine crash happened while an image and video generation
 run in ComfyUI shared the card. The cause is not established. This file targets
 the one failure class the localops skills can control: **two GPU consumers
@@ -48,7 +48,7 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 
 | Field | Meaning |
 |---|---|
-| `holder` | `lm-studio`, `comfyrunner`, `whisperrunner`, `obsrunner`, or `owner` |
+| `holder` | `lm-studio`, `comfyrunner`, `whisperrunner`, or `owner` |
 | `purpose` | One line: what the holder is doing |
 | `started`, `expires` | ISO 8601 times **in UTC, ending in `Z`**; a local time without a zone is read as UTC. A holder sets a short expiry (30 minutes) and renews it. `started` also names the session: write it to the microsecond |
 | `est_vram_bytes` | The VRAM estimate the holder loaded against; `null` when unmeasured |
@@ -79,9 +79,9 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
   owner who holds it and why. Unattended: set the card aside as `GPU busy`.
 - **Stale** (past `expires`, or a file that does not parse): report it with its content.
   Interactive: the user decides. Unattended: never take it over; set aside.
-- **obsrunner `hold`** takes the lease for an OBS session on the hardware
-  encoder: no GPU render, load or transcription while OBS is live or
-  recording. A CPU path (a software encoder, whisper on the CPU) may still run.
+- **whisperrunner `hold`** takes the lease while the user streams or records
+  on the hardware encoder: no GPU render, load or transcription until
+  `release`. A CPU path (a software encoder, whisper on the CPU) may still run.
 
 ### Release verbs, per program
 
@@ -89,8 +89,7 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 |---|---|---|
 | lm-studio | `lms unload <instance id>` or `POST /api/v1/models/unload` | `--all`; an instance it did not load |
 | comfyrunner | `POST /free` `{"unload_models": true, "free_memory": true}` once its queue is empty | `POST /interrupt` |
-| whisperrunner | the whisper.cpp process exits; nothing stays resident | killing another program's process |
-| obsrunner | `release` after the session; OBS itself stays the user's | stopping a stream or recording |
+| whisperrunner | the whisper.cpp or FFmpeg process exits; a `hold` ends with `release` | killing another program's process; stopping a stream or recording |
 | owner | the user clears the file by hand | — |
 
 ## 3. Live occupancy — what is really there
@@ -128,8 +127,8 @@ comfyrunner does the mirror: it frees its own models at hand-back; LM Studio
 instances resident with no live lease are named and unloaded, each by its
 instance id (never `--all`), only on the user's yes (interactive) or when the
 owner set `unload_llm_before_run` (unattended); a live lease held by another
-holder means wait or set aside. whisperrunner and obsrunner never
-unload another holder's work; they wait or run on the CPU.
+holder means wait or set aside. whisperrunner never
+unloads another holder's work; it waits or runs on the CPU.
 
 ## 5. The pre-flight budget
 

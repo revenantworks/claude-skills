@@ -3,18 +3,15 @@
   "files": {
     "references/gpu-seam.md": [
       "comfyrunner",
-      "whisperrunner",
-      "obsrunner"
+      "whisperrunner"
     ],
     "scripts/gpu_preflight.py": [
       "comfyrunner",
-      "whisperrunner",
-      "obsrunner"
+      "whisperrunner"
     ],
     "scripts/test_gpu_preflight.py": [
       "comfyrunner",
-      "whisperrunner",
-      "obsrunner"
+      "whisperrunner"
     ]
   }
 }

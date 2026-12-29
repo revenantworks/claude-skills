@@ -141,7 +141,7 @@ class SubmitGate(TempState):
         v = self.verdict(self.small)
         self.file.unlink()
         self.assertIn("lease", self.submit(self.small, v)[1]["why"])
-        for holder, started, minutes in (("comfyrunner", "other", 30), ("obsrunner", "s1", 30), ("comfyrunner", "s1", -5)):
+        for holder, started, minutes in (("comfyrunner", "other", 30), ("whisperrunner", "s1", 30), ("comfyrunner", "s1", -5)):
             self.write_lease(holder, minutes, started)
             self.assertFalse(self.submit(self.small, v)[1]["submitted"], (holder, started, minutes))
         self.assertEqual(self.sent, [])

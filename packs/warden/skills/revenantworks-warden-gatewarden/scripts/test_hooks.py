@@ -1002,7 +1002,7 @@ class HookTestFileExemptionTests(unittest.TestCase):
 # ---------------------------------------------------------------- go-live block
 
 class GoLiveBlockTests(unittest.TestCase):
-    """One deny line per family in the spec, the classify allow, and benign calls."""
+    """One deny line per family in the spec, and benign calls."""
     BLOCK = [
         # obs-websocket request names (case-sensitive word match)
         "python -c \"import ws; ws.call('StartStream')\"",
@@ -1031,8 +1031,6 @@ class GoLiveBlockTests(unittest.TestCase):
         "git status && more obs-studio/basic/profiles/A/service.json",
     ]
     ALLOW = [
-        "python obs_ws.py classify StartStream",
-        "python scripts/obs_ws.py classify SetStreamServiceSettings",
         "python obs_ws.py call GetStats",
         "python send.py GetStats",
         "grep -rn StartStream packs/",
@@ -1050,14 +1048,14 @@ class GoLiveBlockTests(unittest.TestCase):
                 self.assertEqual(code, 2, f"{tool}: {cmd}")
                 self.assertIn("owner's button", err)
 
-    def test_classify_and_benign_calls_pass(self):
+    def test_benign_calls_pass(self):
         for cmd in self.ALLOW:
             code, _, err = run_hook("golive_block.py", bash(cmd))
             self.assertEqual(code, 0, f"{cmd}: {err}")
 
-    def test_classify_then_a_send_on_the_same_line_is_blocked(self):
-        cmd = "python obs_ws.py classify StartStream && python -c \"c.start_stream()\""
-        self.assertEqual(run_hook("golive_block.py", bash(cmd))[0], 2)
+    def test_the_retired_skills_script_gets_no_exception(self):
+        for cmd in ("python obs_ws.py classify StartStream", "grep -rn StartStream x && python -c \"c.start_stream()\""):
+            self.assertEqual(run_hook("golive_block.py", bash(cmd))[0], 2, cmd)
 
     def test_mcp_tool_names_are_blocked_on_any_server(self):
         for name in ("mcp__obs__start_stream", "mcp__streamdeck__toggle_stream", "mcp__x__set_stream_service",
@@ -1084,15 +1082,14 @@ class GoLiveBlockTests(unittest.TestCase):
             "file_path": "D:\\profile\\AppData\\Roaming\\obs-studio\\basic\\profiles\\Main\\basic.ini"}}
         self.assertEqual(run_hook("golive_block.py", ok)[0], 0)
 
-    def test_writing_a_script_that_goes_live_is_blocked_outside_obsrunner(self):
+    def test_writing_a_script_that_goes_live_is_blocked_everywhere(self):
         ev = {"tool_name": "Write", "tool_input": {"file_path": "C:\\work\\live.py",
                                                     "content": "client.start_stream()\n"}}
         self.assertEqual(run_hook("golive_block.py", ev)[0], 2)
         own = {"tool_name": "Edit", "tool_input": {
             "file_path": "packs/localops/skills/revenantworks-localops-obsrunner/scripts/obs_ws.py",
             "old_string": "a", "new_string": "DENY = {'StartStream': 'go-live'}"}}
-        code, _, err = run_hook("golive_block.py", own)
-        self.assertEqual(code, 0, err)
+        self.assertEqual(run_hook("golive_block.py", own)[0], 2)  # the retired skill's folder is no way around it
         notes = {"tool_name": "Write", "tool_input": {"file_path": "C:\\work\\notes.md",
                                                        "content": "StartStream is the owner's button"}}
         self.assertEqual(run_hook("golive_block.py", notes)[0], 0)

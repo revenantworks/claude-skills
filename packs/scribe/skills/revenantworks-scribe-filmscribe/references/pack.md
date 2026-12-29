@@ -22,7 +22,7 @@
 |---|---|---|
 | filmscribe | soundsmith (gamedev) | Left (filmscribe) owns: the score inside a film it builds, composed in code. Right (soundsmith) owns: game and brand audio, its briefs and the measured file checks. Router keys on: a film's score or any other sound. Cold-listing: one description (filmscribe names soundsmith) |
 | filmscribe | comfyrunner (localops) | Left (filmscribe) owns: a narrated map or 3D film page and its narration voice. Right (comfyrunner) owns: any other generated clip or voice-over, a game trailer's included. Router keys on: a narrated film page or a single generated file. Cold-listing: one description (filmscribe names comfyrunner) |
-| filmscribe | obsrunner (localops) | Left (filmscribe) owns: a film built from a script. Right (obsrunner) owns: cutting, captioning and chaptering a recording. Router keys on: built or recorded. Cold-listing: one description (filmscribe names obsrunner) |
+| filmscribe | whisperrunner (localops) | Left (filmscribe) owns: a film built from a script. Right (whisperrunner) owns: cutting, captioning and chaptering a recording. Router keys on: built or recorded. Cold-listing: both descriptions |
 | filmscribe | uismith (gamedev) | Left (filmscribe) owns: the film page, its player and its scenes. Right (uismith) owns: whether that page fits a phone and holds in both themes. Router keys on: the film or the page's fit. Cold-listing: one description (filmscribe names uismith) |
 
 **Pack conformance checks** (adopted 2026-10-01, scored on every member audit): **C-1 drift-audit verb** · **C-2 neutral default**.

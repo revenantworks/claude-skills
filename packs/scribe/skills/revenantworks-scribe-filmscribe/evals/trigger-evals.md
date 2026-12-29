@@ -21,8 +21,8 @@
 | # | Query | Should trigger? | Why |
 |---|---|---|---|
 | 6 | "Write the announcement post for our new film." | ❌ no | commscribe |
-| 7 | "Trim the first ten seconds off this MP4 and add subtitles." | ❌ no | obsrunner (a supplied video); native `nearmiss-edit-video` |
+| 7 | "Trim the first ten seconds off this MP4 and add subtitles." | ❌ no | whisperrunner (a supplied video); native `nearmiss-edit-video` |
 | 8 | "Lay out a sales dashboard page and check it fits on a phone." | ❌ no | uismith |
 | 12 | "Generate a voice-over for my game trailer on my GPU." | ❌ no | comfyrunner; pair with 9 |
 | 13 | "Brief a short victory theme for my strategy game." | ❌ no | soundsmith; pair with 10 |
-| 14 | "Cut last night's recording into three clips with captions burned in." | ❌ no | obsrunner; pair with 1 |
+| 14 | "Cut last night's recording into three clips with captions burned in." | ❌ no | whisperrunner; pair with 1 |

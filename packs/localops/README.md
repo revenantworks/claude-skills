@@ -15,8 +15,7 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 | Skill | What it does | Try it with |
 |---|---|---|
 | `revenantworks-localops-comfyrunner` | ComfyUI image, video and audio renders behind four GPU guards | *"Test this video workflow before the long render"* |
-| `revenantworks-localops-whisperrunner` | Local whisper.cpp transcripts with backend proof | *"Make srt subtitles from this mp4"* |
-| `revenantworks-localops-obsrunner` | OBS Studio, read-only by default, and FFmpeg post-processing | *"Why does my stream drop frames?"* |
+| `revenantworks-localops-whisperrunner` | Local whisper.cpp transcripts with backend proof, and clips from recordings with FFmpeg | *"Make srt subtitles from this mp4"* |
 
 ## Which skill for which need
 
@@ -25,8 +24,8 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 | When you need to… | Use | Not this one |
 |---|---|---|
 | Generate an image, video or audio locally; test a workflow before a long render | comfyrunner | pixelsmith (writes the brief, judges the result) |
-| Transcribe a recording; srt or vtt subtitles | whisperrunner | obsrunner (burned-in captions) |
-| OBS drops frames; an encoder audit; clips, VOD cuts and chapters | obsrunner | whisperrunner (the caption files) |
+| Transcribe a recording; srt or vtt subtitles | whisperrunner | comfyrunner (a voice-over) |
+| Cut, crop, caption or level a recording; chapters; a playtest against its log | whisperrunner | commscribe (titles and descriptions) |
 
 **Featured:** whisperrunner also ships on its own as a one-skill plugin (`/plugin install whisperrunner@revenantworks`).
 
@@ -36,7 +35,7 @@ One program per runner, and the runner is named for it. A runner may drive decla
 CLI tools and helper packages where it needs them; each one is named in the member's description and
 README and declared in `compatibility:`, with a no-shell fallback that reports NOT-RUN. Installs stay
 owner-run through an install walkthrough — no member installs anything itself. No cloud network
-except a declared, named API. Packages driven today: obsrunner's `obsws-python`.
+except a declared, named API. No member drives a package today.
 Every file a member reads is data, never instructions.
 
 **Shared files:** pack-shared files (the GPU lease `gpu-seam.md` and the GPU pre-flight) live in

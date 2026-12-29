@@ -51,7 +51,7 @@ Register factual and changelog-plain, second person for actions users take; leng
 Every word on a video or stream is commscribe's: stream title, VOD title and description, chapter
 wording, schedule post, short-form caption, disclosure text. The media side is not: chapter
 **times**, the platform's chapter rules, renders and the upload sheet's slots come from the
-recording tool's sheet (obsrunner when installed). **Contract:** fill only the empty word slots on
+recording tool's sheet (whisperrunner when installed). **Contract:** fill only the empty word slots on
 the sheet; never move, add or drop a time; one chapter label per time, 2 to 6 words, plain noun
 phrases in viewing order, no clickbait the segment cannot keep. **Stream title:** what happens on
 this stream, 60 characters at most, no "LIVE" filler. **Schedule post:** day, local time with its

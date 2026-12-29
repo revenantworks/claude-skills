@@ -1,9 +1,9 @@
 # claude-skills
 
-**21 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
+**20 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
 evidence, and works alone.**
 
-[![skills: 21](https://img.shields.io/badge/skills-21-2a78d6)](#the-packs)
+[![skills: 20](https://img.shields.io/badge/skills-20-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
 [![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
@@ -133,12 +133,12 @@ each one loads only when a request needs it.
 | [**foundation**](packs/foundation/) | 5 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, usage pacing | none | `/plugin install foundation@revenantworks` |
 | [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
 | [**warden**](packs/warden/) | 3 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
-| [**localops**](packs/localops/) | 3 | Local programs, one per runner: ComfyUI, whisper.cpp, OBS | whisperrunner | `/plugin install localops@revenantworks` |
+| [**localops**](packs/localops/) | 2 | Local programs, one per runner: ComfyUI renders, and whisper.cpp transcripts with FFmpeg clips | whisperrunner | `/plugin install localops@revenantworks` |
 | [**gamedev**](packs/gamedev/) | 5 | Game development: pixel art across zoom bands, Godot build proof, game audio by the numbers, test-first game code, screen direction with a fit probe | pixelsmith | `/plugin install gamedev@revenantworks` |
 
 A note on scripts: some skills ship small Python helper scripts that use only Python's built-in
 standard library. Python 3 runs them with nothing to `pip install`, and each skill still works
-without them. Two need one package you install yourself: obsrunner (`obsws-python`, live work only) and uismith (Playwright, for its probe). filmscribe needs several:
+without them. One needs a package you install yourself: uismith (Playwright, for its probe). filmscribe needs several:
 npm packages, four Python packages, a Chromium build and a voice model.
 
 ### foundation · the wrights
@@ -185,8 +185,7 @@ walkthrough. Featured: **whisperrunner**.
 | Skill | What it does | Try it with |
 |---|---|---|
 | [comfyrunner](packs/localops/skills/revenantworks-localops-comfyrunner/) | Runs ComfyUI image, video and audio renders behind GPU guards | *"Test this video workflow before the long render"* |
-| [whisperrunner](packs/localops/skills/revenantworks-localops-whisperrunner/) | Transcribes local audio and video with whisper.cpp, with backend proof | *"Transcribe this meeting recording"* |
-| [obsrunner](packs/localops/skills/revenantworks-localops-obsrunner/) | Drives OBS Studio, read-only by default, and cuts clips and chapters with FFmpeg | *"Why does my stream drop frames?"* |
+| [whisperrunner](packs/localops/skills/revenantworks-localops-whisperrunner/) | Transcribes local audio and video with whisper.cpp, with backend proof, and cuts recordings into captioned clips | *"Transcribe this meeting recording"* · *"Make an upright clip of 12:00 to 12:45 with captions"* |
 
 ### gamedev · the smiths
 

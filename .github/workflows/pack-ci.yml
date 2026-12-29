@@ -54,7 +54,7 @@ jobs:
   # suites below need the rig (winreg, ctypes.windll, a GPU, OBS), and so do the
   # tests and selftests of .claude/hooks. tools/test_ci_local.py fails when a member with tests
   # stands in neither list. A suite that runs 0 tests fails, as in ci_local.
-  # Rig-only: dispatchwright comfyrunner obsrunner whisperrunner
+  # Rig-only: dispatchwright comfyrunner whisperrunner
   member-suites:
     runs-on: ubuntu-latest
     timeout-minutes: 10

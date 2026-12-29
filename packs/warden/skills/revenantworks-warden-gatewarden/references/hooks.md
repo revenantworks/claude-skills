@@ -657,23 +657,22 @@ start or stop a stream, the virtual camera or an output, or to read or change th
   same machine's too) as its output, a variable the line sets included; the refusal never shows the
   address, and one after `-i` passes;
 - a `foreach` that runs what a file filter with a hint word finds (`Get-ChildItem '*stream*'`);
-- writing any of these into a script file outside obsrunner's `scripts/` folder (in gatewarden, only
+- writing any of these into a script file (in gatewarden, only
   `golive_block.py` by exact name and the hook-test batteries, any `test_hooks*.py` in `scripts/`,
   may hold them);
 - the unwrapped forms: a spliced or concatenated name (`Start""Stream`, `"Start" + "Stream"`), an
   encoded command, and a script file run or piped into an interpreter that holds a name.
 
-Allowed: `obs_ws.py classify <Name>` (prints a tier, sends nothing), read-only searches that only name
+Allowed: read-only searches that only name
 a request, listing the profile folder (a listing whose output another command reads on is a read), a
 search of OBS's own source code (a folder named `obs-studio` that is not this machine's own), and every
-other request (`GetStats` included). obsrunner's own allow-list refuses the same requests inside its
-script; this hook is the second lock for other routes, such as an ad-hoc one-liner or an installed OBS
-MCP server.
+other request (`GetStats` included). No skill here drives OBS; the hook covers every route, such as an ad-hoc one-liner,
+a script or an installed OBS MCP server.
 
 **Refusal texts.** Every refusal names its rule as `rule golive_block.<name>` (`request`,
 `service-json`, `send-address`, `write`, `mcp`, `hidden-run`, `unread`, `unparseable`, `runtime`,
 `size`, `budget`, `input`), keeps "go-live and stream-key requests are the owner's button" where a request or the key
-is named, and says what passes: `obs_ws.py classify <Name>`, a search that only names a request,
+is named, and says what passes: a search that only names a request,
 `GetStats` and the other read-only requests; for a script it cannot read, a script file on disk run
 by name, written with the Write tool first. The rule id in modes and the event log stays
 `golive_block`.
@@ -682,8 +681,7 @@ by name, written with the Write tool first. The rule id in modes and the event l
 Claude is asked for is refused, one the owner makes is not. Not seen: a script file or a program that
 finds the folder by itself, and a path whose first part is a variable the line does not set
 (`rg foo $DIR`). A search of the whole home folder is refused even where the tool skips hidden folders.
-A request name built at run time inside a script file the hook never saw is outside its reach;
-obsrunner's allow-list covers its own.
+A request name built at run time inside a script file the hook never saw is outside its reach.
 
 **An entry written before the matcher named `Grep`** never sends that tool to this hook. Run
 `perm_audit.py harden --add-hooks` on the settings file once more: it adds the missing name.

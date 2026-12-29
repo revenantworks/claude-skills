@@ -182,7 +182,7 @@ class LiveShared(unittest.TestCase):
         roster = [m for m, _, _ in build.pack_members(text, "localops")]
         n, probs, _ = capture(build.sync_shared, "localops", roster, build.ROOT, False)
         self.assertEqual(probs, [])
-        self.assertGreaterEqual(n, 8)  # the seam and the pre-flight, in at least four GPU members
+        self.assertGreaterEqual(n, 6)  # the seam, the pre-flight and its tests, in both GPU members
 
 
 if __name__ == "__main__":

@@ -81,7 +81,7 @@ $h = "$HOME\.claude\hooks\gatewarden"
 '{"tool_name":"Read","tool_input":{},"agent_id":"t1","agent_type":"none"}' | python "$h\call_cap.py"; $LASTEXITCODE           # 0
 '{"tool_name":"Agent","tool_input":{}}' | python "$h\launch_throttle.py"; $LASTEXITCODE                                       # 0 (prints "not enforced" if no meter file)
 '{"tool_name":"Bash","tool_input":{"command":"python send.py StartStream"}}' | python "$h\golive_block.py"; $LASTEXITCODE       # 2
-'{"tool_name":"Bash","tool_input":{"command":"python obs_ws.py classify StartStream"}}' | python "$h\golive_block.py"; $LASTEXITCODE  # 0
+'{"tool_name":"Bash","tool_input":{"command":"grep -rn StartStream notes/"}}' | python "$h\golive_block.py"; $LASTEXITCODE  # 0
 '{"tool_name":"mcp__obs__start_stream","tool_input":{}}' | python "$h\golive_block.py"; $LASTEXITCODE                         # 2
 '{"tool_name":"Bash","tool_input":{"command":"sed -i s/a/b/ x.txt"},"cwd":"."}' | python "$h\work_guard.py"; $LASTEXITCODE     # 2 (hard: use the Edit tool)
 '{"tool_name":"Bash","tool_input":{"command":"git commit -m \"never sed -i\""},"cwd":"."}' | python "$h\work_guard.py"; $LASTEXITCODE    # 0 (a message is data)

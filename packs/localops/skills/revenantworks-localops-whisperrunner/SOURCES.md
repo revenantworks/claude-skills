@@ -85,3 +85,52 @@ Nothing is copied from the incumbents. The adopted patterns (Windows-native path
 non-WAV input, turbo on GPU and q5_0 on CPU, a time estimate before a batch, "nothing leaves the
 machine") are ideas, re-implemented. whisper.cpp is MIT; this skill drives it as a tool and
 ships none of its code.
+
+## From obsrunner (its clip half, folded in 2026-12-29)
+
+### Platforms and policy (read 2026-12-24 where readable; dated copy is `references/platform-notes.md`)
+
+- A major video platform's help on chapters and thumbnails; its API revision history
+  (no private-only rule) and developer policies (consent for automated actions, no
+  download or caching of platform video).
+- A streaming platform's API reference (clips, markers, schedule, chat). Its developer agreement
+  did not render for the fetcher: **unverified**.
+- Enhanced Broadcasting and enhanced-RTMP guides (RX 6000 support, HEVC ingest, 2 s keyframes,
+  CBR); disclosure and music-muting guidance (secondary sources; never legal advice).
+
+### Playtest mode (read 2026-10-21; `references/playtest.md`)
+
+- **OBS 30.2.0 release notes** (2024-07-12): Hybrid MP4 with chapter markers via a hotkey.
+- **whisper.cpp README** (VAD section), raw: with `--vad` only detected speech reaches Whisper.
+  Koenecke et al., "Careless Whisper" (FAccT 2024, arXiv 2402.08021): hallucinated phrases linked
+  to longer non-vocal stretches.
+- **Godot docs** (Logger class 4.7, logging tutorial, `Time`): custom loggers since 4.5, threads,
+  monotonic ticks; the Godot side is godotsmith's.
+- **jsonlines.org** (the format rules); **MDN Same-origin policy** (`file://` origins, `<script
+  src>` embedding allowed where `fetch` is not).
+- Bug-report fields (a game-developer trade article, 2018), timestamped playtest notes (a
+  playtest service's help pages), think-aloud prompting (NN/g, 2012).
+- **Measured locally, 2026-10-21**, on one 21-minute Game Bar recording: birth time vs name vs
+  `creation_time` vs modified time and duration; variable frame rate; one mixed audio track; a
+  save anchor inside a 2 s frame window; `check` without VAD looping one line 88 times against
+  `run` with VAD passing; cue-word recall 4/25 strict and 22/25 with the soft tier.
+
+### Clip parity (kinocut read 2026-12-23, openshorts 2026-10-01, ffmpeg-skill 2026-12-29)
+
+- **ffmpeg-skill** (github.com/kajisho5/ffmpeg-skill, MIT, 5.x): one program for any FFmpeg edit, with
+  face-following vertical frames, word-lit captions, pauses taken out and a browser editor. Three ideas
+  adopted, no code: every change in one encode, the finished file measured again for loudness, and a
+  picture from inside a caption, because a successful encode does not show that the letters are there.
+- **kinocut** (Apache-2.0): preflight, gates and hash receipts on renders. Met.
+- **openshorts** (MIT core): long video to shorts, moments picked by a cloud model by default.
+
+| Line | ffmpeg-skill | kinocut | openshorts | whisperrunner | Case |
+|---|---|---|---|---|---|
+| Trim, crop, captions, loudness in one encode | met | partial | n/a | met | T17 |
+| Finished file measured again | met | met | beaten | met | T17, T18 |
+| Follows a face, takes pauses out | met | n/a | met | out of scope (fixed box; an editor) | T24 |
+| GPU shared with other local AI jobs | beaten | beaten | beaten | **beaten** | T16, `clip-lease-live` |
+| Hash receipt per render | not found | met | beaten | met | T17 |
+| Recorded playtest joined to a game's log | none | none | none | **beaten** | T26, `clip-playtest-anchor` |
+
+For general editing ffmpeg-skill is the deeper tool, and the reply may say so.

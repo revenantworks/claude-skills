@@ -116,7 +116,7 @@ listeners across the tree: a day ended, the game paused, a setting changed.
 ## 6. A play log and engine errors
 
 A play log lets a recorded playtest be joined to what the game did. The contract (fields, kinds,
-segments, the mark key, how a recording is aligned) is obsrunner's `playtest` reference; this is
+segments, the mark key, how a recording is aligned) is whisperrunner's `playtest` reference; this is
 the Godot side.
 
 - **One autoload, JSON Lines, one file per launch** under `user://`, written only off headless
