@@ -15,9 +15,9 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 | Skill | What it does | Try it with |
 |---|---|---|
 | `revenantworks-gamedev-pixelsmith` | Pixel art that reads at every zoom band, including a pixelated-3D band | *"This hut vanishes against the grass when zoomed out"* |
-| `revenantworks-gamedev-godotsmith` | Godot 4.x conventions, build proof and asset intake | *"GUT is green, but did every test file parse?"* |
+| `revenantworks-gamedev-godotsmith` | Proves that a Godot 4 project really works: honest test counts, CI checks that can fail, gate verdicts, code review, and the release checks of an addon | *"GUT is green, but did every test file parse?"* |
 | `revenantworks-gamedev-soundsmith` | Game audio direction judged by numbers | *"What LUFS should my game's SFX hit?"* |
-| `revenantworks-gamedev-slicesmith` | The coding loop: spec, plan, thin slices, red first, verify, commit — Godot first, and TypeScript, Python or any repo whose CI names its tests; a done gate on every slice and a reproduce-first fix | *"Implement autosave, one slice at a time"* |
+| `revenantworks-gamedev-slicesmith` | Builds a feature or fixes a bug in thin slices, each proven by a test that failed first and each something a player can reach. Godot first, any code with tests | *"Implement autosave, one slice at a time"* |
 | `revenantworks-gamedev-uismith` | Design direction for game menus and HUD, dashboards, artifacts and plugin panes, and a rendered fit probe at every width and theme (optional Playwright) | *"Design the pause menu for gamepad"* |
 
 ## Which skill for which need
@@ -28,10 +28,11 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 |---|---|---|
 | Believe a test run: did every script parse, do the counts match the guards | godotsmith `check`, `guard` | slicesmith (it runs the loop, not the ruling) |
 | Rule whether a milestone gate may close, or a figure passes | godotsmith `gate` | slicesmith `exit` (it brings the evidence) |
+| Check a Godot addon before its release: licence, notice, version, support, zip | godotsmith `addon` | landwright (the merge, the tag, the release) |
 | Read Godot code against the conventions: signals, ownership, saves, an event bus, C# signals, export | godotsmith `review` | slicesmith (it writes the code) |
 | Write audio and texture import settings; check integer zoom and nearest filtering | godotsmith `intake` | pixelsmith (whether the art reads) |
 | Build a feature, mechanic or milestone test-first; the next slice | slicesmith `slice`, `plan` | godotsmith (proof, not the build) |
-| Fix a bug starting from a reproduction, one hypothesis at a time (a game bug; in another repo when a reproduce-first fix is asked for) | slicesmith `fix` | godotsmith `review` (reads, never fixes) |
+| Find the cause of a bug a player or user sees, and fix it | slicesmith `fix` | landwright `cause` (a red check nobody can explain) |
 | Is this slice done: expected test total, the new test inside the count | slicesmith `slice` | godotsmith `check` (believes a Godot run's counts) |
 | Mutation sample, property tests and a second-opinion review before a milestone exits | slicesmith `exit` | godotsmith `gate` (rules on the figure) |
 | A sprite or hut vanishes at a zoom band; a cross-band look test | pixelsmith `test` | comfyrunner (runs the render) |

@@ -197,9 +197,9 @@ exception: uismith's probe uses Playwright for Python if you install it, loads t
 | Skill | What it does | Try it with |
 |---|---|---|
 | [pixelsmith](packs/gamedev/skills/revenantworks-gamedev-pixelsmith/) | Directs pixel art that must read at every zoom band, including a pixelated-3D band | *"This hut vanishes against the grass when zoomed out"* |
-| [godotsmith](packs/gamedev/skills/revenantworks-gamedev-godotsmith/) | Godot 4.x conventions and the proof that a build is really green | *"GUT is green, but did every test file parse?"* |
+| [godotsmith](packs/gamedev/skills/revenantworks-gamedev-godotsmith/) | Proves that a Godot 4 project really works: honest test counts, CI checks that can fail, gate verdicts, code review, and the release checks of an addon | *"GUT is green, but did every test file parse?"* |
 | [soundsmith](packs/gamedev/skills/revenantworks-gamedev-soundsmith/) | Directs game audio and judges it by numbers: loudness, true peak, loop seams | *"What LUFS should my game's SFX hit?"* |
-| [slicesmith](packs/gamedev/skills/revenantworks-gamedev-slicesmith/) | Writes game code test-first in thin slices a player can reach, with a Godot verify ladder and an honest commit per slice | *"Implement autosave, one slice at a time"* |
+| [slicesmith](packs/gamedev/skills/revenantworks-gamedev-slicesmith/) | Builds a feature or fixes a bug in thin slices, each proven by a test that failed first and each something a player can reach. Godot first, any code with tests | *"Implement autosave, one slice at a time"* |
 | [uismith](packs/gamedev/skills/revenantworks-gamedev-uismith/) | Directs game menus, HUD, dashboards and panes, critiques built pages, and measures their fit at every width and theme | *"This page scrolls sideways on my phone in dark mode"* |
 
 ## Featured skills
