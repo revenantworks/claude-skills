@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-dispatchwright
-description: Plans and paces big work. Splits a large request into tiered units, dispatches them and checks each against the repo; reads the usage meters and says what fits before a reset. Trigger when work needs many agents or spans many repos or files (rebuild, sweep, migrate, 'do all of this'); when subagents would launch with no model or effort; for the plan table (units, models, tokens, meters) before launch; to resume a unit that died or hit a limit; when units share a repo. Also for usage — what can still run at N% weekly, does this fit before the reset, what ate my usage overnight, which skill or subagent used the tokens, CI minutes running low, context running high (compact or clear?), a new model's measured baseline. Or say dispatchwright (plan, dispatch, resume, audit, usage, mode, fit, context, uba, baseline, spend, refresh). Hooks and the meter statusline are rigwright's; schedules agentwright's; the handoff handoffwright's; cutting CI time landwright's.
+description: Plans and paces big work. Splits a large request into tiered units, dispatches them and checks each against the repo; reads the usage meters and says what fits before a reset. Trigger when work needs many agents or spans many repos or files (rebuild, sweep, migrate, 'do all of this'); when subagents would launch with no model or effort; for the plan table (units, models, tokens, meters) before launch; to resume a unit that died or hit a limit; when units share a repo. Also for usage — what can still run at N% weekly, does this fit before the reset, what ate my usage overnight, which skill or subagent used the tokens, CI minutes running low, context running high (compact or clear?), a new model's measured baseline. Or say dispatchwright (plan, dispatch, resume, audit, usage, mode, fit, context, uba, baseline, spend, refresh). Hooks, the meter statusline and schedules are rigwright's; the handoff handoffwright's; cutting CI time landwright's.
 license: Apache-2.0
 compatibility: Optional stdlib scripts - suite_slot.py, rig_gate.py, ledger_row.py, tracker_sync.py, worktree_remove.py. Writes a ledger and unit briefs, and its own meter files in ~/.dispatch. Units commit locally; pushes go to origin only, batched, behind the section 5 identity check. Without git a row reads unverified, never done. Without subagents a run ends at the tiered plan. Usage reads ~/.claude/usage-windows.json when present, else asks. Two owner-installed forcing hooks are optional.
 metadata:
@@ -16,8 +16,8 @@ metadata:
 
 A big request does not survive one flat conversation. dispatchwright turns it into units small
 enough to finish, tiers each from its own table, dispatches it with a durability
-contract, and reconciles the result against the repo, never against an agent's own report. Its other
-half reads the usage meters and says what fits before a reset (`references/pace.md`).
+contract, and reconciles the result against the repo, never against an agent's own report. It also
+reads the usage meters and says what fits before a reset (`references/pace.md`).
 
 **Workflow:** Shape check → Decompose → Tier → Durability contract → Wave execution → Escalation
 → Reconcile
@@ -54,7 +54,7 @@ one large request into tiered, recoverable units and run them (`plan` builds the
 wave table and stops for your go; `dispatch` launches an approved wave; `resume` picks a dead or
 stalled run back up from the ledger and the remote; `audit` reconciles a run against origin).
 `usage` reads your meters and says what fits before a reset; `context` says compact or clear.
-Unattended schedules are agentwright's. What needs to fan out, or what do you want paced?"* — and stop.
+Unattended schedules are rigwright's. What needs to fan out, or what do you want paced?"* — and stop.
 
 **`dispatchwright plan`** (or any request shaped like a fan-out): run Shape check. If it is not a
 fan-out, say so in one line and stop — recommend the main conversation, a subagent, or a skill. If
@@ -96,11 +96,10 @@ at the 60-day stamp or on a new model.
 ## 1 · Scope and seams
 
 dispatchwright owns turning a request already judged worth fanning out into dispatched units that
-finish, land, and get checked against reality. Tiering is its own job (§4). Four seams bound it:
+finish, land, and get checked against reality. Tiering is its own job (§4). Three seams bound it:
 
-- **Where the trigger lives is rigwright's** — the hook or CLAUDE.md rule that makes a big request
-  reach for dispatchwright is placed by rigwright.
-- **Unattended runs are agentwright's, whole.** A wave inside one session with a human reading the
+- **Where the trigger lives, and every unattended run, are rigwright's** — the hook or CLAUDE.md rule
+  that makes a big request reach for dispatchwright, and anything on a schedule. A wave inside one session with a human reading the
   outcome is in scope; a cron job, a routine, or anything firing with nobody reading is not.
 - **A general session handoff is handoffwright's.** Inside a fan-out this ledger and `resume` carry
   the state; handoffwright covers the rest.

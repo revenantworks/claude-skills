@@ -22,4 +22,4 @@ and holds no value. No row matches, or the command runs wrapped: read `failure-p
 | `vault-read-prints` | `op read`, `op item get --reveal`, `op inject` to stdout, `op run --no-masking`, `bw get`, `bw list items`, `bws secret get`, `vault kv get` | success | `op run --env-file .env.tpl -- <cmd>`; `bws run -- <cmd>` |
 | `ps-convertfrom-secure` | `ConvertFrom-SecureString -AsPlainText`, `.GetNetworkCredential().Password` | success | keep the `SecureString`; pass the credential object |
 | `unknown-failure-path` | a script or SDK call (`python`, `node`, `pwsh`, `npx` …) that takes a secret-named variable | failure (HTTP error bodies, tracebacks, debug logs) | `preflight.py run -- <program> <args>` |
-| `literal-secret` | a token-shaped literal, an opaque value in a credential header, or one assigned to a secret-named variable | already: it is in the transcript and shell history | stop; `keywarden leak` (rotate first) |
+| `literal-secret` | a token-shaped literal, an opaque value in a credential header, or one assigned to a secret-named variable | already: it is in the transcript and shell history | stop; `shieldwarden leak` (rotate first) |

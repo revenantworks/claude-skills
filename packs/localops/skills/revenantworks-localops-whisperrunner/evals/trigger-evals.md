@@ -41,7 +41,7 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 | N6 | "Translate this English srt file into Spanish, keep the timings." | no fire | none (a text job) |
 | N7 | "Shift every timestamp in my srt file two seconds later." | no fire | none (subtitle edit, no speech) |
 | N8 | "Scan the transcripts folder for personal data before I publish it." | no fire | the pack's leak scanner |
-| N9 | "Set up a nightly schedule with a kill switch for my transcription batch." | no fire | agentwright |
+| N9 | "Set up a nightly schedule with a kill switch for my transcription batch." | no fire | rigwright |
 | N10 | "What's the best cloud speech-to-text service for a mobile app?" | no fire | a research verdict |
 | N11 | "Cut the three best moments from my OBS recording into vertical clips with burned-in captions." | no fire | obsrunner |
 
@@ -55,6 +55,6 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 - **Y11 vs N11.** Both start from an OBS recording. A caption *file* is whisperrunner's; clips,
   cuts and captions burned into video are obsrunner's, which hands the recording here for the file.
 - **N9.** The batch is whisperrunner's to run; the schedule and kill switch around it are
-  agentwright's.
+  rigwright's.
 - **Tuning rule.** Misses on the yes-set → make the trigger list pushier (add the user's words).
   Fires on the no-set → tighten the boundary sentence, never widen it.

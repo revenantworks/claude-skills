@@ -1,6 +1,6 @@
 ---
 name: revenantworks-localops-comfyrunner
-description: Runs image, video and audio generation on a local ComfyUI server and guards the GPU before long renders. Trigger to generate an image, video, audio or music locally; to run, test or check a ComfyUI workflow before a long or queued render; when a video render crashed the PC, ran out of memory or hung in VAE decode; to render while LM Studio holds the GPU; to run a pixelsmith brief locally; or say comfyrunner (audit, check, test, run, status, doctor). Refuses an untiled video decode and scores resolution x frames. Briefs and judging art are pixelsmith's; sound briefs soundsmith's; schedules agentwright's.
+description: Runs image, video and audio generation on a local ComfyUI server and guards the GPU before long renders. Trigger to generate an image, video, audio or music locally; to run, test or check a ComfyUI workflow before a long or queued render; when a video render crashed the PC, ran out of memory or hung in VAE decode; to render while LM Studio holds the GPU; to run a pixelsmith brief locally; or say comfyrunner (audit, check, test, run, status, doctor). Refuses an untiled video decode and scores resolution x frames. Briefs and judging art are pixelsmith's; sound briefs soundsmith's; schedules rigwright's.
 license: Apache-2.0
 compatibility: Requires a ComfyUI server reachable over local HTTP (default 127.0.0.1 port 8188). Optional, declared - Python 3 to run scripts/workflow_guard.py, comfy_client.py and gpu_preflight.py (run, not read) and pixelsmith's scripts/pixel_post.py when pixelsmith is installed, and the lms CLI for the LLM unload. Without a shell it hands back curl commands and marks each check NOT-RUN. No packages, no cloud network. The sibling pixelsmith is named, never required.
 metadata:
@@ -95,4 +95,4 @@ Bare invocation ("comfyrunner"): at most four sentences — what it does, the en
 
 **Without a shell** it hands back the exact `curl` commands (comfy-api.md, "Degrading without a shell") and marks every guard NOT-RUN; an unattended run with a NOT-RUN guard is refused.
 
-**It does not direct art** — the brief, the palette and the acceptance test are pixelsmith's. **It does not run LM Studio models**, **write prompt text for a cloud model** (promptwright), or **design the schedule, guardrails and kill switch** around an unattended run (agentwright).
+**It does not direct art** — the brief, the palette and the acceptance test are pixelsmith's. **It does not run LM Studio models**, **write prompt text for a cloud model** (promptwright), or **design the schedule, guardrails and kill switch** around an unattended run (rigwright).

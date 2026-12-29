@@ -74,5 +74,5 @@ NOT RUN.
 ## What it is not
 
 It does not write art briefs or judge art (pixelsmith), run LM Studio models, or design the schedule and kill switch around an unattended
-run (agentwright). It never starts or restarts ComfyUI, never edits its launch
+run (rigwright). It never starts or restarts ComfyUI, never edits its launch
 flags, never interrupts a running job, and never commits or sends anything.

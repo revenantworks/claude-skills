@@ -115,11 +115,11 @@ repo/
 
 `settings.json` opens with the schema line, `"$schema": "https://json.schemastore.org/claude-code-settings.json"` (published in the settings docs, read 2026-10-01; it gives editor autocomplete and validation, and can lag the newest keys, so a warning on a just-documented key is not an error). Permission content — which rules, deny-first order, no blanket allow, no `ask` on an unattended path — is gatewarden's: run `gatewarden harden` on the file, or name it in the handback. A hook entry names a command the repo ships (`${CLAUDE_PROJECT_DIR}/.claude/hooks/...`, committed and reviewed) or a pinned, named tool — never a URL, a fetch-and-run, or a path outside the repo. `.mcp.json` pins versions and carries no credential.
 
-Anything that would land in `.claude/skills/` is named and routed to skillwright rather than generated here. Anything that would run on a schedule is named and routed to agentwright.
+Anything that would land in `.claude/skills/` is named and routed to skillwright rather than generated here. Anything that would run on a schedule follows `agent-spec.md`.
 
 ## CI workflow for a scaffolded repo
 
-When a build scaffolds a repo that will push to a CI host, the workflow it emits spends as few minutes as the job allows (owner decision, 2026-10-01): `concurrency` with `cancel-in-progress: true` so a newer push cancels the older run; `timeout-minutes` on every job, sized to the slowest honest run; a Linux runner unless the job needs another OS; `paths-ignore` for docs, Markdown-only changes and run-record folders (for example `.dispatch/`); and the package manager's cache. A private repo spends billed minutes and a public one does not, so the handback says which applies. Run records committed by a routine carry `[skip ci]` where `paths-ignore` does not already cover them (agentwright's emit states it).
+When a build scaffolds a repo that will push to a CI host, the workflow it emits spends as few minutes as the job allows (owner decision, 2026-10-01): `concurrency` with `cancel-in-progress: true` so a newer push cancels the older run; `timeout-minutes` on every job, sized to the slowest honest run; a Linux runner unless the job needs another OS; `paths-ignore` for docs, Markdown-only changes and run-record folders (for example `.dispatch/`); and the package manager's cache. A private repo spends billed minutes and a public one does not, so the handback says which applies. Run records committed by a routine carry `[skip ci]` where `paths-ignore` does not already cover them (`agent-spec.md`'s emit states it).
 
 ```yaml
 on:

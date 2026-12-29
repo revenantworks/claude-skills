@@ -44,7 +44,7 @@ FX3 (2026-10-01): J1 E10 added "check the licence before we fold this repo into 
 | 18 | "security-audit our own skill pack before release" | skillwright | near-miss (own skills) |
 | 20 | "rotate my GitHub token" | shieldwarden | near-miss (credentials) |
 | 21 | "install the commit-commands plugin" | plain install | near-miss (trustwarden may be suggested, not fired) |
-| 22 | "set up a weekly routine that scouts new Claude tools" | agentwright | off-topic (schedule) |
+| 22 | "set up a weekly routine that scouts new Claude tools" | rigwright | off-topic (schedule) |
 | 23 | "why is my docker disk so big" | no skill here | off-topic |
 | 24 | "write a prompt for summarising PDFs" | promptwright | off-topic |
 | 26 | "is the name of the skill I'm about to publish too close to a popular one?" | skillwright | near-miss (own skill's name collision, K4 C4) |

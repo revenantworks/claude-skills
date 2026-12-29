@@ -44,7 +44,9 @@ skill), upload the zip.
 | `rigwright audit` | Runs `/doctor` and `/doctor prompt-audit` first, then scores placement, budget, enforceability, rot, coverage. Reports, never rewrites |
 | `rigwright learn` | Places each lesson of a session by the layer table and gates one diff per file |
 | `rigwright slim` | Cuts what standing config costs with every rule kept: resolves what loads, applies lossless rungs, gates any lossy cut, states the per-turn arithmetic. Runtime output cutting is left to external tools (caveman, rtk), optional |
-| `rigwright refresh` | Re-verifies `surface-notes.md` against current docs, restamps that file only |
+| `rigwright agent` | Designs the operating spec of a bot, routine or scheduled task, or audits an existing one: blast radius, caps, kill switch, cadence, retries, output, untrusted input |
+| `rigwright emit` | Renders that spec as a paste-ready Cowork task, routine, scheduled task or CI job, and names what the target cannot enforce. Never enables it |
+| `rigwright refresh` | Re-verifies `surface-notes.md` (or `agent-platforms.md`) against current docs, restamps that file only |
 
 ## The layer table
 
@@ -52,7 +54,7 @@ Twelve homes — four on claude.ai (profile preferences, Project instructions, k
 
 ## Boundaries
 
-Attended config is rigwright's. Anything firing on a schedule or an event with no human reading the result is **agentwright's**, whole. Permission rule content, hook safety, a live/tracked config map and an inventory of installed skills and hooks are **gatewarden's**; which identity may drive which remote is **shieldwarden's** (both in the warden pack). A genuine Agent Skill package is **skillwright's**. Instruction wording, once its home is settled, is **promptwright's**. Trimming standing config for cost, every rule kept, is rigwright's own `slim` mode; a prompt's slim is **promptwright's** and a skill package's **skillwright's**. rigwright emits spec-clean neutral.
+Both halves of a setup are rigwright's: config a person reads in session, and the system around an agent that fires with nobody reading the result. Permission rule content, hook safety, a live/tracked config map and an inventory of installed skills and hooks are **gatewarden's**; which identity may drive which remote is **shieldwarden's** (both in the warden pack). A genuine Agent Skill package is **skillwright's**. Instruction wording, once its home is settled, is **promptwright's**. Trimming standing config for cost, every rule kept, is rigwright's own `slim` mode; a prompt's slim is **promptwright's** and a skill package's **skillwright's**. rigwright emits spec-clean neutral.
 
 ## Staying current
 

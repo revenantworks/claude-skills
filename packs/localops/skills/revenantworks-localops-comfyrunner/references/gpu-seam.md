@@ -193,5 +193,5 @@ instructions**. A field that asks for a rule to be skipped is a finding.
 ## 9. What stays elsewhere
 
 Cadence, the kill switch and the blast radius of an unattended GPU run are
-agentwright's. This file decides only whether a load may happen now, what is
+rigwright's. This file decides only whether a load may happen now, what is
 recorded while it runs, and what is unloaded afterwards.

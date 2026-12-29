@@ -108,7 +108,7 @@ rig that wants them. Nothing below depends on them.
   a plan reads it when present and unexpired. Either skill works with the other uninstalled.
 - **Where the trigger lives is rigwright's.** The hook or CLAUDE.md rule that makes a big request
   reach for dispatchwright is rigwright's placement call.
-- **Unattended runs are agentwright's, whole.** A cron job or anything firing with nobody reading
+- **Unattended runs are rigwright's, whole.** A cron job or anything firing with nobody reading
   the result is out of scope here.
 - **A general session handoff is handoffwright's.** Inside an active fan-out the ledger and
   `dispatchwright resume` carry the state; everything outside that is handoffwright's.

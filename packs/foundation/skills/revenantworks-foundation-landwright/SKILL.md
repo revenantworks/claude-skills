@@ -124,7 +124,7 @@ form, tool or session (observation 0821).
 
 End every land with: repo and branch · the commit range landed (shas) · local CI verdict, how it ran, each step's wall, and any step past twice its estimate · PR number and merge method · each hosted check row, or "no PR checks configured" · the
 runs on main (id, workflow, conclusion each) · for a changed procedure that an
-unattended run follows, who walked its commands in the place where it runs (agentwright) or "not walked" · anything stopped for the owner, one line each.
+unattended run follows, who walked its commands in the place where it runs (rigwright) or "not walked" · anything stopped for the owner, one line each.
 
 ## Never
 

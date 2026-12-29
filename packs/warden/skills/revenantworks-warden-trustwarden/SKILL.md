@@ -193,4 +193,4 @@ What an installed tool may do — permission rules, settings, MCP server scope, 
 gatewarden's, and it writes the rules trustwarden names. Secrets and personal data in the candidate,
 by fingerprint, are shieldwarden's. Building or auditing your own skills is skillwright's. Tokens
 the scanners need are shieldwarden's. The schedule around an unattended scout run is
-agentwright's. An uninstalled sibling is named, never a blocker.
+rigwright's. An uninstalled sibling is named, never a blocker.

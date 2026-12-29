@@ -63,7 +63,7 @@ Report in this order:
    per-routine `autoMode` is marked "not settable" (the docs, as read 2026-10-11, load it from user,
    managed and `--settings` scopes only). The map says so beside any routine-reached project, so no
    session promises a fix that cannot land; what such a session may do in follow-up turns is an
-   agentwright spec field (`follow-up surface`) carried in the prompt itself.
+   rigwright spec field (`follow-up surface`) carried in the prompt itself.
 
 ## How a home is proposed
 

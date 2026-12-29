@@ -80,7 +80,7 @@ request found not worth building, says so in the record's Outcome line.
 |---|---|---|
 | A prompt, system prompt or agent instructions | promptwright | Replaces its Phase 4 |
 | A skill or pack | skillwright | Replaces Build step 1's interview |
-| An agent's guardrails, cadence, kill switch | agentwright | Its design inputs |
+| An agent's guardrails, cadence, kill switch | rigwright | Its design inputs |
 | Game code or a Godot feature | slicesmith (gamedev) | Its spec step |
 | Anything else, or the user absent | the user | The record as a brief |
 

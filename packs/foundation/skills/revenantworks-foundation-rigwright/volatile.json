@@ -5,6 +5,11 @@
     "cadence_days": 60
   },
   {
+    "file": "references/agent-platforms.md",
+    "class": "calendar",
+    "cadence_days": 60
+  },
+  {
     "file": "SOURCES.md",
     "class": "calendar",
     "cadence_days": 90

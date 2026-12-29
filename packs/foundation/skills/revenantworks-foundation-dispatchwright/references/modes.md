@@ -230,7 +230,7 @@ with no message the check suggests it in the morning file and stays in the mode 
 - **No design rounds.** No top-tier unit except an escalation.
 - Maintenance only when no decision-free row is left.
 - **Its limit:** it lasts only as long as the controller session. A true multi-day controller is
-  fresh scheduled sessions that read the ledger, act and exit — agentwright's wrapper.
+  fresh scheduled sessions that read the ledger, act and exit — rigwright's wrapper.
 
 ## Reset-eve
 

@@ -1,6 +1,6 @@
 # foundation pack
 
-**Seven wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
+**Six wrights that build, audit and run the work around Claude itself.** On the `-wright` motif,
 standalone profile. The current version is in `.claude-plugin/plugin.json`.
 
 ```
@@ -16,8 +16,7 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 |---|---|---|
 | `revenantworks-foundation-promptwright` | Prompts and model-tier picks | *"Red-team this system prompt"* |
 | `revenantworks-foundation-skillwright` | Builds, audits, ports and packs Agent Skills; writes and audits their evals; slims a skill package; diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"*, *"Write trigger evals for this skill"* |
-| `revenantworks-foundation-agentwright` | The system around an autonomous or scheduled agent | *"Add a kill switch and retries to this nightly routine"* |
-| `revenantworks-foundation-rigwright` | Where a standing rule lives, and the config Claude reads before work | *"My CLAUDE.md rules get ignored"* |
+| `revenantworks-foundation-rigwright` | Where a standing rule lives, the config an AI reads before work, and the controls around an agent that runs on its own | *"My CLAUDE.md rules get ignored"* · *"Add a kill switch and retries to this nightly routine"* |
 | `revenantworks-foundation-dispatchwright` | A session's fan-out: plan, tier, dispatch, reconcile; and usage pacing across the meters | *"Plan this change across six repos"* · *"I'm at 70% weekly, what can still run?"* |
 | `revenantworks-foundation-handoffwright` | The interview before a build, committed session handoffs and forward task briefs | *"Grill me on this plan before we start"* · *"Write the handoff"* |
 | `revenantworks-foundation-landwright` | Lands committed work on main; checks a Godot addon before it ships | *"Land the parser branch"* |
@@ -50,7 +49,7 @@ blocker.
 | Which model or tier runs a task, or a per-subtask target table for a plan | promptwright | `promptwright model`, "tier my plan" |
 | Stress-test a request before anything is built; write the settled decisions; resume an open grill; questions for someone else | handoffwright | "grill me", `handoffwright grill resume`, `handoffwright questionnaire` |
 | Check a grill's answers against the repo's glossary and decision records | handoffwright | "grill this against our docs", `handoffwright grill docs` |
-| Design, harden or audit an autonomous or scheduled agent; render its spec into the surface that runs it | agentwright | "kill switch for my agent", "make this a weekly Cowork task", `agentwright emit` |
+| Design, harden or audit an autonomous or scheduled agent; render its spec into the surface that runs it | rigwright | "kill switch for my agent", "make this a weekly Cowork task", `rigwright emit` |
 | Set up or trim a Claude Project, `CLAUDE.md` or a repo's Claude config; which layer a rule belongs in; score a setup for bloat; cut what it costs, every rule kept | rigwright | "trim my CLAUDE.md", "rule, skill or hook?", `rigwright slim` |
 | Capture this session's lessons (a correction, a working command, a repeat gotcha) into the right config layer | rigwright | "save what we learned", `rigwright learn` |
 | A request that fans out into many agents or repos; the plan table before launch; resume a stalled run | dispatchwright | "rebuild all of this", "resume that run", `dispatchwright` |
@@ -91,13 +90,12 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
   skillwright generates, audits and ports. A project README, guide, memo, email, Slack post or
   release announcement is commscribe's (scribe pack).
 - **Security splits on the object, not the vocabulary.** A running agent (tool grants, credentials,
-  blast radius) is gatewarden's `scan`; agentwright keeps the guardrail, kill-switch and isolation
+  blast radius) is gatewarden's `scan`; rigwright keeps the guardrail, kill-switch and isolation
   design around it. A skill package as built is skillwright's, run as a named pass inside every
   `audit`. Code-level threat coverage is a security harness's. Neither loads a file from the other.
-- **The rig is attended; the agent is not.** Standing configuration a human reads in session is
-  rigwright's. Anything firing on a schedule or event with nobody reading the result is
-  agentwright's. The test is who reads the output, never the filename: a desktop scheduled task
-  stored as a `SKILL.md` is still agentwright's.
+- **rigwright holds both halves of a setup.** Standing configuration a person reads in session, and the
+  system around an agent that fires with nobody reading the result. Who reads the output decides which
+  half, never the filename: a desktop scheduled task stored as a `SKILL.md` is an agent.
 - **Always-on config is rigwright's; on-demand packages are skillwright's.** The split is whether the
   artifact is charged on every turn or only when relevant. A `SKILL.md` under `.claude/skills/` is
   skillwright's even though rigwright emits the tree around it.
@@ -108,7 +106,7 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
   decomposed, tiered from dispatchwright's own `references/tier-routing.md`, dispatched with a
   durability contract and reconciled against origin. A plan's target table with nothing to dispatch,
   or a single tier pick, stays promptwright's. dispatchwright never places its own trigger hook
-  (rigwright) and never runs anything unattended (agentwright).
+  (rigwright) and never runs anything unattended (rigwright).
 - **A new model changes a fan-out tier only through `dispatchwright refresh`.**
 - **dispatchwright also paces the account.** The meters, spend modes, window fit, leak check and model
   baselines sit on their own pages (`references/pace.md` names each), so a fan-out does not load them.

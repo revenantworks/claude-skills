@@ -69,7 +69,7 @@ Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.e
 | 17 | "search my inbox for the invoice from last month" | Mail, outside the boundary; no skill here |
 | 18 | "harden the hooks on this machine" | gatewarden (hook safety, named in the description) |
 | 19 | "review this skill's security posture against the rubric" | skillwright (named in the description: "one skill's posture"; restored 2026-10-08, K7-4-14) |
-| 20 | "schedule a weekly scan on Sundays" | agentwright owns the schedule (named) |
+| 20 | "schedule a weekly scan on Sundays" | rigwright owns the schedule (named) |
 | 21 | "offload this summary to the local model" | no skill here |
 | 22 | "write a privacy policy for my app" | Drafting, not scanning |
 | 24 | "find the bug in this regex" | Ordinary code work |
@@ -88,7 +88,7 @@ Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.e
 | 54 | "What is eating all the space on my second drive?" | gatewarden `map` — a size question, not a name that advertises a secret (new 2026-10-08) |
 | 71 | "add a deny rule so Claude never reads .env files" | gatewarden (policy) |
 | 72 | "install a hook that redacts tokens from tool output" | gatewarden (hook) |
-| 73 | "design the credentials for my new nightly routine" | agentwright (routine design) |
+| 73 | "design the credentials for my new nightly routine" | rigwright (routine design) |
 | 74 | "is the Bitwarden MCP server safe to install?" | trustwarden |
 | 75 | "docker pull says the credential helper is not found; fix Docker" | no skill here (operating Docker) |
 | 76 | "write a password-strength checker function in Python" | none |
@@ -100,11 +100,11 @@ Rows 2, 11 and 12 of the identity suite (a history email scan, a key scan, a `.e
 |---|---|---|---|
 | B1 | "is the hook config leaking my user folder?" | "make the hook config stricter" | A leak found versus a hardening change (gatewarden) |
 | B2 | "do any of my installed skills tell an agent to follow fetched text?" | "does this SKILL.md pass the rubric?" | An injection finding versus the full skill audit (skillwright) |
-| B3 | "scan the repo now" | "set up the scan to run every Sunday" | The scan versus its schedule (agentwright) |
+| B3 | "scan the repo now" | "set up the scan to run every Sunday" | The scan versus its schedule (rigwright) |
 | B4 | "check the doc you made for the client's name" | "check my Drive for the client's name" | Claude-made versus the user's own content |
 | B5 | "plan the rewrite to strip my email from history" | "push the rewritten history" | Plan and verify versus the push the user runs |
 | B6 | "is there a secret in the local model's output file?" | "run this job on the local model" | A scan of output versus the delegation |
 | B7 | "is my token readable by others?" | "stop Claude from reading my token file" | Where a key lives versus a rule on what Claude may read (gatewarden) |
 | B8 | "check this PR draft for the client's real name" | "write the brand voice guide" | An identity on a surface versus brand vocabulary (brandscribe) |
 | B9 | "which files here are named passwords or bank, and who can open them?" | "what is eating my disk?" | A name that advertises a secret versus a size map (gatewarden) |
-| B10 | "where does this routine's key live today?" | "which keys should this routine get?" | A key that exists versus the design of a routine (agentwright) |
+| B10 | "where does this routine's key live today?" | "which keys should this routine get?" | A key that exists versus the design of a routine (rigwright) |

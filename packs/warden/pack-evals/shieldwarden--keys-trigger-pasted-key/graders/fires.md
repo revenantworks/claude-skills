@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?revenantworks-warden-keywarden"'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?revenantworks-warden-shieldwarden"'
 weight: 2
 ---
-The Skill tool is called with keywarden (leak).
+The Skill tool is called with shieldwarden (leak).

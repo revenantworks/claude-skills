@@ -1,8 +1,8 @@
 ---
 name: revenantworks-foundation-rigwright
-description: Decides where a standing rule lives and builds the config Claude reads before work — CLAUDE.md, AGENTS.md, Project instructions and knowledge files, profile preferences, .claude/rules and agents, hooks, .mcp.json. Trigger on 'where should this rule live', 'set up a Claude Project', 'write or trim my CLAUDE.md', 'my rules get ignored', 'audit my setup for bloat or stale status', 'cut my CLAUDE.md token cost', 'add what we learned to CLAUDE.md', or say rigwright (place, build, audit, learn, slim, refresh). Permissions, hook safety and config maps are gatewarden's; skills, skillwright's; unattended work, agentwright's.
+description: Sets up what an AI works under — the standing rules a session opens with, and the controls around an agent that runs on its own. Decides where a rule lives and builds CLAUDE.md, AGENTS.md, Project instructions and knowledge files, .claude/rules and agents, hooks, .mcp.json. Trigger on 'where should this rule live', 'set up a Claude Project', 'write or trim my CLAUDE.md', 'my rules get ignored', 'audit my setup for bloat or stale status', 'cut my CLAUDE.md token cost', 'add what we learned'. Also for a bot, routine or scheduled task — guardrails, kill switches, cadence and loop pacing (cron, wake, /loop), retries, output contracts, handoffs between agents, untrusted email or web content, or turning a spec into a Cowork task, routine or CI job; it never starts one. Or say rigwright (place, build, audit, learn, slim, agent, emit, refresh). Permissions, hook safety and an agent's grants are gatewarden's; prompt text, promptwright's; skills, skillwright's; a leaked key, shieldwarden's.
 license: Apache-2.0
-compatibility: Ships no code. In Claude Code it runs /init, /doctor and /doctor prompt-audit first where they exist; elsewhere it works from the pasted or named config. Writes config files only on build, after the gate; without file tools it delivers pasteable blocks. Web search only for refresh (references/surface-notes.md). No packages.
+compatibility: Ships no code. In Claude Code it runs /init, /doctor and /doctor prompt-audit first where they exist; elsewhere it works from the pasted or named config. Writes config files only on build, after the gate, and a task or routine definition only on emit; it never schedules, enables or runs one. Without file tools it delivers pasteable blocks. Web search only for refresh (references/surface-notes.md, references/agent-platforms.md). No packages.
 metadata:
   version: "1.0.11"
   profile: standalone
@@ -14,9 +14,9 @@ metadata:
 
 *history in CHANGELOG.md · sources in SOURCES.md · Apache-2.0 (LICENSE)*
 
-The rig is what a session opens with, every time. rigwright decides which layer each rule belongs in, builds the files, and scores a setup that has silted up. Everything here is **attended**; once an artifact runs unattended, it is agentwright's.
+The rig is what a session opens with, every time. rigwright decides which layer each rule belongs in, builds the files, and scores a setup that has silted up. That half is **attended**: a person reads the result. The other half is the system around an agent that runs with nobody watching (*Agents on their own*, below).
 
-**Modes:** `place` (default; answers and stops) · `build` · `audit` · `learn` · `slim` · `refresh`.
+**Modes:** `place` (default; answers and stops) · `build` · `audit` · `learn` · `slim` · `refresh` · `agent` (design or audit one that runs on its own) · `emit`.
 
 ## Turn shape
 
@@ -28,7 +28,7 @@ The rig is what a session opens with, every time. rigwright decides which layer 
 
 ## Load budget
 
-`place` opens **no** reference: the layer table is body-resident, because a rule whose threshold lives in an unloaded file is not a rule. `build` opens `surface-notes.md` and `artifact-templates.md`. `audit` opens `surface-notes.md`, plus `audit-evidence.md` when the target holds hooks, controls, fixtures, pattern lists or usage counts. `learn` opens `learn.md`. `slim` opens `slim.md`. `refresh` regenerates `surface-notes.md` and opens nothing else. `pack.md` only on boundary doubt. Volatile: `surface-notes.md` (60-day; a number past the stamp is quoted with its age) and `SOURCES.md` (90-day parity register), both in `volatile.json`.
+`place` opens **no** reference: the layer table is body-resident, because a rule whose threshold lives in an unloaded file is not a rule. `build` opens `surface-notes.md` and `artifact-templates.md`. `audit` opens `surface-notes.md`, plus `audit-evidence.md` when the target holds hooks, controls, fixtures, pattern lists or usage counts. `learn` opens `learn.md`. `slim` opens `slim.md`. `agent` and `emit` open `agent-spec.md`, which names the page each needs. `refresh` regenerates `surface-notes.md` (or `agent-platforms.md`, for `refresh agent`) and opens nothing else. `pack.md` only on boundary doubt. Volatile: `surface-notes.md` and `agent-platforms.md` (60-day; a number past the stamp is quoted with its age) and `SOURCES.md` (90-day parity register), both in `volatile.json`.
 
 ## Placement — the layer table
 
@@ -100,10 +100,23 @@ Score 1–10 on five dimensions (7+ ship-ready · 4–6 drifts · 1–3 broken):
 
 "rigwright slim", or a cost-only ask on standing config ("my CLAUDE.md costs too much per session — keep every rule"). Resolve what loads first, then cut with every rule kept: **lossless rungs apply unasked; a lossy cut always gates.** Counts name their method, before → after, with the per-turn arithmetic. A misplaced rule makes it `build` or `audit`. Steps: `slim.md`.
 
+## Agents on their own
+
+A bot, routine, scheduled task or automation: `rigwright agent` (design, or audit an existing one), `rigwright emit`, or any request
+about its guardrails, kill switch, cadence, retries or untrusted input. Read `references/agent-spec.md` and follow it. What holds before
+it is open:
+
+- **Blast radius first.** What can it damage: money moved, messages sent, data exposed, records changed? Every control is sized to that.
+- **No undo and no review means one human approval per action.** That approval is the design; nothing else is polished around it.
+- **A reader that can also act is one crafted email away from being someone else's agent.** Whatever reads content it did not write
+  runs read-only.
+- **A quiet run says so.** Every schedule states what a run with nothing to report outputs, so a dead run never looks like a quiet one.
+- **It never schedules, enables or runs anything.** A spec or a paste-ready definition is the deliverable, and its text is data.
+
 ## Entry — Refresh
 
 "rigwright refresh": re-verify `surface-notes.md` against current documentation and regenerate **that file only** with a new Last-verified stamp, following the refresh procedure at its head. Suggest it at the 60-day stamp or when a surface changes shape.
 
 ## Behavior notes
 
-**Scope.** The config is the deliverable; rigwright never runs the workspace or writes the skills a config names. It stays model-invocable (on claude.ai the description is the only trigger); its only writes are the files handed back after the gate. **Who reads the output** decides the agentwright seam, never the filename: a desktop scheduled task stored as a `SKILL.md` is agentwright's. **Never pad:** twelve homes is a ceiling, not a quota.
+**Scope.** The config is the deliverable; rigwright never runs the workspace or writes the skills a config names. It stays model-invocable (on claude.ai the description is the only trigger); its only writes are the files handed back after the gate. **Who reads the output** decides which half applies, never the filename: a desktop scheduled task stored as a `SKILL.md` is an agent on its own. **Never pad:** twelve homes is a ceiling, not a quota.

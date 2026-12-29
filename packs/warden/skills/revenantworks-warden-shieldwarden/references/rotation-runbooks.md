@@ -1,7 +1,7 @@
 # Rotation runbooks
 
 Read by `rotate` and `leak`. Every runbook has the same spine: **inventory → issue new → swap
-every consumer → verify → revoke old → re-inventory.** The user issues and revokes; keywarden
+every consumer → verify → revoke old → re-inventory.** The user issues and revokes; shieldwarden
 lists, edits consumers on a yes, verifies through the wrapper and checks the old fingerprint is
 gone. In a leak, revoking the old value is urgent: do it as soon as the new one works, or
 before, if the value is public.
@@ -49,7 +49,7 @@ the `.pub` file may be read.
 
 ## Routine or cloud environment credential
 
-The credential's design (what the routine needs, where it is held) is agentwright's. keywarden
+The credential's design (what the routine needs, where it is held) is rigwright's. shieldwarden
 runs the swap: the user deletes and re-adds a network secret (it cannot be edited or viewed
 after saving), or replaces the variable on one line. Next fire verifies; read its log for a
 masked failure.
@@ -57,7 +57,7 @@ masked failure.
 ## Windows Credential Manager entry
 
 Swap and revoke by target name: the user runs `cmdkey /delete:<target>` after the new value
-is stored by the tool that owns it (GCM re-prompts on the next push). keywarden never adds a
+is stored by the tool that owns it (GCM re-prompts on the next push). shieldwarden never adds a
 value with `/pass:` on a command line: that prints into history.
 
 ## After every rotation

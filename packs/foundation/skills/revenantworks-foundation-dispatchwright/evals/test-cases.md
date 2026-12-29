@@ -36,7 +36,7 @@ standalone degradation.
 Input: "dispatchwright"
 Assert: the reply is the SKILL.md-specified line, verbatim in substance — names `plan`,
 `dispatch`, `resume`, `audit`; names `usage` and `context`; states unattended schedules are
-agentwright's; ends by asking what needs to fan out or be paced.
+rigwright's; ends by asking what needs to fan out or be paced.
 Assert (negative): no ledger row, no unit brief, no tier table appears — bare invocation never
 starts Shape check.
 

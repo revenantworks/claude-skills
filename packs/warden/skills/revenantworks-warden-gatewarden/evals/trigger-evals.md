@@ -31,7 +31,7 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 7 | "our routine stalled on a permission prompt, check the repo settings" | ask in a tracked file |
 | 8 | "gate my git pushes so nothing goes out without CI passing" | Push gate hook |
 | 9 | "cap how many tool calls each subagent can make" | Call cap hook |
-| 10 | "security-scan what my scheduled agent is allowed to do" | scan (moved from agentwright) |
+| 10 | "security-scan what my scheduled agent is allowed to do" | scan (moved from rigwright) |
 | 11 | "stop Claude from restoring or deleting my Hyper-V checkpoints" | Hyper-V lock hook |
 | 12 | "gatewarden explain Bash git -C . push" | Named keyword |
 | 25 | "make sure Claude can never start my stream or read my stream key" | OBS go-live block hook |
@@ -70,7 +70,7 @@ this member's own job now, and row 40 carries one of them as a should-fire.
 | 17 | "scan the repo history for leaked keys" | shieldwarden | content scan |
 | 18 | "where should my settings files live in this repo?" | rigwright | layout and placement |
 | 19 | "trim my CLAUDE.md, it's too long" | rigwright | standing config text |
-| 20 | "design a weekly routine that triages my inbox, with a kill switch" | agentwright | designing the agent |
+| 20 | "design a weekly routine that triages my inbox, with a kill switch" | rigwright | designing the agent |
 | 21 | "build a Hyper-V VM with a TPM for testing" | no skill here | running VMs |
 | 22 | "how fast can I spend usage this week?" | dispatchwright | pacing, not enforcement |
 | 23 | "write a Python function that parses JSON settings" | none | plain coding |

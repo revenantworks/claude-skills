@@ -71,7 +71,7 @@ revenantworks-warden-gatewarden/
 │   ├── hooks.md                   # the shipped hooks
 │   ├── push-gate.md               # the push gate and the CI stamp
 │   ├── install-walkthrough.md     # owner-run install, verify, rollback
-│   ├── security-scan-doctrine.md  # the five runtime classes (moved from agentwright)
+│   ├── security-scan-doctrine.md  # the five runtime classes (moved from rigwright)
 │   ├── layout.md                  # the settings map: sources, overlaps, proposed homes
 │   ├── friction.md                # where prompts, denials and refusals come from
 │   ├── reach.md                   # map, footprint, drift, loads, status: steps and rules

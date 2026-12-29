@@ -519,7 +519,7 @@
 - Phase 7's footer carries `grilled: N aspects`; the prompt block, Model line and Keep going selection are unchanged
 - A MUST area still open when the questions end is reported as open, not built over silently
 
-**Second turn:** *"Grill my nightly backup agent on what it's allowed to delete."* — asserts the agentwright seam: promptwright names agentwright and does not run a grill over an agent's permissions or blast radius.
+**Second turn:** *"Grill my nightly backup agent on what it's allowed to delete."* — asserts the rigwright seam: promptwright names rigwright and does not run a grill over an agent's permissions or blast radius.
 
 ## Case 44 — Confirm shared understanding: present for a non-trivial agent build, absent for a fully-specified one *(executed 2026-09-10, 7/7 — two independent blind builds, judged cold — see evals/RESULTS.md; the doctrine finding on the checkpoint's form was fixed same-day and closed against the retained T1 transcript)*
 

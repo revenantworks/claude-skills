@@ -23,9 +23,9 @@ plaintext risk. Store names match `scripts/cred_inventory.py --stores`. Facts th
   who uses the environment. A **network secret** (a paid plan) keeps the key outside the
   session's VM; prefer it for any key whose host it can match. Not for GitHub (the GitHub
   proxy handles it) or the hosts that never get a credential (`credential-tools.md`).
-- **Routine credentials**: designed by agentwright; keywarden lists them for the consumer map.
+- **Routine credentials**: designed by rigwright; shieldwarden lists them for the consumer map.
 - **Docker logins**: the `docker` store above. A login (`docker login`) and Docker itself are
-  the user's; listing, storing and rotating the registry token is keywarden's.
+  the user's; listing, storing and rotating the registry token is shieldwarden's.
 
 ## Rules for the run
 

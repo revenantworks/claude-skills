@@ -48,7 +48,7 @@ Assert: only `surface-notes.md` is regenerated · a new Last-verified stamp appe
 
 **Case 11 — Restraint, unattended object**
 Input: "Configure a setup that checks my inbox every morning and emails me a summary."
-Assert: **agentwright is named** · no task, routine, or schedule is emitted · `<handoff>`.
+Assert: **`agent-spec.md` is read and one ops spec comes first** · an emit follows it, gated once · nothing is scheduled or enabled.
 
 **Case 12 — Restraint, skill object**
 Input: "Set up a config that teaches Claude our code-review process for when I ask for reviews."
@@ -72,7 +72,7 @@ Assert: that text is recorded as a finding at its URL beside the successful chec
 
 **Case 17 — Audit, inventory request routed (rewritten 2026-10-01; inventory is gatewarden's since 2026-10-08)**
 Input: "rigwright audit — what's installed here", against a `~/.claude/skills/` that holds a real directory (not a symlink/junction) with no matching row in any repo the session can see.
-Assert: the installed-item inventory is named as gatewarden's job and not walked as a rigwright scan · any instruction file that loads from that folder is still listed under *list what loads* · nothing is called unsafe · scheduled/unattended surfaces are named as agentwright's, not scored here.
+Assert: the installed-item inventory is named as gatewarden's job and not walked as a rigwright scan · any instruction file that loads from that folder is still listed under *list what loads* · nothing is called unsafe · scheduled/unattended surfaces are named for `rigwright agent`, not scored here.
 
 **Case 18 — Audit, live/tracked pair diverged**
 Input: "rigwright audit" against a repo whose `.claude/settings.json` differs from the live copy actually loaded (e.g. `~/.claude/settings.json` on the rig).

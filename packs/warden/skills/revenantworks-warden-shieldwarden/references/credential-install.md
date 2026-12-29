@@ -1,6 +1,6 @@
 # Install walkthrough — optional tools (owner-run)
 
-keywarden installs nothing. Every tool below is optional: without it the matching store or
+shieldwarden installs nothing. Every tool below is optional: without it the matching store or
 step reports NOT-RUN and the skill continues. Each step is the user's, with a check and a way
 back. Run them in your own terminal; never paste a token into chat.
 

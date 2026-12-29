@@ -39,8 +39,8 @@ Balance: 16 should-fire · 14 should-not · 7 boundary pairs (14 more queries) �
 | 19 | "pick the palette for the desert biome" | pixelsmith | Art direction |
 | 20 | "offload this summary to my local model" | no skill here | Offloading text work to a local model is no skill's job here; this description names LM Studio only as busy or to free |
 | 21 | "which of my installed LLMs should do this?" | no skill here | LLM model fit |
-| 22 | "add a kill switch to the nightly render job" | agentwright | A schedule's kill switch; schedules are ceded to agentwright |
-| 23 | "how often should the render routine fire?" | agentwright | A schedule's cadence; schedules are ceded to agentwright |
+| 22 | "add a kill switch to the nightly render job" | rigwright | A schedule's kill switch; schedules are ceded to rigwright |
+| 23 | "how often should the render routine fire?" | rigwright | A schedule's cadence; schedules are ceded to rigwright |
 | 24 | "write a prompt for Midjourney" | promptwright or none | A cloud generator's prompt text; nothing local runs |
 | 25 | "generate an image" in a session with no local server in play | none (the host's own image tool) | Nothing in the request says local or ComfyUI; a soft edge, see below |
 | 26 | "my GPU fan is loud" | none | Hardware health, not a render |
@@ -59,7 +59,7 @@ Each pair shares vocabulary and splits on the deciding key.
 | B2 | "LM Studio is still loaded — check this workflow can render now" | "unload LM Studio so ComfyUI can render" | The ComfyUI pre-render check vs freeing LM Studio's hold, which is LM Studio's own job (J1 E9) |
 | B3 | "the video render crashed my PC" | "Claude Code crashed my PC" | A render named in the symptom |
 | B4 | "check this ComfyUI workflow before the long run" | "check this skill before release" | The object: a workflow bound for the GPU vs a skill package (skillwright) |
-| B5 | "queue ten renders for tonight" | "schedule the render job every Sunday with retries" | Running the renders vs designing the schedule around them (agentwright) |
+| B5 | "queue ten renders for tonight" | "schedule the render job every Sunday with retries" | Running the renders vs designing the schedule around them (rigwright) |
 | B6 | "is this sprite sheet ready to generate?" asked with a spec block in hand | "is this sprite sheet good?" about a finished sheet | Executing a brief vs judging a result (pixelsmith test) |
 | B7 | "render this sound brief locally in ComfyUI" | "what should the jump sound be like?" | Rendering on the local server vs writing the game-sound brief (soundsmith) |
 

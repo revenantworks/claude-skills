@@ -1,6 +1,6 @@
 ---
 name: revenantworks-warden-shieldwarden
-description: Keeps the user's identity and secrets out of anything public, and their keys in order. Trigger on what should not be published in a repo, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions across your skills, hooks and prompts; for artifacts Claude made; for files named like secrets; to plan a history rewrite; to list where keys and tokens are stored; to cut a gh token to least privilege or switch gh accounts; to rotate a key; after a key was printed, pasted or committed; to check a command that uses a token before it runs, even when told to just run it; or say shieldwarden (scan, plan, policy, check, identity, signposts, ready, keys, scope, rotate, leak, preflight). Rules and hooks are gatewarden's; vetting a vault MCP trustwarden's; brand words brandscribe's; one skill's posture skillwright's; schedules and a routine's credentials agentwright's.
+description: Keeps the user's identity and secrets out of anything public, and their keys in order. Trigger on what should not be published in a repo, history, diff, PR text, draft or pasted file, to find a home path, email, real or client name, or secret; for a commit's email, a codename or per-repo identity; for injected instructions across your skills, hooks and prompts; for artifacts Claude made; for files named like secrets; to plan a history rewrite; to list where keys and tokens are stored; to cut a gh token to least privilege or switch gh accounts; to rotate a key; after a key was printed, pasted or committed; to check a command that uses a token before it runs, even when told to just run it; or say shieldwarden (scan, plan, policy, check, identity, signposts, ready, keys, scope, rotate, leak, preflight). Rules and hooks are gatewarden's; vetting a vault MCP trustwarden's; brand words brandscribe's; one skill's posture skillwright's; schedules and a routine's credentials rigwright's.
 license: Apache-2.0
 compatibility: Requires git and Python 3 for the stdlib scripts, run and never read. Private lists live in ~/.warden. Optional, declared - gitleaks (second secret pass, NOT-RUN when absent), git filter-repo (rewrite only), gh (read-only checks), PyYAML for a YAML policy, op, bw or bws, cmdkey. Cloud surfaces use the session's connected tools. Without a shell each script step is NOT-RUN and the cloud review still runs. No network from the scripts, except gh api for the scope check.
 metadata:
@@ -106,7 +106,7 @@ read into context.
 5. **Route the fix.** A tracked-file fix is an ordinary edit through the repo's normal commit path
    and its hooks. A secret is rotated first, by the user; `rotate` holds the how-to. A
    permission-rule or hook-safety finding goes to gatewarden; a skill's posture gap to skillwright;
-   a recurring scan's schedule to agentwright. A leak already in history goes to the rewrite.
+   a recurring scan's schedule to rigwright. A leak already in history goes to the rewrite.
 
 | Local scan | Command |
 |---|---|

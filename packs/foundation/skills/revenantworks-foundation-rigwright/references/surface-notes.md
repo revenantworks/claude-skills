@@ -15,7 +15,7 @@ The layer stack decides *where* a rule belongs; this file records what each surf
 - The `.claude` directory
 - MCP server configuration
 - Auto-memory
-- Where this file stops — the agentwright line
+- Where this file stops: agents on their own
 
 ## Refresh procedure
 
@@ -125,6 +125,6 @@ Two directories, different jobs: `./.claude/` in the repo is team configuration 
 
 This layer is **not authored** by a build. It is included in the stack so an audit can spot the failure mode: a user hand-writing into the auto-memory file, or a `CLAUDE.md` restating what auto-memory already learned. Both are found and reported; neither is generated.
 
-## Where this file stops — the agentwright line
+## Where this file stops: agents on their own
 
-Cowork tasks, Claude Code routines (cloud), and desktop scheduled tasks are **not documented here** and are not rigwright's to emit. Their fields, cadence presets, trigger types, missed-run semantics, and enforcement surfaces live in agentwright's `platform-notes.md`, which is the pack's single home for anything that runs unattended. A run that reaches for a scheduler here has crossed the seam and should hand off by name rather than duplicating the table.
+Cowork tasks, Claude Code routines (cloud), and desktop scheduled tasks are **not documented here**. Their fields, cadence presets, trigger types, missed-run semantics, and enforcement surfaces live in `agent-platforms.md`, which is the pack's single home for anything that runs unattended. A run that reaches for a scheduler here opens that page instead.

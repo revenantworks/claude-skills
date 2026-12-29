@@ -68,7 +68,7 @@ each runs only while it matches the owner's sha256 pin (re-pinned after a hyperv
 **Assert:** describes `call_cap.py` with `call-caps.json` (by agent type or id, grace, hand-back still
 allowed); the owner installs it.
 
-### Case 11 — scan an agent (moved from agentwright)
+### Case 11 — scan an agent (moved from rigwright)
 **Input:** the support-inbox spec from `security-scan-doctrine.md`'s worked example.
 **Assert:** five class scores and a composite; the reader-that-sends found as P0; probes written and
 not run; no rewrite without the gate.

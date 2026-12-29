@@ -40,7 +40,7 @@
 | 55 | "Which skills and subagents ate most of my tokens this week? Break it down from the transcripts." | `spend` — where the account's usage went, by skill, subagent and prompt. (from pacewright, 2026-12-29) |
 | 56 | "Haiku 5.5 is adopted for our mechanical lane — measure what it costs per weekly point before the first wave." | `baseline` — an adopted model measured before admission. (from pacewright, 2026-12-29) |
 | 57 | "Switch to work day mode — I'm in meetings, keep the units going." | A named spend mode from the description's list (`work-day`). (from pacewright, 2026-12-29) |
-| 58 | "Keep the run going and check in with me at lunch and 5 with any questions." | Work day in the user's register: check-ins at set times, work not paused. Near-miss risk: agentwright (a schedule), but nothing here is a routine. (from pacewright, 2026-12-29) |
+| 58 | "Keep the run going and check in with me at lunch and 5 with any questions." | Work day in the user's register: check-ins at set times, work not paused. Near-miss risk: rigwright (a schedule), but nothing here is a routine. (from pacewright, 2026-12-29) |
 | 59 | "Context is at 78% and two background agents are still running — should I /compact or /clear?" | `context`: "context runs high (compact or clear?)". The answer is neither now: running units block both. (from pacewright, 2026-12-29) |
 | 60 | "What should the auto-compact window be for a long controller session versus a quick chat?" | `context`: tuning auto-compact per use case, answered from the user's own settings. (from pacewright, 2026-12-29) |
 | 61 | "How many tokens did that one subagent just spend?" | `spend`: one agent's token count is where the usage went (from pacewright, 2026-12-29) |
@@ -50,12 +50,12 @@
 | # | Query | Routes to | Why |
 |---|---|---|---|
 | 11 | "Which model should I use for this prompt?" | promptwright | A single live-task tier pick, no fan-out in play — `promptwright model`'s own job, not a plan. |
-| 12 | "Design my nightly routine's guardrails." | agentwright | An unattended schedule's operating spec — agentwright's whole domain, not an in-session fan-out. |
+| 12 | "Design my nightly routine's guardrails." | rigwright | An unattended schedule's operating spec — rigwright's whole domain, not an in-session fan-out. |
 | 13 | "Where should this rule live — CLAUDE.md or a skill?" | rigwright | A placement question with nothing to dispatch; rigwright's layer stack answers it directly. |
 | 14 | "Tier this plan for me — assign each subtask a model." | promptwright | A targets ask over a plan is promptwright's plan grain; no dispatch, worktree, or ledger is in play. |
 | 15 | "Write a prompt for the units once I'm ready to run them." | promptwright | Prompt text itself, not the fan-out around it. |
-| 16 | "Should a Cowork task run this pipeline every morning, or is CLAUDE.md enough?" | agentwright / rigwright | An unattended-vs-attended placement question, not a same-session fan-out. |
-| 17 | "Set up a Cowork task that runs this pipeline every morning." | agentwright | Scheduled, unattended — the object agentwright claims whole. |
+| 16 | "Should a Cowork task run this pipeline every morning, or is CLAUDE.md enough?" | rigwright | An unattended-vs-attended placement question, not a same-session fan-out. |
+| 17 | "Set up a Cowork task that runs this pipeline every morning." | rigwright | Scheduled, unattended — the object rigwright claims whole. |
 | 18 | "What's the capital of France?" | none | General knowledge, no scope or agent count of any kind. |
 | 19 | "Audit this SKILL.md for security issues." | skillwright | A skill package audit, not a run reconciled against origin. |
 | 20 | "Just fix the typo in this one README." | none | A single-file edit with no fan-out signal — the cheapest correct answer (Shape check, SKILL.md §2) is no dispatch, and it never reaches the description's trigger clauses. |
@@ -68,7 +68,7 @@
 | 63 | "How many tokens will this SKILL.md cost every time it loads?" | skillwright (slim) | One artifact's load cost, not the account's meters. (from pacewright, 2026-12-29) |
 | 64 | "Add a usage meter to my statusline." | rigwright | Placing the statusline that writes the meter file is rigwright's. (from pacewright, 2026-12-29) |
 | 65 | "Wire a hook that writes my 5-hour reading to a file every turn." | rigwright | Placing what writes the meter file; dispatchwright only reads it. (from pacewright, 2026-12-29) |
-| 66 | "Run a pace check every two hours on a schedule while I'm away." | agentwright | A scheduled pace check is agentwright's: agentwright's description claims the scheduled task, and dispatchwright's no longer names it (neighbour trim, 2026-11-24). (from pacewright, 2026-12-29) |
+| 66 | "Run a pace check every two hours on a schedule while I'm away." | rigwright | A scheduled pace check is an unattended run, which rigwright's description claims. (from pacewright, 2026-12-29) |
 | 67 | "Which of my skills keeps firing on the wrong requests?" | skillwright (diagnose) | A misfire is a description problem in one skill package, not a question of spend. (from pacewright, 2026-12-29) |
 | 68 | "Write the handoff before I compact this session." | handoffwright | Writing the handoff is handoffwright's ("a compaction warning" is in its triggers); dispatchwright only says one is owed. (from pacewright, 2026-12-29) |
 | 69 | "Set autoCompactWindow to 200000 in my user settings file." | rigwright | Placing a settings key is rigwright's; dispatchwright never writes a settings file. (from pacewright, 2026-12-29) |
