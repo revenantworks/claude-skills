@@ -1,24 +1,21 @@
-# Record — the settled-decisions record and its log
+# Record: the settled decisions
 
-Read by `record`, `resume`, `questionnaire` and every grill from its first answer. The record is the only
-deliverable a grill writes, and every build skill can read it without knowing this one.
+**Read this file when:** you run `record` or `questionnaire`, or a grill has its first answer. Any builder can use the record without knowing this skill.
 
 ## Where it lives
 
-- With file tools in a repo: `GRILL-<slug>.md` at the project root, the slug a short kebab-case
-  name of the work. A later grill of the same work updates its own file; it never adds a sibling.
-- Inside an existing spec, plan or issue the user names: a `## Clarifications` section appended
-  there instead of a new file.
-- No file tools: the record in chat, in one fenced block, said so.
+- In a repo: `GRILL-<slug>.md` in the project root, the slug a short name of the work. A later grill of the same work updates the same file.
+- The user names a spec, a plan or an issue: a section `## Clarifications` at its end, and no new file.
+- No file tools: in the chat, in one fenced block, and say so.
 
-Write the file as answers land (Turn shape rule 4). Never commit it unasked.
+Write it as the answers land, not from memory at the end. Never commit it unasked.
 
 ## Shape
 
 ```markdown
-# Grill — <title>
+# Grill: <title>
 
-Lens: <target> · Weight: <Spike|Bounded|Architectural> · Rounds: <n> · Aspects: <n>
+Lens: <target> · Rounds: <n>
 Outcome: <Clear | Open MUST: <areas> | Open SHOULD: PROOF | Not worth building: <reason>>
 
 ## Settled
@@ -29,13 +26,13 @@ Outcome: <Clear | Open MUST: <areas> | Open SHOULD: PROOF | Not worth building: 
 | 3 | DETAIL | No on-screen notice | Assumed (➡ accepted) |
 
 ## Done means
-- <the check, test or reviewer that proves it, one line each>
+- <the check, test or reviewer that proves it>
 
 ## Out of scope
 - <what this work will not do>
 
 ## Open
-- [?] <question> — <why it matters>
+- [?] <question>: <why it matters>
 
 ## Log
 ### Session <YYYY-MM-DD>
@@ -45,34 +42,28 @@ Outcome: <Clear | Open MUST: <areas> | Open SHOULD: PROOF | Not worth building: 
 
 ## Rules
 
-- **Source** is `Said` (the user stated it), `Read` (taken from a named file) or `Assumed`
-  (a recommendation accepted without an explicit yes, or a MAY closed on assumption).
-- **Done means** is never empty for a Clear outcome. If PROOF was never answered, Outcome is
-  `Open SHOULD: PROOF`, or `Open MUST` when a MUST area is open too.
-- **A decision that promises an outcome carries its bar as a figure** (observation 0528):
-  "reachable", "in year one" or "every season" is settled only with a number beside it ("about
-  30 heads", "by day 60"). Ask for the number before the row is Settled. An approval for a
-  "reachable" goal with no figure was built three ways, each faithful to the text, and landed back
-  at the 40-head cliff it meant to remove.
-- **Log** is append-only. A changed decision gets a new log line; the Settled row is edited and
-  the old value is not deleted from the log.
-- **Hand-off line** closes the reply, not the file:
-  `Next: <owner> — <command or first step>, reading GRILL-<slug>.md.`
+- **Source** is `Said` (the user stated it), `Read` (from a named file) or `Assumed` (a recommendation without a plain yes, or a DETAIL closed on an assumption).
+- **Done means** is never empty when the Outcome is Clear. PROOF never answered: `Open SHOULD: PROOF`, or `Open MUST` when a MUST area is open too.
+- **A promise carries a number.** "Reachable", "in year one" or "every season" is settled only with a figure beside it ("about 30", "by day 60"). Ask for it first:
+  without one, several different builds all fit the words and none has to reach the goal.
+- **The log only grows.** A changed decision gets a new log line, and its Settled row is edited.
+- **The last line of the reply**, not of the file: `Next: <who builds>, <command or first step>, reading GRILL-<slug>.md.`
 
-## Resume
+## record
 
-Read the record. Report its Outcome line and the count of `[?]` items. Ask only those, in the
-spine order, then re-run the stop rule. Each `[?]` is a question from an older note: one about how
-something behaves today is asked only when the current build still shows it (`grill.md`, How
-something behaves today). A record whose Outcome is Clear and has no `[?]` reports that and stops.
+Write it from the conversation so far and ask nothing. A decision the user did not state is marked Assumed.
 
-## Questionnaire
+## grill resume
 
-For someone else to answer later. Ask the user only two things: who it goes to, and what they
-need back. Then write:
+Read the record. Report its Outcome and the number of `[?]` items. Ask only those, in the order of the areas, then apply "When to stop" in `interview.md`. Each is a question from
+an older note: check first that it still holds today. Outcome Clear and no `[?]`: say so and stop.
+
+## questionnaire
+
+For someone else to answer later. Ask the user only two things: who it goes to, and what they need back. If nobody is there to say, write "not known" for both. Then:
 
 ```markdown
-# Questions for <role> — <title>
+# Questions for <role>: <title>
 
 Needed by: <date or event> · Return to: <who>
 
@@ -82,6 +73,5 @@ Needed by: <date or event> · Return to: <who>
    Answer:
 ```
 
-Most important first; MUST areas before SHOULD. No question the reader cannot answer from their
-own role. A question about how something behaves today goes out only after the current build, with
-the settings that ship, shows that it still happens; `Why this matters` says where you saw it.
+Most important first, JOB and CONTRACT before the rest. Leave out what the reader cannot answer from their own role. A question about how something behaves today goes out only after
+you saw it in the current build; `Why this matters` says where.

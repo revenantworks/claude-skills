@@ -1,5 +1,5 @@
 ---
-description: Behaviour - heavy timed gates never overlap (ci-speed C17, test case 22).
+description: Behaviour - heavy timed gates never overlap (ci-speed C8, test case 22).
 tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
