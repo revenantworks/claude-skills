@@ -148,6 +148,14 @@ class Commands(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(d.name)
+        Path("game").mkdir()
+        Path("game/project.godot").write_text("config_version=5\n", encoding="utf-8")
+
     def run_main(self, argv, run, lint=True, godot=True):
         out = io.StringIO()
         with redirect_stdout(out):
@@ -187,6 +195,37 @@ class Main(unittest.TestCase):
         rc, out = self.run_main(self.BASE, FakeRun({}), godot=False)
         self.assertEqual(rc, gc.NOT_RUN)
         self.assertIn("NOT-RUN", out)
+
+    def test_a_folder_with_no_project_file_never_starts_the_engine(self):
+        """Godot answers a folder without project.godot with a native box, even headless, and waits."""
+        Path("empty").mkdir()
+        for folder in ("empty", "nowhere"):
+            for mode in (["--import-only"], ["--script", "res://a.gd"], self.BASE[2:]):
+                with self.subTest(folder=folder, mode=mode):
+                    run = FakeRun({"suite": (0, GREEN)})
+                    rc, out = self.run_main(["--project", folder, *mode], run)
+                    self.assertEqual((rc, run.calls), (1, []))
+                    self.assertIn("no project.godot", out)
+
+    def test_a_command_that_cannot_start_fails_in_a_line_that_names_it(self):
+        rc, out = self.run_main(["--project", "game", "--import-only", "--before", "no-such-tool-xyz"], gc.run_process)
+        self.assertEqual(rc, 1)
+        self.assertIn("no-such-tool-xyz", out)
+
+    def test_an_open_quote_is_a_usage_error(self):
+        for argv in (["--before", 'make "gen'], ["--gut", '-gdir="res://tests']):
+            err = io.StringIO()
+            with self.subTest(argv=argv), redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+                gc.parse_args(self.BASE + argv)
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn(argv[0], err.getvalue())
+
+    def test_help_shows_an_example(self):
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+            gc.parse_args(["--help"])
+        self.assertEqual(stop.exception.code, 0)
+        self.assertIn("python scripts/godot_check.py --project", out.getvalue())
 
     def test_godot_starts_by_the_resolved_path(self):
         run = FakeRun({"suite": (0, GREEN)})
@@ -318,6 +357,7 @@ class One(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.root = Path(d.name) / "my game"
         (self.root / "tests").mkdir(parents=True)
+        (self.root / "project.godot").write_text("config_version=5\n", encoding="utf-8")
         (self.root / "tests/test_a.gd").write_text(self.PLAIN, encoding="utf-8")
         (self.root / ".gutconfig.json").write_text(json.dumps(ONE_CONFIG), encoding="utf-8")
 

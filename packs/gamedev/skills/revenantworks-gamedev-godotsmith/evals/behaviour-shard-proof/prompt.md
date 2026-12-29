@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a sharded green proves each shard ran (test-tiers section 10, test case H8).
+description: Behaviour - a sharded green proves each shard ran (test-tiers section 5, test case H8).
 tags: [behaviour, test-tiers, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -41,7 +41,8 @@ itself crashed, naming no error, is run once more and noted; a second crash fail
 
 Exit: 0 every number matched and no marker fired; 1 a mismatch, a marker, a failure or a
 nonzero step; 2 a usage error; 3 NOT-RUN (no Godot binary, or a control that did not behave).
-Stdlib only; run, not read.
+A --project folder with no project.godot fails before the engine starts: Godot answers it with a
+native message box, even headless, and waits for a click. Stdlib only; run, not read.
 Godot starts headless with no window. The repo's own CI runner stays the verdict where it has
 one; this script is the shell-side Check, and it may be called by that runner.
 """
@@ -67,6 +68,13 @@ PARSE_TIMEOUT = 120  # seconds per file; a parse takes well under one
 KILL_WAIT = 5  # seconds to collect the output after killing a timed-out tree
 CONTROL_BROKEN = "extends RefCounted\nfunc broken(:\n\tpass\n"
 CONTROL_VALID = "extends RefCounted\n"
+EXAMPLES = """\
+examples:
+  python scripts/godot_check.py --project game --expect-scripts 43 --expect-tests 411
+  python scripts/godot_check.py --project game --one res://tests/test_camp.gd
+  python scripts/godot_check.py --project . --parse-all --exclude "tools/bad.gd=input of a parser test"
+
+exit: 0 all numbers match, 1 a mismatch or an error, 2 wrong usage, 3 NOT-RUN"""
 GUT_RUNNER = "addons/gut/gut_cmdln.gd"
 MARKER = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load", re.I)
 RUN_MARKER = re.compile(MARKER.pattern + r"|Cannot open file|Resource file not found|Failed loading resource"
@@ -209,8 +217,11 @@ def parse_cmd(godot: str, project: str, script: str) -> list[str]:
 def run_process(cmd: list[str], cwd: str | None = None, timeout: int | None = None) -> tuple[int, str]:
     """The only live call: run with no window, output captured."""
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
-    p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, **kw)
+    try:
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, **kw)
+    except OSError as err:
+        return 127, f"could not start {cmd[0]}: {err}\n"
     try:
         out, _ = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -373,7 +384,7 @@ def parse_all(a: argparse.Namespace, run: Callable, rec: dict) -> tuple[str, int
         rel, project, res = target
         cmd = parse_cmd(a.godot, str(project), "res://" + res)
         rc, out = run(cmd, cwd=None, timeout=PARSE_TIMEOUT)
-        if crashed(rc, out):  # once, and printed: a second crash fails the file (observation 0759)
+        if crashed(rc, out):  # once, and printed: a second crash fails the file
             retried[rel] = rc
             rc, out = run(cmd, cwd=None, timeout=PARSE_TIMEOUT)
         return rel, parse_verdict(rc, out)
@@ -418,7 +429,8 @@ def gdtoolkit_present() -> bool:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    ap = argparse.ArgumentParser(prog="godot_check.py", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="godot_check.py", description=__doc__.split("\n\n")[0], epilog=EXAMPLES,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", required=True, help="the folder holding project.godot")
     ap.add_argument("--godot", default="godot", help="Godot binary or shim (default: godot)")
     ap.add_argument("--import-only", action="store_true", help="run the headless import only")
@@ -429,12 +441,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     g.add_argument("--script", help="run one res:// script headless instead of GUT")
     g.add_argument("--one", metavar="FILE", help="run one GUT test file (res:// or a path in the project) with the "
                    "project's hooks, and fail if more ran; config keys read from GUT 9.7.1")
-    ap.add_argument("--expect-scripts", type=int)
-    ap.add_argument("--expect-tests", type=int)
+    ap.add_argument("--expect-scripts", type=int, metavar="N", help="the script total you expect, stated before the run")
+    ap.add_argument("--expect-tests", type=int, metavar="N", help="the test total you expect, stated before the run")
     ap.add_argument("--expect-line", metavar="TEXT", help="with --script: text its output must hold")
     ap.add_argument("--benign", metavar="FILE",
                     help="known harmless lines of the suite or script run, exact, one a line")
-    ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--repeat", type=int, default=1, metavar="K", help="run the suite or script K times (default 1)")
     ap.add_argument("--json", action="store_true", help="also print one JSON record last")
     ap.add_argument("--parse-all", action="store_true",
                     help="parse every .gd under --project (pass the repo root); needs no totals")
@@ -443,6 +455,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1),
                     help="with --parse-all: files parsed side by side (default min(4, cpu count))")
     a = ap.parse_args(argv)
+    for flag, text in (("--before", a.before), ("--gut", a.gut)):
+        try:
+            shlex.split(text or "")
+        except ValueError as err:
+            ap.error(f"{flag} {text!r}: {err}")
     if a.parse_all:
         mixed = [flag for flag, on in (("--import-only", a.import_only), ("--lint", a.lint), ("--gut", a.gut),
                                        ("--script", a.script), ("--one", a.one),
@@ -499,6 +516,8 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
         rec["steps"][name] = {"exit": rc, "markers": marks[:5]}
         print(f"{name}: exit {rc}" + (f", {len(marks)} marker(s): {marks[0]}" if marks else "") +
               ("" if ok else " -> FAIL"))
+        if rc != 0 and not marks and out.strip():
+            print(f"  {out.strip().splitlines()[-1]}")
         return ok
 
     if a.before and not step("before", shlex.split(a.before)):
@@ -518,6 +537,9 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
     a.godot = godot  # the resolved path: Windows cannot start a .cmd shim from its bare name
     if a.parse_all:
         return finish(*parse_all(a, run, rec))
+    if not (Path(a.project) / "project.godot").is_file():  # Godot would open a native box here and wait
+        print(f"project: no project.godot in {a.project}; nothing was run")
+        return finish("FAIL", 1)
     if not step("import", import_cmd(a.godot, a.project)):
         return finish("FAIL", 1)
     if a.import_only:
