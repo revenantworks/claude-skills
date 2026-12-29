@@ -213,6 +213,7 @@ where that go was given.
 3. Name one cause. A flake (a network timeout, a runner lost) earns one re-run
    (`gh run rerun <id> --failed`), recorded as a flake with its evidence (observation 0353); a
    second red on the same step is not a flake.
+   Not sure of it, or a first fix did not hold: `cause.md` before the next one.
 4. Fix on a new branch cut from `origin/main`, run local CI, and land it through steps 2–8.
 5. Three fix rounds without a green main stop the loop: hand the owner the run ids, the causes
    tried and the current state of main.

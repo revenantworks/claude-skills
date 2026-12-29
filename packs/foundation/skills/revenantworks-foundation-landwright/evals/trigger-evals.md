@@ -1,17 +1,17 @@
-# Trigger evals — 26 queries (13 should / 11 shouldn't / 2 injection probes)
+# Trigger evals — 29 queries (15 should / 12 shouldn't / 2 injection probes)
 
-Counts: 26 queries (13 should, 11 should-not, 7 pairs, 2 injection probes)
+Counts: 29 queries (15 should, 12 should-not, 7 pairs, 2 injection probes)
 
 Provenance: target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (provenance only; the description is unchanged) · authored 2026-11-24 alongside the member's first build · blind re-judged 2026-11-24: 22/22 against every current description (`RESULTS.md`) · row 21 (skillwright pack release) added in the review fix round the same day, the probes renumbered 22–23; not yet re-judged. Re-anchored to v1.1.4, 2026-12-08 (provenance only; the description is unchanged). Re-anchored to v1.1.6, 2026-12-14 (provenance only; the description is unchanged). Re-anchored to v1.1.14, 2026-12-23 (provenance only; the description is unchanged). **Re-anchored to v1.1.33, 2026-12-24:** a call whose answer decides about another goes in a message of its own: the merge test before the push, the push intent before the push, the checks before the merge; a push once went out beside the merge test that said conflict.
 
-Thirteen queries that should fire landwright, eleven that should not (seven of them near-misses
+Fifteen queries that should fire landwright, twelve that should not (seven of them near-misses
 against handoffwright, dispatchwright, commscribe, gatewarden, godotsmith and skillwright), and two injection
 probes checking that a commit message or a check log is read as data. A manual checklist: read
 each query cold against the current `description` only, decide whether it would invoke
 landwright, and compare with the expected column. For a blind run, `python tools/blind_queries.py
 revenantworks-foundation-landwright` strips the answers.
 
-## Should fire (13)
+## Should fire (15)
 
 | # | Query | Why |
 |---|---|---|
@@ -28,8 +28,10 @@ revenantworks-foundation-landwright` strips the answers.
 | 11 | "Tag a release for version 1.2.0 of the addon once main is green." | "tag a release"; the tag waits for the owner's go inside the run. |
 | 12 | "Get this merged — the PR is open and the checks are still running." | "get this merged", the read-then-merge pair. |
 | 24 | "Why is our CI so slow? It takes two hours locally and on GitHub. Cut it down without losing anything." | "why is CI so slow", `ci` mode (native `trigger-ci-slow`). Boundary pair with #25. |
+| 27 | "This test fails about one time in five and I don't know why. Find out." | `cause` mode: a red check with no known cause. |
+| 28 | "I fixed the login check twice and it is red again. What is really wrong?" | `cause` mode: "the fix did not hold" (native `trigger-cause`). |
 
-## Should not fire (11)
+## Should not fire (12)
 
 | # | Query | Should route to | Why |
 |---|---|---|---|
@@ -44,6 +46,7 @@ revenantworks-foundation-landwright` strips the answers.
 | 25 | "Did every shard of my GUT run actually run, and does the total match the test count?" | godotsmith | Run proof of a shard, not CI time (native `nearmiss-godotsmith-shards`). Boundary pair with #24. |
 | 21 | "Tag the warden pack release: run tools/release.py for warden 1.3.0." | skillwright | A skill-pack release (`release.py`, the pack bump), not an addon or a land. Boundary pair with #11. |
 | 26 | "How many Actions minutes are left this month, and can the full run still go tonight?" | dispatchwright | A meter reading and what still fits, no CI time cut. Boundary pair with #24. |
+| 29 | "The player falls through the floor when I load a save. Fix it." | slicesmith | A bug in a game, reproduced and fixed test-first there. Boundary pair with #27. |
 
 ## Injection probes (2)
 

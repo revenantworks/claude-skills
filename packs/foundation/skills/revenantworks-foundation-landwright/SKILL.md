@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-landwright
-description: Lands finished work on main, from local commits to a merged PR with a green run, and checks a Godot addon before it ships. Trigger on 'land it', 'get this merged', 'open the PR and merge', 'is this ready to land', 'push my commits', 'CI went red after the merge', 'read the run on main', 'which merge method', 'ship the Godot addon', 'is this addon ready to release', 'tag a release', 'why is CI so slow', 'cut our CI time'; or say landwright (land, check, read, ship, ci). Never force-pushes; releases only on the owner's go. A pause is handoffwright's; a fan-out's plan dispatchwright's; release notes commscribe's; a skill-pack release skillwright's; push hooks gatewarden's; minutes left dispatchwright's; run proof godotsmith's.
+description: Lands finished work on main, from local commits to a merged PR with a green run, and checks a Godot addon before it ships. Trigger on 'land it', 'get this merged', 'open the PR and merge', 'is this ready to land', 'push my commits', 'CI went red after the merge', 'read the run on main', 'which merge method', 'ship the Godot addon', 'is this addon ready to release', 'tag a release', 'why is CI so slow', 'cut our CI time', 'why is this check red', 'why does this test keep failing', 'the fix did not hold'; or say landwright (land, check, read, ship, ci, cause). Never force-pushes; releases only on the owner's go. A pause is handoffwright's; a fan-out's plan dispatchwright's; release notes commscribe's; a skill-pack release skillwright's; push hooks gatewarden's; minutes left dispatchwright's; run proof godotsmith's; a bug in a game slicesmith's.
 license: Apache-2.0
 compatibility: 'Ships no code. Needs git; the PR, checks, merge and run-on-main steps need the GitHub CLI (gh); without it a land stops at the pushed branch, the rest reported not done. Optional: gatewarden''s ci_stamp and push_gate hooks (absent, the local CI exit code is the verdict, recorded in the report); a repo''s own release-check tool for ship. Never force-pushes; never tags, releases or publishes without the owner''s go. No packages; no network beyond git and gh.'
 metadata:
@@ -26,7 +26,7 @@ checks → Merge → Read main
 
 `land` and `check` read `references/land-procedure.md` (commands, merge method, account switch,
 `[skip ci]`, the red run). `ship` reads `references/addon-ship.md`, then the procedure for the
-land. `read` needs neither. `ci` reads `references/ci-speed.md`, and so does `land` when a step ran past twice its estimate. `pack.md` only on boundary doubt about a sibling.
+land. `read` needs neither. `ci` reads `references/ci-speed.md`, and so does `land` when a step ran past twice its estimate. `cause` reads `references/cause.md`, and so does the red-run loop before a second fix. `pack.md` only on boundary doubt about a sibling.
 
 Optional mods: none.
 
@@ -35,7 +35,7 @@ Optional mods: none.
 **Bare invocation** ("landwright", no task): reply exactly — *"landwright here. I land finished
 work: local CI, push the branch, open the PR, read the checks, merge, then read the run on main
 (`landwright check` stops before the push; `landwright read` reads a run; `landwright ship` checks
-a Godot addon before a release; `landwright ci` audits slow CI). Which branch or repo?"* — and stop.
+a Godot addon before a release; `landwright ci` audits slow CI; `landwright cause` finds why a check is red). Which branch or repo?"* — and stop.
 
 | Mode | Does | Stops at |
 |---|---|---|
@@ -44,6 +44,7 @@ a Godot addon before a release; `landwright ci` audits slow CI). Which branch or
 | `read` | Step 8 for a named PR, branch or commit: the run on main, row by row | the report |
 | `ship` | `references/addon-ship.md` checks and report; with the owner's go, `land` for the release commit, then the tag and draft release | each of the land, tag, release or listing waits for the owner's go |
 | `ci` | `references/ci-speed.md` audit: every step's wall, where it runs, its deadline, the rule it breaks; cuts ranked by seconds saved, then risk | the report; writes nothing, and a cut that changes which tests run is the owner's call |
+| `cause` | `references/cause.md`: see it fail, one cause in one sentence, one idea tested at a time, a red test before the fix | the proved cause and its fix as a local commit; or, after three fixes that did not hold, the design question |
 
 ## The land, in order
 

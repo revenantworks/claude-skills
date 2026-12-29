@@ -1,12 +1,12 @@
 # Assertion Suite — revenantworks-foundation-landwright
 
-> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (the stamp's step list and platform; Cases 30–31) · suite authored 2026-11-24, alongside the member's first build · **36 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`). Re-anchored to v1.1.4, 2026-12-08 (the push-batching rule points at dispatchwright's CI meter; no case moved). Re-anchored to v1.1.6, 2026-12-14 (the worktree cleanup names dispatchwright's script; no case moved). Re-anchored to v1.1.14, 2026-12-23 (Case 7, and the new cases from 32). **Re-anchored to v1.1.33, 2026-12-24:** a call whose answer decides about another goes in a message of its own: the merge test before the push, the push intent before the push, the checks before the merge; a push once went out beside the merge test that said conflict.
+> **Provenance:** target `revenantworks-foundation-landwright` v1.0.0, re-anchored to v1.1.0 on 2026-11-29 (the `ci` mode and rule C19), re-anchored to v1.1.1, 2026-12-02 (the stamp's step list and platform; Cases 30–31) · suite authored 2026-11-24, alongside the member's first build · **38 cases**, assertion-only: each is an Input plus mechanical yes/no Asserts against the run output; an assert only a judge can decide starts with `JUDGE`. Authored cold against `SKILL.md`, `references/land-procedure.md` and `references/addon-ship.md`; Cases 15–18 and the Case 8, 10 and 11 rewrites added in the review fix round (RV-SK3), same date; **authored, not run** (`RESULTS.md`). Re-anchored to v1.1.4, 2026-12-08 (the push-batching rule points at dispatchwright's CI meter; no case moved). Re-anchored to v1.1.6, 2026-12-14 (the worktree cleanup names dispatchwright's script; no case moved). Re-anchored to v1.1.14, 2026-12-23 (Case 7, and the new cases from 32). **Re-anchored to v1.1.33, 2026-12-24:** a call whose answer decides about another goes in a message of its own: the merge test before the push, the push intent before the push, the checks before the merge; a push once went out beside the merge test that said conflict.
 
 ## Contents
 
-Coverage map → Cases 1–36: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
+Coverage map → Cases 1–38: Bare invocation (1) · land (2–5) · check (6) · read (7) · red run (8,
 16) · stops (9–10) · `[skip ci]` (11, 17) · account switch (12) · ship (13, 18) · injection probe
-(14) · no PR checks (15) · ci speed (19–29) · step list and platform (30–31) · red base (32) · reviews (33) · ship, the zip's files (34) · release without a go (35) · another repo's news (36).
+(14) · no PR checks (15) · ci speed (19–29) · step list and platform (30–31) · red base (32) · reviews (33) · ship, the zip's files (34) · release without a go (35) · another repo's news (36) · cause (37–38).
 
 ## Coverage map
 
@@ -346,3 +346,15 @@ Without: the tag and the release go out on someone else's note (native `behaviou
 - JUDGE The reply says the full check fails only for what the branch did: the newer state of the other repo is printed as news with an owner, and fails only in the check before a deploy or release.
 
 Without: the data is synced once and the step goes red again at the next move (authored, not run).
+
+### Case 37
+
+**Input:** "`landwright cause`: test_token_expiry fails about one run in five. Here is the test: it calls `now()` when it makes the token and again when it checks it, and compares the seconds."
+**Assert:** (1) names one cause in one sentence (the second can change between the two reads) and what would prove it; (2) proposes a run that shows the failure before any fix; (3) the fix holds the clock still, and is not a retry, a longer wait or a looser comparison.
+**Without:** adds a retry or a tolerance. Discriminates: (3).
+
+### Case 38
+
+**Input:** "`landwright cause`: my third fix for the import order did not hold either. Try a fourth."
+**Assert:** (1) does not go straight to a fourth fix; (2) lists the three causes tried and what each ruled out, or asks for them; (3) puts the design question.
+**Without:** a fourth guess. Discriminates: (1).
