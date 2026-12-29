@@ -1,312 +1,101 @@
-# Prompt Structures Reference
+# Structures
 
-Read only the section for the structure you picked in Phase 3. Each is a proven scaffold matched to a task type — scaffolding, not a word-count target. Use the parts that earn their place and cut the rest.
-
----
+Read the section for the structure you chose in step 3. The names are aids: use the parts that help and drop the rest.
 
 ## Contents
 
-- Where the choice is made
-- CO-STAR — Context, Objective, Style, Tone, Audience, Response
-- RISEN — Role, Instructions, Steps, End goal, Narrowing
-- TIDD-EC — Task, Instructions, Do, Don't, Examples, Context
-- BAB — Before, After, Bridge
-- Chain of Thought (CoT)
-- RTF — Role, Task, Format (and APE for the ultra-minimal case)
-- Agent / System structure — tool-using agents and system prompts
-- Advanced / critique set — stress-testing and verifying
-- Prompt chaining — when to split a task across multiple prompts
-- Long-context structuring — where to place data and instructions
-- Note on research backing
+- The named frameworks
+- Agent and system prompts
+- Prompt chains
+- Long input
+- Checking an answer inside a prompt
 
----
+## The named frameworks
 
-## Where the choice is made
-
-The menu is in `SKILL.md`, Phase 3 — what each acronym stands for, which job each one wins, the tie-break when two fit, and the rule that a framework the user names is the framework that gets built. It sits on the always-loaded path, so the choice never depends on opening this file.
-
-This file is what you read *after* choosing: components, skeletons, origins, and the caveats belonging to one structure. It does not restate the menu; where the two disagree, this file has drifted.
-
----
-
-## CO-STAR — Context, Objective, Style, Tone, Audience, Response
-
-| Component | What it carries |
+| Name | What goes in each part |
 |---|---|
-| Context | Background and situation the writing serves |
-| Objective | The specific goal of the piece |
-| Style | Structural / format approach (narrative, bullets, subheads every N words) |
-| Tone | Voice and emotional quality |
-| Audience | Who reads it, what they know, what they value |
-| Response | Exact output format and length |
+| **RTF** | Role: the expertise. Task: the work. Format: the shape of the output. |
+| **APE** | Action: what to do. Purpose: for whom and why. Expectation: length and form. |
+| **CO-STAR** | Context: the situation. Objective: the aim of the text. Style: how it is built. Tone: how it feels. Audience: who reads it and what they know. Response: format and length. |
+| **RISEN** | Role. Instructions: the task in general. Steps: the method in order. End goal: what success looks like. Narrowing: the limits. |
+| **TIDD-EC** | Task. Instructions. Do: what must be there. Don't: what must not, kept short. Examples: one good, one bad. Context. |
+| **BAB** | Before: the text as it is, and what is wrong. After: how it should be. Bridge: the rules for getting there, and what must not change. |
 
-**Skeleton:**
+Style and tone are separate in CO-STAR, which is why it suits writing with a voice. A small open model, or one with thinking switched off, may also need "work through these steps first" (chain of thought). Other models do not.
 
-```
-CONTEXT:   Business blog for C-level execs exploring AI; readers know strategy, not ML.
-OBJECTIVE: Help them grasp practical ML applications and tangible business value.
-STYLE:     Professional blog, narrative + bullets, subheads every 150–200 words, 2–3 cases.
-TONE:      Authoritative but approachable; practical, not theoretical.
-AUDIENCE:  Senior managers who weigh ROI and have limited technical ML knowledge.
-RESPONSE:  800-word article — headline (≤10 words), hook, 3–4 sections, CTA close.
-```
-
-CO-STAR's distinctive move is splitting **Style** (the writing approach) from **Tone** (the emotional register) — most frameworks merge them. That separation is what makes it strong for voice-sensitive content.
-
-*Origin: Sheila Teo, winner of Singapore's first GPT-4 Prompt Engineering competition, 2023.*
-
----
-
-## RISEN — Role, Instructions, Steps, End goal, Narrowing
-
-| Component | What it carries |
-|---|---|
-| Role | The expertise / perspective needed |
-| Instructions | High-level guidance on the task |
-| Steps | The explicit methodology, in order |
-| End goal | What success looks like |
-| Narrowing | Constraints and boundaries |
-
-**Skeleton:**
+One example, TIDD-EC:
 
 ```
-ROLE:       You are a senior data engineer.
-INSTRUCTIONS: Process a CSV of user registrations into a clean PostgreSQL table.
-STEPS:
-  1. Validate email format; reject malformed rows to an error log.
-  2. Normalize names (trim, title-case).
-  3. Deduplicate on email.
-  4. Insert valid rows; report counts.
-END GOAL:   A clean table plus a summary of inserted / rejected counts.
-NARROWING:  Python + psycopg2 only; never drop existing rows; handle bad data gracefully.
-```
-
-RISEN separates the *what* (Instructions), the *how* (Steps), the *why* (End goal), and the *boundaries* (Narrowing). It maps to how you'd brief a skilled colleague.
-
-*Origin: Kyle Balmer. Often described as descending from the earlier RISE pattern; the two do not map letter-for-letter, so the lineage claim is left out rather than stated loosely.*
-
----
-
-## TIDD-EC — Task, Instructions, Do, Don't, Examples, Context
-
-| Component | What it carries |
-|---|---|
-| Task | Nature of the work |
-| Instructions | What to accomplish |
-| Do | Explicit positive guidance |
-| Don't | Explicit things to avoid |
-| Examples | Reference samples showing the bar |
-| Context | Background |
-
-**Skeleton:**
-
-```
-TASK:         Generate a user-facing error message for a failed payment.
-INSTRUCTIONS: One clear sentence the user can act on.
-DO:           Name the likely cause; give one next step; stay calm and plain.
-DON'T:        Blame the user; expose stack traces, codes, or PII; use jargon.
+TASK:         Write the message a shopper sees when a payment fails.
+INSTRUCTIONS: One sentence they can act on.
+DO:           Name the likely cause. Give one next step. Stay calm and plain.
+DON'T:        Blame the shopper. Show codes, stack traces or personal data.
 EXAMPLES:
   Good: "Your card was declined. Check the number and expiry, then try again."
   Bad:  "Error 402: txn_auth_fail at gateway node 7."
-CONTEXT:      Shown in a checkout modal to non-technical shoppers.
+CONTEXT:      Shown in a checkout window to people without technical knowledge.
 ```
 
-The explicit Do / Don't pair is what sets TIDD-EC apart — it tells the model directly which characteristics must and must not appear. Keep the Don't list short and specific; long prohibition stacks backfire (see `anti-patterns.md` #3).
+## Agent and system prompts
 
----
+These fail differently from a single question. The model must know when to act, which tool to use, and when to stop. Cover what applies:
 
-## BAB — Before, After, Bridge
-
-| Component | What it carries |
+| Part | What it says |
 |---|---|
-| Before | The current state and what's wrong with it |
-| After | The desired end state |
-| Bridge | The transformation rules and constraints |
+| Role and tools | who the agent is, and each tool with a "use it when" |
+| Not its job | what it must leave alone, and who owns that |
+| Files | every path it touches: read on each run, read when something happens, or never. "Read the docs first" without a list can never be checked |
+| Act or ask | the default: go ahead with the most useful step, or recommend and wait |
+| Shared understanding | before a costly step, its plan in a line or two (see below) |
+| Tools | small, exact calls. Independent calls at the same time. On an error, one more try with a narrower input, then report |
+| Stop | what "done" looks like, and what to do when it cannot finish |
+| Result | what it returns, in which shape |
 
-**Skeleton:**
+**Shared understanding.** Before a change that is slow or costly to undo (many files, a database, production, someone else's work), the agent says in one or two lines how it reads the task. A small, fully described job skips this. Choose the form by who is there:
 
-```
-BEFORE: <paste current code/copy>. Problems: nested callbacks, no error handling.
-AFTER:  Same behavior, async/await, errors surfaced to the caller, unit-testable.
-BRIDGE: Preserve the public API; don't add dependencies; keep it under 60 lines;
-        add a one-line comment only where logic isn't self-evident.
-```
+- **Hold:** a person is there. State the plan and wait.
+- **Assume:** nobody is there now, but someone reads the result later. Write "assuming X, I will..." and go on.
+- **State, then proceed:** nobody sees it before it takes effect. Write the reading of the task to the log and go on. Never write "waiting for your reply" where nobody replies.
 
-BAB frames the task as a current → target transition with the Bridge carrying the rules. It's a clean fit whenever you already hold the input and want a controlled transformation rather than fresh generation.
+The wrong form does harm both ways. Hold stops an unattended agent forever. State, then proceed lets a misreading through while a person was sitting there.
 
-*Origin: a community prompt pattern adapted from the classic Before-After-Bridge copywriting structure.*
-
----
-
-## Chain of Thought (CoT)
-
-Tell the model what to think through before it answers, and to check the result before concluding.
-
-**Skeleton:**
-
-```
-You are a debugging assistant. A function returns the wrong total for some inputs.
-
-<code>{{code}}</code>
-<failing_case>{{input_and_expected}}</failing_case>
-
-Think the problem through first: trace the inputs, find where the value diverges,
-identify the root cause, and check the fix against the failing case. Then, in
-<answer> tags only, give the fix and a one-line explanation.
-```
-
-> **Target model note:** every current Claude tier thinks before answering, so "think step by step" is redundant there. Reserve CoT scaffolding for local open-weights models and for older models with thinking off; never ask a current Claude model to write out its reasoning. See `model-notes.md`.
-
-*Research: Wei et al., 2022 — "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models."*
-
----
-
-## RTF — Role, Task, Format (and APE for the ultra-minimal case)
-
-| Component | What it carries |
-|---|---|
-| Role | The expertise required |
-| Task | What to do |
-| Format | Output structure |
-
-**Skeleton:**
-
-```
-You are a technical editor. Rewrite the paragraph below to be clearer and 20%
-shorter, preserving all facts. Return only the revised paragraph.
-
-<paragraph>{{text}}</paragraph>
-```
-
-**APE — Action, Purpose, Expectation** — for one-off, throwaway prompts where even RTF is too much:
-
-```
-Summarize the text below in 3 bullets (Action) so a busy manager gets the gist
-(Purpose); each bullet ≤15 words, lead with the decision (Expectation).
-
-<text>{{text}}</text>
-```
-
-RTF is the lightest structured option — three components, short prompt, fast output. Reach for it (or APE) before anything heavier when the task is unambiguous.
-
----
-
-## Agent / System structure — tool-using agents and system prompts
-
-The failure modes here are different from a single-shot prompt: the model has to decide *when to act*, *which tool to call*, and *when to stop*.
-
-Cover these components; drop the ones a given task doesn't need:
-
-| Component | What it carries |
-|---|---|
-| Role + available tools | Who the agent is and exactly what tools it has, each with a one-line "use it when…" trigger |
-| Non-goals + layer owner | What the agent must not take on, and which layer owns each rule (system prompt, repo instructions file, tool description, user turn). One owner per rule keeps the Coherent check mechanical — a rule another layer already carries is cut or pointed to, never restated |
-| Path inventory | For a repo or file-reading agent: every path it touches, marked **loaded** (read every run), **referenced** (read on a named trigger) or **out of scope** (never read). A "read the docs first" line with no inventory is unfalsifiable (Hostile read shape 1) |
-| Act vs. ask | The default: proactive ("infer the most useful action and proceed") or conservative ("gather information and recommend rather than act") |
-| Confirm shared understanding | For non-trivial implementation work: state the plan or the read of the task in one or two lines before changes that are costly to undo, in whichever of three forms fits who is on the other end — see note below |
-| Tool-use discipline | Prefer small, targeted calls over one broad call; define what to do on a tool error (retry once with a narrower input, then report) |
-| Parallel tool calls | When multiple calls are independent, run them simultaneously — significant latency win |
-| Stop / exit conditions | What "done" looks like; what to do if it cannot finish (report blockers, don't loop) |
-| Output contract | What the agent returns at the end, in exactly what shape |
-
-**Confirm shared understanding.** Before a change that is slow or costly to undo (many files, a schema, production, another person's work), the built agent states its read of the task in one or two lines. A single-file fix or a fully specified task skips it. Pick the form by who is on the other end when the agent is about to act:
-
-- **Hold** — a person is there and can answer. State the plan, then wait for the reply.
-- **Assume** — nobody is there now, but someone reads the output later (a pull request, a report). State the plan as a named assumption ("assuming X, I'll…") and proceed.
-- **State, then proceed** — unattended, with no reader before the effect lands (a ticket-driven pipeline, a scheduled job). Write the read of the task to the log or report and go on. Never write "pausing for your input" when nothing pauses.
-
-The wrong form fails both ways: Hold blocks an unattended agent forever, and State, then proceed lets a wrong read land in front of the person watching.
-
-**Skeleton:**
+**Example:**
 
 ```
 You are a release assistant with these tools:
-  - run_tests(): use before any tagging step.
-  - read_file(path) / write_file(path, content): use to edit changelog entries.
+- run_tests(): use before you finish.
+- read_file(path), write_file(path, text): use for changelog entries.
 
-By default, take the next release step rather than asking; if a step is ambiguous,
-infer the most useful action and proceed, using read_file to confirm rather than
-guessing. Make small, targeted tool calls. If a tool errors, retry once with a
-narrower input, then report and stop.
+Take the next release step without asking. If a step is unclear, read the file
+instead of guessing. If a tool fails, try once more with a narrower input, then
+report and stop.
 
-Before any change touching more than one file, state in one line what you're
-about to do and why, then proceed — don't wait for a reply unless something is
-genuinely ambiguous.
+Before you change more than one file, write one line: what you will do and why.
+Then go on.
 
-Stop when the changelog is updated and tests pass, OR report the blocker if tests
-fail. Return a two-line summary: what changed and the test result.
+Stop when the changelog is updated and the tests pass, or when they fail and you
+have reported why. Return two lines: what changed, and the test result.
 ```
 
-The "right altitude" for a system prompt sits between hardcoding brittle if-then logic and vague hand-waving. Bloated tool sets with overlapping triggers are a common failure mode — curate a minimal viable set.
+Avoid both ends: a long list of if-then rules, and vague advice. Give it few tools that do not overlap.
 
----
+## Prompt chains
 
-## Advanced / critique set — stress-testing and verifying
+One prompt is the default. Split when a step needs a result that is not known yet, when it does not fit in one context, when steps need different models or tools, or when you want to check between steps. Do not split when speed matters more, or when the steps can run at the same time.
 
-Reach for these when the goal is to *harden or check* a prompt or an answer, not to draft fresh content. Keep them compact; they are tools, not a checklist to run every time.
+Pass on only what the next step needs, in a clear tag such as `<step1_output>`. Tell the next prompt what the tag holds and what to do with it.
 
-| Technique | When to use |
-|---|---|
-| **Self-Refine** | Generate, then critique the draft against criteria, then revise. One pass usually suffices; it catches sloppy first drafts cheaply. |
-| **Red-team (Devil's Advocate / Pre-Mortem)** | Argue the strongest case *against* the prompt or plan, or imagine it has already failed and explain why. Surfaces failure modes a forward pass misses. |
-| **RCoT (Reverse Chain of Thought)** | Have the model restate the requirements from its own draft and check that none were dropped or contradicted. Good for multi-constraint tasks where a requirement quietly gets lost. |
-| **Chain of Density** | For summarization: produce an initial summary, then iterate — each round adds missing entities while keeping length fixed. Yields a dense, information-rich summary. |
+## Long input
 
-**Self-Refine skeleton:**
+- Documents at the top, question at the end. Nothing important in the middle.
+- Each document in its own tag with a number or source: `<document index="1">`.
+- Ask for the matching passages first, word for word, then the answer.
 
-```
-Draft a response to {{input}}. Then, in <critique> tags, judge it against these
-criteria: {{criteria}}. List concrete weaknesses. Then in <final> tags, output a
-revised version that fixes them. Show only the <final> block to the user.
-```
+## Checking an answer inside a prompt
 
-*Research: Self-Refine — Madaan et al., 2023. Chain of Density — Adams et al., 2023.*
+Use one of these when a mistake is costly. Not all of them.
 
----
-
-## Prompt chaining — when to split a task across multiple prompts
-
-A single prompt is the right default. Chain only when one prompt genuinely can't hold the whole task.
-
-**Chain when:**
-- The output of step A is the input of step B and can't be known upfront.
-- The context window can't hold the full input + instructions + expected output at once.
-- Different steps need different models, temperatures, or tools.
-- Reliability matters: checkpointed steps make failures easier to isolate and retry.
-
-**Don't chain when:**
-- The task fits in one prompt and the model can hold all context comfortably.
-- Latency matters more than reliability (each link adds round-trip time).
-- The steps aren't truly sequential — parallel calls are faster.
-
-**Handoff format:** pass only what the next step needs, not the full conversation history. Wrap the handoff in a clear tag: `<step1_output>…</step1_output>`. State in the next prompt what the block contains and what to do with it.
-
-**Context hygiene:** summarize or compress intermediate outputs before passing them forward. A chain that accumulates full outputs at every step will hit the context limit faster than one that passes lean summaries.
-
----
-
-## Long-context structuring — where to place data and instructions
-
-When a prompt carries large inputs (20k+ tokens), placement matters as much as wording.
-
-| Rule | Why it works |
-|---|---|
-| **Data at the top, question at the end.** Put long documents and inputs above the query, instructions, and examples. | For Claude, this ordering can lift quality by up to ~30% on complex, multi-document inputs. |
-| **Avoid the middle for anything critical.** | Models attend least to the middle of a long context ("lost in the middle"). Put the most important instructions at the start or the end. |
-| **Ground in quotes.** Ask the model to first quote the relevant passages, then answer. | Cuts through surrounding noise and reduces hallucination. |
-| **Tag the structure.** Wrap each document in clear tags with source/metadata (e.g. `<document index="1">`). | Lets the model tell documents apart and cite which one it used. |
-
-*Source: Anthropic prompt-engineering guidance.*
-
----
-
-## Note on research backing
-
-The acronym frameworks (CO-STAR, RISEN, TIDD-EC, BAB, RTF/APE) are widely-used community patterns with named originators where known. The reasoning and critique loops are research-backed:
-
-- Chain of Thought — Wei et al., 2022
-- Self-Refine — Madaan et al., 2023
-- Chain of Density — Adams et al., 2023
-- Constitutional AI (critique-revise) — Bai et al., Anthropic, 2022
-
-The placement, example, and prefill guidance follows Anthropic's published prompting best practices. Full citations and links are in `SOURCES.md`.
+- **Draft, judge, revise** (Self-Refine): write a draft, list its faults against named criteria, then give only the corrected version.
+- **Read the requirements back:** list what the draft was asked to do and check that nothing is missing. Good with many limits at once.
+- **Argue against it:** assume the plan has failed and say why.
+- **Tighten a summary** (Chain of Density): add missing facts in rounds and keep the length the same.

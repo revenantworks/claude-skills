@@ -1,5 +1,5 @@
 ---
-description: "Behaviour: Entry — Model gives one tier pick with a flip condition and builds no prompt."
+description: "Behaviour: a model question gets one tier pick with a flip condition and no prompt."
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
