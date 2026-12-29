@@ -1,6 +1,6 @@
-# Trigger Evals — revenantworks-scribe-vaultscribe
+# Trigger evals: vaultscribe
 
-- Provenance: revenantworks-scribe-vaultscribe · v1.0.0 · derived 2026-11-09. Authored, not run; rows 1, 4, 7, 9, 15, 16, 17 and 18 also run as native cases (`evals/<case>/`). **Re-anchored to v1.0.1, 2026-11-24:** observer review fixes to ingest and query. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.5, 2026-12-23:** provenance only, nothing executed here; the description is unchanged. **Re-anchored to v1.0.15, 2026-12-27:** evals: the Windows git case is judged by its judge alone, since the word check refused right answers; the judge takes the setup page's own wording, that the user makes the commits.
+- Provenance: vaultscribe v1.0.15. Rows 1, 4, 7, 9, 15, 16, 17 and 18 also run as native cases (`evals/<case>/`); results are in `RESULTS.md`. The other rows were written and never run.
 - Counts: 24 queries (14 should, 10 should-not, 5 pairs), judged cold against name + description only.
 
 ## Should fire (14)
@@ -19,7 +19,7 @@
 | 10 | "Snapshot the team handbook docs into the vault again and tell me what drifted." | ✅ yes | refresh, snapshot |
 | 11 | "I clip web pages into my second brain. Lock it down so a clipped page can't make Claude run commands or fetch URLs." | ✅ yes | harden |
 | 12 | "vaultscribe harden" | ✅ yes | named entry |
-| 13 | "My personal knowledge base keeps catching personal stuff from sources. When should I move it to a private folder?" | ✅ yes | lint, escalation path |
+| 13 | "My personal knowledge base keeps catching personal stuff from sources. When should I move it to a private folder?" | ✅ yes | lint, privacy signals |
 | 14 | "Set up the vault so I can sync it with git from two Windows PCs without merge conflicts in the index and log." | ✅ yes | setup, git-safe |
 
 ## Should not fire (10)
@@ -37,4 +37,4 @@
 | 23 | "Which Obsidian theme is easiest on the eyes?" | ❌ no | no skill (app preference) |
 | 24 | "Turn my meeting recording into a transcript." | ❌ no | whisperrunner |
 
-**Edge notes.** The sharpest pair is 8 against 18: both are about a secret in the vault, but 8 asks for a check of the current files and 18 for a history rewrite. Next is 1 against 17: Obsidian named in both, but 17 asks for Obsidian's own file formats. Misses on the yes-set mean the triggers need pushier wording; fires on the no-set mean the boundary sentence needs tightening.
+**Edge notes.** The sharpest pair is 8 against 18: both are about a secret in the vault, but 8 asks for a check of the current files and 18 for a history rewrite. Next is 1 against 17: Obsidian named in both, but 17 asks for Obsidian's own file formats. Misses among the should rows: make the triggers plainer. Fires among the should-not rows: sharpen the boundary sentence.

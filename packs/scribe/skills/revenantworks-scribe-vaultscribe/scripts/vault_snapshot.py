@@ -48,7 +48,11 @@ def entries(list_file):
     """Yield (line, group, relpath) for every list line; raise UsageError on an unsafe one."""
     if not list_file.is_file():
         raise UsageError(f"no source list at {list_file.as_posix()}")
-    for n, line in enumerate(list_file.read_text(encoding="utf-8-sig").splitlines(), 1):
+    try:
+        text = list_file.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise UsageError(f"{list_file.name} is not UTF-8 text; save it as UTF-8") from e
+    for n, line in enumerate(text.splitlines(), 1):
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -169,7 +173,8 @@ def copy(vault, root, list_file, day, dry_run, ref=None):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Snapshot living sources into a vault, or check them for drift.")
+    ap = argparse.ArgumentParser(description="Snapshot living sources into a vault, or check them for drift.",
+                                 epilog="Example: python tools/vault_snapshot.py --check --root ~/clones")
     ap.add_argument("--root", required=True, help="the folder that holds every <group> named in the list")
     ap.add_argument("--vault", default=".", help="the vault root (default: the current folder)")
     ap.add_argument("--list", help="the source list (default: VAULT/tools/snapshot-sources.txt)")
@@ -195,6 +200,9 @@ def main(argv=None):
             lines, code = copy(vault, root, list_file, day, a.dry_run, a.ref)
     except UsageError as e:
         print(f"usage error: {e}")
+        return 2
+    except OSError as e:
+        print(f"usage error: cannot read or write {e.filename}: {e.strerror or e}")
         return 2
     except ValueError:
         print(f"usage error: --date {a.date!r} is not YYYY-MM-DD")
