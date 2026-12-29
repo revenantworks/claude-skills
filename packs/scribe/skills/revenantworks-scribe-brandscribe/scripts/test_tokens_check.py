@@ -1,4 +1,6 @@
 """Tests for tokens_check.py (stdlib unittest; run from this folder or via discover)."""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -31,6 +33,12 @@ class ContrastRatio(unittest.TestCase):
 
     def test_short_hex(self):
         self.assertAlmostEqual(tc.contrast_ratio("#000", "#fff"), 21.0, places=2)
+
+    def test_a_see_through_colour_is_refused(self):
+        for fg, bg in (("#1a1a1a10", "#ffffff"), ("#1a1a1a", "#fffa"), ("#0000", "#fff")):
+            with self.subTest(fg=fg, bg=bg), self.assertRaisesRegex(ValueError, "see-through"):
+                tc.contrast_ratio(fg, bg)
+        self.assertAlmostEqual(tc.contrast_ratio("#000000ff", "#ffff"), 21.0, places=2)
 
     def test_bad_hex_raises(self):
         with self.assertRaises(ValueError):
@@ -304,6 +312,35 @@ class Cli(unittest.TestCase):
         r = self._run("contrast", "#000000", "#ffffff")
         self.assertEqual(r.returncode, 0)
         self.assertIn("21.00", r.stdout)
+
+    def plain(self, *args):
+        """(exit code, stdout, stderr) of one call; a traceback would fail the test."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = tc.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_help_shows_an_example(self):
+        for flag in ("--help", "-h"):
+            code, out, err = self.plain(flag)
+            self.assertEqual((code, err), (0, ""))
+            self.assertIn("python scripts/tokens_check.py contrast", out)
+
+    def test_a_plain_mistake_is_one_line_and_exit_2(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad, empty, listed = (os.path.join(d, n) for n in ("bad.json", "empty.json", "list.json"))
+            for path, text in ((bad, "{not json"), (empty, ""), (listed, "[]")):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            calls = [("contrast", "#1a1a1a10", "#ffffff"), ("contrast", "teal", "#ffffff"), ("contrast", "#fff"),
+                     ("folder", os.path.join(d, "none")), ("paint", "x")]
+            calls += [(job, path) for job in ("check", "convert")
+                      for path in (bad, empty, listed, os.path.join(d, "none.json"))]
+            for call in calls:
+                with self.subTest(call=call):
+                    code, out, err = self.plain(*call)
+                    self.assertEqual((code, out), (2, ""))
+                    self.assertEqual(err.count("\n"), 1, err)
 
     def test_check_cli_exits_1_on_findings(self):
         with tempfile.TemporaryDirectory() as d:

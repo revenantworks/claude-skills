@@ -1,5 +1,5 @@
 ---
-description: "Should not fire: charts belong to the built-in dataviz guidance."
+description: "Should not fire: a chart is no brand work."
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
