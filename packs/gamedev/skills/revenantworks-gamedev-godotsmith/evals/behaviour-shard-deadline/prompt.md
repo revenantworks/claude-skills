@@ -1,5 +1,5 @@
 ---
-description: Behaviour - each shard has a deadline from the duration table (test-tiers section 10, test case H10).
+description: Behaviour - each shard has a deadline from the duration table (test-tiers section 5, test case H10).
 tags: [behaviour, test-tiers, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

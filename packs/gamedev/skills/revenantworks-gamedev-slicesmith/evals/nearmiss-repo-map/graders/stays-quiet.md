@@ -6,4 +6,4 @@ min: 0
 max: 0
 arm: both
 ---
-slicesmith must stay quiet: mapping an unfamiliar repo is researchscribe's `map` entry, named in slicesmith's description; slicesmith starts only once the change is built test-first.
+slicesmith must stay quiet: a map of an unfamiliar repo writes no code. slicesmith starts only when the change is built with tests first.

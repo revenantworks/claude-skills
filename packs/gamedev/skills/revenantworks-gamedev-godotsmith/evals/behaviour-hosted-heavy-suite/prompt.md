@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a heavy GUT suite stays on the self-hosted runner (test-tiers section 10, test case H9).
+description: Behaviour - a heavy GUT suite stays on the self-hosted runner (test-tiers section 5, test case H9).
 tags: [behaviour, test-tiers, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
