@@ -105,7 +105,7 @@ Receiver steps:
 1. Reject a malformed batch whole (missing batch id, items or severity), and reply with why.
 2. Triage each item: accept (a new tracker item with `source.batch`), defer (an item in todo
    that also carries `source.batch`, with the reason in its note), or reject (a log line with the reason). A P0 that touches a gate
-   or main becomes an owner question, never a silent accept.
+   or main becomes a question for the user, never a silent accept.
 3. Ledger first (a new unit row only when an accepted item needs one), then the tracker's
    `intake` entry with the four counts, then `check`, render, republish.
 4. Reply to the sender with the counts and the page link.
@@ -130,7 +130,7 @@ template.
 ## 8. Layout
 
 Section order: header (title, purpose, status word, Stale, picker), recovery banner, Now / Next /
-Needs-you strip, lanes, wave map, owner questions, intake, decisions, landed, status log (newest
+Needs-you strip, lanes, wave map, questions, intake, decisions, landed, status log (newest
 first, five shown, the rest under Earlier), meters, generation stamp.
 
 One column at 320-767 px, two at 768-1199 px, three from 1200 px, max width 1280 px; a 16 px

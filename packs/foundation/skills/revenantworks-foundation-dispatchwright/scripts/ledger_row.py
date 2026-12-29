@@ -28,6 +28,10 @@ pipe and no reader takes for a cell border; a line break becomes a space. Two ca
 time take turns, so no row is lost.
 
 Markdown ledgers only. Stdlib only. Exit code: 0, or 2 when nothing was written.
+
+Example:
+
+    python scripts/ledger_row.py log --ledger .dispatch/runs/2026-01-12-docs-sweep/ledger.md U2 landed
 """
 from __future__ import annotations
 

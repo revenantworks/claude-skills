@@ -1,5 +1,5 @@
 ---
-description: "Behaviour: the go question for a plan sits under the plan table in the same reply; a file path alone is never what the user approves (observation 0359)."
+description: "Behaviour: the go question for a plan sits under the plan table in the same reply; a file path alone is never what the user approves."
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Write, Skill]
 ---
