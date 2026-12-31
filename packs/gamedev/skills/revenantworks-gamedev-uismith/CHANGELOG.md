@@ -15,6 +15,8 @@ Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM
 - `ui_check.py` finds lines addressed to ChatGPT, Codex, Gemini or Grok as well as Claude.
 - `probe.py` tells you to install only Chromium, and a wrong `--out` ends in one plain line. Both scripts show examples in `--help`.
 - `probe.py` compares a dark page with its light colours at the same width, and a `--view` that changes nothing on the screen is NOT-RUN.
+- `probe.py` measures a VS Code page that uses only `--vscode-*` variables in every theme, with stand-in colours. A font list passes when a later font in it is installed; a declared font that did not load still fails.
+- The skill asks before it runs a project's build command.
 
 ## Before 2.0.0
 

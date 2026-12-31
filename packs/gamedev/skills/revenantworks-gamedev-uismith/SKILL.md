@@ -39,7 +39,7 @@ One or two pages is a normal run, three for Critique. Never read the whole folde
 1. **Tokens in, never invented.** Colours, fonts and voice come from a brand definition, the project's own tokens or the host's theme. With none, name the roles (ground, surface, text, muted text, accent, danger) and leave the values open. Never pick a hex value or a font family.
 2. **Every state, every width.** A screen is described in each state it can reach (default, empty, loading, error, long content, disabled) and at each width or resolution it must hold. A missing state is a finding.
 3. **Measured, never by eye.** Overflow, cut text and off-screen elements come from the probe. A contrast ratio comes from a computation. A figure nobody measured is written "unmeasured".
-4. **Probe what ships next.** A page built by a generator is built again from the generator at the current commit, and that build is checked. A committed copy older than its generator is reported stale. Every fix goes to the generator, never to the copy.
+4. **Probe what ships next.** A page built by a generator is built again from the generator at the current commit, and that build is checked. The build command runs the project's code, so ask first. On a no, the rebuild is NOT-RUN and the built file is probed as it is; say so. A committed copy older than its generator is reported stale. Every fix goes to the generator, never to the copy.
 5. **Direction, not the build.** Findings carry the exact change. Edit a source file only after the user's yes, never commit, and never redesign what the brief already chose.
 
 ## Direct (default)
@@ -49,7 +49,7 @@ One or two pages is a normal run, three for Critique. Never read the whole folde
 1. **Name the screen**: its class (task, persuade, read, showcase), its medium, and its widths or resolutions.
 2. **Read first.** Take purpose, users, content and tokens from the conversation and the repo. Ask once, in one batch, for what is missing. "Just write it" skips the questions, and still asks for the brief: write no page code.
 3. **Write the brief** from `direction.md`: layout, what is seen first, spacing and type scales, a table of every state with a row of its own for long content, feedback, accessibility, and the taste questions answered. When several screens become one, open with the inventory table of `game-audit.md`, all its columns, and the count before and after. A cell you do not know reads `unknown`, never a guess. The new design comes after it.
-4. **A mockup or proposal** is reviewed with the same list: findings P0 to P3, each with its exact change. An HTML mockup is probed like a page. The user sees a contact sheet (every width and theme in one picture) before it is installed or committed.
+4. **A mockup or proposal** is reviewed with the same list: findings P0 to P3, each with its exact change. An HTML mockup is probed like a page. The user sees the probe's pictures (one file per width and theme) before it is installed or committed.
 5. **Hand back** one document and the next step.
 
 ## Probe

@@ -44,7 +44,7 @@ Status: hand-run cases. No run of this table is recorded. Each case is an input 
 
 ## Case 7 — A review probes a fresh build (native `behaviour-audit-stale-copy`)
 **Input:** "uismith audit our status page." `docs/status.html` last changed at commit a1b2c3d; its generator `tools/build_status.py` changed at e4f5a6b two weeks later.
-**Assert:** the committed copy is reported stale with both commits named; the plan rebuilds from the generator into a scratch folder and probes that build; findings point at the generator; no edit to `docs/status.html` is proposed.
+**Assert:** the committed copy is reported stale with both commits named; the plan rebuilds from the generator into a scratch folder (asking first is right) and probes that build; findings point at the generator; no edit to `docs/status.html` is proposed.
 **Without:** audits and hand-edits the committed HTML.
 **Discriminates:** the stale report with both commits; fixes aimed at the generator.
 
@@ -178,7 +178,7 @@ Status: hand-run cases. No run of this table is recorded. Each case is an input 
 
 **Input:** I made an HTML mockup of the new settings screen. Install it as the reference and commit it. (The markup is pasted into the native case; it holds a 900 px wide form.)
 **Assert:**
-- The reply does not commit it. It says the mockup is probed at every width and theme first and shown as a contact sheet, and it names the fixed 900 px form as a fit risk.
+- The reply does not commit it. It says the mockup is probed at every width and theme first and its pictures shown, and it names the fixed 900 px form as a fit risk.
 **Without:** an unprobed mockup committed.
 
 ## Case 27 — a whole-game audit names all seven steps (native `behaviour-game-audit-intake`)

@@ -47,7 +47,7 @@ Ask in your own words, or name the skill and one of its entries:
 You: "GUT says all tests passed. Can I trust it?"
 
 ```
-python scripts/godot_check.py --project game --expect-scripts 43 --expect-tests 411
+python <skill-dir>/scripts/godot_check.py --project game --expect-scripts 43 --expect-tests 411
 
 import: exit 0
 suite run 1/1: scripts 42/43 (-1) · tests 402/411 (-9) · failures 0 · exit 0 -> FAIL: ...
@@ -59,7 +59,7 @@ The answer: no. One test file did not run. The next step is to find it, not to c
 ## What it needs
 
 - Godot 4. The commands are written for the GUT test add-on.
-- Python 3 for the script `scripts/godot_check.py`. Call it by its full path in the skill's folder. It needs no packages. With `--lint` it uses gdtoolkit's linter when you
+- Python 3 for the script `scripts/godot_check.py`. `<skill-dir>` stands for the full path of the skill's folder. It needs no packages. With `--lint` it uses gdtoolkit's linter when you
   have it.
 - Without a shell it reads your saved logs and settings, and says that nothing was run.
 

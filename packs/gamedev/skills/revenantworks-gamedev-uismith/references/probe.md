@@ -18,13 +18,15 @@ For Probe. `python scripts/probe.py --help` lists every flag. This page says how
 
 The target is a local HTML file or a URL the user names, usually a server the user started. The probe never starts a server and never signs in. It loads what the page itself requests and sends nothing of its own.
 
-**A page made by a generator** (a script, a static-site build, a template) is built again from the generator at the current commit, into a scratch folder, and that build is probed. When the committed copy is older than its generator, the reply opens like this:
+**A page made by a generator** (a script, a static-site build, a template) is built again from the generator at the current commit, into a scratch folder, and that build is probed. The build command runs the project's own code: name it and ask before you run it. When the committed copy is older than its generator, the reply opens like this:
 
 ```
 Stale: <page> (last changed at <page-commit>) is older than its generator <script> (changed at <generator-commit>).
-Plan: rebuild from <script> into a scratch folder (never over <page>), probe that build, and aim
+Plan: after your yes, rebuild from <script> into a scratch folder (never over <page>), probe that build, and aim
 every fix at <script>. The committed copy is not audited as the source and never hand-edited.
 ```
+
+**No yes, or the generator cannot write to a scratch folder:** the rebuild is NOT-RUN. Probe the built file as it is, and say that the figures belong to that older copy. Fixes still go to the generator.
 
 Name both commits. If git cannot confirm them, the user's word counts, and the line says so. A page written by hand, or a copy no older than its generator, gets no such line.
 
@@ -33,7 +35,7 @@ A file with no doctype gets a standard page head from the probe (doctype, UTF-8,
 ## 2. Widths, themes and views
 
 - **Widths:** 320, 375, 768, 1024 and 1440 CSS px. 320 is the width WCAG names for reflow. Add the narrowest width a host panel allows. The height is 900, a desktop figure: for a phone add a run with `--widths 320,375 --height 667`.
-- **Themes:** every theme the page offers. The probe finds `prefers-color-scheme` rules, a `data-theme` attribute, a `.dark` class and VS Code body classes. Name others with `--theme-attr`, `--theme-class`, `--themes` or `--vscode`. If a theme changes no colour, its row is NOT-RUN, not a pass.
+- **Themes:** every theme the page offers. The probe finds `prefers-color-scheme` rules, a `data-theme` attribute, a `.dark` class and VS Code body classes or variables. Name another switch with `--theme-attr`, `--theme-class` or `--vscode`; `--themes` takes only light, dark and high-contrast. A theme with its own class (`.theme-dracula`) is measured for fit as dark: `--theme-class theme-dracula --themes light,dark`. If a theme changes no colour, its row is NOT-RUN, not a pass.
 - **Folds:** a page with closed `details` is measured as loaded, and again with every fold open.
 - **Views:** an app that shows one screen at a time needs `--view hash:/settings` or `--view click:"#open-menu"` for each further screen. The probe clicks once per width and theme, and again on a retry, so name only a control that opens something, never one that sends, saves or deletes. A view whose picture equals the first screen is NOT-RUN.
 - **Sections:** `--section SELECTOR` names a part that must hold content. Use it on pages built from plain `div`s, where the probe finds no sections by itself.
@@ -48,7 +50,7 @@ A file with no doctype gets a standard page head from the probe (doctype, UTF-8,
 | Spilled text | text in a table cell or grid item paints over its neighbour (listed as `spills`) |
 | Errors | an uncaught exception or a logged console error, however well the page fits |
 | Empty section | a section draws nothing but its heading. A script that crashed leaves such a page, and every width still fits |
-| Fonts | visible text names a font that did not load |
+| Fonts | a declared `@font-face` did not load, or no font named before the generic one is installed |
 
 ## 4. Reading the result
 

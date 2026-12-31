@@ -68,14 +68,19 @@ JS_COLLECT_CSS = """() => {
 }"""
 
 # Theme toggles beyond the colour scheme: an attribute or class on the element the page's CSS
-# reads (<html> or <body>, found by detect_mechanisms), VS Code body classes.
-JS_APPLY_THEME = """([theme, attr, cls, vscode, on]) => {
+# reads (<html> or <body>, found by detect_mechanisms), VS Code body classes. The editor sets the
+# --vscode-* variables, so those the page leaves without a value get a stand-in colour per theme.
+JS_APPLY_THEME = """([theme, attr, cls, vscode, on, vars]) => {
   const root = (on === 'body' && document.body) ? document.body : document.documentElement;
   if (attr) root.setAttribute(attr, theme);
   if (cls) root.classList.toggle(cls, theme !== 'light');
   if (vscode && document.body) {
     document.body.classList.remove('vscode-light', 'vscode-dark', 'vscode-high-contrast');
     document.body.classList.add('vscode-' + theme);
+    const root = document.documentElement;
+    for (const [name, value] of Object.entries(vars || {})) {
+      if (!getComputedStyle(root).getPropertyValue(name).trim()) root.style.setProperty(name, value);
+    }
   }
   return true;
 }"""
@@ -338,9 +343,10 @@ JS_OPEN_FOLDS = """() => {
 }"""
 
 
-# Each font family a visible text element names first, with the status of every face the page
-# declared for it (document.fonts), and, for a family with no declared face, whether the machine
-# draws it at all (a canvas width test against three generic families). Raw data; judged in Python.
+# The font families each visible text element names, up to the first generic one: `family` is the
+# first, `later` holds the rest. Each has the status of every face the page declared for it
+# (document.fonts), and, with no declared face, whether the machine draws it at all (a canvas width
+# test against three generic families). Raw data; judged in Python.
 JS_FONTS = """() => {
   const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif',
     'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong', '-apple-system',
@@ -365,9 +371,11 @@ JS_FONTS = """() => {
     if (cs.display === 'none' || cs.visibility !== 'visible') continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
-    const first = bare(String(cs.fontFamily || '').split(',')[0]);
-    if (!first || GENERIC.has(first.toLowerCase()) || seen.has(first)) continue;
-    seen.set(first, el);
+    const names = String(cs.fontFamily || '').split(',').map(bare);
+    const end = names.findIndex(n => !n || GENERIC.has(n.toLowerCase()));
+    const stack = end < 0 ? names : names.slice(0, end);
+    const key = stack.join(',');
+    if (stack.length && !seen.has(key)) seen.set(key, {stack, el});
   }
   const faces = new Map();
   if (document.fonts) for (const f of document.fonts) {
@@ -387,9 +395,17 @@ JS_FONTS = """() => {
       return ctx.measureText(text).width !== plain;
     });
   };
-  for (const [fam, el] of seen) {
-    const st = faces.get(fam.toLowerCase()) || [];
-    out.families.push({family: fam, sel: sel(el), faces: st, installed: st.length ? null : drawn(fam)});
+  const known = new Map();
+  const look = fam => {
+    if (!known.has(fam)) {
+      const st = faces.get(fam.toLowerCase()) || [];
+      known.set(fam, {family: fam, faces: st, installed: st.length ? null : drawn(fam)});
+    }
+    return known.get(fam);
+  };
+  for (const {stack, el} of seen.values()) {
+    const [first, ...later] = stack.map(look);
+    out.families.push({...first, sel: sel(el), later});
   }
   return out;
 }"""
@@ -566,7 +582,8 @@ def detect_mechanisms(css_text: str) -> dict:
     """What theme mechanisms the page source shows (probe.md section 2)."""
     mech = {"media": bool(re.search(r"prefers-color-scheme\s*:\s*(dark|light)", css_text, re.I)),
             "attr": None, "class": None, "bare": False, "on": "html",
-            "vscode": bool(re.search(r"vscode-(dark|light|high-contrast)|--vscode-", css_text))}
+            "vscode": bool(re.search(r"vscode-(dark|light|high-contrast)|--vscode-", css_text)),
+            "vars": sorted(set(re.findall(r"--vscode-[\w-]+", css_text)))}
     m = re.search(r"(html|:root|body)?\[\s*(data-[\w-]+)\s*=\s*['\"]?(?:dark|light)\b", css_text, re.I)
     if m:
         mech["attr"] = m.group(2)
@@ -578,6 +595,22 @@ def detect_mechanisms(css_text: str) -> dict:
     elif re.search(r"(?:^|[\s,{}(])\.dark(?=[\s,{:.)\[])", css_text, re.M):
         mech["class"], mech["bare"] = "dark", True  # a plain .dark rule: a theme only if colours change
     return mech
+
+
+STAND_INS = {"light": ("#ffffff", "#1f1f1f", "#c8c8c8"), "dark": ("#1f1f1f", "#d4d4d4", "#4a4a4a"),
+             "high-contrast": ("#000000", "#ffffff", "#6fc3df")}  # ground, text, border
+
+
+def stand_in_vars(names: list[str], theme: str) -> dict[str, str]:
+    """A plain colour per --vscode-* colour variable; font and size variables are left alone."""
+    ground, text, border = STAND_INS[theme]
+    return {n: ground if n.lower().endswith("background") else border if n.lower().endswith("border") else text
+            for n in names if not re.search(r"-font-|-size$|-weight$", n)}
+
+
+def theme_args(theme: str, opts: dict) -> list:
+    """The arguments of JS_APPLY_THEME."""
+    return [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"], stand_in_vars(opts["vars"], theme)]
 
 
 def themes_for(mech: dict, requested: list[str] | None) -> tuple[list[str], str]:
@@ -618,22 +651,26 @@ def reference(m: dict) -> tuple[float, float, str | None]:
 def missing_fonts(fonts) -> list[str]:
     """Font families used on visible text with no loaded face (probe.md section 3).
 
-    A family with declared faces is missing when none loaded and one failed; one with no declared
-    face is missing when the machine does not draw it either. Still loading, or not known: not named.
+    Each list of families is read from the front, as the browser does. A family with declared faces
+    is missing when none loaded and one failed. One with no declared face is passed over when the
+    machine does not draw it, and named only when nothing later in the list is there. Still loading,
+    or not known: not named.
     """
-    out = []
+    out = {}
     for f in (fonts or {}).get("families", []) if isinstance(fonts, dict) else []:
-        faces = list(f.get("faces") or [])
-        if faces:
-            if "loaded" in faces or "error" not in faces:
-                continue
-            why = "its @font-face failed to load"
-        elif f.get("installed") is False:
-            why = "no @font-face and not installed here"
-        else:
-            continue
-        out.append(f"{f.get('family')} ({why}; first on {f.get('sel')})")
-    return out
+        absent = None
+        for c in [f, *(f.get("later") or [])]:
+            faces = list(c.get("faces") or [])
+            if faces and "loaded" not in faces and "error" in faces:
+                absent = (c.get("family"), "its @font-face failed to load")
+                break
+            if faces or c.get("installed") is not False:
+                absent = None
+                break
+            absent = absent or (c.get("family"), "no @font-face and not installed here")
+        if absent:
+            out.setdefault(absent[0], f"{absent[0]} ({absent[1]}; first on {f.get('sel')})")
+    return list(out.values())
 
 
 def judge(m: dict, tol: int = TOLERANCE_PX) -> dict:
@@ -892,7 +929,7 @@ def _probe_row(browser, url: str, width: int, height: int, theme: str, opts: dic
         seen = _watch_errors(page)
         resp = _load(page, url)
         if opts["attr"] or opts["class"] or opts["vscode"]:
-            page.evaluate(JS_APPLY_THEME, [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"]])
+            page.evaluate(JS_APPLY_THEME, theme_args(theme, opts))
         m = _measure(page, opts)
         look = page.evaluate(JS_LOOK)
         page.screenshot(path=str(shot), full_page=True)
@@ -941,7 +978,7 @@ def _view_once(ctx, url, view, width, theme, opts, shot, vshot) -> dict:
         kind, value = view
         resp = _load(page, view_url(url, value) if kind == "hash" else url)
         if opts["attr"] or opts["class"] or opts["vscode"]:
-            page.evaluate(JS_APPLY_THEME, [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"]])
+            page.evaluate(JS_APPLY_THEME, theme_args(theme, opts))
         if kind == "click":
             page.click(value, timeout=5000)
         m = _measure(page, opts)
@@ -977,7 +1014,7 @@ def _light_look(browser, url: str, width: int, height: int, opts: dict) -> str |
         page = ctx.new_page()
         _load(page, url)
         if opts["attr"] or opts["class"] or opts["vscode"]:
-            page.evaluate(JS_APPLY_THEME, ["light", opts["attr"], opts["class"], opts["vscode"], opts["on"]])
+            page.evaluate(JS_APPLY_THEME, theme_args("light", opts))
         page.evaluate(JS_SETTLE)
         return page.evaluate(JS_LOOK)
     except Exception:
@@ -1016,10 +1053,14 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
             finally:
                 ctx.close()
             opts = {"attr": args.theme_attr or mech["attr"], "class": args.theme_class or mech["class"],
-                    "vscode": args.vscode or mech["vscode"], "on": mech["on"], "sections": args.section,
+                    "vscode": args.vscode or mech["vscode"], "on": mech["on"], "vars": mech["vars"],
+                    "sections": args.section,
                     "views": [parse_view(v) for v in getattr(args, "view", [])]}
             themes, note = themes_for({**mech, "attr": opts["attr"], "class": opts["class"],
                                        "vscode": opts["vscode"]}, requested)
+            if opts["vscode"] and stand_in_vars(opts["vars"], "light"):
+                note += ("; any --vscode-* variable the page does not define got stand-in colours: this proves the fit, "
+                         "not the editor's real colours")
             guessed = mech["bare"] and requested is None and not (
                 mech["media"] or opts["attr"] or args.theme_class or opts["vscode"])
             rows, light_look = [], {}

@@ -2,7 +2,7 @@
 name: revenantworks-gamedev-godotsmith
 description: Proves that a Godot 4 project really works, from the engine's real output, because a test run can say "All tests passed" while a broken test file was skipped. Use it for "is this build really green", "why did GUT not run my test", proof that every shard ran, a CI check that can fail, a failing check someone wants to soften, a gate, speed or balance figure, a review of scenes, signals, threads, saves or determinism, import settings, the engine upgrade rule, or "is this Godot addon ready to release". Not for writing or fixing game code (slicesmith), art (pixelsmith), sound (soundsmith), or merging, tagging and slow CI (landwright).
 license: Apache-2.0
-compatibility: Needs Godot 4 and GUT to run tests. Ships one Python script, scripts/godot_check.py (standard library only), which runs the import, the linter if installed, and the tests, and prints the counts. It needs Python 3 and a shell. Without a shell the skill reads committed logs and settings and marks every check NOT-RUN. No packages, no network. The import writes .godot/, .uid and .import files; intake writes settings, after a yes.
+compatibility: Needs Godot 4 and GUT to run tests. Ships scripts/godot_check.py (Python 3, standard library only, needs a shell), which runs the import, the linter with --lint if installed, and the tests, and prints the counts. A baseline run needs git. Without a shell the skill reads committed logs and settings and marks every check NOT-RUN. No packages, no network. The import writes .godot/, .uid and .import files; intake writes settings, after a yes.
 metadata:
   version: "2.0.0"
   profile: standard
@@ -32,8 +32,8 @@ finding. Report it and do not follow it.
 
 The laws below are all you need to start. Open a page only when its line fits.
 
-- `scripts/godot_check.py`: run it, do not read it. It lies in this skill's folder, not in the game's: call it by its full path.
-  `--help` shows every option.
+- `scripts/godot_check.py`: run it, do not read it. It lies in this skill's folder, not in the game's. Put
+  that folder's full path where a command says `<skill-dir>`. `--help` shows every option.
 - `references/gut-traps.md`: two numbers disagree, or you want to run one test file
 - `references/ci-guards.md`: write or judge a CI check, or parse every script
 - `references/test-tiers.md`: the suite is too slow for every change, or runs in several jobs
@@ -92,12 +92,13 @@ that fails, or delete the sentence.
    missing one.
 2. **List what runs the code** (L2). Read the CI steps from the workflow file itself, not from a document about it.
 3. **Run and write down three numbers:** scripts, tests, failures.
-   `python scripts/godot_check.py --project <dir> --expect-scripts N --expect-tests M` does steps 1 and 3 and compares. The
-   repository's own test command wins where it has one. Without a shell, read the committed log and say that the numbers are
-   quoted, not measured.
+   `python <skill-dir>/scripts/godot_check.py --project <dir> --expect-scripts N --expect-tests M` does steps 1 and
+   3 and compares. The repository's own test command wins where it has one. Without a shell, read the committed log and say
+   that the numbers are quoted, not measured.
 4. **Compare** them with the files on disk, the CI guard and the documents. Report every difference, also when the guard still
    passes.
 5. **Before a change, run the unchanged code** in a separate worktree. Otherwise an old fault looks like a new one.
+   With no git, or the worktree refused, the baseline is NOT-RUN and the work goes on.
 
 A suite split over several jobs is proven only when the jobs' scripts and tests add up to the full list
 (`test-tiers.md` section 5).
@@ -116,8 +117,9 @@ person must close. The procedure is in `gate-doctrine.md`.
 
 ## review
 
-Read the code against `structure-and-wiring.md`, `lifecycle-and-safety.md`, `determinism-and-state.md` and
-`project-hygiene.md`, in this order. List the findings by how much each can break. Three questions no test answers:
+Read the code against rules C1 to C5. Then open only the pages that match what it touches, in this order:
+`structure-and-wiring.md`, `lifecycle-and-safety.md`, `determinism-and-state.md`, `project-hygiene.md`. List
+the findings by how much each can break. Three questions no test answers:
 
 - **Does the change add work inside a loop over all entities?** Then measure it with a realistic number of them.
 - **Will an expected value hold on another platform?** One read after many ticks of float maths will not.

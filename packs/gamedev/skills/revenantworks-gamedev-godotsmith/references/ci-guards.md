@@ -73,9 +73,13 @@ every commit. An exact check there teaches people to edit the number without rea
 test widens the gap, and that many tests can vanish while CI stays green. So use a floor, print the gap on every run, and
 fail when the gap grows too large. Ten is a fair limit for a suite that gains a few tests a week.
 
-**An exact check never takes its expected total from the floor or from a document.** Both may lag. Count the test functions
-at the base (`git grep -c '^func test_' <base> -- tests/`) or run the base once. Do it before the long run, and stop at
-once when the numbers differ.
+**An exact check never takes its expected total from the floor or from a document.** Both may lag. Run the base once,
+or count its test functions with the command below (one sum, inner classes included, in any shell). Do it before the long
+run, and stop at once when the numbers differ.
+
+```
+python -c "import subprocess as s; print(len(s.check_output(['git','grep','-hE','^[[:space:]]*func test_','<base>','--','tests/']).splitlines()))"
+```
 
 ## 3. A known failure stays visible
 
@@ -146,9 +150,10 @@ A linter covers the folders it is given. A test runner drops a file it cannot re
 broken while everything is green. Parse every `.gd` file:
 
 ```
-python scripts/godot_check.py --project <repo root> --parse-all [--exclude "<path>=<reason>"]...
+python <skill-dir>/scripts/godot_check.py --project <repo root> --parse-all [--exclude "<path>=<reason>"]...
 ```
 
+- **A CI workflow has no skill folder.** Copy the script into the repository and let the workflow call that copy.
 - **Use it on code you trust.** Parsing runs no `_init` and no `_ready`, but static initialisers do run. In CI, give a job
   that parses a stranger's pull request no secrets.
 - **It writes.** The import creates `.godot/`, `.uid` and `.import` files. Start from a clean checkout.

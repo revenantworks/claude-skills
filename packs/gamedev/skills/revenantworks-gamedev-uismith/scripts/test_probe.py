@@ -470,6 +470,16 @@ class FakeBrowserRun(unittest.TestCase):
         self.assertEqual([a[0] for a in calls["theme"]], ["light", "dark", "high-contrast"])
         self.assertTrue(all(a[3] for a in calls["theme"]))
 
+    def test_vscode_variables_without_a_value_get_stand_in_colours(self):
+        api, calls = self._api("body { color: var(--vscode-foreground); background: var(--vscode-editor-background) }",
+                               lambda w, s: measure(width=w))
+        _, text = self._run(["--widths", "375"], api)
+        sets = {a[0]: a[5] for a in calls["theme"]}
+        self.assertEqual(set(sets["dark"]), {"--vscode-foreground", "--vscode-editor-background"})
+        self.assertNotEqual(sets["dark"], sets["light"])
+        self.assertNotEqual(sets["dark"], sets["high-contrast"])
+        self.assertIn("stand-in colours", text)
+
     # R3-03: the toggle goes where the page's CSS reads it, and a theme that did not take is NOT-RUN.
     def test_body_class_theme_is_set_on_body(self):
         def look(ctx, applied):  # this page only changes when the class lands on <body>
@@ -780,6 +790,19 @@ class Fonts(unittest.TestCase):
         self.assertEqual(probe.missing_fonts(fonts), [])
         self.assertEqual(probe.missing_fonts(True), [])  # a fake or failed read is not a finding
 
+    def test_a_later_installed_font_passes_a_failed_face_does_not(self):
+        def stack(first, *later):
+            return {"families": [{"sel": "p", **first, "later": list(later)}]}
+        gone = {"family": "SF Pro Text", "faces": [], "installed": False}
+        here = {"family": "Segoe UI", "faces": [], "installed": True}
+        broken = {"family": "Brand Sans", "faces": ["error"], "installed": None}
+        self.assertEqual(probe.missing_fonts(stack(gone, here)), [])
+        self.assertEqual(probe.missing_fonts(stack(gone, here, broken)), [])
+        self.assertEqual(len(probe.missing_fonts(stack(gone, gone))), 1)
+        for fonts in (stack(broken, here), stack(gone, broken, here)):
+            self.assertEqual(probe.missing_fonts(fonts),
+                             ["Brand Sans (its @font-face failed to load; first on p)"])
+
     def test_a_missing_font_is_a_finding_in_the_errors_column(self):
         m = measure()
         m["fonts"] = {"families": [{"family": "Brand Sans", "sel": "h1", "faces": ["error"]}]}
@@ -1012,6 +1035,25 @@ class RealBrowser(unittest.TestCase):
             code, text = probe.run(args, self.api, f.as_uri(), Path(d))
         self.assertEqual([(r["theme"], r["status"]) for r in json.loads(text)["rows"]],
                          [("light", "pass"), ("dark", "finding")])
+
+    def test_a_page_with_only_vscode_variables_runs_in_every_theme(self):
+        page = ("<!doctype html><title>t</title><style>body{color:var(--vscode-foreground);"
+                "background:var(--vscode-editor-background)}</style><main><p>Text</p></main>")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "page.html"
+            f.write_text(page, encoding="utf-8")
+            args = probe.build_parser().parse_args([str(f), "--widths", "375", "--json"])
+            code, text = probe.run(args, self.api, f.as_uri(), Path(d))
+        self.assertEqual([(r["theme"], r["status"]) for r in json.loads(text)["rows"]],
+                         [("light", "pass"), ("dark", "pass"), ("high-contrast", "pass")])
+
+    def test_a_font_stack_is_read_past_its_first_name(self):
+        page = "<!doctype html><title>t</title>{}<main><p style='font-family:{}'>Text</p></main>"
+        face = "<style>@font-face{font-family:Brand;src:url(gone.woff2)}</style>"
+        self.assertEqual(self._probe(page.format("", "\"Nowhere Sans\",Arial,sans-serif"))[0], 0)
+        self.assertEqual(self._probe(page.format("", "\"Nowhere Sans\",sans-serif"))[0], 1)
+        _, row = self._probe(page.format(face, "Brand,Arial,sans-serif"))
+        self.assertIn("Brand (its @font-face failed", row["result"]["fonts_missing"][0])
 
     def test_a_nowrap_cell_painting_into_its_neighbour_is_a_spill(self):
         page = ("<!doctype html><title>t</title><main><table style='table-layout:fixed;width:300px'>"

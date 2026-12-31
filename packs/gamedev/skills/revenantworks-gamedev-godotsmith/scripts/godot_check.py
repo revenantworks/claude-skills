@@ -2,7 +2,7 @@
 """godot_check: run a Godot project's Check steps in order and print three numbers.
 
     python scripts/godot_check.py --project <dir> [--import-only] [--before "<cmd>"]
-        [--lint <paths>...] [--gut "<gut args>"] --expect-scripts N --expect-tests M
+        [--lint [<paths>...]] [--gut "<gut args>"] --expect-scripts N --expect-tests M
         [--benign FILE] [--repeat K] [--json] [--godot <exe>]
     python scripts/godot_check.py --project <dir> --script <res path> [--expect-line TEXT]
         [the options above; the two totals only if the script prints a GUT summary]
@@ -11,13 +11,15 @@
         [--exclude "<path>=<reason>"]... [--before "<cmd>"] [--jobs N] [--json] [--godot <exe>]
 
 Order is the Check entry's: an optional --before command, the headless import (Check step 1),
-then gdtoolkit's linter when it is installed (else the lint step prints NOT-RUN, never a pass),
+then with --lint gdtoolkit's linter (not installed: the lint step prints NOT-RUN, never a pass),
 then the GUT suite (or one --script) headless. Every step's output is scanned for the engine's
 error markers (SCRIPT ERROR, Parse Error, Failed to load) BEFORE the summary is read; a marker
 fails the run even under "All tests passed". The suite or script run also fails on a file it could
 not open, find or load, and on a test script GUT ignored. --benign FILE names known harmless lines
 of that run, one exact line each; they are dropped before the scan and counted. The suite prints
 scripts, tests and failures as three numbers against the expected totals with the slack (L1, L3).
+The linter runs in the
+project folder, on the paths given or on every folder with scripts except addons/.
 A --script passes on exit 0, no marker and, when given, --expect-line in its output. --repeat K
 runs the suite or script K times and prints each run.
 
@@ -208,6 +210,16 @@ def suite_cmd(godot: str, project: str, gut: str | None, script: str | None) -> 
     if "-gexit" not in args:
         args.append("-gexit")
     return head + [GUT_RUNNER] + args
+
+
+def lint_paths(project: str, given: list[str]) -> list[str]:
+    """Paths for a linter that runs in the project folder: a given one is read from there, else from the
+    caller's folder. None given: each top-level script and folder with scripts, addons/ left out."""
+    root = Path(project)
+    if given:
+        return [os.path.abspath(p) if not (root / p).exists() and Path(p).exists() else p for p in given]
+    tops = {f.relative_to(root).parts[0] for f in find_scripts(project)[0]}
+    return sorted(tops - {"addons"})
 
 
 def lint_cmd(paths: list[str]) -> list[str]:
@@ -439,7 +451,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--godot", default="godot", help="Godot binary or shim (default: godot)")
     ap.add_argument("--import-only", action="store_true", help="run the headless import only")
     ap.add_argument("--before", help="a command to run first (codegen, a fixture build)")
-    ap.add_argument("--lint", nargs="+", metavar="PATH", help="paths for gdtoolkit's linter")
+    ap.add_argument("--lint", nargs="*", metavar="PATH", help="also run gdtoolkit's linter if installed, on these "
+                    "paths (default: every folder with scripts except addons/)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--gut", help="GUT arguments, quoted (default: the project's .gutconfig)")
     g.add_argument("--script", help="run one res:// script headless instead of GUT")
@@ -465,7 +478,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         except ValueError as err:
             ap.error(f"{flag} {text!r}: {err}")
     if a.parse_all:
-        mixed = [flag for flag, on in (("--import-only", a.import_only), ("--lint", a.lint), ("--gut", a.gut),
+        mixed = [flag for flag, on in (("--import-only", a.import_only), ("--lint", a.lint is not None), ("--gut", a.gut),
                                        ("--script", a.script), ("--one", a.one),
                                        ("--expect-scripts", a.expect_scripts is not None),
                                        ("--expect-tests", a.expect_tests is not None),
@@ -513,8 +526,8 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
             print(json.dumps(rec))
         return rc
 
-    def step(name: str, cmd: list[str]) -> bool:
-        rc, out = run(cmd, cwd=None)
+    def step(name: str, cmd: list[str], cwd: str | None = None) -> bool:
+        rc, out = run(cmd, cwd=cwd)
         marks = find_markers(out)
         ok = rc == 0 and not marks
         rec["steps"][name] = {"exit": rc, "markers": marks[:5]}
@@ -548,12 +561,14 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
         return finish("FAIL", 1)
     if a.import_only:
         return finish("PASS", 0)
-    if a.lint:
-        if have_lint():
-            if not step("lint", lint_cmd(a.lint)):
+    if a.lint is not None:
+        paths = lint_paths(a.project, a.lint)
+        if have_lint() and paths:
+            if not step("lint", lint_cmd(paths), cwd=a.project):
                 return finish("FAIL", 1)
         else:
-            print("lint: NOT-RUN (gdtoolkit not installed); not a pass")
+            why = "no script outside addons/" if have_lint() else "gdtoolkit not installed"
+            print(f"lint: NOT-RUN ({why}); not a pass")
             rec["steps"]["lint"] = "NOT-RUN"
     def start() -> tuple[int, str]:
         if not a.one:

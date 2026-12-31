@@ -27,7 +27,7 @@ Write these down from the page or the brand definition, so that every fix fits o
 
 | Check | Floor | Covered by |
 |---|---|---|
-| Text contrast | 4.5:1, or 3:1 for large text (24 px, or 18.66 px at weight 700), on the ground it is painted on. Unmeasured: a ground that cannot be resolved, faded text, a second light or dark theme, text a script writes. A theme with another name (`.theme-dracula`) is not seen: use the probe | R11 |
+| Text contrast | 4.5:1, or 3:1 for large text (24 px, or 18.66 px at weight 700), on the ground it is painted on. Unmeasured: a ground that cannot be resolved, faded text, a second light or dark theme, text a script writes. A theme with another name (`.theme-dracula`) is not seen, and the probe measures no contrast: compute the ratio from its colours, or write "unmeasured" | R11 |
 | Body text | 16 px for running text in the main content; under 12 px is a P1. The checker lists what it counted as running text | R20 |
 | Line length | 45 to 75 characters | R21, reader |
 | Heading space | more above a heading than below it | reader |

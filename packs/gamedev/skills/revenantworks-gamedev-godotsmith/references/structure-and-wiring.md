@@ -1,6 +1,7 @@
 # Structure: how scenes are built and how they talk
 
-Read this first in `review`. Mistakes here cost the most, because structure is hard to change later.
+Read this first in `review` when the code touches scenes, signals or who owns what. Mistakes here cost the most, because
+structure is hard to change later.
 
 ## Contents
 

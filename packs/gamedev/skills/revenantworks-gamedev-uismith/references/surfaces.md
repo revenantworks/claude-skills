@@ -7,7 +7,7 @@ For a screen that is not a plain web page.
 The host sets the width, the theme and the fonts.
 
 - **Width.** Add the narrowest width the host allows, measured in the host, to the probe's list. A side panel is often narrower than a phone.
-- **Theme.** Colours come from the host's variables, never from values in the panel. A VS Code webview gets a body class per theme (`vscode-light`, `vscode-dark`, `vscode-high-contrast`) and each theme colour as a variable: `--vscode-` plus the colour id with hyphens for dots (`--vscode-editor-foreground`). `probe.py --vscode` sets the classes, not the variables: probe a scratch copy that defines the ones it uses.
+- **Theme.** Colours come from the host's variables, never from values in the panel. A VS Code webview gets a body class per theme (`vscode-light`, `vscode-dark`, `vscode-high-contrast`) and each theme colour as a variable: `--vscode-` plus the colour id with hyphens for dots (`--vscode-editor-foreground`). `probe.py` sets the classes and gives each colour variable the page does not define a plain stand-in colour. That proves the fit, not the look: for the real colours probe a scratch copy that defines them.
 - **High contrast** is one of the themes when the host has it.
 - **Density.** Dense, quick to scan, one main action per view.
 

@@ -65,6 +65,7 @@ class FakeRun:
 
     def __call__(self, cmd, cwd=None, timeout=None):
         self.calls.append(cmd)
+        self.cwds = getattr(self, "cwds", []) + [cwd]
         key = "import" if "--import" in cmd else "lint" if "gdtoolkit.linter" in cmd else \
             "before" if cmd[:1] == ["make"] else "suite"
         return self.answers.get(key, (0, ""))
@@ -189,6 +190,37 @@ class Main(unittest.TestCase):
         rc, out = self.run_main(self.BASE, FakeRun({"suite": (0, DROPPED)}))
         self.assertEqual(rc, 1)
         self.assertIn("FAIL", out)
+
+    def lint_call(self, make, *lint):
+        """(exit, output, the linter's path arguments, its working folder) for a project made of these files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("project.godot", *make):
+                f = Path(tmp) / name
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text("", encoding="utf-8")
+            run = FakeRun({"suite": (0, GREEN)})
+            rc, out = self.run_main(["--project", tmp, "--expect-scripts", "43", "--expect-tests", "411",
+                                     "--lint", *lint], run)
+            at = [i for i, c in enumerate(run.calls) if "gdtoolkit.linter" in c]
+            if not at:
+                return rc, out, None, None
+            return rc, out, run.calls[at[0]][3:], run.cwds[at[0]] == tmp
+
+    def test_lint_without_paths_takes_the_project_but_not_addons(self):
+        rc, _, paths, in_project = self.lint_call(
+            ["main.gd", "src/deep/a.gd", "addons/gut/gut.gd", "docs/a.md", ".godot/x.gd"])
+        self.assertEqual((rc, paths, in_project), (0, ["main.gd", "src"], True))
+
+    def test_lint_paths_are_read_from_the_project_folder(self):
+        _, _, paths, in_project = self.lint_call(["src/a.gd"], "src")
+        self.assertEqual((paths, in_project), (["src"], True))
+        Path("tool.gd").write_text("", encoding="utf-8")  # not in the project: read from the caller's folder
+        self.assertEqual(self.lint_call([], "tool.gd")[2], [os.path.abspath("tool.gd")])
+
+    def test_lint_with_nothing_to_lint_is_not_run(self):
+        _, out, paths, _ = self.lint_call(["addons/gut/gut.gd"])
+        self.assertIsNone(paths)
+        self.assertIn("lint: NOT-RUN", out)
 
     def test_lint_absent_is_not_run_never_pass(self):
         rc, out = self.run_main(self.BASE + ["--lint", "src"], FakeRun({"suite": (0, GREEN)}),
@@ -732,7 +764,7 @@ class ParseAll(unittest.TestCase):
 
     def test_usage(self):
         for argv in (["--parse-all", "--gut", "x"], ["--parse-all", "--expect-tests", "1"],
-                     ["--parse-all", "--lint", "src"], ["--parse-all", "--import-only"],
+                     ["--parse-all", "--lint", "src"], ["--parse-all", "--lint"], ["--parse-all", "--import-only"],
                      ["--parse-all", "--script", "x"], ["--parse-all", "--exclude", "nowhy"],
                      ["--parse-all", "--jobs", "0"], ["--exclude", "a=b", "--import-only"]):
             with self.subTest(argv=argv), self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):

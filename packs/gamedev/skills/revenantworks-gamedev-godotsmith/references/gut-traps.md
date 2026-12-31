@@ -65,13 +65,16 @@ when a test is pending. When two platforms differ by exactly the number of pendi
 ## 3. A baseline before the change
 
 Run the unchanged code first and write the numbers down. Use a separate worktree, not a stash. A stash can take files that
-another process is writing, and it leaves new files behind.
+another process is writing, and it leaves new files behind. Ask before you add the worktree. With no git, or on a no, the
+baseline is NOT-RUN and the work goes on. Stay in the original folder for all three commands:
 
-```bash
-git worktree add --detach ../base HEAD
-cd ../base && python <godotsmith>/scripts/godot_check.py --project . --expect-scripts N --expect-tests M
-cd - && git worktree remove ../base
 ```
+git worktree add --detach ../base HEAD
+python <skill-dir>/scripts/godot_check.py --project ../base --expect-scripts N --expect-tests M
+git worktree remove ../base
+```
+
+When git refuses the last command, the import left new files there. Look at them, then add `--force`: this worktree is yours.
 
 On Windows, check that the worktree has the same line endings, or byte comparisons differ for no reason in the code.
 
