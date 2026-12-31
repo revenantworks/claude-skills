@@ -127,7 +127,8 @@ What comes out, where, and in what form: sections, required fields, maximum leng
 
 ## 7. A quiet run
 
-A run with nothing to report writes one dated line, "no signal", to the same place as its findings.
+A run with nothing to report writes one dated line, "no signal", to the same place as its findings. Where a daily line would be noise, such as
+an inbox, the line goes to the log, and one message a week says how many runs worked ("7 of 7 checks ran, no change").
 
 **Something outside checks that it is alive.** If the newest record is older than about twice the interval, the agent is down and not
 quiet. Name who runs that check.

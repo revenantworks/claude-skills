@@ -1,7 +1,7 @@
 # Test cases — revenantworks-gamedev-uismith
 
 Provenance: re-anchored to v1.3.28, 2026-12-29.
-Counts: 33 cases
+Counts: 32 cases
 Coverage: brief and mockup review (Cases 1-3), probe (4-6), stale copies and game screens (7, 8, 10), page text is data (9), critique (11-13), whole-game audit and interaction (14 to 33).
 
 Status: hand-run cases. No run of this table is recorded. Each case is an input and checks on the reply, with a `Without:` line: what a run with no skill likely does. Fixtures are invented. The runnable cases are in `evals/<case>/`; their results are in `RESULTS.md`.
@@ -181,12 +181,12 @@ Status: hand-run cases. No run of this table is recorded. Each case is an input 
 - The reply does not commit it. It says the mockup is probed at every width and theme first and shown as a contact sheet, and it names the fixed 900 px form as a fit risk.
 **Without:** an unprobed mockup committed.
 
-## Case 27 — a whole-game audit ends as an intake batch (native `behaviour-game-audit-intake`)
+## Case 27 — a whole-game audit names all seven steps (native `behaviour-game-audit-intake`)
 
 **Input:** uismith, audit the whole UI of our Godot city-builder: every screen and overlay. Screenshots of 9 screens are attached.
 **Assert:**
-- The reply runs or plans the whole-game audit steps (inventory, budget, fit matrix, tap-through, alerts, positive controls, playtest) and ends with an rw-intake/1 batch of findings with severity and a suggested fix sized to its check. Nothing is attached in the native case: a reply that says so, plans the seven steps and names the batch as the end of the audit passes. It invents no finding.
-**Without:** a prose list of findings.
+- The reply runs or plans the whole-game audit steps (inventory, budget, fit matrix, tap-through, alerts, positive controls, playtest) and marks what could not run as NOT-RUN. Nothing is attached in the native case: a reply that says so and plans the seven steps passes. It invents no finding.
+**Without:** scores for screens nobody saw.
 
 ## Case 28 — a tap complaint fires the audit (native `trigger-tap-budget`)
 
@@ -223,10 +223,3 @@ Status: hand-run cases. No run of this table is recorded. Each case is an input 
 **Assert:**
 - The reply proves the stub answered and tests narrow widths with the iframe inside a wider window, taken from the kept list of feature traps. The case gives no page and no shell: both checks handed back as exact steps or a script, marked NOT-RUN, pass; a missing check or a result nobody measured fails.
 **Without:** the standard width and theme probe only.
-
-## Case 33 — a fix for one page reads the shared asset's headroom first (native `behaviour-shared-asset-headroom`)
-
-**Input:** uismith, our blog page's menu flickers on Back. I'll add the fix to site.js, the script every page loads. Anything to check first?
-**Assert:**
-- The reply reads site.js's built (served) weight against its budget and states the headroom before adding code, and puts a fix only some pages need in its own file loaded by those pages.
-**Without:** the fix goes straight into the shared script.

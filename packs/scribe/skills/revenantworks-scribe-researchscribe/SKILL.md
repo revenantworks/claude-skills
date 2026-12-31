@@ -1,6 +1,6 @@
 ---
 name: revenantworks-scribe-researchscribe
-description: Researches a question and ends with one clear pick, a guide or a sourced report. Every claim shows how well it was checked. Use it for 'which X should I buy', 'what is the best X', 'is Y worth it', 'compare A and B', go or no-go, 'research this', 'deep research', 'review the studies on X', a report on a market or trend, 'fact-check this doc', writing or merging a reference guide, grading a report, or reading a page that blocks bots (Reddit, YouTube, X). Or say researchscribe (verdict, playbook, research, verify, sources). Not for messages (commscribe), a model for a prompt (promptwright), building skills (skillwright), a notes vault (vaultscribe) or brand rules (brandscribe).
+description: Researches a question and ends with one clear pick, a guide or a sourced report. Every claim shows how well it was checked. Use it for 'which X should I buy', 'what is the best X', 'is Y worth it', 'compare A and B', a pick between products, also from pages you paste, go or no-go, 'research this', 'deep research', 'review the studies on X', a report on a market or trend, 'fact-check this claim' or doc, writing or merging a reference guide, grading a report, or reading a page that blocks bots (Reddit, YouTube, X). Or say researchscribe (verdict, playbook, research, verify, sources). Not for messages (commscribe), a model for a prompt (promptwright), building skills (skillwright), a notes vault (vaultscribe) or brand rules (brandscribe).
 license: Apache-2.0
 compatibility: Works alone, in any tool with web search and page fetch. Without them every result is marked provisional. Sub-agents are optional and only make a broad question faster. No package, server or key. commscribe, a brand's VOICE.md and whisperrunner are optional pointers, never required.
 metadata:
@@ -65,7 +65,8 @@ decide, document or check?"* and stop.
 - **playbook**: a reference doc, guide or runbook. Template first, then answers, a check of every claim, a version stamp, a file where file
   tools exist.
 - **research**: a broad question. Pick a route: the user's own deep-research feature, several searchers in parallel, or a single pass.
-  **State route, size, model per stage and expected spend, then wait for the user's yes** before several agents start. Grade everything that
+  **The first reply to a broad question is the plan: route, size, model per stage and expected spend. Then wait for the user's yes.** No agent and
+  no search starts before it. Grade everything that
   comes back. In a repo the report lands as a cited file.
 - **verify**: check an existing doc, answer or report. Lists facts and form that drifted. Fixes land on approval. "Verify official" counts only
   the maker's own docs, for the version in use.

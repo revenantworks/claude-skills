@@ -71,7 +71,7 @@ unfinished or unproven, never one that still runs. If the ledger is missing, loo
 **`audit`.** Do section 8 and report. It changes nothing.
 
 **`usage`** · **`fit`** · **`context`** · **`spend`.** Open the page named above and answer. A high
-reading is told; work goes on unless the user set a stop.
+reading is told; work goes on unless the user set a stop. Never propose a stop, or a percentage for one.
 
 **`refresh`.** Check the dated pages against the providers' own documentation: `tier-routing.md`,
 `pace.md`, `plan-profiles.md` (steps in `tier-routing.md`). No plan, no launch.

@@ -1,6 +1,6 @@
 ---
 name: revenantworks-gamedev-uismith
-description: Finds what is wrong with a screen by measuring it, before your users do. Use it on a web page, dashboard, editor side panel, game menu or HUD that scrolls sideways, cuts off text, breaks in dark mode or fails on a phone. One script opens the page at several widths and themes; a second checks the source for contrast, labels and tap targets. Also use it to design or lay out a screen and its states before building, for "critique this page", "can this ship", "why does it look generic", or to count the menus, taps and alerts of a whole game. Not for brand colours and type (brandscribe), wording (commscribe), sprites (pixelsmith), Godot scene code (godotsmith) or test-first building (slicesmith).
+description: Finds what is wrong with a screen by measuring it, before your users do. Use it on a web page, dashboard, side panel, game menu or HUD that scrolls sideways, cuts off text, breaks in dark mode or fails on a phone; on pop-ups, touch, the Back button and UI scale; when a layout test is flaky or never fails; and to write up a playtest. Also use it to lay out a screen and its states before building, for "critique this page", "can this ship", "why does it look generic", or to count the menus, taps and alerts of a whole game. Not for brand colours and type (brandscribe), wording (commscribe), sprites (pixelsmith), Godot scene code (godotsmith) or test-first building (slicesmith).
 license: Apache-2.0
 compatibility: Optional - Python 3.9 or later runs scripts/ui_check.py (standard library only) and scripts/probe.py (needs Playwright for Python and its Chromium, which the user installs). Without one, its step reports NOT-RUN and work goes on from source, screenshots or a description. The probe loads the page the user names plus what that page requests, and sends nothing. Named siblings are never required.
 metadata:
@@ -47,8 +47,8 @@ One or two pages is a normal run. Never read the whole folder.
 "Design the pause menu", "lay out the settings screen", "review this mockup".
 
 1. **Name the screen**: its class (task, persuade, read, showcase), its medium, and its widths or resolutions.
-2. **Read first.** Take purpose, users, content and tokens from the conversation and the repo. Ask once, in one batch, for what is missing. "Just write it" skips the questions.
-3. **Write the brief** from `direction.md`: layout, what is seen first, spacing and type scales, a table of every state, feedback, accessibility, and the taste questions answered. When several screens become one, open with the inventory and the count of `game-audit.md` before any new design.
+2. **Read first.** Take purpose, users, content and tokens from the conversation and the repo. Ask once, in one batch, for what is missing. "Just write it" skips the questions, and still asks for the brief: write no page code.
+3. **Write the brief** from `direction.md`: layout, what is seen first, spacing and type scales, a table of every state with a row of its own for long content, feedback, accessibility, and the taste questions answered. When several screens become one, open with the inventory table of `game-audit.md`, all its columns, and the count before and after. A cell you do not know reads `unknown`, never a guess. The new design comes after it.
 4. **A mockup or proposal** is reviewed with the same list: findings P0 to P3, each with its exact change. An HTML mockup is probed like a page. The user sees a contact sheet (every width and theme in one picture) before it is installed or committed.
 5. **Hand back** one document and the next step.
 
