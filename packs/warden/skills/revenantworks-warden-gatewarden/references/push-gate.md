@@ -95,7 +95,7 @@ not change meanwhile.
 
 - **Several steps:** one `--step` each, never `bash -c '... && ...'`. On Windows a bare `bash` can be the
   WSL launcher, and `run` refuses it.
-- **From Git Bash on Windows,** put `MSYS_NO_PATHCONV=1` in front, or it rewrites paths such as `C:/x`.
+- **From Git Bash on Windows,** put `MSYS_NO_PATHCONV=1` in front, or it rewrites paths that start with a drive letter.
 - **A skipped check is not a pass.** When the log shows a check that did not run, there is no stamp unless
   you name it, `--excluded "NAME: REASON"`; the stamp is then PARTIAL and the push says so. Never exclude a
   check that ran and failed.

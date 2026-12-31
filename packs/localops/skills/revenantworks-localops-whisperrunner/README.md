@@ -4,7 +4,7 @@ Whisper can fall back to the processor without telling you, or repeat "thank you
 
 Use it for meetings, interviews, podcasts, stream recordings and playtests that should not leave your machine.
 
-<!-- install:begin, written by tools/build.py -->
+<!-- steps:begin (tools/build.py) -->
 ## Install
 
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
@@ -26,7 +26,7 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
 
 Pick one way. A skill that is installed twice is listed twice.
-<!-- install:end -->
+<!-- steps:end -->
 
 ## Start it
 

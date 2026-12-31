@@ -3,7 +3,7 @@
 handoffwright makes sure the next person or AI that touches your work does not have to guess. Before a build, it asks you the few questions that matter and
 saves your answers in one file. When you stop, it writes where things stand, checks that against git, commits the file and gives you a prompt to paste into the next session.
 
-<!-- install:begin, written by tools/build.py -->
+<!-- steps:begin (tools/build.py) -->
 ## Install
 
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
@@ -25,7 +25,7 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
 
 Pick one way. A skill that is installed twice is listed twice.
-<!-- install:end -->
+<!-- steps:end -->
 
 ## How to start it
 

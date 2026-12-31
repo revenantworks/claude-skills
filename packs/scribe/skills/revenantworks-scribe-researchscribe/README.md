@@ -4,7 +4,7 @@ researchscribe answers a question and shows you how far you can trust the answer
 says whether it was read at the source, claimed by the seller, estimated or not confirmed. What it could not read is listed, and it asks before
 it spends on several agents.
 
-<!-- install:begin, written by tools/build.py -->
+<!-- steps:begin (tools/build.py) -->
 ## Install
 
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
@@ -26,7 +26,7 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
 
 Pick one way. A skill that is installed twice is listed twice.
-<!-- install:end -->
+<!-- steps:end -->
 
 ## Start it
 

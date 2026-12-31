@@ -2,7 +2,7 @@
 
 vaultscribe sets up a folder where you drop articles, notes and documents, and your AI assistant turns them into short wiki pages that name their sources. A small script checks the pages for broken links, missing sources, private data and keys, and another tells you when a source document has changed since it was filed. You approve each change before it is written, and nothing is ever pushed for you.
 
-<!-- install:begin, written by tools/build.py -->
+<!-- steps:begin (tools/build.py) -->
 ## Install
 
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
@@ -24,7 +24,7 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
 
 Pick one way. A skill that is installed twice is listed twice.
-<!-- install:end -->
+<!-- steps:end -->
 
 ## How to start
 
