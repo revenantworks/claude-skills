@@ -73,7 +73,7 @@ never the call itself: a headless probe executes what it is given. The twin keep
 rule matches and swaps in a read-only verb or a target that does not exist:
 `claude -p --setting-sources local --settings <test file> --permission-mode dontAsk "<the harmless twin>"`,
 once with the full rule list and once with the suspect rule swapped out; bisect a long list the same
-way. On a machine with no sandbox, run no probe at all; the decision record is the evidence, and
+way. Start it in an empty temp folder, with `"disableAllHooks": true` in the test file: `claude -p` runs hooks with no trust dialog. On a machine with no sandbox, run no probe at all; the decision record is the evidence, and
 the answer says the rule is unproven by probe. Never conclude "another layer" (an organisation
 policy, the app's store) from a model alone.
 

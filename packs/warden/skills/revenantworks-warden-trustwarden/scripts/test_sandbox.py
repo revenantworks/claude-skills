@@ -62,6 +62,25 @@ class ConfigTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, why):
                         sandbox.check_folders(str(i), str(out))
 
+    def test_a_personal_folder_is_never_the_input(self):
+        with tempfile.TemporaryDirectory() as d:
+            home, o = Path(d) / "home", Path(d) / "out"
+            for p in (home / "Downloads", o):
+                p.mkdir(parents=True)
+            with mock.patch.object(sandbox.Path, "home", return_value=home):
+                for i, why in ((home / "Downloads", "Downloads"), (home, "user profile"), (Path(home.resolve().anchor), "drive root|contain")):
+                    with self.assertRaisesRegex(ValueError, why):
+                        sandbox.check_folders(str(i), str(o))
+
+    def test_the_file_never_replaces_another_and_stays_out_of_the_mapped_folders(self):
+        with tempfile.TemporaryDirectory() as d:
+            i, o, f = Path(d) / "in", Path(d) / "out", Path(d) / "x.wsb"
+            i.mkdir(); o.mkdir(); f.write_text("mine")
+            for target in (f, i / "x.wsb", o / "x.wsb"):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(sandbox.main(["--input", str(i), "--output", str(o), "--write", str(target)]), 2)
+            self.assertEqual((f.read_text(), list(i.iterdir()), list(o.iterdir())), ("mine", [], []))
+
     def test_the_file_is_written_and_nothing_is_started(self):
         with tempfile.TemporaryDirectory() as d:
             i, o, f = Path(d) / "in", Path(d) / "out", Path(d) / "x.wsb"

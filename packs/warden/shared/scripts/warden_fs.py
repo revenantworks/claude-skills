@@ -123,7 +123,8 @@ def is_repo(path: str) -> bool:
 def write_json(obj: dict, out: str | None) -> None:
     text = json.dumps(obj, indent=2, ensure_ascii=False)
     if out and out != "-":
-        Path(out).write_text(text + "\n", encoding="utf-8", newline="\n")
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:    # Path.write_text has no newline before 3.10
+            fh.write(text + "\n")
     else:
         sys.stdout.write(text + "\n")
 

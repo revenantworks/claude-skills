@@ -23,8 +23,9 @@ Rewrite for what cannot be replaced: a name, a path, an email, a client's data. 
 ## Plan
 
 1. `python scripts/shield_scan.py scan <repo> --history --identities --json`. Check that `owner-name` is not NOT-RUN. Note counts per rule, no values.
-2. For each commit with a hit, `git -C <repo> branch -r --contains <commit>`. No branch for any of them: **local mode**, the leak never left this
-   computer. Any branch: **published mode**.
+2. Fetch first, on the user's yes: `git -C <repo> fetch --tags origin`. For each commit with a hit, `git -C <repo> branch -r --contains <commit>` and
+   `git -C <repo> tag --contains <commit>`, and compare the tags with `git -C <repo> ls-remote --tags origin`. Nothing on the remote, and the user says it was
+   never pushed or shared, also not on a branch that is gone: **local mode**. Anything else, or no fetch: **published mode**.
 3. Name the branches and tags that will change.
 
 ## Gate 1: backup
@@ -40,11 +41,13 @@ will check.
 
     python scripts/shield_scan.py emit <repo> --out <outside>/filters --mailmap-to "Name <no-reply address>"
     git clone --no-local <repo> <outside>/clone
-    git -C <outside>/clone filter-repo --refs <ranges> --replace-text <outside>/filters/replace-text.txt --replace-message <outside>/filters/replace-message.txt --mailmap <outside>/filters/mailmap.txt && cp <outside>/clone/.git/filter-repo/commit-map <outside>/commit-map.txt
+    git -C <outside>/clone branch <other branch> origin/<other branch>
+    git -C <outside>/clone filter-repo --refs <ranges> --replace-text <outside>/filters/replace-text.txt --replace-message <outside>/filters/replace-message.txt --mailmap <outside>/filters/mailmap.txt
+    cp <outside>/clone/.git/filter-repo/commit-map <outside>/commit-map.txt
     git -C <outside>/clone remote remove origin
 
-- The clone holds only the branch that was checked out. Make each other branch that must change before the
-  rewrite: `git -C <outside>/clone branch <branch> origin/<branch>`. Remove the origin after it. Otherwise the clone keeps the old commits under
+- The clone holds only the branch that was checked out. The `branch` line makes one other branch: run it for each branch that must change, before
+  the rewrite, or leave it out when there is none. Remove the origin after the rewrite. Otherwise the clone keeps the old commits under
   `origin/` and gate 3 fails.
 - `<ranges>` names every branch and every tag that holds the leak. In local mode write `<base-sha>..<branch>`. In published mode write
   `<first-leak-commit>^..<branch>`, and the same for each tag. When the first commit of the repo leaks, write only the branch and tag names. filter-repo
@@ -55,7 +58,7 @@ will check.
 - To drop a whole file, add `--invert-paths --path <file>`. A hit marked `path` or `history-path` needs `--path-rename <old>:<new>`. A hit marked `ref`
   needs `git branch -m` or `--tag-rename <old>:<new>`.
 - In published mode add `--sensitive-data-removal` when the installed version has it. It prints what the host must delete. Ignore the push line it prints.
-- Keep the copy of the commit map in the same command as the rewrite, or a clean-up takes it. In PowerShell use `Copy-Item`.
+- Copy the commit map right after the rewrite, before any clean-up takes it.
 
 ## Gate 3: verify
 
@@ -69,7 +72,7 @@ compare the number of commits per branch with the plan. A difference that nobody
 Show the mode, the branches and tags, the counts before and after, the test result, and what the host keeps: pull request refs, the edit history of pull
 requests and issues, cached pages and forks. Wait for a clear yes.
 
-**Local mode.** Fetch the branch from the clone, move the unpushed branch to it, and push in the ordinary way through the repo's own checks.
+**Local mode.** On the yes, fetch the branch from the clone and move the unpushed branch to it. The user pushes in the ordinary way, through the repo's own checks.
 
 **Published mode.** Ask the user to stop every other person, session and scheduled job that writes to the repo. Right before the push, compare
 `git ls-remote origin <branch>` with `<base-sha>`. Another value is a stop: start again at gate 1. The user then runs:

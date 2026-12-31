@@ -30,12 +30,12 @@ Zero events over a busy month means the record format changed. Say that; never r
 | Row | Means | Propose |
 |---|---|---|
 | reached and granted | normal work | nothing |
-| **reached, not granted** | a one-time yes, a shell command, or a path outside every project | ask if it was expected; often needed: a narrow grant; not expected: a deny, and shieldwarden scans what was written |
+| **reached, not granted** | a one-time yes, a shell command, or a path outside that session's own project; `not_granted` counts them by kind | ask if it was expected; often needed: a narrow grant; not expected: a deny, and shieldwarden scans what was written |
 | **granted, never reached** | an added folder or allow rule that no session used | remove the grant, with the length of the window: 7 days prove less than 30 |
 | reached from a shell line | a path in a command, perhaps never opened | weaker proof; never call it a write |
 
 A write outside every grant is the first finding, a read outside every grant the second. The working folder
-and the scratch folder always count as granted. Reads in `~/.claude` are normal; writes there to settings,
+and the scratch folder of a session always count as granted for it. Reads in `~/.claude` are normal; writes there to settings,
 hooks or skills are worth naming.
 
 **Leftovers:** session records of a folder that is gone, entries in `~/.claude.json` for missing folders,
@@ -73,7 +73,7 @@ One finding, one command, and the user runs it. The first form always previews.
 | records of a folder that is gone | `claude purge "<path>" --dry-run`, then without `--dry-run` |
 | a worktree with a broken link | `git -C "<repo>" worktree prune --dry-run --verbose`, then without `--dry-run` |
 | a leftover scratch folder | `Remove-Item -LiteralPath "<folder>" -Recurse -Confirm`, or `rm -rI -- "<folder>"` |
-| an unused or missing grant | none here: `gatewarden harden` writes the settings file |
+| an unused or missing grant | none here: the user changes the line, in a copy as in `friction.md`, step 5 |
 
 Give no remove line for a folder that holds a link or junction: removing through a link empties the folder
 behind it. Remove the links first. Never propose settings, rules files, skills, hooks, memory, credentials or

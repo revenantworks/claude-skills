@@ -7,7 +7,8 @@
 repoint: finds every old commit id from filter-repo's commit map (all 40 characters, or the
 7-character short form) in the text files under each folder, and with --apply rewrites them to the
 new ids. It changes bytes in place, so each file keeps its own line endings. The count replaced must
-equal the count found, and a second search must find none, or the run exits 1. A short id that two
+equal the count found, and a second search must find none, or the run exits 1. A link is named and
+never followed, so nothing outside the folder is written. A short id that two
 old commits share, and the id of a commit that the rewrite dropped, are listed and never guessed.
 
 restore: a rewrite that removes paths from history also removes them from the
@@ -24,6 +25,9 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kw_common import is_link  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 HEX = re.compile(rb"(?<![0-9a-fA-F])[0-9a-f]{7,40}(?![0-9a-fA-F])")
@@ -64,15 +68,21 @@ def load_map(path: str) -> tuple[dict[bytes, bytes], dict[bytes, bytes], list[st
     return full, short, ambiguous, dropped
 
 
-def text_files(root: str):
+def text_files(root: str, unread: list[str]):
+    """(path, bytes) of each text file; a link, or a file that cannot be read, goes in `unread`."""
     for base, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        links = [n for n in dirs + files if is_link(os.path.join(base, n))]
+        unread += [os.path.join(base, n) for n in links]
+        dirs[:] = [d for d in dirs if d not in links]
+        files = [f for f in files if f not in links]
         for name in files:
             path = os.path.join(base, name)
             try:
                 with open(path, "rb") as fh:
                     data = fh.read()
             except OSError:
+                unread.append(path)
                 continue
             if b"\0" in data[:4096]:
                 continue  # binary
@@ -96,9 +106,9 @@ def cmd_repoint(a) -> int:
         raise SystemExit(f"not found: {', '.join(lost)}; nothing was changed")
     full, short, ambiguous, dropped = load_map(a.map)
     print(f"map: {len(full)} rewritten, {len(dropped)} dropped, {len(ambiguous)} ambiguous short ids")
-    plan = []
+    plan, unread = [], []
     for root in a.dirs:
-        for path, data in text_files(root):
+        for path, data in text_files(root, unread):
             hits = find_hits(data, full, short)
             drops = [d for d in dropped if d.encode() in data or d[:7].encode() in data]
             amb = [s for s in ambiguous if re.search(rb"(?<![0-9a-f])" + s.encode() + rb"(?![0-9a-f])", data)]
@@ -112,6 +122,8 @@ def cmd_repoint(a) -> int:
         if amb:
             line += f"; ambiguous short id: {', '.join(amb)} (fix by hand)"
         print(line)
+    for path in unread:
+        print(f"NOT-RUN: {path}: a link or unreadable; look at it by hand")
     print(f"found: {total} id(s) in {sum(1 for p in plan if p[2])} file(s)")
     if not a.apply:
         print("dry run: nothing written (add --apply)")
@@ -137,7 +149,7 @@ def cmd_repoint(a) -> int:
         with open(path, "wb") as fh:
             fh.write(out)  # bytes: the file keeps its own line endings
         replaced += n
-    left = sum(len(find_hits(d, full, short)) for root in a.dirs for _, d in text_files(root))
+    left = sum(len(find_hits(d, full, short)) for root in a.dirs for _, d in text_files(root, []))
     print(f"replaced: {replaced} of {total}; left after a second search: {left}")
     return 0 if replaced == total and left == 0 else 1
 
@@ -154,6 +166,10 @@ def cmd_restore(a) -> int:
         print("dry run: nothing written (add --apply)")
         return 0
     for p in missing:
+        steps = p.split("/")
+        if any(is_link(os.path.join(top, *steps[:n])) for n in range(1, len(steps) + 1)):
+            print(f"STOP: {p}: a link stands in its path; nothing is written through it", file=sys.stderr)
+            return 1
         data = git(a.repo, "show", f"{a.ref}:{p}", binary=True)
         dest = os.path.join(top, p)
         os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)

@@ -118,6 +118,14 @@ def folder_identity(allowed: Allowed, repo: str, label: str) -> list[dict]:
                             **info))
     if not allowed.ok(value):
         rows.append(finding("identity-email-not-allowed", label, "user.email", **info))
+    # GIT_AUTHOR_EMAIL, GIT_COMMITTER_EMAIL and author.email / committer.email win over user.email. With no
+    # identity to print, git refuses the commit too.
+    for who in ("author", "committer"):
+        used = re.search(r"<([^<>]*)>", git(repo, "var", f"GIT_{who.upper()}_IDENT", check=False))
+        if used and used.group(1) != value and not allowed.ok(used.group(1)):
+            env = f"GIT_{who.upper()}_EMAIL"
+            rows.append(finding("identity-email-not-allowed", label, f"{who}-email",
+                                source=env if os.environ.get(env) else f"{who}.email"))
     if not uco:
         rows.append(finding("use-config-only-off", label, "user.useConfigOnly", severity="warn",
                             fix="git -C <repo> config --local user.useConfigOnly true"))

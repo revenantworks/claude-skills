@@ -16,9 +16,9 @@ what differs per kind. The user makes and cancels keys. In a leak, cancel the ol
 
 ## gh OAuth token (from `gh auth login`)
 
-New and revoke in one step: the user runs `gh auth refresh -h github.com` (or
-`gh auth logout` then `gh auth login`). Revoke stray grants at github.com → Settings →
-Applications → Authorized OAuth Apps.
+A new sign-in does not cancel the old token. `gh auth logout` does so only since version 2.106, and only for that one token. The user first revokes GitHub CLI at
+github.com → Settings → Applications → Authorized OAuth Apps, which cancels its tokens on every computer, and then runs
+`gh auth login` on each one.
 
 ## API key (any vendor)
 

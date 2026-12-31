@@ -49,6 +49,7 @@ import kw_common
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".tox", "dist", "build",
              ".mypy_cache", ".pytest_cache", "site-packages"}
+KEY_FILES = {"settings.json", "settings.local.json", ".credentials.json", ".mcp.json", ".claude.json"}
 ALL_STORES = ("files", "env", "wincred", "gcm", "gh", "docker")
 
 
@@ -82,21 +83,28 @@ class Inventory:
 
 
 # ------------------------------------------------------------------ files
-def walk(root: Path, max_depth: int):
+def walk(inv: Inventory, root: Path, max_depth: int):
     root = root.resolve()
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+
+    def unread(e: OSError):
+        inv.not_read.append({"file": str(e.filename), "reason": f"folder unreadable ({type(e).__name__})"})
+    for dirpath, dirnames, filenames in os.walk(root, onerror=unread, followlinks=False):
         here = Path(dirpath)
         depth = len(here.relative_to(root).parts)
         keep = []
         for d in dirnames:
             p = here / d
-            if d in SKIP_DIRS or p.is_symlink() or (hasattr(os.path, "isjunction") and os.path.isjunction(p)):
+            if d in SKIP_DIRS or kw_common.is_link(p):
                 continue
             if depth < max_depth:
                 keep.append(d)
         dirnames[:] = keep
         for f in filenames:
-            yield here / f
+            p = here / f
+            if not kw_common.is_link(p):
+                yield p
+            elif is_env_file(f) or f in KEY_FILES or in_tool_folder(p, root):
+                inv.not_read.append({"file": str(p), "reason": "a link; links are not followed"})
 
 
 def is_env_file(name: str) -> bool:
@@ -262,7 +270,7 @@ def scan_files(inv: Inventory, roots: list[Path], max_depth: int):
             inv.not_read.append({"file": str(root), "reason": "root is not a folder"})
             continue
         seen = True
-        for path in walk(root, max_depth):
+        for path in walk(inv, root, max_depth):
             name = path.name
             if is_env_file(name):
                 scan_env_file(inv, path)

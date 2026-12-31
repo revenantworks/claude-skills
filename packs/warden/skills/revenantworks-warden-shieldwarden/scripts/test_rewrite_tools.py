@@ -2,16 +2,20 @@
 """Tests for rewrite_tools.py (stdlib unittest). Run from scripts/: python -m unittest test_rewrite_tools"""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _scratch import force_rmtree  # noqa: E402  (pack-shared: clears git's read-only objects)
+import rewrite_tools  # noqa: E402
 TOOL = HERE / "rewrite_tools.py"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -75,6 +79,17 @@ class RepointTests(unittest.TestCase):
                          f"dropped {OLD_C[:7]}; shared {OLD_D[:7]}\n".encode())
 
 
+    def test_a_link_is_named_and_never_written_through(self):
+        before, out = (self.runs / "brief.md").read_bytes(), io.StringIO()
+        with mock.patch.object(rewrite_tools, "is_link", lambda p: str(p).endswith("brief.md")), \
+                contextlib.redirect_stdout(out):
+            code = rewrite_tools.main(["repoint", "--map", str(self.map), str(self.runs), "--apply"])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertRegex(out.getvalue(), r"NOT-RUN: .*brief\.md: a link")
+        self.assertEqual((self.runs / "brief.md").read_bytes(), before)
+        self.assertIn("replaced: 2 of 2", out.getvalue())
+
+
 class RestoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="rw-restore-"))
@@ -104,6 +119,25 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("expected 3 = present 3", p.stdout)
         self.assertEqual((self.repo / "logs" / "run2.log").read_text(), "log 2\n")
+
+
+    def test_restore_never_writes_through_a_linked_folder(self):
+        git(self.repo, "rm", "-r", "-q", "logs")
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        link = self.repo / "logs"
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(link))
+        else:
+            link.symlink_to(outside, target_is_directory=True)
+        try:
+            self.assertTrue(rewrite_tools.is_link(link))
+            p = run("restore", "--ref", "pre-rewrite", "--repo", str(self.repo), "logs", "--apply")
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+            self.assertEqual(list(outside.iterdir()), [])
+        finally:
+            os.rmdir(link) if os.name == "nt" else link.unlink()
 
 
 def has_filter_repo():

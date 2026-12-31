@@ -60,7 +60,8 @@ Remarks: <what does not block>
 NOT-RUN: <each check that did not run, and why>
 ```
 
-READY needs a clean history scan with the names list, no blocker, and every NOT-RUN named.
+READY needs a clean history scan with the names list and no blocker. A file or workflow that nobody read, `not_scanned` included, blocks until someone has
+looked at it. A check that does not apply is named with the reason.
 
 **After the change**, clone the public address without a sign-in into an empty folder outside every repo
 (`git -c credential.helper= clone <https address>`). Scan it with `--history --identities`, and compare its last commit with the one the user approved.

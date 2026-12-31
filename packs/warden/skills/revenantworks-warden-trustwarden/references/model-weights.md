@@ -82,7 +82,7 @@ before the install.
 The repo's LICENSE covers the code, not the weights. Every vet with weights adds the
 `weights-licence` note and the `licence-per-weight` term. Then, for each weight:
 
-    python scripts/trust_vet.py licence --civitai-id <id> --hf-repo <owner/name> --text <LICENSE file>
+    python <skill folder>/scripts/trust_vet.py licence --civitai-id <id> --hf-repo <owner/name> --text <LICENSE file>
 
 `--civitai-json` and `--hf-json` take a saved API response instead; at least one source is
 needed. The two id flags make one read-only GET each to the public model APIs
@@ -91,7 +91,7 @@ and nothing from the candidate. A failed read counts as an unknown source.
 
 | Source | Field | Read as |
 |---|---|---|
-| Civitai | `allowCommercialUse` (a list, or one string on older models) | Empty or `None` = no commercial use. Any of `Image`, `RentCivit`, `Rent`, `Sell` = yes, and those rights are listed |
+| Civitai | `allowCommercialUse` (a list, or one string on older models) | Empty or `None` = no commercial use. `Image` = yes: you may sell what the model makes. Only `RentCivit`, `Rent` or `Sell` = unknown: those are rights to rent out or sell the model itself |
 | Civitai | `allowNoCredit`, `allowDerivatives`, `allowDifferentLicense` | `false` adds a credit term, a no-derivatives restriction, a keep-this-licence restriction |
 | Hugging Face | `cardData.license`, else a `license:` tag | An `nc` licence id or non-commercial wording = no. A known open licence = yes (`cc-by` adds credit). The OpenRAIL, Llama and Gemma families = yes under a use policy. `other` or an unknown id = unknown: `license_name` and `license_link` are shown beside the verdict, and only their text can clear it |
 | Licence text | each line | Non-commercial wording = no. A revenue or user threshold (`licence-revenue-threshold`) or source-available terms (`licence-restricts`) are conditions, named by file and line |

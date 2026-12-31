@@ -264,6 +264,29 @@ class InventoryTests(CanaryMixin, unittest.TestCase):
         self.assertEqual(mcp["prefix_class"], "github-fine-grained-pat")
         self.assertEqual(len(mcp["fingerprint"]), 12)
 
+    def in_process(self):
+        inv = cred_inventory.Inventory("s")
+        cred_inventory.scan_files(inv, [self.root / "repo"], 6)
+        return inv
+
+    def test_a_linked_key_file_is_not_read_and_said_so(self):
+        with unittest.mock.patch.object(kw_common, "is_link", lambda p: Path(p).name in (".env", "notes.txt")):
+            inv = self.in_process()
+        self.assertEqual([(Path(r["file"]).name, r["reason"]) for r in inv.not_read],
+                         [(".env", "a link; links are not followed")])
+        self.assertFalse([r for r in inv.rows if r["location"].endswith(".env")])
+
+    def test_a_folder_that_cannot_be_listed_is_never_clean(self):
+        real = os.scandir
+
+        def locked(p):
+            if Path(p).name == ".claude":
+                raise PermissionError(13, "no", str(p))
+            return real(p)
+        with unittest.mock.patch.object(os, "scandir", locked):
+            inv = self.in_process()
+        self.assertEqual([r["reason"] for r in inv.not_read], ["folder unreadable (PermissionError)"])
+
     def test_same_value_in_two_places_is_linked(self):
         (self.root / "repo" / "sub").mkdir()
         (self.root / "repo" / "sub" / ".env.local").write_text(f"OTHER_TOKEN={GH}\n", encoding="utf-8")

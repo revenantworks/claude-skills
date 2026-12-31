@@ -18,7 +18,7 @@ nothing live.
 1. **Count.** `python scripts/perm_friction.py --since 14 --json [--settings F ...]`. Exit 3 is NOT-RUN: a
    folder or file was missing or unreadable, and the output names it. Exit 4 means the record form changed.
    After 3 or 4 report that and stop. Never report a zero from them.
-2. **Rank** the top commands, the causes, the prompts for each `ask` rule, and the refusals for each hook rule.
+2. **Rank** the top commands (program and subcommand only, as the script prints them), the causes, the prompts for each `ask` rule, and the refusals for each hook rule.
 3. **Check each `ask` you would remove:** `python scripts/perm_friction.py --remove-ask "<rule>"` says what
    decides the call once the rule is gone, in each mode the records show.
 4. **Propose two moves only.** Remove an `ask` that step 3 cleared: it goes to **no rule**, never to `allow`.

@@ -306,6 +306,36 @@ class FootprintTests(Base):
             self.assertEqual(len(got), 6, got)
         self.assertFalse([g for g in fp["grants"] if g["kind"] == "allow Grep"], fp["grants"])
 
+    def two_events(self, rule):
+        """A read of docs/a.txt and a write of docs/b.json, with one allow rule in the project. Returns docs' row."""
+        home = self.build_home()
+        use = [{"type": "tool_use", "name": n, "input": {"file_path": str(self.tmp / "docs" / f)}}
+               for n, f in (("Read", "a.txt"), ("Write", "b.json"))]
+        (home / "projects" / "p1" / "s1.jsonl").write_text(json.dumps(
+            {"cwd": str(self.tmp / "work"), "timestamp": "2999-01-01T00:00:00Z", "message": {"content": use}}) + "\n",
+            encoding="utf-8")
+        (self.tmp / "work" / ".claude").mkdir()
+        (self.tmp / "work" / ".claude" / "settings.json").write_text(
+            json.dumps({"permissions": {"allow": [rule]}}), encoding="utf-8")
+        depth = len([s for s in footprint.norm(str(self.tmp / "docs")).split("/") if s])
+        fp, _ = self.run_fp(home, "--depth", str(depth))
+        self.assertEqual([r["root"] for r in fp["reached_not_granted"]], [r["root"] for r in fp["reach"]])
+        return fp["reach"][0]
+
+    def test_a_read_allow_never_covers_a_write(self):
+        self.assertEqual(self.two_events(f"Read({self.slash_form('docs')}/**)")["not_granted"], {"write": 1})
+
+    def test_a_rule_covers_only_what_its_whole_pattern_matches(self):
+        self.assertEqual(self.two_events(f"Edit({self.slash_form('docs')}/*.txt)")["not_granted"], {"read": 1, "write": 1})
+
+    def test_one_project_never_covers_the_reach_of_another(self):
+        home = self.build_home()
+        (home / "projects" / "p2").mkdir()
+        (home / "projects" / "p2" / "s2.jsonl").write_text(
+            json.dumps({"type": "user", "cwd": str(self.tmp / "elsewhere")}) + "\n", encoding="utf-8")
+        fp, _ = self.run_fp(home)
+        self.assertTrue([r for r in fp["reached_not_granted"] if r["root"].endswith("elsewhere/out.txt")], fp["reach"])
+
     def test_shell_paths_drop_secrets_and_urls(self):
         drive = "q" + ":/"   # built at runtime
         toks = footprint.shell_paths(f"x --key={FAKE_KEY} https://example.org/a {drive}data/file.txt ~/notes")

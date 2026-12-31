@@ -187,6 +187,18 @@ class CloneRetryTests(unittest.TestCase):
         self.assertFalse(Path(target, "partial").exists())
         self.assertTrue(Path(target, ".git").is_dir())
 
+    def test_a_target_that_was_there_before_is_never_removed(self):
+        keep = Path(self.tmp, "w", "keep.txt")
+        keep.parent.mkdir()
+        keep.write_text("x")
+        for args in ((), ("-b", "main")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.run_git("clone", *args, os.path.join(self.tmp, "missing.git"), str(keep.parent))
+            self.assertTrue(keep.exists(), args)
+
+    def test_an_option_value_is_never_taken_for_the_target(self):
+        self.assertEqual(_load._clone_target(["clone", "-b", "main", "src", "dst"]), "dst")
+
     def test_other_commands_are_not_retried(self):
         with self.assertRaises(subprocess.CalledProcessError):
             self.run_git("rev-parse", "--verify", "no-such-ref")

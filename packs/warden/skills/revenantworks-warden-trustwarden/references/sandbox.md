@@ -9,7 +9,8 @@ open the download on the real machine.
 ## Write it
 
 1. Copy the one file alone into a new, empty folder. Never map Downloads or a profile folder.
-2. Make a second empty folder for results. The script refuses a drive root, the user's own folders, a git repo, and a folder inside the input.
+2. Make a second empty folder for results. The script refuses a drive root and the user's own folders for both, and for the
+   results also any folder in a git repo or inside the input. It never replaces a `.wsb` file that is there.
 3. Run `python <skill folder>/scripts/sandbox.py --input DIR --output EMPTY_DIR --write look.wsb`.
 
 | Key | Value |

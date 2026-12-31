@@ -34,7 +34,7 @@ history, this skill plans the rewrite, proves it on a copy and hands the user th
 - **A leaked key is replaced first**, before any clean-up. A rewrite does not un-leak it.
 - **A change to a file waits for the user's yes**, shown as a diff.
 
-Run the scripts; do not read them into context. Paths start at this skill's folder.
+Run the scripts; do not read them into context. `scripts/` is in this skill's folder: write its full path, and name the user's repo with its own path.
 
 ## Entries
 
@@ -83,10 +83,10 @@ skill owns a job.
 ## Rewrite: four gates
 
 1. **Plan and back up.** Count the hits with `scan --history --identities`. When no leaking commit is on a remote
-   branch, the mode is **local** and an ordinary push ends it. Otherwise it is **published**. Then
-   `git bundle create <outside>/pre-rewrite.bundle --all` and `git bundle verify`. No bundle, no rewrite.
-2. **Dry run on a copy.** `shield_scan.py emit <repo> --out <outside>` writes the replacement files. Rewrite a fresh
-   `git clone --no-local`, never the working folder. Keep the commit map in the same command.
+   branch or tag, and the user never shared it, the mode is **local** and the user's ordinary push ends it. Otherwise it is **published**. Then
+   `git bundle create <outside>/pre-rewrite.bundle --all` and `git bundle verify <outside>/pre-rewrite.bundle`. No bundle, no rewrite.
+2. **Dry run on a copy.** `shield_scan.py emit <repo> --out <outside>/filters` writes the replacement files. Rewrite a fresh
+   `git clone --no-local`, never the working folder. Copy the commit map right after it.
 3. **Verify.** `shield_scan.py verify <clone> --bundle <bundle>` exits 0 with nothing in `not_scanned`. Build and tests
    pass. The commit counts match the plan.
 4. **The user's go.** Show the counts, the mode, what the host keeps (pull request refs, edit history, cached pages,
@@ -106,7 +106,8 @@ repo-local `git config --local` line per field. An unpushed commit is amended on
 ## Keys
 
 - **Before any command that reads, sends or tests a key**, run
-  `python scripts/preflight.py check --command "<command>"`, also when the user says to just run it. When nobody knows
+  `python scripts/preflight.py check --command '<command>'`, also when the user says to just run it. When a key
+  itself stands in the command, do not check it: go to `leak`. When nobody knows
   what it prints on failure, run it as `python scripts/preflight.py run -- <program> <args>`, which hides the values.
 - `python scripts/cred_inventory.py --root <folder> --stores files,env,gcm,gh,docker` lists where keys live. Ask before
   adding `wincred`, because it shows account names.

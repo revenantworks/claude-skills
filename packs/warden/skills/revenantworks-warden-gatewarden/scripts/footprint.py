@@ -29,7 +29,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from perm_common import claude_home, parse_rule  # noqa: E402
+from perm_common import claude_home, parse_rule, rule_matches  # noqa: E402
 from warden_fs import header, human, looks_secret, norm, redact, write_json  # noqa: E402
 
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
@@ -116,7 +116,7 @@ def _mtime(f: Path):
 
 def read_transcripts(projects: Path, since_epoch: float):
     """Return (reached events, cwds per project dir, sessions seen, skipped lines, cwd set)."""
-    events = []           # (abs path, kind, session)
+    events = []           # (abs path, kind, session, project folder)
     cwds_by_proj = defaultdict(set)
     sessions = set()
     skipped = 0
@@ -156,7 +156,7 @@ def read_transcripts(projects: Path, since_epoch: float):
                         for tok in shell_paths(str(inp.get("command", ""))):
                             ap = absolute(tok, cwd)
                             if ap:
-                                events.append((ap, "shell", session))
+                                events.append((ap, "shell", session, proj))
                         sessions.add(session)
                         continue
                     kind = "write" if name in WRITE_TOOLS else "read" if name in READ_TOOLS else "other"
@@ -165,7 +165,7 @@ def read_transcripts(projects: Path, since_epoch: float):
                         if isinstance(v, str) and v:
                             ap = absolute(v, cwd)
                             if ap:
-                                events.append((ap, kind, session))
+                                events.append((ap, kind, session, proj))
                                 sessions.add(session)
     return events, cwds_by_proj, sessions, skipped
 
@@ -192,10 +192,11 @@ def rule_root(spec: str, project: str | None, source: str | None = None) -> str 
 
 
 def granted_roots(claude_home: Path, cwds: set[str], temp: Path):
-    """Return [(root, kind, source)] from cwds, settings files and the scratchpad tree."""
+    """The grants of one project's sessions, from their cwds, the settings files and the scratchpad tree:
+    [(root, kind, source, rule, settings file, project)], the last three None for a folder grant."""
     out = []
     for c in sorted(cwds):
-        out.append((c, "working-directory", "session cwd"))
+        out.append((c, "working-directory", "session cwd", None, None, None))
     # A settings.local.json beside the user file is read only when the home folder is the project;
     # the loop below finds it then.
     files = [(claude_home / "settings.json", None, "user settings")]
@@ -212,15 +213,27 @@ def granted_roots(claude_home: Path, cwds: set[str], temp: Path):
         for d in perms.get("additionalDirectories", []) or []:
             ap = absolute(str(d), proj)
             if ap:
-                out.append((ap, "additionalDirectories", label))
+                out.append((ap, "additionalDirectories", label, None, None, None))
         for rule in perms.get("allow", []) or []:
             tool, spec = parse_rule(str(rule))
             if tool in GRANT_TOOLS and spec:
                 r = rule_root(spec, proj, None if proj else str(claude_home))
                 if r:
-                    out.append((r, f"allow {tool}", label))
-    out.append((norm(str(temp)), "scratchpad", "Claude temp folder"))
+                    out.append((r, f"allow {tool}", label, str(rule), str(path), proj))
+    out.append((norm(str(temp)), "scratchpad", "Claude temp folder", None, None, None))
     return out
+
+
+def covers(grant: tuple, path: str, kind: str) -> bool:
+    """Does this grant allow this event? A folder grant covers all below it. A rule covers what its whole
+    pattern matches, for its own tool: a Read allow never covers a write. A shell line may have done either."""
+    root, _, _, rule, source, proj = grant
+    if rule is None or parse_rule(rule)[1].strip() == "*":
+        base = under(path, root)
+        return base if rule is None else base and (kind in ("shell", "other")
+                                                  or parse_rule(rule)[0] == ("Edit" if kind == "write" else "Read"))
+    tools = {"read": ("Read",), "write": ("Edit",)}.get(kind, ("Read", "Edit"))
+    return any(rule_matches(rule, "allow", t, path, source, proj) for t in tools)
 
 
 def dir_size(p: Path) -> int:
@@ -421,24 +434,30 @@ def main(argv=None) -> int:
         write_json(out, a.out)
         return 0
     events, cwds_by_proj, sessions, skipped = read_transcripts(projects, since)
-    all_cwds = set().union(*cwds_by_proj.values()) if cwds_by_proj else set()
-    grants = granted_roots(home, all_cwds, Path(a.temp))
+    # Each project's sessions are held to that project's own grants, never to another project's.
+    by_proj = {p: granted_roots(home, cwds_by_proj.get(p, set()), Path(a.temp))
+               for p in {e[3] for e in events} | set(cwds_by_proj)}
+    grants = sorted({g[:3] for gs in by_proj.values() for g in gs})
 
-    rows = defaultdict(lambda: {"read": 0, "write": 0, "shell": 0, "other": 0, "sessions": set(), "granted_by": set()})
-    hit_grants = set()
-    for path, kind, sess in events:
+    rows = defaultdict(lambda: {"read": 0, "write": 0, "shell": 0, "other": 0, "sessions": set(),
+                                "granted_by": set(), "not_granted": defaultdict(int)})
+    hit_grants, seen = set(), {}
+    for path, kind, sess, proj in events:
         r = rows[root_of(path, a.depth)]
         r[kind] += 1
         r["sessions"].add(sess)
-        for groot, gkind, _src in grants:
-            if under(path, groot):
-                r["granted_by"].add(gkind)
-                hit_grants.add((groot, gkind))
+        if (path, kind, proj) not in seen:
+            seen[path, kind, proj] = {g[:2] for g in by_proj[proj] if covers(g, path, kind)}
+        hits = seen[path, kind, proj]
+        hit_grants |= hits
+        r["granted_by"].update(k for _, k in hits)
+        if not hits:
+            r["not_granted"][kind] += 1
     reach = []
     for root, r in sorted(rows.items(), key=lambda kv: -(kv[1]["read"] + kv[1]["write"] + kv[1]["shell"] + kv[1]["other"])):
         reach.append({"root": redact(root), "read": r["read"], "write": r["write"], "shell": r["shell"],
                       "other": r["other"], "sessions": len(r["sessions"]),
-                      "granted_by": sorted(r["granted_by"]) or ["none"]})
+                      "granted_by": sorted(r["granted_by"]) or ["none"], "not_granted": dict(r["not_granted"])})
     never = [{"root": redact(g), "kind": k, "source": s} for g, k, s in grants
              if k not in ("working-directory", "scratchpad") and (g, k) not in hit_grants]
     out = header("footprint")
@@ -447,7 +466,7 @@ def main(argv=None) -> int:
         "window_days": a.since, "depth": a.depth, "sessions": len(sessions),
         "events": len(events), "skipped_lines": skipped, "unreadable_files": UNREADABLE[0],
         "reach": reach,
-        "reached_not_granted": [r for r in reach if r["granted_by"] == ["none"]],
+        "reached_not_granted": [r for r in reach if r["not_granted"]],
         "granted_never_reached": never,
         "grants": [{"root": redact(g), "kind": k, "source": s} for g, k, s in grants],
         "orphans": orphans(projects, cwds_by_proj, Path(a.temp), Path(a.claude_json), now),

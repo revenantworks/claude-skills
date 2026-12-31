@@ -17,6 +17,7 @@ import json
 import os
 import re
 import secrets as _rand
+import stat
 import sys
 import traceback
 import urllib.parse
@@ -27,6 +28,16 @@ import warden_keyed  # noqa: E402  (pack-shared: the one keyed-mask door, HMAC-S
 FINGERPRINT = warden_keyed.ALGORITHM
 
 VERSION = "2.0.0"
+
+
+def is_link(path) -> bool:
+    """A symlink, or a Windows junction (os.path.isjunction is only in Python 3.12 and later)."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISLNK(st.st_mode) or \
+        getattr(st, "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
 
 # Exit codes, shared with shieldwarden: 0 clean, 1 findings, 3 NOT-RUN, 4 crash.
 CLEAN, FINDINGS, NOT_RUN, CRASH = 0, 1, 3, 4

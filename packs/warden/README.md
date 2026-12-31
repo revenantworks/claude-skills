@@ -1,17 +1,18 @@
 # warden pack
 
-**Three skills that guard what your AI tool writes and touches.** Secrets and commit identity, other people's code, and permission rules. They work in Claude Code, Codex, Antigravity and Grok Build.
+**Three skills that guard what your AI tool writes and touches.** Secrets and commit identity, other people's code, and permission rules. They work in Claude Code, Codex, Antigravity, Grok Build and LM Studio.
 
-**One skill, any of the four tools** (needs Node.js; asks which skill and which tool):
+**One skill, in Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which skill and which tool). For LM Studio,
+copy the skill's folder to `~/.lmstudio/skills/`:
 
 ```
-npx skills add revenantworks/claude-skills
+npx skills add revenantworks/agent-skills
 ```
 
 **The whole pack, in Claude Code:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install warden@revenantworks
 ```
 

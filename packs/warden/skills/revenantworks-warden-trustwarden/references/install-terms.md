@@ -24,13 +24,13 @@ Claude Code `/plugin install` runs at once.
 | Rule id | Term | In Claude Code |
 |---|---|---|
 | `hook-present`, `skill-hooks` | every hook command was read and stands in the report. Hooks run with your full rights | permission rules and the sandbox do not cover hooks |
-| `skill-shell` | a skill line that runs a command when the skill loads is switched off, or you accept each command by name | `disableSkillShellExecution: true` |
+| `skill-shell`, no network call (with one it is FAIL) | a skill line that runs a command when the skill loads is switched off, or you accept each command by name | `disableSkillShellExecution: true` |
 | `skill-allowed-tools` | the skill's own tool grant is taken out of your copy, or you accept each tool by name | `allowed-tools` lasts until your next message |
 | `mcp-stdio`, `mcp-remote`, `mcp-local-url` | each server stays off until you approve it by name. A local server is a program on your machine; a remote one receives the tool calls | `deniedMcpServers`, or `disabledMcpjsonServers` for a project's `.mcp.json`; `enableAllProjectMcpServers` stays off |
 | `bin-on-path` | programs the job does not need are denied | each enabled plugin's `bin/` joins the shell's PATH; permission rules apply |
 | `network-external` | list each host and what is sent; deny what the job does not need | |
 | `network-internal` | name what listens on that port and whether it sends data on; vet it too | |
-| `unpinned-action` | replace `owner/repo@tag` with the commit, the version in a comment. pinact finds the commit | |
+| `unpinned-action` | replace `owner/repo@tag` with the commit, the version in a comment. The user finds the commit on the release page, or with pinact and GitHub's API | |
 | `install-scripts`, `installer-present` | no installer runs on this machine. A first run goes to `sandbox.md` | |
 | `no-lockfile`, `lockfile-no-integrity`, `unpinned-requirement` | install only from a lockfile with exact versions and hashes (`npm ci`, `pip install --require-hashes`). A changed dependency is a `revet` | |
 | `licence-restricts`, `no-licence` | ideas only, no code or text; cite the source | |

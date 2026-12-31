@@ -5,12 +5,13 @@ Paths start at the skill's folder.
 
 ## 1. Before every command that uses a key
 
-1. Run `python scripts/preflight.py check --command "<command>"`, also when you already know the answer from `dangerous-shapes.md`. It never repeats the
-   command. A finding comes with a safe form.
-2. Say what the command prints when it works, when the sign-in fails and when it crashes. When nobody knows, run it as
+1. A key typed into the command is already in the chat and in the shell history. Stop, do not run or check the command, and go to `leak`.
+2. Run `python scripts/preflight.py check --command '<command>'`, also when you already know the answer from `dangerous-shapes.md`. It never repeats the
+   command. A finding comes with a safe form. Use single quotes: inside double quotes the shell fills in variables first. A command that has single quotes
+   itself goes in through standard input, from a file.
+3. Say what the command prints when it works, when the sign-in fails and when it crashes. When nobody knows, run it as
    `python scripts/preflight.py run -- <program> <arguments>`. That hides known values, token shapes, sign-in headers and passwords in web addresses. The
    program's exit code is passed on.
-3. A key typed into the command is already in the chat and in the shell history. Stop and go to `leak`.
 
 Without a shell, walk through `dangerous-shapes.md` and say which row fits.
 
@@ -18,8 +19,8 @@ Without a shell, walk through `dangerous-shapes.md` and say which row fits.
 
 `python scripts/cred_inventory.py --root <folder> --stores files,env,gcm,gh,docker`
 
-`stores-windows.md` lists each store and what the script can read of it. Add the home folder as a second `--root` to read the user's own tool settings and
-sign-in files. Ask before you add `wincred`.
+`stores-windows.md` lists each store and what the script can read of it. Ask before you add the home folder as a second `--root`, which reads the
+user's own tool settings and sign-in files, and before you add `wincred`.
 
 Each row holds the store, the place, the name, who uses it, the kind (`plaintext`, `reference`, `keyring`, `stored`), the length and a fingerprint.
 `seen_at` lists other places with the same value. Set one salt in `SHIELD_SALT` to compare two reports.

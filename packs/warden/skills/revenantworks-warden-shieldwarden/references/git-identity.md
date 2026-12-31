@@ -11,7 +11,8 @@ The last one wins: system, global, local, then worktree config. A file named by 
 file itself, and `global-include` when it comes from a file that the global one names.
 
 Two things override all of this for a command: the variables `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL`, and `-c user.email=`. An AI tool can set
-variables for every command it runs. In Claude Code that is the `env` block in `.claude/settings*.json`. Look there when a commit does not match the config.
+variables for every command it runs. In Claude Code that is the `env` block in `.claude/settings*.json`. The script checks the address that wins, and names the
+variable in `source`. It cannot see a `-c` on a later command.
 
 ## What to run
 

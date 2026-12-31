@@ -119,6 +119,18 @@ class IdentityMode(Base):
         code, data = self.run_main("identity", "--repo", str(self.repo))
         self.assertEqual((code, self.rules(data)), (0, ["identity-ok"]))
 
+    def test_a_variable_that_overrides_the_config_is_judged(self):
+        for key, val in (("email", NOREPLY), ("name", "Octo"), ("useConfigOnly", "true")):
+            self.git("config", "--local", f"user.{key}", val)
+        for who in ("author", "committer"):
+            var = f"GIT_{who.upper()}_EMAIL"
+            with mock.patch.dict(os.environ, {var: CANARY_EMAIL}):
+                code, data = self.run_main("identity", "--repo", str(self.repo))
+            self.assertEqual((code, self.rules(data)), (1, ["identity-email-not-allowed"]))
+            self.assertEqual((data["findings"][0]["field"], data["findings"][0]["source"]), (f"{who}-email", var))
+        with mock.patch.dict(os.environ, {"GIT_AUTHOR_EMAIL": "7+other@users.noreply.github.com"}):
+            self.assertEqual(self.run_main("identity", "--repo", str(self.repo))[0], 0)
+
     def test_no_identity_anywhere(self):
         code, data = self.run_main("identity", "--repo", str(self.repo))
         self.assertEqual(code, 1)

@@ -63,8 +63,9 @@ gives its old matcher in case you kept it narrow on purpose.
 
 Run the one copy line that step 3 printed.
 
-**Check:** start a new session and run `/hooks`; the entries show. Ask the AI tool to run `git stash` in a
-test repository with two worktrees, or to push with `--mirror`: it must be refused.
+**Check:** start a new session and run `/hooks`; the entries show, with the tools they run on. For `work_guard`,
+ask the AI tool to run `git stash` in a test repository with two worktrees: it must be refused. Never try
+`push_gate` with a real push: a hook that is wired wrong lets it through. Step 2 shows that it refuses.
 
 ## 5. Turn it up
 

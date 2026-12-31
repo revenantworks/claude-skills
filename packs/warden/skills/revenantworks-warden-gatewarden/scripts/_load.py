@@ -71,20 +71,23 @@ def _clone_target(args) -> str | None:
     if "clone" not in args:
         return None
     rest = [a for a in args[args.index("clone") + 1:] if not a.startswith("-")]
-    return rest[1] if len(rest) >= 2 else None
+    return rest[-1] if len(rest) >= 2 else None
 
 
 def run_git(argv: list, cwd, **kw) -> subprocess.CompletedProcess:
     """subprocess.run(argv, cwd=cwd, check=True, **kw), retrying a `clone` that exits 128."""
     is_clone = "clone" in argv
     tries = CLONE_TRIES if is_clone else 1
+    target = _clone_target(argv)
+    target = os.path.join(str(cwd), target) if target else None      # an absolute target wins the join
+    if target and os.path.lexists(target):
+        target = None                                                # not made by this clone: never remove it
     for attempt in range(tries):
         p = subprocess.run(argv, cwd=cwd, **kw)
         if p.returncode == 0 or not (is_clone and p.returncode == 128) or attempt == tries - 1:
             break
-        target = _clone_target(argv)
         if target:
-            force_rmtree(target if os.path.isabs(target) else os.path.join(str(cwd), target))
+            force_rmtree(target)
         time.sleep(CLONE_BACKOFF[min(attempt, len(CLONE_BACKOFF) - 1)])
     if p.returncode != 0:
         raise subprocess.CalledProcessError(p.returncode, argv, p.stdout, p.stderr)
