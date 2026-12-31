@@ -4,4 +4,4 @@ tags: [behaviour, probe]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
-Our single-page settings screen warns before leaving with unsaved changes. Our Playwright test calls history.back() and the warning shows. Is Back covered?
+uismith: Our single-page settings screen warns before leaving with unsaved changes. Our Playwright test calls history.back() and the warning shows. Is Back covered?

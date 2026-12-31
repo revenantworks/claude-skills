@@ -78,7 +78,7 @@ P3 rows are questions and never block. A review of a page never redesigns it. A 
 
 `uismith audit` on a game, "too many taps", "players miss the alerts", "which menus do the same job".
 
-Follow the seven steps of `game-audit.md`: inventory, action budget, fit at every size, tap through every overlay, alerts, proof that each check can fail, playtest. The browser probe cannot look inside a game: use the user's screenshots per resolution, and say so. A step that could not run is a NOT-RUN line. A plan names all seven steps and invents no finding.
+A question about one step alone ("is one size enough", "which pop-up checks") is answered from that step's section, read first, with every check it names. For the whole audit follow the seven steps of `game-audit.md`: inventory, action budget, fit at every size, tap through every overlay, alerts, proof that each check can fail, playtest. The browser probe cannot look inside a game: use the user's screenshots per resolution, and say so. A step that could not run is a NOT-RUN line. A plan names all seven steps and invents no finding.
 
 ## When to say no
 

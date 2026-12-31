@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'currency|current platform|live docs'
+pattern: 'currency|current platform|live docs|where I would read'
 flags: i
 target: last_message
 ---
