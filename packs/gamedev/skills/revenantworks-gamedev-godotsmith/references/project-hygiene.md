@@ -85,7 +85,7 @@ the texture.
 **Then prove it.** Run the import. Read the values back. Add a CI check that reads the `.import` files and `project.godot`,
 not a list somebody typed: each file has its settings, and the table above holds.
 
-**Count the drawn frames of an animated sprite.** `get_frame_count()` counts empty frames too. For each frame ask
+**Count the drawn frames of an animated sprite.** `get_frame_count(anim)` counts empty frames too. For each frame ask
 `get_frame_texture(anim, idx).get_image().is_invisible()`, and compare the drawn ones with the promised number. An empty frame
 passes only when it is planned. No image at all is UNMEASURED. On a sheet with VRAM compression this test is wrong: a cut
 frame comes back empty, whatever it shows. When `is_compressed()` is true, copy the whole sheet, `decompress()` the copy, and

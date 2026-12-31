@@ -2,7 +2,7 @@
 
 For Audit. Run `scripts/audio_post.py`; do not read it. It reads WAV itself (PCM 8 to 32-bit, float 32 and 64-bit). ffmpeg decodes any other format into a temporary folder that is removed on exit. Without ffmpeg that file is `NOT-RUN`.
 
-**Needs:** Python 3.9 or later (`python --version`), and ffmpeg on PATH for Ogg, MP3 and FLAC (`ffmpeg -version`). When one is missing, offer the install through the system's package manager and wait for the user's yes. Then open a new terminal and run the version command again.
+**Needs:** Python 3.9 or later (`python --version`), and ffmpeg on PATH for Ogg, MP3 and FLAC (`ffmpeg -version`). When one is missing, say so and go on: without ffmpeg the WAV files are still measured, and without Python section 5 applies. Installing it is the user's step.
 
 It never writes, moves or edits a source file. It never prints metadata text: the report lists chunk ids (`LIST`, `smpl`, `bext`) and nothing inside them, because tag text can carry anything.
 
@@ -39,16 +39,16 @@ python scripts/audio_post.py mix <capture> [--platform console|portable] [--full
 | `empty` | FAIL | no frames in the data chunk |
 | `dc-offset` | WARN above 0.005 | the largest per-channel mean |
 | `sample-rate` | WARN above 48 kHz | no audible benefit in a game |
-| `integrated` | NOT-RUN under 400 ms | integrated loudness undefined; momentary max and RMS stand in |
+| `integrated` | NOT-RUN under 400 ms | integrated loudness undefined; peak and RMS stand in |
 | `dual-mono` | WARN | stereo with identical channels: Force Mono halves the file |
 | `channels` | WARN | stereo where the category is usually mono (UI, SFX, voice) |
 | `leading-silence` | WARN over 5 ms (UI), 10 ms (SFX), 50 ms (voice) | delay between the trigger and the sound |
 | `loop-seam` | FAIL | the step across the loop point is larger than twice every step within 10 ms either side, and above −50 dBFS |
 | `loop-level` | WARN over 3 dB | RMS of the last 50 ms against the first 50 ms after the loop begin |
-| `loop-gap` | WARN over 20 ms | silence at the seam |
+| `loop-gap` | WARN over 20 ms | silence at the seam: before the loop end plus after the loop begin |
 | `begin-only-loop-end` | FAIL | a loop end asked of an Ogg or MP3 file (Godot keeps only an offset) |
-| `category-spread` | WARN over 3 LU | distance from the batch median (integrated, or momentary max when any file is short) |
-| `target` | FAIL outside the tolerance | only with `--target-lufs` |
+| `category-spread` | WARN over 3 LU | distance from the batch median (integrated, or RMS for every file when one is under 400 ms) |
+| `target` | FAIL outside the tolerance; NOT-RUN under 400 ms | only with `--target-lufs` |
 | `mix-console` / `mix-portable` | FAIL outside ±2 LU of −24 / −18 | whole-mix capture only |
 | `capture-length` | WARN under 30 minutes | whole-mix capture only |
 | `loudness-range` | INFO (no pass line); NOT-RUN under one 3 s block | whole-mix capture only: EBU Tech 3342 LRA in LU (short-term blocks, gates at −70 LUFS and 20 LU below the gated mean, 95th minus 10th percentile). Near zero over a whole session is a flattened mix; very wide makes quiet lines inaudible on a portable |
@@ -79,7 +79,7 @@ Cheapest first: an import setting, then an edit written to a **new file**, then 
 | `mix-*` FAIL | adjust bus volumes, then re-capture | per-category gain, then re-capture |
 | `dc-offset` | high-pass at a few Hz on a new file | — |
 
-Every edit command is shown to the user and runs on their yes. The source file is never overwritten; the new file name carries a suffix (`_fixed`, `_mono`, `_cut`).
+Every edit command is shown to the user and runs on their yes. The source file is never overwritten; the new file name carries a suffix (`_fixed`, `_mono`, `_cut`). With ffmpeg, `-n` refuses to replace a file: `ffmpeg -n -i step.wav -af volume=-3dB -c:a pcm_s24le step_fixed.wav`. In place of `volume=-3dB`: `atrim=start=0.02,asetpts=N/SR/TB` cuts the first 20 ms, `afade=t=out:st=1.9:d=0.1` fades out, `highpass=f=5` removes a DC offset.
 
 ## 5. No shell
 

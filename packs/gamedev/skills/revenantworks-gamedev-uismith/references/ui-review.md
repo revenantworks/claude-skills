@@ -52,9 +52,9 @@ Row: the one of `direction.md` section 6, with the area added. A row about words
 
 One line, derived from the rows:
 
-- `VERDICT: ship` when no P0 or P1 is open, every scored area is 7 or more, and no theme's contrast is left unmeasured.
+- `VERDICT: ship` when no P0 or P1 is open, every scored area is 7 or more, no theme's contrast is left unmeasured, and no probe row is NOT-RUN or UNMEASURED.
 - `VERDICT: fix` otherwise, with the rows that block.
-- `VERDICT: recapture` when the evidence cannot be judged: a probe row was still NOT-RUN after its second try, or the built page could not be read.
+- `VERDICT: recapture` when the evidence cannot be judged: a probe row was still NOT-RUN after its second try or is UNMEASURED, or the built page could not be read.
 
 **The brief wins.** A pattern the brief chose is not a finding. A refinement keeps the look. A redesign only happens when the user asks for one.
 

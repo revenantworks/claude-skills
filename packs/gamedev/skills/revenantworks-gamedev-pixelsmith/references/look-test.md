@@ -18,7 +18,7 @@ For Test. The steps are fixed, so that two runs a month apart score the same sce
 - Real pixel art of the game. Placeholder discs and rectangles are `not run`, never a pass.
 - At least one asset of every class, and a person in each activity (working, fighting, idle).
 - A group large enough to show as a block at mid, and an owner border that shows at far.
-- At least two terrains: the darkest and the lightest the game has. An asset that clears both clears the rest.
+- At least two terrains: the darkest and the lightest the game has. An asset that is at least 25 lighter than both, or 25 darker than both, clears the rest. For one in between, compute the gap against every terrain it can stand on.
 - Two owners, so that owner colour is tested against a neighbour.
 
 Capture the same scene at every band, at the game's real render size, unscaled. A band in 3D also gets the 3D lines (D1–D6) and the seam test from `pixel-3d.md`.

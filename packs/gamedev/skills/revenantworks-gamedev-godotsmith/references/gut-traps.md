@@ -28,8 +28,9 @@ Asserts           324558
 | `Asserts` | how many checks ran | that they were the right ones |
 | `All tests passed!` | nothing without the counts | that no file was dropped |
 
-**Compare three numbers:** the test files on disk, the `Scripts` line, and the number in the CI guard. All three are equal,
-or you have a finding. Disk above `Scripts` means a dropped file. `Scripts` above the guard means the guard is old.
+**Compare three numbers:** the test files on disk plus their inner test classes, the `Scripts` line, and the number in the CI
+guard. All three are equal, or you have a finding. Disk above `Scripts` means a dropped file. `Scripts` above the guard means
+the guard is old.
 
 | Runner | Summary | Look for these first | Exit codes |
 |---|---|---|---|
@@ -44,13 +45,11 @@ when a test is pending. When two platforms differ by exactly the number of pendi
 
 ## 2. When numbers disagree
 
-- **`Scripts` is lower than the disk.** A file did not parse and GUT dropped it. Count and compare:
+- **`Scripts` is lower than the disk.** A file did not parse and GUT dropped it. This prints the test files and the inner test
+  classes on disk, in any shell. Add the name of your own test base class to both halves of the pattern:
 
-  ```bash
-  find tests -name 'test_*.gd' | wc -l
-  # inner test classes; add the name of your own test base class to both halves
-  grep -rhE --include='test_*.gd' '^(class .* extends .*Test|[[:space:]]+extends .*Test)' tests | wc -l
-  grep -E '^\s*Scripts\s+[0-9]+\s*$' gut.log
+  ```
+  python -c "import pathlib,re; t=[p.read_text('utf-8') for p in pathlib.Path('tests').rglob('test_*.gd')]; print(len(t), sum(len(re.findall(r'(?m)^class .* extends .*Test|^[ \t]+extends .*Test', x)) for x in t))"
   ```
 
 - **`Scripts` is right, `Tests` is lower than before.** A function lost its `test_` prefix, was commented out, or sits
@@ -80,8 +79,7 @@ On Windows, check that the worktree has the same line endings, or byte compariso
 - **A base that is already red excuses failing tests by name**, never by file. A test that is green at the base and red now
   belongs to your change.
 - **After a merge that kept both sides of a `.gd` file, look for the same function twice.** GDScript rejects it, GUT drops
-  the file, and the linter may accept it:
-  `grep -oE '^(static )?func [A-Za-z0-9_]+' <file>.gd | sort | uniq -d` prints nothing on a good file.
+  the file, and the linter may accept it. `godot_check.py --parse-all` names the file.
 - **`after_each` restores a switch from the project's own default, never from a value typed into the test.** When the
   default changes, a typed value makes every later test run with the old rule. Run a touched file alone and in the full
   order. A difference is the finding.

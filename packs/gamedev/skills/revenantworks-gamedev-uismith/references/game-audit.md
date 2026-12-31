@@ -20,7 +20,7 @@ For `uismith audit` on a game or an app, and for any check of touch, overlays, B
 1. **Inventory** every screen, overlay and command (section 2).
 2. **Budget** the commonest actions (3).
 3. **Fit** at size × UI scale × theme, in the worst real state (4).
-4. **Tap through** every overlay with every kind of input (5).
+4. **Tap through** every overlay with every kind of input (5), and Back where the product has it (8).
 5. **Rank the alerts** (6).
 6. **Prove the checks**: each one says what it matched and can fail (7).
 7. **Playtest**: measure a real session (9).
@@ -60,7 +60,7 @@ Fit is window size × UI scale × theme, with the longest name, the fullest list
 
 ## 5. Input paths and overlays
 
-A screen tested with a mouse is untested on touch and on a gamepad.
+A screen tested with a mouse is untested on touch and on a gamepad. `probe.py` sends no touch, gamepad or Back input: these checks run in the project's own tests or by hand, and are NOT-RUN otherwise.
 
 - **[web] A touch is followed by a click the browser makes up.** An overlay that opens or closes on `pointerup` or `touchend` lets that click hit what is now under the finger: the overlay closes again at once, or the building behind it is pressed. Fix: close the backdrop on the click itself, and only if the press began on the backdrop, or stop the click in the touch handler. Test with real touch events (Playwright `touchscreen.tap`), because a mouse click never shows this.
 - **[web] A pop-up that leaves the page usable is not modal:** `aria-modal="false"` or none, and focus is not trapped. The app's own test for "a modal is open" must skip it.
@@ -88,7 +88,7 @@ List every message, banner, badge and log line of a session. Ask of each: does t
 ## 7. Checks that can fail
 
 - **Positive control.** "Nothing overflows" also passes when the check found nothing to test. Each check states how many things it matched and fails on a known-bad case. No match is NOT-RUN.
-- **A redesign keeps every bar.** Search the tests for each removed screen (`grep -rn "<old selector or scene>" tests/`), never list them from memory. Each old check gets a named replacement, or the reason it is gone. A green suite proves nothing about checks that no longer run. Never lower a bar to pass: put a 24 px picture in a 44 px press area.
+- **A redesign keeps every bar.** Search the tests for each removed screen (`git grep -nF "<old selector or scene>" -- tests/`), never list them from memory. Each old check gets a named replacement, or the reason it is gone. A green suite proves nothing about checks that no longer run. Never lower a bar to pass: put a 24 px picture in a 44 px press area.
 - **Same answer twice.** Hold the clock, wait for fonts and a quiet layout (with a limit), then read. A layout check that flips on one commit is a P1: fix it, or mark it NOT-RUN. Never rerun it until it is green.
 
 ## 8. Back

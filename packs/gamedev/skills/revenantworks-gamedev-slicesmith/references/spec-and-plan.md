@@ -76,7 +76,7 @@ Spec: <path> · Slices: <n> · Stops after: <ids>
 
 | # | What the player notices | Failing test first | Command | Line it must print | Files | Size |
 |---|---|---|---|---|---|---|
-| 0 | Trial: a save file another program holds open | none | `godot --headless --export-release "Linux" build/game.x86_64`, then run it | `[S0] MOVE OK` | none | S |
+| 0 | Trial: the exported game starts and moves a unit | none | `godot --headless --export-release "Linux" build/game.x86_64`, then run it | `[S0] MOVE OK` | none | S |
 | 1 | One unit moves one tile on command | `Unit_moves_one_tile_on_move_command` | `dotnet test --filter Unit_moves` | `Passed! - Failed: 0, Passed: 1` | `src/Sim/Unit.cs` | S |
 
 ## What slices hand to each other

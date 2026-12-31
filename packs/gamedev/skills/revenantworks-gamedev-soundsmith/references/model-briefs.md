@@ -34,7 +34,7 @@ Every brief names its model and passes this gate before it is handed on.
 | MMAudio | video-to-audio | not stated | not stated | **CC-BY-NC 4.0** | **Refused** | github.com/hkchengrex/MMAudio README |
 | AudioCraft (MusicGen, AudioGen) | music and SFX | not stated here | not stated here | **CC-BY-NC 4.0** (code MIT) | **Refused** | github.com/facebookresearch/audiocraft README |
 
-This table says what may ship. What runs on the user's hardware is comfyrunner's question.
+This table is about the weights. Who owns the output is in `brand-music.md`, section 7. What runs on the user's hardware is comfyrunner's question. When a source cannot be read again, the verdict is "check first".
 
 ## 3. Brief scaffolds
 
@@ -42,7 +42,7 @@ Every brief carries the same header, then a family-specific prompt block.
 
 ```
 brief id:      <rundown id>
-model:         <family + size>        licence: <licence>   gate: Allowed | Conditional (<condition>)
+model:         <family + size>        licence: <licence>   gate: Allowed | Conditional (<condition>) | Check first
 length:        <seconds, within the family's limit>        rate: <Hz>   channels: <mono|stereo>
 loop:          <none | whole file | intro + body: offset s, body samples>
 post steps:    trim lead to <= <ms> ms; fade-out <ms> ms; cut to <samples>; export <format>

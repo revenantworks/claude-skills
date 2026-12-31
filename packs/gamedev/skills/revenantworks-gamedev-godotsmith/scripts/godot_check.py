@@ -93,7 +93,11 @@ LINE = {
 
 
 def parse_summary(log: str) -> dict | None:
-    """The last GUT Totals block, read with line-anchored patterns; None when there is none."""
+    """The last GUT Totals block, read with line-anchored patterns; None when there is none.
+
+    It starts at its `Scripts` line, so a block cut short never borrows a number from an earlier one."""
+    starts = [m.start() for m in LINE["scripts"].finditer(log)]
+    log = log[starts[-1]:] if starts else ""
     found = {k: rx.findall(log) for k, rx in LINE.items()}
     if not found["scripts"] or not found["tests"]:
         return None

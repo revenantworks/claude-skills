@@ -27,6 +27,8 @@ are for GUT under GitHub Actions.
           # by exact text in ci/benign-errors.txt, each with a comment saying why.
           ERR='SCRIPT ERROR|Parse Error|Failed to load|Cannot open file|Resource file not found'
           ERR="$ERR|Failed loading resource"
+          # Without the file grep stops with an error, and the `if` below would read that as clean.
+          [ -r ci/benign-errors.txt ] || { echo "ci/benign-errors.txt is missing"; exit 1; }
           if grep -E "$ERR" gut.log | grep -v -F -x -f ci/benign-errors.txt; then
             echo "engine errors (above)"; exit 1
           fi
@@ -56,9 +58,11 @@ are for GUT under GitHub Actions.
 
 Easy to get wrong:
 
+- **43 and 411 are examples.** Put in the totals you counted in this project.
+
 - **Keep `set -o pipefail`.** Without it the step returns the status of `tee`, and a crashed runner passes.
 - **Look for error lines before you read the summary.** Godot can log an error and still exit 0. The list of harmless
-  lines holds exact lines, never a pattern. The file must exist even when it is empty, or `grep -f` fails the step.
+  lines holds exact lines, never a pattern. The file must exist even when it is empty.
 - **Fail when the `Tests` line is missing.** Otherwise a changed summary format turns the guard off without a word.
 - **Anchor the patterns**, so they match the summary row and not a line that mentions the word.
 
@@ -158,23 +162,4 @@ python scripts/godot_check.py --project <repo root> --parse-all [--exclude "<pat
 - **Time:** about a quarter of a second a file, less with `--jobs`. If that is too much for every push, run it at each
   merge. Do not leave folders out.
 
-Without the script, the same check as a workflow step:
-
-```yaml
-      - name: Every script parses
-        run: |
-          godot --headless --import > /dev/null 2>&1 || true
-          # The positive control: if this parses clean, the step proves nothing.
-          printf 'extends RefCounted\nfunc x(:\n\tpass\n' > .godot/parse_control.gd
-          if godot --headless --check-only -s res://.godot/parse_control.gd > /dev/null 2>&1; then
-            echo "::error::a broken control script parsed clean"; exit 1
-          fi
-          fail=0
-          while IFS= read -r f; do
-            if ! godot --headless --check-only -s "res://${f#./}" > parse.log 2>&1 ||
-               grep -qE 'SCRIPT ERROR|Parse Error|Failed to load' parse.log; then
-              echo "::error file=$f::does not parse"; cat parse.log; fail=1
-            fi
-          done < <(find . -name '*.gd' -not -path './.*')
-          exit "$fail"
-```
+Without the script, mark this check NOT-RUN. A linter or a green test run does not stand in for it.

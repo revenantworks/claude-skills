@@ -85,6 +85,11 @@ class Summary(unittest.TestCase):
     def test_failing_line(self):
         self.assertEqual(gc.parse_summary(FAILING)["failures"], 2)
 
+    def test_a_summary_cut_short_takes_no_number_from_an_earlier_one(self):
+        self.assertIsNone(gc.parse_summary(GREEN + "Scripts              43\n"))
+        cut = gc.parse_summary(GREEN + "Scripts              43\nTests               411\n")
+        self.assertIsNone(cut["failures"])
+
     def test_no_summary(self):
         self.assertIsNone(gc.parse_summary("Godot Engine v4.5\nquit\n"))
 

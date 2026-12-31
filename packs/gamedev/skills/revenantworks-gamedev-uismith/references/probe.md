@@ -28,14 +28,14 @@ every fix at <script>. The committed copy is not audited as the source and never
 
 Name both commits. If git cannot confirm them, the user's word counts, and the line says so. A page written by hand, or a copy no older than its generator, gets no such line.
 
-A file with no doctype gets a standard page head from the probe (doctype, UTF-8, viewport), because hosts often add it. `--bare` turns that off. A file opened from disk cannot fetch data or load modules: serve the folder (`python -m http.server`) and probe the `http://localhost` address.
+A file with no doctype gets a standard page head from the probe (doctype, UTF-8, viewport), because hosts often add it. `--bare` turns that off. A file opened from disk cannot fetch data or load modules: ask the user to serve the folder (`python -m http.server 8000 --bind 127.0.0.1`, which this machine alone can reach) and probe `http://127.0.0.1:8000/`. If that is refused, those checks are NOT-RUN.
 
 ## 2. Widths, themes and views
 
-- **Widths:** 320, 375, 768, 1024 and 1440 CSS px. 320 is the width WCAG names for reflow. Add the narrowest width a host panel allows.
+- **Widths:** 320, 375, 768, 1024 and 1440 CSS px. 320 is the width WCAG names for reflow. Add the narrowest width a host panel allows. The height is 900, a desktop figure: for a phone add a run with `--widths 320,375 --height 667`.
 - **Themes:** every theme the page offers. The probe finds `prefers-color-scheme` rules, a `data-theme` attribute, a `.dark` class and VS Code body classes. Name others with `--theme-attr`, `--theme-class`, `--themes` or `--vscode`. If a theme changes no colour, its row is NOT-RUN, not a pass.
 - **Folds:** a page with closed `details` is measured as loaded, and again with every fold open.
-- **Views:** an app that shows one screen at a time needs `--view hash:/settings` or `--view click:"#open-menu"` for each further screen.
+- **Views:** an app that shows one screen at a time needs `--view hash:/settings` or `--view click:"#open-menu"` for each further screen. The probe clicks once per width and theme, and again on a retry, so name only a control that opens something, never one that sends, saves or deletes. A view whose picture equals the first screen is NOT-RUN.
 - **Sections:** `--section SELECTOR` names a part that must hold content. Use it on pages built from plain `div`s, where the probe finds no sections by itself.
 
 ## 3. What is a finding

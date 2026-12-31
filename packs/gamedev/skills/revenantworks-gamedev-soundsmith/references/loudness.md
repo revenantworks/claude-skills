@@ -20,7 +20,7 @@ LKFS and LUFS are the same unit. These figures apply to a **capture of play** (t
 A single SFX, UI sound or music file is never measured against −24 or −18. It is held to:
 
 1. **True peak at most −1 dBTP**, every file (a sample-peak meter misses the overs between samples; the script estimates them).
-2. **Consistency within its category.** All footsteps sit close together; all UI clicks sit close together. The script's spread check flags a file more than 3 LU (default) from its batch's median, on integrated loudness when every file is at least 400 ms, otherwise on momentary maximum.
+2. **Consistency within its category.** All footsteps sit close together; all UI clicks sit close together. The script's spread check flags a file more than 3 LU (default) from its batch's median, on integrated loudness when every file is at least 400 ms, otherwise on RMS for the whole batch.
 3. **No clipping, no DC offset, no surprise silence** at the start or the seam.
 
 The balance *between* categories (dialogue over music, music over ambience) is set by the engine's bus volumes and ducking, then proven by the mix capture. Normalising every file to one number destroys that balance and is the classic mistake.
@@ -35,7 +35,7 @@ When asked "make every SFX −18 LUFS" (or any platform figure per file):
 
 ## Short files
 
-Integrated loudness needs at least one 400 ms block. A file shorter than 400 ms has none: the script reports `integrated NOT-RUN` and the spread check falls back to momentary maximum or RMS. Never quote an integrated figure for a 200 ms click.
+Integrated loudness needs at least one 400 ms block. A file shorter than 400 ms has none: the script reports `integrated NOT-RUN` and the spread check uses RMS for the whole batch. Never quote an integrated figure for a 200 ms click.
 
 ## Measurement notes
 

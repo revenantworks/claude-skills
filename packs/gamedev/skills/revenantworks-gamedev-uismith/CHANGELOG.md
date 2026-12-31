@@ -2,7 +2,7 @@
 
 ## [2.0.0] — 2026-12-31
 
-Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), and shorter. Its test cases ran again with one model in Claude Code.
+Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM Studio), and shorter. Its test cases ran again with one model in Claude Code.
 
 - A brief is a brief: "just write it" no longer produces page code.
 - The table of states always has a row for long content. A redesign starts with the list of today's menus.
@@ -14,6 +14,7 @@ Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), a
 - `ui_check.py` no longer says CLEAN when a folder holds no HTML or CSS, or when the waiver file is missing: it ends with one line and exit 2.
 - `ui_check.py` finds lines addressed to ChatGPT, Codex, Gemini or Grok as well as Claude.
 - `probe.py` tells you to install only Chromium, and a wrong `--out` ends in one plain line. Both scripts show examples in `--help`.
+- `probe.py` compares a dark page with its light colours at the same width, and a `--view` that changes nothing on the screen is NOT-RUN.
 
 ## Before 2.0.0
 

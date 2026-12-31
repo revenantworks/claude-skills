@@ -18,7 +18,7 @@ Read this for every `slice` and every `fix`.
 
 ## The cycle
 
-1. **Find the commands** in the CI workflow. Never assume one.
+1. **Find the commands** (SKILL.md gives the order), and the test total before this slice (`verify-and-exit.md`). Never assume one.
 2. **Red.** Write one test for what the player will notice. Name it as a sentence. Run it. It must fail with the message you
    expected. If it passes, or fails for another reason, repair the test before you write code.
 3. **Green.** Write the least code that passes. Until then run only the tests that matter: the new one, those of the files you
@@ -27,7 +27,7 @@ Read this for every `slice` and every `fix`.
    `-gconfig=` beside it).
 4. **Connect.** Reach the new code from an input, a scene or a menu.
 5. **Tidy up** only while green, then run again.
-6. **Check** with the table below. The **whole** suite runs once, at the done gate in `verify-and-exit.md`.
+6. **Check** with the table below. Its step 3, the **whole** suite, runs once, at the done gate in `verify-and-exit.md`.
 7. **Commit.**
 
 **Code written before its test:** say so and ask. After a yes, delete what this loop wrote in this slice and start with the test.
@@ -59,7 +59,7 @@ Each step prints a line that the plan names. A step that cannot run is NOT-RUN w
 | 5 Export | at `exit`, or when export settings changed | the same | see `verify-and-exit.md` |
 
 Start Godot only in a folder that holds `project.godot`. Elsewhere it opens a message box and waits. The project's own scripts
-win over this table.
+win over this table. For gdUnit4 take the test command from the CI file or the add-on's own README.
 
 When a slice changes something visible, take a screenshot, open it, and name its path. If you cannot, write NOT-RUN.
 
@@ -67,7 +67,7 @@ When a slice changes something visible, take a screenshot, open it, and name its
 
 **Read the test command from the project**, in this order: the CI workflow, the rules file (AGENTS.md or CLAUDE.md), the README,
 the task file (`package.json`, `pyproject.toml`, `Makefile`). When two disagree, CI wins, and you say so. If none names a test
-command, ask. Do not pick `pytest` or `jest` because such projects often use it. Run every step the CI file runs.
+command, ask. Do not pick `pytest` or `jest` because such projects often use it. Run every check the CI file runs (build, lint, tests), never a step that deploys or publishes. Ask before an install.
 
 | Step | TypeScript | Python | Passes when |
 |---|---|---|---|

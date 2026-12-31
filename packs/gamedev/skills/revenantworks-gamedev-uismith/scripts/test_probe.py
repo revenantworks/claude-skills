@@ -322,11 +322,11 @@ class FakeBrowserRun(unittest.TestCase):
         return f"{ctx.get('color_scheme')}/{ctx.get('forced_colors')}/{applied[0] if applied else None}"
 
     def _api(self, css, measures, look=None, failing_gotos=0, sections=None, folds=(), load_errors=(),
-             open_measures=None, open_errors=(), view_measures=None, bad_clicks=()):
+             open_measures=None, open_errors=(), view_measures=None, bad_clicks=(), stuck_views=False):
         """folds: what each JS_OPEN_FOLDS call returns in turn, then 0. load_errors and open_errors
         are (kind, text) pairs fired during the load and while the folds open. view_measures(w,
         scheme, view) measures a view (its hash route or clicked selector); a selector in
-        bad_clicks raises when clicked."""
+        bad_clicks raises when clicked. stuck_views: a view changes nothing on the screen."""
         calls = {"contexts": [], "launch": None, "theme": [], "gotos": 0, "shots": [], "sections": [],
                  "urls": [], "clicks": []}
         look = look or self._default_look
@@ -397,7 +397,7 @@ class FakeBrowserRun(unittest.TestCase):
             def screenshot(self, path, full_page):
                 assert full_page
                 calls["shots"].append(Path(path).name)
-                Path(path).write_bytes(b"png")
+                Path(path).write_bytes(f"png {self.view if not stuck_views else None}".encode())
 
         class Ctx(dict):
             def new_page(self):
@@ -493,6 +493,15 @@ class FakeBrowserRun(unittest.TestCase):
         self.assertEqual([r["status"] for r in dark], ["not-run", "not-run"])
         self.assertIn("did not take effect", dark[0]["reason"])
 
+    def test_dark_alone_is_compared_with_light_at_the_same_width(self):
+        # the page's colours change with the width and never with the theme
+        api, _ = self._api("@media (prefers-color-scheme: dark) {}", lambda w, s: measure(width=w),
+                           look=lambda ctx, applied: f"colours at {ctx['viewport']['width']}")
+        code, text = self._run(["--widths", "320,768", "--themes", "dark", "--json"], api)
+        rows = json.loads(text)["rows"]
+        self.assertEqual((code, [r["status"] for r in rows]), (1, ["not-run", "not-run"]))
+        self.assertIn("did not take effect", rows[1]["reason"])
+
     # A bare .dark rule may not be a theme (.swatch .dark): when no colour changes, a note says so.
     def test_bare_dark_rule_that_changes_nothing_is_a_note_not_a_dark_row(self):
         same = lambda ctx, applied: "same"  # noqa: E731
@@ -572,7 +581,7 @@ class FakeBrowserRun(unittest.TestCase):
         api, calls = self._api("", lambda w, s: measure(width=w))
         code, _ = self._run(["--widths", "375", "--themes", "high-contrast"], api)
         self.assertEqual(code, 0)
-        self.assertEqual([c.get("forced_colors") for c in calls["contexts"][1:]], ["active"])
+        self.assertEqual([c.get("forced_colors") for c in calls["contexts"][1:]], [None, "active"])  # the light look first
 
     # A page that throws, a section left empty, a fold hiding overflow: each passed before.
     def test_page_error_is_a_finding_though_the_page_fits(self):
@@ -714,6 +723,14 @@ class ViewsAndNotes(unittest.TestCase):
         self.assertIn("NOT-RUN: the view did not load or its step failed", text)
         self.assertEqual(calls["clicks"], [".gone", ".gone"])  # one retry
         self.assertIn("beyond the 1 named view(s)", text)
+
+    def test_a_view_that_changes_nothing_is_not_run_never_a_pass(self):
+        for spec in ("click:.dead", "hash:/ignored"):
+            api, _ = self._api("", lambda w, s: measure(width=w), stuck_views=True)
+            code, text = self._run(["--widths", "375", "--view", spec, "--json"], api)
+            view = json.loads(text)["rows"][0]["views"][0]
+            self.assertEqual((code, view["status"]), (1, "not-run"))
+            self.assertIn("did not open", view["reason"])
 
     def test_without_views_the_run_is_unchanged(self):
         api, calls = self._api("", lambda w, s: measure(width=w))

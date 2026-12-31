@@ -8,7 +8,7 @@ For a unit that vanishes against the ground, and for any choice of palette. It g
 2. Value = (0.30 R + 0.59 G + 0.11 B) / 2.55, on 0–100.
 3. Gap = |value(asset) − value(terrain)|.
 4. **Pass at 25 or more, at every band.** A gap of 15 to 24 is marginal: it passes at near only, and only with a one-pixel outline in the opposite value, because the outline is gone at mid. Under 15 fails everywhere.
-5. **Second opinion near a line.** When a gap lands within 5 of 25 or of 15, also compute CIELAB L* for both colours: linearise each 0–1 channel (c ≤ 0.04045: c / 12.92; else ((c + 0.055) / 1.055)^2.4), Y = 0.2126 R + 0.7152 G + 0.0722 B, L* = 116 f(Y) − 16 with f(Y) = Y^(1/3) above (6/29)^3, else Y / (3 (6/29)^2) + 4/29. Compare the L* gap to the same lines. If the two verdicts differ, the stricter one rules, and both numbers are printed.
+5. **Near a line** (within 5 of 25 or of 15) say so beside the verdict. The formula is an estimate, so the look test decides.
 
 Use the asset's **dominant** colour, the one covering most of its pixels, not its highlight. A highlight is a few pixels and vanishes at mid.
 

@@ -1,17 +1,18 @@
 # gamedev pack
 
-**Five skills for making games.** Pixel art that reads when zoomed out, Godot projects that really work, game audio, test-first code, and screens that fit. They work in Claude Code, Codex, Antigravity and Grok Build.
+**Five skills for making games.** Pixel art that reads when zoomed out, Godot projects that really work, game audio, test-first code, and screens that fit. They work in Claude Code, Codex, Antigravity, Grok Build and LM Studio.
 
-**One skill, any of the four tools** (needs Node.js; asks which skill and which tool):
+**One skill, in Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which skill and which tool). For LM Studio,
+copy the skill's folder to `~/.lmstudio/skills/`:
 
 ```
-npx skills add revenantworks/claude-skills
+npx skills add revenantworks/agent-skills
 ```
 
 **The whole pack, in Claude Code:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install gamedev@revenantworks
 ```
 

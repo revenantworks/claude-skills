@@ -5,6 +5,7 @@ Run: python -m unittest discover -s scripts -p "test_*.py"
 Stdlib only; fixtures live in a temp directory.
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -125,6 +126,46 @@ class PixelPost(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn("palette_source", json.loads(r.stdout)["error"])
                 self.assertFalse((d / "out.png").exists())
+
+    def test_cli_refuses_a_spec_that_leaves_nothing_to_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._inputs(d)
+            for line in ("native: 4x4 px\n", "terrains: {grass: 45}\n"):
+                (d / "spec.txt").write_text(SPEC.replace(line, ""), encoding="utf-8")
+                r = self._cli(d, d / "out.png")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("native", json.loads(r.stdout)["error"])
+                self.assertFalse((d / "out.png").exists())
+
+    def test_a_dominant_value_off_its_target_fails(self):
+        w, h, px = candidate()
+        for target, fails in ((78, []), (30, ["dominant"])):
+            spec = pp.parse_spec(SPEC.replace("count: 2\n", f"count: 2\ndominant: {target}  # target\n"))
+            _, _, _, screen = pp.process(w, h, px, spec, 2)
+            self.assertEqual(screen["failed_on"], fails, screen)
+
+    def test_a_factor_that_does_not_divide_the_image_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._inputs(d)
+            for n in ("3", "16"):
+                r = self._cli(d, d / "out.png", "--factor", n)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("does not divide", json.loads(r.stdout)["error"])
+                self.assertFalse((d / "out.png").exists())
+
+    def test_cli_refuses_a_hard_link_to_an_input(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._inputs(d)
+            before = (d / "cand.png").read_bytes()
+            try:
+                os.link(d / "cand.png", d / "link.png")
+            except OSError as e:
+                self.skipTest(f"no hard links here: {e}")
+            self.assertEqual(self._cli(d, d / "link.png", "--force").returncode, 2)
+            self.assertEqual((d / "cand.png").read_bytes(), before)
 
     def _cli(self, d, out, *extra):
         return subprocess.run([sys.executable, str(HERE / "pixel_post.py"), str(d / "cand.png"), "--spec",

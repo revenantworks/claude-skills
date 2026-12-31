@@ -10,7 +10,7 @@ run, write a CI check, close a milestone, review a Godot 4 project, or release a
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
 ```
-npx skills add revenantworks/claude-skills --skill revenantworks-gamedev-godotsmith -g
+npx skills add revenantworks/agent-skills --skill revenantworks-gamedev-godotsmith -g
 ```
 
 Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
@@ -19,11 +19,12 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **In Claude Code, with the rest of its pack:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install gamedev@revenantworks
 ```
 
-**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
 
 Pick one way. A skill that is installed twice is listed twice.
 <!-- steps:end -->
@@ -58,7 +59,7 @@ The answer: no. One test file did not run. The next step is to find it, not to c
 ## What it needs
 
 - Godot 4. The commands are written for the GUT test add-on.
-- Python 3 for the script `scripts/godot_check.py`. It needs no packages. With `--lint` it uses gdtoolkit's linter when you
+- Python 3 for the script `scripts/godot_check.py`. Call it by its full path in the skill's folder. It needs no packages. With `--lint` it uses gdtoolkit's linter when you
   have it.
 - Without a shell it reads your saved logs and settings, and says that nothing was run.
 

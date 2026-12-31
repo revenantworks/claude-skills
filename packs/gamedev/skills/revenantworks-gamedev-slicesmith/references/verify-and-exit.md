@@ -15,10 +15,10 @@ Read this before you say "done", before a commit, and for `exit`.
 
 Green tests can test the wrong thing, or not run at all. So, for every slice and every fix:
 
-1. **Say the expected total before the run.** Use this session's full run as the start. If the last one is older, run it again now.
-   Add the new tests, and subtract those removed on purpose.
-2. **Run the whole suite**, every step the CI file runs. If someone else runs the full suite, the slice is not done until that run
-   is read.
+1. **Say the expected total before the run.** Start from the total of the code before this slice: the full run that closed the last
+   slice, or a run of the last commit in a separate worktree. Add the new tests once, and subtract those removed on purpose.
+2. **Run the whole suite** and every other check the CI file runs, but no step that deploys or publishes. If someone else runs the
+   full suite, the slice is not done until that run is read.
 3. **Find the new test in the output**, and quote the line from when it failed.
 4. **Compare.** The total equals the expected one and nothing failed. A lower total means **not done**, however green it looks. Look
    for a file that was not loaded, a skip, a filter or a name the runner does not pick up. Write no commit message yet, not even
@@ -29,9 +29,9 @@ Green tests can test the wrong thing, or not run at all. So, for every slice and
 
 Before the full run, for each new or changed function or class:
 
-1. **It has a body.** No `TODO`, no `pass`, no fixed answer. Run `git add -N <new files>`, then
-   `git diff HEAD -U0 | grep -nE '^\+.*(TODO|FIXME|NotImplemented|not implemented)|^\+(.*:)?\s*pass\s*$'`.
-   No output counts only when the diff is not empty.
+1. **It has a body.** No `TODO`, no `pass`, no fixed answer. This works in any shell and also reads new files:
+   `git grep --untracked -nE "TODO|FIXME|NotImplemented|not implemented|(^|:)[[:space:]]*pass[[:space:]]*$" -- <the files of this slice>`.
+   A hit in a line you added counts. No output is a pass only when every file name is right.
 2. **The player can reach it.** Name the scene, input, menu or command that calls it, with file and line. When only its test calls
    it, it is not connected. When the player starts it, name the button or key. The words on that button say what it does.
 3. **It works in the shipped game.** One test reaches the new rule through the settings and commands that ship, with no field set
@@ -66,7 +66,8 @@ Evidence: <scripts>/<tests> passed (expected <n>/<m>), 0 warnings
 Changed from the plan: <what, or nothing>
 ```
 
-Name the files you stage. Never commit a red suite. The run log (`RUN-LOG.md` or the project's own) gets one dated line per slice
+Commit only after a yes. Read `git status` first, name the files you stage, and leave out work that is not this slice's
+(`git commit -m "<message>" -- <files>` takes only the files you name). Never commit a red suite. The run log (`RUN-LOG.md` or the project's own) gets one dated line per slice
 with the evidence and the commit. Correct a wrong line with a new one below it.
 
 ## Exit: closing a milestone

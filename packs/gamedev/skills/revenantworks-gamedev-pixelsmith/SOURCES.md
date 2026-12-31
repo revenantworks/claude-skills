@@ -34,8 +34,6 @@ What none of them was seen to do: rules and checklists for several zoom levels, 
 | Far pawns become dots, silhouettes, or markers at far zoom | pardeike/CameraPlus README (searched 2026-08-29) |
 | Square tilesets read as graphics, rectangular ones as text — legibility trades against look | Dwarf Fortress wiki, "Tilesets" (searched 2026-08-29) |
 | Luminance weights 0.30 / 0.59 / 0.11 | The Rec. 601 luma coefficients, as used across pixel-art value tutorials above |
-| CIELAB L* = 116 f(Y/Yn) − 16, f(t) = t^(1/3) above (6/29)^3, else t/(3 (6/29)^2) + 4/29; L* 0 black to 100 white; intended as perceptually uniform | en.wikipedia.org "CIELAB color space" (fetched 2026-10-01) |
-| sRGB to linear: c/12.92 at or below 0.04045, else ((c + 0.055)/1.055)^2.4; Y = 0.2126 R + 0.7152 G + 0.0722 B | en.wikipedia.org "sRGB" (fetched 2026-10-01) |
 | Hue-shifted ramps: shadows toward cool, highlights toward warm | `pixel-art-sprites` marketplace listing (fetched 2026-09-26) |
 | Keep detail when close and hide it when zoomed out, so units do not blend into the ground | https://temesagames.itch.io/the-omins (devlog, fetched 2026-09-26) |
 | Pixel art in 3D: low-resolution render, camera snap to the pixel grid with a shift of the image, outlines, toon light, billboards | davidhol.land, "3D Pixel Art Rendering" (read 2026-12-24) |

@@ -29,6 +29,6 @@
 
 **Pack conformance checks** (adopted 2026-08-29, scored on every member audit): **C-1 drift-audit verb** · **C-2 neutral default**.
 
-**Canonical repo:** `github.com/revenantworks/claude-skills` — pack source of truth for drift audits (registered in skillwright's `pack-registry.md`; subject to relocation — the registry row is authoritative).
+**Canonical repo:** `github.com/revenantworks/agent-skills` — pack source of truth for drift audits (registered in skillwright's `pack-registry.md`; subject to relocation — the registry row is authoritative).
 
 **Absence rule:** recommend an uninstalled sibling by name — never fail the task over it. When the job leaves the pack for material no member carries (engine or API reference, a third-party set), name one default — the official docs first, then a named set — and say plainly whether that set is installed; never imply an unadopted tool is present.
