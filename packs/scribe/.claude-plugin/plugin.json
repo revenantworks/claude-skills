@@ -2,7 +2,7 @@
   "name": "scribe",
   "displayName": "Revenantworks Scribe",
   "version": "2.0.0",
-  "description": "revenantworks-scribe — skills for words and knowledge on the -scribe motif (standard profile). Five members: researchscribe, brandscribe, commscribe, vaultscribe and filmscribe. Declared scripts are allowed.",
+  "description": "Five skills for words and knowledge: researchscribe (answers with graded sources), brandscribe (a brand's names, colours and voice in plain files), commscribe (messages and documents that fit their channel, facts checked), vaultscribe (a knowledge vault your AI tool keeps up to date), filmscribe (narrated map and 3D films). Each works alone.",
   "author": {
     "name": "Revenantworks"
   },

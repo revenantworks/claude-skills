@@ -2,7 +2,7 @@
   "name": "foundation",
   "displayName": "Revenantworks Foundation",
   "version": "2.0.0",
-  "description": "revenantworks-foundation — ten standalone wrights for building, auditing, and maintaining skills (with their eval suites, slims and trigger diagnosis), prompts and model tiers, pre-build interviews, agent systems, standing Claude configuration, multi-agent fan-out dispatch, committed session handoffs, landing work on main and addon release checks, subscription usage pacing, and the Claude platform change watch.",
+  "description": "Six skills for working well with an AI tool: promptwright (prompts, and the model for a task), skillwright (skills and their tests), rigwright (standing rules, and agents that run alone), dispatchwright (splitting a big job over agents, and plan usage), handoffwright (questions before a build, and handing work to a new session), landwright (getting work onto main, and why a check is red). Each works alone.",
   "author": {
     "name": "Revenantworks"
   },

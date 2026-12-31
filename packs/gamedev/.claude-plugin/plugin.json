@@ -2,7 +2,7 @@
   "name": "gamedev",
   "displayName": "Revenantworks Gamedev",
   "version": "2.0.0",
-  "description": "Game-development skills on the -smith motif. Five members: pixelsmith (pixel art that reads at several zoom scales), godotsmith (proof that a Godot 4 build is really green, and addon release checks), soundsmith (game audio judged by numbers), slicesmith (the test-first coding loop), uismith (menus, HUD and dashboards with a fit probe at every width and theme). Standard-library scripts allowed when declared; Playwright is uismith's one optional package.",
+  "description": "Five skills for making games: godotsmith (proof that a Godot 4 build really works, and release checks for addons), slicesmith (small steps, test first), pixelsmith (pixel art that still reads when the player zooms out), soundsmith (game sound judged by numbers), uismith (menus, HUD and web pages that fit every width). Playwright is the one optional package, for uismith. Each works alone.",
   "author": {
     "name": "Revenantworks"
   },

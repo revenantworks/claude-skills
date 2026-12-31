@@ -2,7 +2,7 @@
   "name": "localops",
   "displayName": "Revenantworks Localops",
   "version": "2.0.0",
-  "description": "revenantworks-localops — skills for running work on this machine, on the -runner motif, one program per runner. Two members: comfyrunner and whisperrunner. A runner may drive a declared helper tool or package, named in its description and README and installed by the user.",
+  "description": "Two skills for programs on your own computer: comfyrunner (pictures, video and sound with ComfyUI, each job checked first so a heavy one does not take the PC down) and whisperrunner (speech to text with whisper.cpp, and clips from recordings with FFmpeg). You install those programs yourself. Each works alone.",
   "author": {
     "name": "Revenantworks"
   },
