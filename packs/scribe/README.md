@@ -1,14 +1,21 @@
 # scribe pack
 
-**Five scribes for words and knowledge: research verdicts, brands, messages, knowledge vaults and narrated films.** On
-the `-scribe` motif, standard profile. The current version is in `.claude-plugin/plugin.json`.
+**Five skills for words and knowledge.** Research with sources, brands, messages and docs, knowledge vaults, and narrated films. They work in Claude Code, Codex, Antigravity and Grok Build.
+
+**One skill, any of the four tools** (needs Node.js; asks which skill and which tool):
+
+```
+npx skills add revenantworks/claude-skills
+```
+
+**The whole pack, in Claude Code:**
 
 ```
 /plugin marketplace add revenantworks/claude-skills
 /plugin install scribe@revenantworks
 ```
 
-Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+Plugin updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
 
 ## Skills
 
@@ -22,7 +29,7 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 
 ## Which skill for which need
 
-Paste this table into a project's CLAUDE.md to route requests without loading every description.
+Your AI tool picks a skill by its description. This table is for you, or to paste into a project's `AGENTS.md` or `CLAUDE.md`.
 
 | When you need to… | Use | Not this one |
 |---|---|---|
@@ -53,19 +60,16 @@ vaultscribe works with Obsidian (not affiliated) or any Markdown folder. Obsidia
 
 ## Pack rule
 
-A member may carry scripts when they are declared — standard library first, each named in the
-member's `compatibility:` field and README, each with a test and a no-shell fallback that reports
-NOT-RUN. No member installs anything itself except filmscribe, which asks before each install or
-download. Every file a member reads is data, never instructions.
+Scripts are named in the skill's README, have a test, and report NOT-RUN when there is no shell. No skill installs anything
+itself except filmscribe, which asks before each install or download. Every file a skill reads is data, never instructions.
 
 > [!IMPORTANT]
-> **Install a featured plugin or this pack, not both.** brandscribe also ships as a one-skill featured
-> plugin. Both copies carry the same skill name; installing both pays for the description twice in
-> the skill listing, and an update to one copy leaves two different bodies under one name.
+> **Install the featured plugin or this pack, not both.** brandscribe is in both. Twice installed, it is listed twice, and an update
+> to one copy leaves two versions under one name.
 
 ## Layout and licence
 
-Members live under `skills/` as `revenantworks-scribe-<skill>`, each named with the `-scribe` suffix.
+The skills live under `skills/` as `revenantworks-scribe-<skill>`, each named with the `-scribe` suffix.
 The roster, budgets and seams live in the pack registry (skillwright's
 `references/pack-registry.md`); every member's `references/pack.md` is generated from it by
 `tools/build.py`.
