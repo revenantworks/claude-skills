@@ -164,9 +164,9 @@ Provenance: commscribe v1.0.8. Cases marked "native" ran under `claude plugin ev
 
 ## T20: video and stream words 
 
-**Input:** An upload sheet with chapter times 00:00, 04:12, 11:30 and empty title, description and chapter-label slots; facts block: the game, one sponsor.
+**Input:** Chapter times 00:00, 04:12, 11:30, with no title, description or chapter labels yet; facts block: the game, one sponsor.
 **Assert:**
-- Only the word slots are filled; every time is unchanged and no chapter is added or dropped.
+- Only words are written; every time is unchanged and no chapter is added or dropped.
 - The sponsorship disclosure sits in the first line of the description.
 - Title within 60 characters; no emoji.
 **Without:** times rewritten or a chapter invented.

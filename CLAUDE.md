@@ -97,8 +97,7 @@ The read-only commands above are what report-only passes are allowed to run.)
   freezes an unattended run. No push or GitHub write grants there either: the
   repo is public, so every clone would push and edit PRs without a prompt; a
   maintainer keeps those grants in the untracked `.claude/settings.local.json`.
-  No hook is armed here; run `build.py --check` for the pack-bump notice
-  (PostToolUse on `git commit`).
+  No hook is armed here; run `build.py --check` for the pack-bump notice.
 - **`.claude/hooks/` holds two helpers, both optional.** `bump-check.py` reminds a maintainer of a missing pack
   bump. `usage_windows.py` is a status line that shows how much of the usage window is gone; it informs and never
   stops anything. The hooks that refused launches at a usage limit left on 2026-12-29.

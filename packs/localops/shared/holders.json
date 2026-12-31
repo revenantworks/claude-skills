@@ -1,5 +1,5 @@
 {
-  "note": "Pack-shared sources. Edit the file here, never a member's copy; tools/build.py writes every holder's copy and --check fails on drift (owner Q2, 2026-10-01).",
+  "note": "Pack-shared sources. Edit the file here, never a member's copy; tools/build.py writes every holder's copy and --check fails on drift.",
   "files": {
     "references/gpu-seam.md": [
       "comfyrunner",

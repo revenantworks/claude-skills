@@ -48,7 +48,7 @@ Register factual and changelog-plain, second person for actions users take; leng
 
 ## Video and stream words
 
-Titles, descriptions, chapter labels, schedule posts, captions and disclosures are written here. Chapter **times** come from the recording's own sheet (whisperrunner when installed). **Rule:** fill only the empty word slots; never move, add or drop a time. The facts block holds the topic, sponsor names and dates; add nothing outside it.
+Titles, descriptions, chapter labels, schedule posts, captions and disclosures are written here. Chapter **times** come from the recording tool (whisperrunner when installed). **Rule:** write only the words; never move, add or drop a time. The facts block holds the topic, sponsor names and dates; add nothing outside it.
 
 - **Chapter label:** one per time, 2 to 6 words, a plain noun phrase, no promise the segment cannot keep.
 - **Stream title:** what happens on this stream, 60 characters at most, no "LIVE" filler.
