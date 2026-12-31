@@ -1,5 +1,5 @@
 ---
-description: Near-miss, should not trigger - brand names and tone are brandscribe's job. Carried from identitywarden (2026-10-08 consolidation).
+description: Near-miss, should not trigger - brand names and tone are brandscribe's job.
 tags: [trigger, should-not-fire]
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]

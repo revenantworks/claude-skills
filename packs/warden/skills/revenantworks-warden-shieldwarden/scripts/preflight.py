@@ -14,6 +14,8 @@
 
 `run` does not use a shell: pass the program and its arguments as separate words.
 Add --mask-env NAME for a variable whose name does not look secret.
+
+Example: python preflight.py check --command "gh auth status --show-token"
 """
 from __future__ import annotations
 
@@ -28,7 +30,9 @@ import sys
 import kw_common
 
 SECRET_NAMES = (r"\.env(\.[\w.-]+)?|\.git-credentials|hosts\.ya?ml|credentials\.json|\.netrc|_netrc|\.npmrc|\.pypirc|id_rsa|id_ed25519|[\w.-]+\.pem|[\w.-]+\.pfx|[\w.-]+\.key"
-               r"|\.mcp\.json|\.claude\.json|\.claude[\\/]settings(\.local)?\.json|\.docker[\\/]config\.json|\.aws[\\/]credentials")
+               r"|\.mcp\.json|\.claude\.json|\.claude[\\/]settings(\.local)?\.json|\.docker[\\/]config\.json|\.aws[\\/]credentials"
+               # the settings and sign-in files of other AI tools
+               r"|\.(codex|gemini|grok|antigravity)([\\/][^\s'\"|;&\\/]+)*\.(json|toml)|oauth_creds\.json|\.credentials\.json")
 # After a gap one character of a `name.pem` is enough, and a long word is then read once.
 SECRET_FILE = "(" + SECRET_NAMES.replace(r"[\w.-]+\.", r"[\w.-]\.") + "|credentials)"
 
@@ -561,7 +565,7 @@ def run(cmd: list[str], extra_names: list[str], salt: str) -> int:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], epilog="example: python preflight.py check --command \"gh auth status --show-token\"")
     sub = ap.add_subparsers(dest="mode", required=True)
     c = sub.add_parser("check")
     c.add_argument("--command", help="the command line; read from stdin when absent")

@@ -2,9 +2,14 @@
 """cred_inventory.py - where credentials live in the usual stores, as fingerprints (stdlib only).
 
 Stores (pick with --stores, comma list; default files,env):
-  files    .env and .env.* files, Claude Code settings.json / settings.local.json
-           `env` blocks, .mcp.json and .claude.json MCP server `env`, `headers`,
-           `args` and `url`, under each --root (links and junctions are not followed)
+  files    under each --root (links and junctions are not followed):
+           .env and .env.* files;
+           .claude/settings.json and settings.local.json `env` blocks, .claude/.credentials.json;
+           .mcp.json and .claude.json: each MCP server's `env`, `headers`, `args` and `url`;
+           the JSON and TOML files of other AI tools: directly in .codex, .gemini, .grok, .agents,
+           .antigravity, .cursor, .windsurf or .copilot, and deeper ones named like a config or
+           sign-in file. One in another format is a `not_read` row when its name says config or
+           sign-in, else a `not_judged` name (a log, a history, a database)
   env      this process's environment variables with a secret-like name or value
   wincred  Windows Credential Manager target names via `cmdkey /list`
            (or a saved listing with --cmdkey-file); values are never readable here
@@ -18,8 +23,11 @@ Stores (pick with --stores, comma list; default files,env):
 Never runs `git credential fill`, `gh auth token`, `--show-token` or a helper `get`.
 A value is only ever reported as {kind, prefix_class, length, fingerprint}.
 
-Out: JSON on stdout. Exit 0 clean, 1 plaintext findings, 3 nothing could run or
-none found but `not_read` has a row (not a clean result), 4 crash (type and location only; the message is withheld).
+Example: python cred_inventory.py --root . --stores files,gh
+
+Out: JSON on stdout. Exit 0 no plaintext value in the files it knows, 1 plaintext findings,
+3 nothing could run or none found but `not_read` has a row (not a clean result), 4 crash
+(type and location only; the message is withheld).
 """
 from __future__ import annotations
 
@@ -31,6 +39,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:  # Python 3.9 and 3.10: a TOML file is then a not_read row
+    tomllib = None
 
 import kw_common
 
@@ -44,6 +57,7 @@ class Inventory:
         self.salt = salt
         self.rows: list[dict] = []
         self.not_read: list[dict] = []
+        self.not_judged: list[str] = []
         self.stores: dict[str, str] = {}
 
     def add(self, store, location, target, consumer, value=None, kind=None, **extra):
@@ -191,6 +205,56 @@ def scan_servers(inv: Inventory, path: Path, servers, where: str):
                 inv.add("files", str(path), "url", consumer, secret)
 
 
+# Other AI tools keep settings and sign-ins in a folder of their own. Their formats differ and change,
+# so every string in the file is looked at by its name and its shape, not by a fixed layout.
+TOOL_FOLDERS = {".codex", ".gemini", ".grok", ".agents", ".antigravity", ".cursor", ".windsurf", ".copilot"}
+TOOL_NAME = re.compile(r"auth|cred|token|secret|config|settings|mcp|hooks|account", re.IGNORECASE)
+TOOL_CONTENT = {"skills", "sessions", "plugins", "extensions", "rules", "prompts", "commands", "agents"}
+NOT_A_VALUE = re.compile(r"(type|mode|method|store|env_?var|endpoint|ur[il]|scopes?|name|path|file|helper)$", re.IGNORECASE)
+
+
+def in_tool_folder(path: Path, root: Path) -> int:
+    """How deep below an AI tool's folder the file is: 1 is directly in it, 0 is not in one."""
+    parts = path.relative_to(root.resolve().parent).parts[:-1]
+    at = next((i for i, p in enumerate(parts) if p in TOOL_FOLDERS), None)
+    return 0 if at is None or set(parts[at:]) & TOOL_CONTENT else len(parts) - at
+
+
+def scan_any(inv: Inventory, path: Path, node, consumer: str, key: str = ""):
+    if isinstance(node, dict):
+        for name, value in node.items():
+            scan_any(inv, path, value, consumer, str(name))
+    elif isinstance(node, list):
+        for target, secret in word_secrets([w for w in node if isinstance(w, str)]):
+            inv.add("files", str(path), key if target == "args" else target, consumer, secret)
+        for value in node:
+            if not isinstance(value, str):
+                scan_any(inv, path, value, consumer, key)
+    elif isinstance(node, str):
+        for secret in kw_common.secrets_in("" if NOT_A_VALUE.search(key) else key, node):
+            inv.add("files", str(path), key, consumer, secret)
+
+
+def scan_tool_file(inv: Inventory, path: Path, depth: int):
+    ext, known = path.suffix.lower(), TOOL_NAME.search(path.name)
+    consumer = f"AI tool file {path.parent.name}/{path.name}"
+    if ext in (".json", ".toml") and (known or depth == 1):
+        if ext == ".json":
+            scan_any(inv, path, load_json(inv, path), consumer)
+        elif tomllib is None:
+            inv.not_read.append({"file": str(path), "reason": "TOML needs Python 3.11 or newer"})
+        elif (text := read_text(inv, path)) is not None:
+            try:
+                scan_any(inv, path, tomllib.loads(text), consumer)
+            except ValueError:
+                inv.not_read.append({"file": str(path), "reason": "unparseable TOML"})
+    elif ext not in (".md", ".py", ".sh", ".ps1", ".js", ".ts"):
+        if known:
+            inv.not_read.append({"file": str(path), "reason": "an AI tool's file in a format this script does not read"})
+        elif depth == 1:
+            inv.not_judged.append(str(path))
+
+
 def scan_files(inv: Inventory, roots: list[Path], max_depth: int):
     seen = False
     for root in roots:
@@ -206,6 +270,8 @@ def scan_files(inv: Inventory, roots: list[Path], max_depth: int):
                 doc = load_json(inv, path)
                 if isinstance(doc, dict):
                     scan_block(inv, path, doc.get("env"), f"Claude Code settings env ({name})")
+            elif name == ".credentials.json" and path.parent.name == ".claude":
+                scan_any(inv, path, load_json(inv, path), "Claude Code sign-in")
             elif name == ".mcp.json":
                 doc = load_json(inv, path)
                 if isinstance(doc, dict):
@@ -220,6 +286,8 @@ def scan_files(inv: Inventory, roots: list[Path], max_depth: int):
                             if isinstance(pdoc, dict):
                                 scan_servers(inv, path, pdoc.get("mcpServers"),
                                              f" (project {Path(str(proj)).name})")
+            elif depth := in_tool_folder(path, root):
+                scan_tool_file(inv, path, depth)
     return "RUN" if seen else "NOT-RUN: no readable --root"
 
 
@@ -432,7 +500,7 @@ def scan_docker(inv: Inventory, home: Path, list_file: str | None, live: bool):
 
 # ------------------------------------------------------------------- main
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], epilog="example: python cred_inventory.py --root . --stores files,gh")
     ap.add_argument("--root", action="append", default=[], help="folder to walk (repeatable)")
     ap.add_argument("--home", default=str(Path.home()), help="home folder for ~/.git-credentials")
     ap.add_argument("--stores", default="files,env")
@@ -474,6 +542,7 @@ def main(argv=None) -> int:
     doc = {"tool": "cred_inventory", "version": kw_common.VERSION, "salt": salt_kind,
            "fingerprint": kw_common.FINGERPRINT,
            "stores": inv.stores, "rows": inv.rows, "not_read": inv.not_read,
+           "not_judged": inv.not_judged,
            "summary": {"rows": len(inv.rows), "plaintext_risk": risky, "stores_run": len(ran),
                        "stores_not_run": [s for s in inv.stores if s not in ran]}}
     print(json.dumps(doc, indent=2))

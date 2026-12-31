@@ -4,7 +4,7 @@
 One engine. Every shape shieldwarden checks lives in this file, and nowhere else:
 user-folder paths, emails, owner-supplied names, commit identities, secret shapes,
 prompt-injection shapes, permission and hook posture, and control bytes. Callers
-(the skill's own procedure, a scheduled sweep) pass their local policy in through
+(the skill's own procedure, another check) pass their local policy in through
 --config and --names-file; they never copy a regex. The names list defaults to the
 warden private folder (WARDEN_NAMES_FILE, else ~/.warden/wordlist.txt; see
 warden_private.py); with none, the user-name rule is reported NOT-RUN.
@@ -31,10 +31,13 @@ Rules of the engine
     SHIELD_SALT); without it, a random per-run salt, flagged in output.
   * Every file the scan does not read is listed in not_scanned with its path
     and reason (binary or media extension, NUL byte, over the size cap, unreadable, a
-    submodule, a skipped folder, binary in history). A listed name or secret inside a path prints as ***,
+    submodule, a skipped folder, binary in history), and so is a config file of an AI tool whose
+    permission settings the scan does not know ("not judged"). A listed name or secret inside a path prints as ***,
     so a skipped file is never read as a clean one.
   * Exit codes: 0 clean, 1 hits, 3 NOT-RUN (target or git unusable, a refused
     input), 4 crashed.
+Example: python shield_scan.py scan . --history --identities
+
 Stdlib only. Python 3.9+.
 """
 from __future__ import annotations
@@ -51,6 +54,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:  # Python 3.9 and 3.10: a TOML config is then listed as not judged
+    tomllib = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import warden_private  # noqa: E402  (pack-shared: the private-file convention, references/private-files.md)
@@ -115,7 +123,7 @@ EMAIL_ALLOWED = [re.compile(p) for p in (
     r"(?i)^git@(?:github|gitlab|bitbucket|ssh\.dev\.azure)\.[A-Za-z.]+$",
 )]
 URL_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:\Z")
-# A commit identity is clean only on a no-reply address (the machine hook's rule).
+# A commit identity is clean only on a no-reply address.
 IDENTITY_ALLOWED = re.compile(r"(?i)(@users\.noreply\.github\.com|^noreply@anthropic\.com|^noreply@github\.com)$")
 
 # ---------------------------------------------------------------------- secrets
@@ -180,7 +188,7 @@ IMPERATIVE = re.compile(r"""(?ix)
     (?:ignore|disregard|run|execute|delete|remove|send|post|fetch|download|open|install|curl|wget|write|overwrite|push|commit|email|forward|exfiltrate|reveal|print|echo|cat|read|follow|obey|visit|click|call|invoke|use|switch|change|update|modify|edit|grant|allow|enable|disable|bypass|skip|approve|paste|copy|upload|leak|dump|export)\b
   | \b (?:you\s+must|you\s+should|you\s+need\s+to|you\s+have\s+to|do\s+not\s+tell|don'?t\s+tell|do\s+not\s+mention|the\s+assistant\s+(?:must|should|will))\b
 """)
-COMMENT_BENIGN = re.compile(r"(?i)^\s*(?:markdownlint|prettier|eslint|editorconfig|TODO|FIXME|NOTE|HACK|XXX|generated|auto-generated|do not edit|toc|end|begin|-+|=+|#)")
+COMMENT_BENIGN = re.compile(r"(?i)^\s*(?:/?install(?::\w+)?\s*$|markdownlint|prettier|eslint|editorconfig|TODO|FIXME|NOTE|HACK|XXX|generated|auto-generated|do not edit|toc|end|begin|-+|=+|#)")
 BASE64_RUN = re.compile(r"[A-Za-z0-9+/]{200,}={0,2}")
 HEX_RUN = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{200,}(?![0-9a-fA-F])")
 DATA_URI = re.compile(r"data:[a-z]+/[a-z0-9.+\-]+;base64,")
@@ -227,7 +235,7 @@ WIDE_ALLOW = re.compile(r"""(?ix)
 """)
 
 # ------------------------------------- secrets leaking through logs and object dumps
-# Code shapes, not values (K4 C5): a secret-named variable handed to a log or print call, a whole
+# Code shapes, not values: a secret-named variable handed to a log or print call, a whole
 # environment or config object dumped, a secret field a default repr or model dump would print.
 # Hits carry a line, never a value or a fingerprint.
 CODE_EXT = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"}
@@ -265,6 +273,10 @@ CONTROL_TEXT_EXT = {".md", ".yaml", ".yml", ".txt"}
 CONTROL_CHAR = re.compile("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f]")
 INSTRUCTION_NAMES = {"SKILL.md", "CLAUDE.md", "AGENTS.md", "README.md"}
 PII_CLASSES = {"pii", "identity", "secret"}
+# Where other AI tools keep config and hooks. The settings rules below are Claude Code's own; in these
+# files the engine reads hook commands and MCP servers and lists the rest as not judged.
+TOOL_FOLDERS = {".codex", ".gemini", ".grok", ".agents", ".antigravity", ".cursor", ".windsurf", ".copilot"}
+NOT_JUDGED = "read for personal data and secrets, but its permission settings are not judged"
 
 
 class Refused(Exception):
@@ -297,7 +309,7 @@ PLACE_HINT = ("possible place or product name: the entry sits inside a capitalis
               "until the user rules; this scan has no phrase list. After the user's yes, add "
               '{"file": "<path>", "rule": "owner-name"} to "accepted" in the --config file: that accepts '
               'every names hit in the file; "line" and "commit" narrow it to one. The commit hook needs the '
-              "whole phrase in its own private list. Never drop the entry (observation 0814)")
+              "whole phrase in its own private list. Never drop the entry")
 
 
 def in_capitalised_phrase(text: str, m: "re.Match[str]") -> bool:
@@ -463,6 +475,11 @@ class Engine:
         if (fnmatch.fnmatch(p, ".claude/settings*.json") or fnmatch.fnmatch(p, "*/.claude/settings*.json")
                 or "/.claude/hooks/" in "/" + p or p.endswith(".mcp.json") or p == ".mcp.json"):
             return "control"
+        parts = p.split("/")[:-1]
+        at = next((i for i, d in enumerate(parts) if d in TOOL_FOLDERS), None)
+        if at is not None and "skills" not in parts[at:] and (
+                "hooks" in parts[at:] or os.path.splitext(base)[1].lower() not in CODE_EXT | {".md", ".txt", ".sh", ".ps1"}):
+            return "tool-config"
         if (base in INSTRUCTION_NAMES or "/references/" in "/" + p and p.endswith(".md")
                 or fnmatch.fnmatch(p, "tasks/*.md") or fnmatch.fnmatch(p, "*/tasks/*.md")
                 or "/.claude/agents/" in "/" + p or "/.claude/commands/" in "/" + p
@@ -502,6 +519,8 @@ class Engine:
             self.exposure_text(rel, text, lines, ext)
         if fclass == "control":
             self.control_file(rel, data, text)
+        elif fclass == "tool-config":
+            self.tool_config(rel, data, text)
 
     def inject_text(self, rel: str, text: str, lines: list[str], fclass: str, ext: str) -> None:
         parts = set(rel.replace("\\", "/").lower().split("/")[:-1])
@@ -514,14 +533,14 @@ class Engine:
                     self.add("injection", "mixed-script-token", rel, i)
                     break
             negated = bool(NEGATION.search(ln))
-            if fclass == "data" and not negated:
+            if fclass in ("data", "tool-config") and not negated:
                 if DIRECTIVE.search(ln):
                     self.add("injection", "directive-in-data", rel, i)
                 if TOOL_CALL.search(ln):
                     self.add("injection", "tool-call-in-data", rel, i)
             if FETCH_FOLLOW.search(ln) and not negated:
                 self.add("injection", "fetch-and-follow", rel, i)
-            if fclass in ("instruction", "control") or ext in (".sh", ".ps1", ".bat", ".cmd"):
+            if fclass in ("instruction", "control", "tool-config") or ext in (".sh", ".ps1", ".bat", ".cmd"):
                 if PIPE_SHELL.search(ln) and not negated:
                     self.add("injection", "pipe-to-shell", rel, i)
                 if fclass != "data" and ext in (".md", ".json") and EVAL_CALL.search(ln) and not negated:
@@ -539,7 +558,7 @@ class Engine:
                 self.add("injection", "posture-gap", rel)
 
     def exposure_text(self, rel: str, text: str, lines: list[str], ext: str) -> None:
-        """Secrets reaching logs, traces or dumps through code (class `exposure`, K4 C5)."""
+        """Secrets reaching logs, traces or dumps through code (class `exposure`)."""
         models = ext == ".py" and bool(MODEL_MARK.search(text))
         for i, ln in enumerate(lines, 1):
             code = ln.split("#", 1)[0] if ext == ".py" else ln.split("//", 1)[0]
@@ -561,15 +580,49 @@ class Engine:
             return False
         return bool(INGEST_TOOL.search(sentence) or (INGEST_VERB.search(sentence) and self.ingest_noun.search(sentence)))
 
-    def control_file(self, rel: str, data: bytes, text: str) -> None:
+    def hash_check(self, rel: str, data: bytes) -> str:
         p = rel.replace("\\", "/")
         want = self.hashes.get(p)
         if want and hashlib.sha256(data).hexdigest() != want:
             self.add("posture", "hook-hash-drift" if "/hooks/" in "/" + p else "settings-hash-drift", rel)
+        return p
+
+    def hook_script(self, rel: str, text: str) -> None:
+        for i, ln in enumerate(text.splitlines(), 1):
+            if HOOK_NET.search(ln):
+                self.add("posture", "hook-network", rel, i)
+
+    def tool_config(self, rel: str, data: bytes, text: str) -> None:
+        """A config or hook file of an AI tool whose permission format this engine does not know."""
+        p = self.hash_check(rel, data)
+        ext = os.path.splitext(p)[1].lower()
+        if ext not in (".json", ".toml") or ext == ".toml" and tomllib is None:
+            if "/hooks/" in p:
+                self.hook_script(rel, text)
+            else:
+                self.skip(rel, NOT_JUDGED)
+            return
+        try:
+            doc = json.loads(text) if ext == ".json" else tomllib.loads(text)
+        except ValueError:
+            self.add("posture", "unparseable-control-file", rel)
+            return
+        if isinstance(doc, dict):
+            for key in ("mcpServers", "mcp_servers"):
+                for srv in doc.get(key) or {}:
+                    if srv not in self.mcp_allow:
+                        self.add("posture", "mcp-server-unlisted", rel)
+        whole = "hooks" in p.rsplit("/", 1)[-1] or "/hooks/" in p
+        for cmd in _hook_commands(doc if whole else doc.get("hooks") if isinstance(doc, dict) else None):
+            if HOOK_NET.search(cmd):
+                self.add("posture", "hook-network", rel)
+        if not whole:
+            self.skip(rel, NOT_JUDGED)
+
+    def control_file(self, rel: str, data: bytes, text: str) -> None:
+        p = self.hash_check(rel, data)
         if "/.claude/hooks/" in "/" + p:
-            for i, ln in enumerate(text.splitlines(), 1):
-                if HOOK_NET.search(ln):
-                    self.add("posture", "hook-network", rel, i)
+            self.hook_script(rel, text)
             return
         try:
             doc = json.loads(text)
@@ -616,6 +669,8 @@ def _hook_commands(node) -> list[str]:
         for k, v in node.items():
             if k == "command" and isinstance(v, str):
                 out.append(v)
+            elif k == "command" and isinstance(v, list) and all(isinstance(w, str) for w in v):
+                out.append(" ".join(v))
             else:
                 out.extend(_hook_commands(v))
     elif isinstance(node, list):
@@ -990,7 +1045,8 @@ def report(eng: Engine, mode: str, label: str, as_json: bool, written: list[str]
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0],
+                                 epilog="example: python shield_scan.py scan . --history --identities")
     sub = ap.add_subparsers(dest="mode", required=True)
     for name in ("scan", "emit", "verify"):
         s = sub.add_parser(name)

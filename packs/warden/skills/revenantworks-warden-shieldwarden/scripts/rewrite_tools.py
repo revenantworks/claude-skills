@@ -3,22 +3,17 @@
 
   python rewrite_tools.py repoint --map <commit-map> <dir> [<dir> ...] [--apply]
   python rewrite_tools.py restore --ref <pre-rewrite ref> --repo <dir> <path> [<path> ...] [--apply]
-  python rewrite_tools.py push-size --repo <dir> [--range <upstream>..<branch>] [--limit-mb 100]
 
-repoint (observation 0336): finds every old commit id from filter-repo's commit map (full 40
-characters, and the 7-character short form) in the text files under each folder, run records and
-briefs included, and with --apply rewrites them to the new ids. Bytes are rewritten in place, so
-each file keeps its own line endings; the count replaced must equal the count found, and a second
-search must find none, or the run exits 1. A short id two old commits share, and an old id whose
-commit the rewrite dropped (new id all zeros), are listed and never guessed.
+repoint: finds every old commit id from filter-repo's commit map (all 40 characters, or the
+7-character short form) in the text files under each folder, and with --apply rewrites them to the
+new ids. It changes bytes in place, so each file keeps its own line endings. The count replaced must
+equal the count found, and a second search must find none, or the run exits 1. A short id that two
+old commits share, and the id of a commit that the rewrite dropped, are listed and never guessed.
 
-restore (observation 0360): a rewrite that removes paths from history also removes them from the
+restore: a rewrite that removes paths from history also removes them from the
 working tree when it checks out the new HEAD (filter-branch does). Paths that must stay on disk
 (logs, local data) are listed from the pre-rewrite ref; with --apply each missing file is written
 back from that ref, and the run counts expected against present. A mismatch exits 1.
-
-push-size (observation 0360): before a batch push, the largest new blob and the total size of new
-blobs in the range, so a host's per-file limit (100 MB on GitHub) is caught before the push.
 
 Prints paths, counts and ids only; never file contents. Stdlib only.
 """
@@ -96,6 +91,9 @@ def find_hits(data: bytes, full: dict, short: dict) -> list[tuple[bytes, bytes]]
 
 
 def cmd_repoint(a) -> int:
+    lost = [p for p in (a.map, *a.dirs) if not os.path.exists(p)]
+    if lost:
+        raise SystemExit(f"not found: {', '.join(lost)}; nothing was changed")
     full, short, ambiguous, dropped = load_map(a.map)
     print(f"map: {len(full)} rewritten, {len(dropped)} dropped, {len(ambiguous)} ambiguous short ids")
     plan = []
@@ -166,38 +164,9 @@ def cmd_restore(a) -> int:
     return 0 if present == len(expected) else 1
 
 
-# ---------------------------------------------------------------- push-size
-
-def cmd_push_size(a) -> int:
-    rng = a.range
-    if not rng:
-        up = git(a.repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").strip()
-        rng = f"{up}..HEAD"
-    objs = git(a.repo, "rev-list", "--objects", rng)
-    ids = "\n".join(line.split(" ", 1)[0] for line in objs.splitlines() if line.strip())
-    p = subprocess.run(["git", "-C", a.repo, "cat-file", "--batch-check=%(objecttype) %(objectsize) %(objectname)"],
-                       input=(ids + "\n").encode(), capture_output=True, creationflags=NO_WINDOW)
-    names = {line.split(" ", 1)[0]: (line.split(" ", 1)[1] if " " in line else "") for line in objs.splitlines()}
-    blobs = []
-    for line in p.stdout.decode().splitlines():
-        kind, size, oid = line.split()
-        if kind == "blob":
-            blobs.append((int(size), names.get(oid, "")))
-    blobs.sort(reverse=True)
-    total = sum(s for s, _ in blobs)
-    limit = int(a.limit_mb * 1024 * 1024)
-    over = [(s, n) for s, n in blobs if s > limit]
-    print(f"range {rng}: {len(blobs)} new blob(s), {total / 1048576:.1f} MB in all")
-    for s, n in blobs[:5]:
-        print(f"  {s / 1048576:8.1f} MB  {n}")
-    if over:
-        print(f"STOP: {len(over)} blob(s) over {a.limit_mb} MB; the host will refuse this push", file=sys.stderr)
-        return 1
-    return 0
-
-
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="rewrite_tools.py")
+    ap = argparse.ArgumentParser(prog="rewrite_tools.py", description="The counted steps after a history rewrite.",
+                                 epilog="example: python rewrite_tools.py repoint --map commit-map.txt notes/ (lists only; --apply writes)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("repoint")
     r.add_argument("--map", required=True)
@@ -208,12 +177,8 @@ def main(argv: list[str]) -> int:
     s.add_argument("--repo", default=".")
     s.add_argument("paths", nargs="+")
     s.add_argument("--apply", action="store_true")
-    z = sub.add_parser("push-size")
-    z.add_argument("--repo", default=".")
-    z.add_argument("--range")
-    z.add_argument("--limit-mb", type=float, default=100)
     a = ap.parse_args(argv)
-    return {"repoint": cmd_repoint, "restore": cmd_restore, "push-size": cmd_push_size}[a.cmd](a)
+    return {"repoint": cmd_repoint, "restore": cmd_restore}[a.cmd](a)
 
 
 if __name__ == "__main__":
