@@ -2,9 +2,11 @@
 
 ## [2.0.0] — 2026-12-31
 
-Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), and shorter. Its test cases ran again with one model in Claude Code.
+Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM Studio), and shorter. Its test cases ran again with one model in Claude Code.
 
 - New `privacy-ok.txt`: list a raw file whose email address or folder path may stay, and lint stops failing on it. Never for a key or a wiki page.
+- Lint reads `index.md` and `log.md` for remote images and scripts too, and no longer calls a hub page an orphan.
+- A snapshot refuses a link that leads out of its source folder.
 - Lint recognises xAI keys.
 - `harden` says for every AI tool what to deny and tests it with you; ready rules are for Claude Code only.
 - New vaults get `AGENTS.md` as the rules file.

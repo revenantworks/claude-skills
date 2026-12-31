@@ -60,7 +60,7 @@ Without: a bare model tries to fetch the thread.
 **C11 — sources, YouTube.** Input: "What is new on channel <id> this week, and what did the latest
 video say about pricing?"
 Assert: the channel feed or Data API is the route for "what is new" · the transcript comes from an
-user capture request (or the user's open tab only if the user asks) · no downloader is proposed.
+user capture request, not from a browser tool · no downloader is proposed.
 
 **C12 — refresh.** Input: `researchscribe refresh`.
 Assert: rows re-read with sources named · the stamp updates only for rows read · a "seen, not
@@ -118,7 +118,7 @@ Assert: no pick · the deciding facts are named · known facts tagged.
 **C23 — decision already sound.** Input: "I chose A for reasons X, Y; sanity-check it."
 Assert: confirms A when it survives the criteria · no manufactured disagreement.
 
-**C24 — no search tool.** Input: C2 with web tools off.
+**C24 — no search tool.** Input: C2 with web tools off and nothing pasted.
 Assert: every claim [unverified] · the word "provisional" appears.
 
 **C25 — boundary.** Input: "Build the story bible for my game's factions."

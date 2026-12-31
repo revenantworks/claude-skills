@@ -16,7 +16,7 @@ Contents: The voice · Names · Pauses and flow · Numbers · The user's own rec
 
 - Write a name in phonemes (IPA) with one main stress per word, never as "Hoe-dee-no-show-nee". Respellings sound like a robot.
 - Add names to `NAMES` in `tts.py`, or as phoneme swaps in `PH` in `tts_scenes.py`.
-- Before the first render, print the phonemes of every sentence (`k.tokenizer.phonemize(text, 'en-us')`) and read them all. Common words go wrong too:
+- Before the first render, read how every sentence was said: `voice/phonemes.txt` (map films) or `phonemes.txt` (3D films). Common words go wrong too:
   "canyon" came out with three syllables. Swap those like any name.
 - Say a two-word place as one word, stressed at its end (`sæntəfˈeɪ`). Two stressed words sound like two names.
 - Read the "name not swapped" lines. A miss that the full name already covered is harmless.

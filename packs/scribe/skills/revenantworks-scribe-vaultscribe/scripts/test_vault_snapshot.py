@@ -119,6 +119,21 @@ class Copy(unittest.TestCase):
                 self.assertIn("not a safe", out)
                 self.assertFalse((f.vault / "raw/snapshots/2026-11-01").exists())
 
+    def test_a_link_that_leads_out_of_its_group_is_refused_before_any_copy(self):
+        f = Fixture(self, LIST + "team/tools:out/secret.txt\n")
+        f.put(f.src.parent / "private/secret.txt", b"not for the vault\n")
+        link, target = f.src / "team/tools/out", f.src.parent / "private"
+        if sys.platform == "win32":  # a junction needs no administrator
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+        else:
+            link.symlink_to(target, target_is_directory=True)
+        for args in (("--date", "2026-11-01"), ("--date", "2026-11-01", "--dry-run")):
+            code, out = f.run(*args)
+            self.assertEqual(code, 2, out)
+            self.assertIn("leads out of team/tools", out)
+        self.assertFalse((f.vault / "raw/snapshots").exists())
+
     def test_usage_errors(self):
         f = Fixture(self)
         self.assertEqual(f.run("--date", "tomorrow")[0], 2)

@@ -41,7 +41,7 @@ See [[tides]] and [[energy-storage]].
 2. **Report and wait.** Give the key points in a short list, the `INJECTED` and privacy findings, and the group each point seems to belong to. Wait for the user's comments before writing. An unclear group is a question, never a guess.
 3. **Plan.** Search `wiki/` (index first, then file names, then text) for pages on each point. The plan lists, per page: create or update, the claims added, the source cited, and the new links; plus the index and log lines. Updates come before creations: a new page only when no page covers the concept.
 4. **Execute on the user's yes.** Write the pages, the index line for each new page, the hub link, and one log entry.
-5. **Validate.** Run lint. A problem the ingest caused is fixed before closing; a problem it did not cause is reported, not fixed.
+5. **Validate.** Run lint. A problem the ingest caused is fixed when the approved plan covers the fix. Any other problem is reported and waits for the user's yes.
 
 ## Ingest new
 

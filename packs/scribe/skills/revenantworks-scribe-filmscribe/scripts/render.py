@@ -4,13 +4,31 @@
   python render.py stills 12.5 80 141      frames/still_<seconds>.jpg   (THEME=dark for the dark theme)
   python render.py scenes 0 1 2            scenes/s01.mp4 ...           (scene numbers count from 0)
 
-Exits 1 when a scene fails; a failed scene leaves no file behind.
+Exits 1 when a scene fails; a failed scene leaves no file behind. When every scene has its clip, scenes also writes
+list.txt, the order for the join.
 """
-import sys, os, json, base64, shutil, subprocess
+import sys, os, json, base64, pathlib, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 30
 D3 = os.path.join(HERE, 'node_modules/d3/dist/d3.min.js')
+
+
+def page_url(folder, dark):
+    return pathlib.Path(folder, 'index.html').resolve().as_uri() + ('#exportdark' if dark else '#export')
+
+
+def write_list(folder, total):
+    """Write list.txt for the join, from this film's scenes only. Returns the clips still missing; then there is no list."""
+    clips = [f'scenes/s{i + 1:02d}.mp4' for i in range(total)]
+    missing = [c for c in clips if not os.path.exists(os.path.join(folder, c))]
+    path = os.path.join(folder, 'list.txt')
+    if missing:
+        if os.path.exists(path): os.remove(path)
+    else:
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(''.join(f"file '{c}'\n" for c in clips))
+    return missing
 
 
 def open_page(p):
@@ -19,7 +37,7 @@ def open_page(p):
     pg.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
     pg.on('console', lambda m: m.type == 'error' and print('CONSOLE', m.text, flush=True))
     pg.route('**/d3.min.js', lambda r: r.fulfill(path=D3, content_type='application/javascript'))
-    pg.goto('file://' + os.path.join(HERE, 'index.html') + ('#exportdark' if os.environ.get('THEME') == 'dark' else '#export'))
+    pg.goto(page_url(HERE, os.environ.get('THEME') == 'dark'))
     pg.wait_for_function('window.__doc')
     pg.evaluate('window.__doc.ready')
     pg.evaluate('document.fonts.ready')
@@ -32,7 +50,9 @@ GRAB = """async ([ts]) => { const c=document.getElementById('cv'); const out=[];
 
 
 def encode(cmd, frames, tmp, out):
-    """Feed the frames to the encoder; keep the file only when it ended well. True when it did."""
+    """Feed the frames to the encoder; keep the file only when it ended well. True when it did.
+    The clip of an earlier render goes first, or a failed scene would leave an old one for the join."""
+    if os.path.exists(out): os.remove(out)
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
         for d in frames:
@@ -113,6 +133,8 @@ def main():
                     print('done', out, n, flush=True)
                 else:
                     failed.append(i); print('FAILED', i, flush=True)
+            missing = write_list(HERE, len(info['scenes']))
+            print('no list.txt yet, still missing: ' + ' '.join(missing) if missing else 'list.txt written: every scene has its clip')
         b.close()
     if failed:
         sys.exit('render: failed scenes: ' + ' '.join(map(str, failed)))

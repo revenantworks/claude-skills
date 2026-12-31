@@ -10,7 +10,7 @@ Usage
 
 The list (default VAULT/tools/snapshot-sources.txt) holds one `<group>:<path>` per line, `#` for a
 comment. <group> is a folder under SOURCES_ROOT (a repo clone such as `team/handbook`); <path> is
-relative to it. A line that is absolute or climbs out with `..` is refused, never copied.
+relative to it. A line that is absolute, or climbs out with `..` or a link, is refused, never copied.
 
 `--ref origin/main` reads every group that is a git clone at that commit, not from its working files,
 and prints `from: <group> <ref> at <commit>`; a group that is no clone is read from its folder, and its
@@ -99,7 +99,11 @@ def original(root, group, rel, found):
     """The bytes of a listed source, or None when there is no such file."""
     if not found.get(group):
         src = root / group / rel
-        return src.read_bytes() if src.is_file() else None
+        if not src.is_file():
+            return None
+        if not src.resolve().is_relative_to((root / group).resolve()):
+            raise UsageError(f"{group}:{rel} is a link that leads out of {group}; nothing outside it is read")
+        return src.read_bytes()
     path = pathlib.PurePosixPath(rel.replace("\\", "/"))
     code, out = git(root / group, "cat-file", "--batch", "--follow-symlinks", feed=f"{found[group]}:{path}\n".encode())
     if code:
@@ -148,7 +152,7 @@ def check(vault, root, list_file, expect, ref=None):
 def copy(vault, root, list_file, day, dry_run, ref=None):
     out = vault.joinpath(*SNAPSHOT_DIR, day)
     rel_out = out.relative_to(vault).as_posix()
-    copied, missing, kept = [], [], 0
+    todo, missing, kept = [], [], 0
     rows = list(entries(list_file))
     found = commits(root, [group for _, group, _ in rows], ref)
     for line, group, rel in rows:
@@ -159,10 +163,12 @@ def copy(vault, root, list_file, day, dry_run, ref=None):
         if dst.exists():
             kept += 1
             continue
-        copied.append(dst.relative_to(vault).as_posix())
-        if not dry_run:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_bytes(src)
+        todo.append((dst, src))
+    for dst, src in () if dry_run else todo:  # only now, so a refused line above leaves nothing behind
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with dst.open("xb") as new:  # x: a copy that appeared meanwhile is never overwritten
+            new.write(src)
+    copied = [dst.relative_to(vault).as_posix() for dst, _ in todo]
     if out.exists() and not copied:
         return origins(found, ref) + [f"missing: {m}" for m in missing] + [
             f"refused: nothing to add to {rel_out}; snapshots are never overwritten"], 1

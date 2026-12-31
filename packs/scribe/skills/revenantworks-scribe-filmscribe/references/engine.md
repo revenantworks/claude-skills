@@ -79,16 +79,23 @@ ffmpeg -i voice/soundtrack.wav -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 -ac 2
 ffmpeg -i voice/soundtrack.wav -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 48000 -ac 2 -c:a libmp3lame -b:a 128k site/soundtrack.mp3
 ```
 
+With the user's own track, put it under the voice after `music.py` and before the two commands above:
+
+```bash
+ffmpeg -y -i voice/voice_only.wav -stream_loop -1 -i track.mp3 -filter_complex "[1:a]volume=0.25[m];[0:a][m]amix=duration=first:normalize=0" -ar 48000 -ac 2 voice/soundtrack.wav
+```
+
 The page also shows `site/thumb.jpg` where it is shared: copy one good still there.
 
 ## Render
 
-`python render.py stills 12.5 80` writes `frames/still_<seconds>.jpg`; `THEME=dark` for dark.
+`python render.py stills 12.5 80` writes `frames/still_<seconds>.jpg`. For dark, set `THEME=dark` in front of the
+command. In PowerShell run `$env:THEME='dark'` before it and `$env:THEME=''` after it.
 `python render.py scenes 0 1 2` writes `scenes/s01.mp4` and so on, and exits 1 when a scene
-failed. Render that scene again before you join them (bash; on Windows, Git Bash):
+failed. Render that scene again, and every scene you changed. When all clips are there it writes `list.txt`.
+Then join them:
 
 ```bash
-for f in scenes/s[0-9][0-9].mp4; do echo "file '$f'"; done > list.txt
 ffmpeg -f concat -safe 0 -i list.txt -c copy film.mp4
 ffmpeg -i film.mp4 -i voice/soundtrack.m4a -map 0:v -map 1:a -c:v copy -c:a copy -shortest final.mp4
 ```

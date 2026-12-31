@@ -62,8 +62,7 @@ decide, document or check?"* and stop.
 
 - **verdict**: any pick, comparison, worth-it or go/no-go, or a report handed in to become a pick. Quick checks the deciding cells only, full
   checks all. Ends in the recommendation, a **flip condition** and a **confidence line**.
-- **playbook**: a reference doc, guide or runbook. Template first, then answers, a check of every claim, a version stamp, a file where file
-  tools exist.
+- **playbook**: a reference doc, guide or runbook. Template first, then answers, a check of every claim, a version stamp, offered as a file.
 - **research**: a broad question. Pick a route: the user's own deep-research feature, several searchers in parallel, or a single pass.
   **The first reply to a broad question is the plan: route, size, model per stage and expected spend. Then wait for the user's yes.** No agent and
   no search starts before it. Grade everything that
@@ -89,6 +88,9 @@ how: `verification.md` §2. Never drive an AI company's chat page in a browser.
 
 **Spend is stated before it is spent.** No more than one sub-agent before the user's yes to a stated route and size. Use the tool's everyday
 model for searching and reading, and its strongest model only to check and grade a hard question. Name the role of each model in those words.
+A tool with one model uses it for every stage.
+
+**A file is written only on a yes.** A request that names the file is that yes. When a write is refused, give the text in chat.
 
 **No scores.** Tagged cells, a flip condition and a confidence line say more than "8 out of 10", and invent nothing.
 
@@ -97,7 +99,7 @@ model for searching and reading, and its strongest model only to check and grade
 - **The deciding facts are private, paywalled or offline:** say which, tag what is known, and do not fake a pick.
 - **The criteria conflict** ("cheapest and most premium"): name the conflict and ask, in the one round.
 - **The user's own pick already holds up:** say so.
-- **No search tool:** every claim is [unverified] and the result is marked provisional.
+- **No search tool:** a page the user pasted or saved counts as read, with its own date; every other claim is [unverified]. Mark the result provisional.
 - **Never pad.** A result is as long as its evidence needs. Findings that changed nothing do not ship.
 
 ## Voice

@@ -23,7 +23,7 @@ team/handbook:docs/onboarding.md
 team/tools:README.md
 ```
 
-A line that is absolute, holds a drive letter or a second colon, or climbs out with `..` is refused, and nothing is copied (exit 2). The list names only documents the user trusts and owns; a public web page is a clip, not a living source.
+A line that is absolute, holds a drive letter or a second colon, or climbs out with `..` or a link is refused, and nothing is copied (exit 2). The list names only documents the user trusts and owns; a public web page is a clip, not a living source.
 
 ## Check
 

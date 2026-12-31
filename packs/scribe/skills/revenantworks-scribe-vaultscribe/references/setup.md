@@ -18,7 +18,7 @@ One batch, before any file is written:
 2. **Web clips.** Will the vault take clipped web pages or other outside text? Yes means offer `harden` straight after setup.
 3. **Living sources.** Are there documents that keep changing after they are filed (repo READMEs, a handbook in a clone)? Yes means a `tools/snapshot-sources.txt` list and the `refresh` entry.
 
-The rules file is **`AGENTS.md`**. Codex, Antigravity and Grok Build read it, and Claude Code reads it in a folder that has no `CLAUDE.md`. When the folder already has a `CLAUDE.md`, put one line in it that points to `AGENTS.md`, on the user's yes. Never keep two copies of the rules.
+The rules file is **`AGENTS.md`**. Codex, Antigravity and Grok Build read it, and Claude Code reads it in a folder that has no `CLAUDE.md`. In a tool that does not load it by itself, the user starts each session with "read AGENTS.md". When the folder already has a `CLAUDE.md`, put one line in it that points to `AGENTS.md`, on the user's yes. Never keep two copies of the rules.
 
 ## Layout
 

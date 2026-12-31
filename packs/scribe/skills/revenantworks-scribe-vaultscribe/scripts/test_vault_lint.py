@@ -116,6 +116,18 @@ class Structure(unittest.TestCase):
         out, _ = v.lint()
         self.assertIn("PROBLEM BAD-SOURCE: wiki/topics.md cites raw/none.md", out)
 
+    def test_a_hub_linked_from_the_index_is_no_orphan_and_no_review_page(self):
+        v = Vault(self)
+        for hub in ("topics", "tools", "places"):
+            v.write(f"wiki/{hub}.md", f"# {hub}\n- [[tides]]\n- [[salt]]\n")
+        v.write("wiki/index.md", "- [[topics]]\n- [[tools]]\n- [[places]]\n- [[tides]]\n- [[salt]]\n")
+        out, count = v.lint(review=2)
+        self.assertEqual(count, 0, out)
+        self.assertIn("REVIEW: salt", out)
+        self.assertIn("REVIEW: tides", out)
+        v.write("wiki/index.md", "- [[topics]]\n- [[tools]]\n- [[tides]]\n- [[salt]]\n")
+        self.assertIn("PROBLEM NOT-INDEXED: wiki/places.md", v.lint()[0])
+
     def test_index_lists_missing_page_and_duplicate_names(self):
         v = Vault(self)
         v.write("wiki/index.md", "- [[tides]]\n- [[salt]]\n- [[gone]]\n")
@@ -147,6 +159,18 @@ class TrustBoundary(unittest.TestCase):
         for code, line in (("REMOTE-EMBED", 7), ("HTML-IMG", 8), ("IFRAME", 9), ("SCRIPT", 10), ("HTML-COMMENT", 11)):
             self.assertIn(f"PROBLEM {code}: wiki/topics/tides.md:{line}", out)
         self.assertEqual(count, 5)
+
+    def test_every_file_of_the_wiki_is_read_for_them(self):
+        v = Vault(self)
+        v.write("wiki/index.md", "- [[tides]]\n- [[salt]]\n![x](https://example.com/a.png)\n")
+        v.write("wiki/log.md", "<script>\n")
+        v.write("wiki/privacy-signals.md", "<!-- hidden -->\n")
+        v.write("wiki/other/salt.md", page(["raw/salt.md"], "[[tides]]\n"))  # the first of two pages with one name
+        v.write("wiki/topics/salt.md", page(["raw/salt.md"], "[[tides]]\n<iframe src=x>\n"))
+        out, _ = v.lint()
+        for line in ("REMOTE-EMBED: wiki/index.md:3", "SCRIPT: wiki/log.md:1",
+                     "HTML-COMMENT: wiki/privacy-signals.md:1", "IFRAME: wiki/topics/salt.md:"):
+            self.assertIn("PROBLEM " + line, out)
 
     def test_local_embed_and_fenced_html_pass(self):
         v = Vault(self)

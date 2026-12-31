@@ -44,7 +44,7 @@ Run all five in order before a draft goes out. With a code tool, run the pattern
        opener:  ^(Great question|Absolutely|Certainly|Sure|Of course|I'd be happy to)
        closer:  (Let me know if|Feel free to (reach out|ask)|Hope this helps|Happy to help)
 [ ] 5. H3 count: one sentence of 8 words or fewer per five; past about forty
-       words, one over fifteen and no four in a row inside a four-word band.
+       words, one over fifteen and no four in a row within four words.
 ```
 
 Item 2 wins any conflict: a fact never leaves to meet a ceiling or a rhythm floor. A fact that will not fit is a question for the user.
@@ -57,7 +57,7 @@ Item 2 wins any conflict: a fact never leaves to meet a ceiling or a rhythm floo
 - **H4.** The formal opening of a letter or legal notice is not preamble.
 - **H5, H6.** Ask what the last paragraph does: name a date, make an ask, promise an action, or only signal presence. "I will share updates as they come" does the last.
 - **H7.** Look for the shape once the listed strings are gone: a frame that promotes a claim and adds no fact.
-- **H8.** Split the sentence into independent clauses, then count in each. When two qualifiers both carry fact ("roughly 200 accounts may be affected"), move one into the verb: "We expect roughly 200 accounts to be affected" (only when the source names "we").
+- **H8.** Split the sentence into independent clauses, then count in each. "Roughly 200 accounts may be affected" has one hedge, "may": "roughly" is measurement precision. Both carry fact, so both stay.
 - **H9.** "A decision was made to defer the migration, and clarification will be provided following the completion of the review" passes H1 to H8 and is plainly machine. When the source names the platform team: "The platform team deferred the migration and will explain once the review finishes." When it names nobody, use a form that needs no actor (an intransitive verb, a noun label in a bullet), and a stative verb only where the source reports a state. Then run the read-back test in `fact-integrity.md`.
 
 ## The tell list
@@ -151,14 +151,14 @@ if you have any questions!
 AFTER:
 
 ```
-*The database migration is complete* as of Tuesday. The team worked diligently on it for several weeks, and the dependencies were complex.
+The database migration is complete as of Tuesday. The team worked diligently on it for several weeks and did a thorough job on complex dependencies.
 
-p95 query latency fell from 840ms to 210ms, and no writes failed during the cutover window.
+p95 query latency fell from 840ms to 210ms. The database is also more reliable: no writes failed during the cutover window.
 
-We're monitoring through Friday.
+We'll keep monitoring through Friday.
 ```
 
-Report line: removed the opener, three em dashes, an emoji shortcode, mid-sentence bold, a header over two lines, a nested one-line bullet, the help offer, six smell words, four inflation frames, and a closing line with no claim; kept the bold lead (one asterisk, Slack's own markup) and the writer's read of the team and the dependencies, in plainer words.
+Report line: removed the opener, three em dashes, an emoji shortcode, mid-sentence bold, a header over two lines, a nested one-line bullet, the help offer, six smell words, four inflation frames, and a closing line with no claim; kept the writer's read of the team, the dependencies and the reliability, in plainer words.
 
 The claim check runs before the report and is not printed: Tuesday, several weeks, the dependencies, 840 to 210, the failed writes and Friday all trace with their source subjects. **The near miss:** "the team spent several weeks on the dependencies" uses only source nouns and still reattaches a duration the source put on the whole migration (move 3). A noun-membership check passes it; the claim check rejects it.
 

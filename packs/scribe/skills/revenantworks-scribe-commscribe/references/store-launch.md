@@ -19,7 +19,7 @@ Read this for a store page, a launch or update post, or listing text (title, sho
 
 1. **Reader first.** The reader is a buyer deciding in seconds. Lead with what the thing is and who it is for, then what they get. The maker's story comes after, if at all.
 2. **Facts never move.** Price, contents, counts, formats, versions, licence, platforms and support route come from the facts block. A missing fact goes back as a question. A plausible specific (a tile count, a tested version, a refund policy) is fabrication.
-3. **The brand's voice, if it has one.** When a brand exists, read its `VOICE.md` as a voice file. No brand: the neutral default.
+3. **The brand's voice, when asked.** Read a brand's `VOICE.md` as a voice file when the request names that voice or hands the file in. Otherwise use the neutral default.
 4. **Honest claims only.** Every feature named is in the build. "Tested on" names what was tested; "works with" needs the user's word. No "best", "#1", "most popular" or ranking without a source the user points at. No invented reviews, quotes, ratings, download counts or press lines.
 5. **No dark patterns.** No fake urgency (a sale end, countdown or "today only" that is not real), no fake scarcity, no hidden cost moved below the fold, no pre-ticked upsell wording, no confirmshaming ("No thanks, I like ugly games"), no tag stuffing. A request for one gets the honest version and one line saying what changed. A real, dated sale is a fact and stays.
 

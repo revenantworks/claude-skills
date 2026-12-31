@@ -1,5 +1,5 @@
 """Standard-library checks for filmscribe's shipped scripts and assets (no network, no shell tools)."""
-import glob
+
 import json
 import os
 import re
@@ -228,6 +228,32 @@ class Score(unittest.TestCase):
 
 
 class Voice(unittest.TestCase):
+    def test_only_refuses_clips_that_belong_to_another_script(self):
+        """ONLY keeps old clips by their place; a moved scene would get another scene's narration."""
+        a, b, c = ({'id': i, 'narr': f'Line {i}.'} for i in 'abc')
+        old = [{'id': s['id'], 'len': 1, 'sent': [[0, 1, s['narr']]]} for s in (a, b)]
+        with tempfile.TemporaryDirectory() as d:
+            here = os.getcwd()
+            try:
+                os.chdir(d)
+                put(d, 'voice/s01.wav', 'x')
+                put(d, 'voice/s02.wav', 'x')
+                self.assertEqual(tts.reuse_problem([a, b], old, {'b'}), '')
+                self.assertIn('moved', tts.reuse_problem([b, a], old, {'b'}))
+                self.assertIn('moved', tts.reuse_problem([c, a, b], old, {'c'}))
+                self.assertIn('text of a', tts.reuse_problem([dict(a, narr='New.'), b], old, {'b'}))
+                self.assertIn('no scene x', tts.reuse_problem([a, b], old, {'x'}))
+                os.remove('voice/s01.wav')
+                self.assertIn('clip of a', tts.reuse_problem([a, b], old, {'b'}))
+                put(d, 'timeline.json', json.dumps({'scenes': [b, a]}))
+                put(d, 'voice/voice.json', json.dumps(old))
+                r = subprocess.run([sys.executable, os.path.join(HERE, 'tts.py')], capture_output=True, text=True,
+                                   encoding='utf-8', env=dict(os.environ, ONLY='b'))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn('moved', r.stderr)
+            finally:
+                os.chdir(here)
+
     def test_every_scene_id_gets_its_timing(self):
         with tempfile.TemporaryDirectory() as d:
             shutil.copy(os.path.join(HERE, 'mkvo.py'), d)
@@ -325,6 +351,25 @@ class Render(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(self.encode(d, 1), (False, []))
 
+    def test_a_failed_scene_drops_the_clip_of_an_earlier_render(self):
+        with tempfile.TemporaryDirectory() as d:
+            put(d, 's01.mp4', 'old')
+            self.assertEqual(self.encode(d, 1), (False, []))
+
+    def test_the_join_list_holds_this_film_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in (1, 2, 3):
+                put(d, f'scenes/s0{n}.mp4', 'x')
+            self.assertEqual(render.write_list(d, 2), [])
+            self.assertEqual(read(os.path.join(d, 'list.txt')), "file 'scenes/s01.mp4'\nfile 'scenes/s02.mp4'\n")
+            self.assertEqual(render.write_list(d, 4), ['scenes/s04.mp4'])
+            self.assertFalse(os.path.exists(os.path.join(d, 'list.txt')), 'no list while a clip is missing')
+
+    def test_a_folder_name_with_a_hash_still_opens(self):
+        with tempfile.TemporaryDirectory() as d:
+            url = render.page_url(os.path.join(d, 'film #2 x'), True)
+            self.assertRegex(url, r'^file:///.*/film%20%232%20x/index\.html#exportdark$')
+
     def test_a_crash_while_drawing_leaves_nothing_either(self):
         def frames():
             yield b'x'
@@ -351,12 +396,11 @@ class Finish(unittest.TestCase):
             for n in (1, 2):
                 run([FFMPEG, '-y', '-f', 'lavfi', '-i', 'color=black:size=64x36:rate=30:duration=1', '-pix_fmt', 'yuv420p', f'scenes/s0{n}.mp4'], d)
             put(d, 'scenes/s03.tmp.mp4', 'half a scene')
-            pattern = re.search(r'for f in (\S+); do', read(os.path.join(HERE, '..', 'references', 'engine.md'))).group(1)
-            joined = sorted(glob.glob(pattern, root_dir=d))
-            self.assertEqual([os.path.basename(p) for p in joined], ['s01.mp4', 's02.mp4'])
-            put(d, 'list.txt', ''.join("file '%s'\n" % p.replace(os.sep, '/') for p in joined))
+            self.assertEqual(render.write_list(d, 2), [])
+            for name in ('voice/voice_only.wav', 'track.mp3'):
+                run([FFMPEG, '-y', *TONE, '-ac', '1', name], d)
             lines = shell_lines('ffmpeg')
-            self.assertEqual(len(lines), 4)
+            self.assertEqual(len(lines), 5)
             for cmd in lines:
                 r = run([FFMPEG, '-y', *cmd[1:]], d)
                 self.assertEqual(r.returncode, 0, r.stderr)

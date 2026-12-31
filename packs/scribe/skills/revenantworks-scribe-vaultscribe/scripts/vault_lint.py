@@ -202,17 +202,15 @@ def lint(root, today=None, use_git=True, review=5):
                 problems.append(f"BAD-SOURCE: {label} cites {source}, which is not a file under raw/")
         if name not in indexed:
             problems.append(f"NOT-INDEXED: {label} is not linked from wiki/index.md")
-        visible = without_code(text)
-        for code, pos in active(visible):
-            problems.append(f"{code}: {label}:{line_of(visible, pos)}")
         updated = next((ln.split(":", 1)[1].strip() for ln in front if ln.startswith("updated:")), "")
-        dated.append((updated or "0000-no-date", name))
+        if path.parent != wiki:  # a hub cites nothing, so there is nothing to read it against
+            dated.append((updated or "0000-no-date", name))
 
     for gone in sorted(indexed - set(pages) - SPECIAL):
         problems.append(f"INDEX-MISSING: wiki/index.md links [[{gone}]], which is no page")
     if len(pages) > 1:
         for name, count in sorted(inbound.items()):
-            if count == 0:
+            if count == 0 and pages[name].parent != wiki:  # a hub is linked from index.md (NOT-INDEXED)
                 problems.append(f"ORPHAN: {pages[name].relative_to(root).as_posix()} has no page linking to it")
 
     raw_files = sorted(p for p in raw.rglob("*") if p.is_file()) if raw.is_dir() else []
@@ -244,6 +242,10 @@ def lint(root, today=None, use_git=True, review=5):
             problems.append(f"OVERSIZE: {label} is over 10 MB")
             continue
         text = read(path)
+        if not label.startswith("raw/"):  # every wiki file, index and log too: a viewer opens them all
+            visible = without_code(text)
+            for code, pos in active(visible):
+                problems.append(f"{code}: {label}:{line_of(visible, pos)}")
         for code, pattern in PRIVATE:
             hit = pattern.search(text)
             if hit and code != "SECRET" and label.startswith("raw/") and label in accepted:

@@ -1,4 +1,5 @@
-"""Voice every scene of scenes.json; write audio/sNN.mp3 and audio/timing.json for build3d.py.
+"""Voice every scene of scenes.json; write audio/sNN.mp3 and audio/timing.json for build3d.py, and phonemes.txt
+(how each sentence was said).
 
 Run it in the episode folder, with the two model files beside it. Example: python tts_scenes.py
 """
@@ -39,7 +40,7 @@ def tighten(a,sr,lo=0.2,keep=0.15,frac=0.3,thr=0.012):
         i=j
     out.append(a[last:]);return np.concatenate(out)
 SENT=re.compile(r'(?:St\.|Mt\.|Dr\.|\d\.\d|[^.!?])+(?:[.!?]+|$)')  # the same split as build3d.py
-out={}
+out={};said=[]
 for i,s in enumerate(S):
     t=s['narr']
     for a,b in TXT:t=re.sub(a,b,t)
@@ -48,6 +49,7 @@ for i,s in enumerate(S):
     for se in sents:
         ph=k.tokenizer.phonemize(se.strip(),'en-us')
         for a,b in PH:ph=ph.replace(a,b)
+        said.append(f"{s['id']} | {se.strip()} | {ph}")
         a,sr=k.create(ph,voice=V,speed=0.92,is_phonemes=True)
         a=tighten(np.asarray(a,dtype=np.float32),sr)
         fd=int(sr*.012);a=a.copy();a[:fd]*=np.linspace(0,1,fd);a[-fd:]*=np.linspace(1,0,fd)
@@ -62,3 +64,4 @@ for i,s in enumerate(S):
     out[s['id']]={'len':round(len(y)/sr,2),'caps':caps,'n':len(sents)}
     print(s['id'],out[s['id']]['len'],len(sents),flush=True)
 json.dump(out,open('audio/timing.json','w',encoding='utf-8'))
+open('phonemes.txt','w',encoding='utf-8').write('\n'.join(said)+'\n')

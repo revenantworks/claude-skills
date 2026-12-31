@@ -7,6 +7,9 @@ Examples:
   python tts.py                        every scene, the default voice
   python tts.py bm_george              one voice instead of the blend
   ONLY=open,storm python tts.py        voice only these scene ids again
+                                       (PowerShell: $env:ONLY='open,storm' first, $env:ONLY='' after)
+
+It also writes voice/phonemes.txt: how each sentence of this run was said.
 """
 import json, os, re, sys
 try:
@@ -102,6 +105,19 @@ def tighten(a, sr, lo=0.2, keep=0.15, frac=0.3, thr=0.012):
     return np.concatenate(out)
 
 
+def reuse_problem(scenes, prev, only):
+    """Why the clips of the last run cannot stand beside new ones for `only`; '' when they can. A clip is named by
+    its place in the film, so after a scene was added or moved the old clips belong to other scenes."""
+    ids = [s['id'] for s in scenes]
+    if only - set(ids): return 'no scene ' + ', '.join(sorted(only - set(ids)))
+    if [v['id'] for v in prev] != ids: return 'scenes were added, removed or moved since the last run; voice all of them again'
+    for i, (s, v) in enumerate(zip(scenes, prev)):
+        if s['id'] in only: continue
+        if [x[2] for x in v['sent']] != sentences(s['narr']): return f"the text of {s['id']} changed; add it to ONLY"
+        if not os.path.exists(f'voice/s{i+1:02d}.wav'): return f"the clip of {s['id']} is missing; add it to ONLY"
+    return ''
+
+
 def main():
     if {'-h', '--help'} & set(sys.argv[1:]):
         print(__doc__); return
@@ -109,6 +125,11 @@ def main():
     ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))  # re-voice only these scene ids
     if not os.path.exists('timeline.json'):
         sys.exit('tts: no timeline.json here. Run node build.js, then python render.py info.')
+    scenes = json.load(open('timeline.json', encoding='utf-8'))['scenes']
+    prev = json.load(open('voice/voice.json', encoding='utf-8')) if ONLY and os.path.exists('voice/voice.json') else []
+    why = reuse_problem(scenes, prev, ONLY) if prev else ''
+    if why:
+        sys.exit(f'tts: {why}.')
     for f in ('voice/kokoro-v1.0.onnx', 'voice/voices-v1.0.bin'):
         if not os.path.exists(f):
             sys.exit(f'tts: {f} is missing. It is in the kokoro-onnx release model-files-v1.0 on GitHub.')
@@ -117,11 +138,10 @@ def main():
         from kokoro_onnx import Kokoro
     except ImportError as e:
         sys.exit(f'tts: {e}. Run pip install kokoro-onnx==0.6.1 soundfile==0.14.0')
-    scenes = json.load(open('timeline.json', encoding='utf-8'))['scenes']
     k = Kokoro('voice/kokoro-v1.0.onnx', 'voice/voices-v1.0.bin')
     VSTYLE = voice or k.get_voice_style('af_heart') * .7 + k.get_voice_style('af_bella') * .3
-    prev = {v['id']: v for v in json.load(open('voice/voice.json', encoding='utf-8'))} if ONLY and os.path.exists('voice/voice.json') else {}
-    out = []
+    prev = {v['id']: v for v in prev}
+    out, said = [], []
     for i, s in enumerate(scenes):
         if ONLY and s['id'] not in ONLY and s['id'] in prev:
             out.append(prev[s['id']]); continue
@@ -137,6 +157,7 @@ def main():
                     if auto in p: p = p.replace(auto, ipa)
                     elif alt in p: p = p.replace(alt, ipa[:-1] + 'ɚ')
                     else: print('  name not swapped:', nm, '|', auto, '|', p, flush=True)
+            said.append(f"{s['id']} | {x} | {p}")
             a, sr = k.create(p, voice=VSTYLE, speed=SPEED, lang='en-us', is_phonemes=True)
             a = np.asarray(a, dtype=np.float32)
             # trim leading/trailing near-silence
@@ -153,6 +174,7 @@ def main():
         out.append({'id': s['id'], 'len': round(len(audio) / SR, 3), 'sent': times})
         print(i + 1, s['id'], round(len(audio) / SR, 1), flush=True)
     json.dump(out, open('voice/voice.json', 'w', encoding='utf-8'), indent=1)
+    open('voice/phonemes.txt', 'w', encoding='utf-8').write('\n'.join(said) + '\n')
     print('done')
 
 

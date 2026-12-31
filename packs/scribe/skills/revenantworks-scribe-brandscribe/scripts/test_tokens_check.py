@@ -313,6 +313,10 @@ class Cli(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("21.00", r.stdout)
 
+    def test_a_ratio_under_the_floor_is_never_printed_as_the_floor(self):
+        self.assertLess(tc.contrast_ratio("#318740", "#ffffff"), 4.5)
+        self.assertEqual(self.plain("contrast", "#318740", "#ffffff")[1].strip(), "4.49:1")
+
     def plain(self, *args):
         """(exit code, stdout, stderr) of one call; a traceback would fail the test."""
         out, err = io.StringIO(), io.StringIO()

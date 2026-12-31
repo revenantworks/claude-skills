@@ -28,15 +28,15 @@ Exit 0 clean, 1 problems, 2 usage error (no `wiki/` folder). It writes nothing.
 | `BAD-SOURCE` | A source is not a file under `raw/` (missing, outside, or a URL) | Point at the real raw file |
 | `NOT-INDEXED` | A page is not linked from `index.md` | Add its index line |
 | `INDEX-MISSING` | `index.md` links a page that does not exist | Drop the line, or restore the page |
-| `ORPHAN` | No page links to it | Link it from its hub |
+| `ORPHAN` | No page links to it (hubs at `wiki/` root are exempt; `index.md` links them) | Link it from its hub |
 | `RAW-CHANGED` | A raw file was changed or removed (git) | Restore it, or the user lists the path in `raw-removed-ok.txt` |
 | `OVERSIZE` | A file over 10 MB | The user moves it out of the vault |
 
-`NEW:` lines are raw files no page cites (input for `ingest new`). `REVIEW:` lines are the five oldest pages by `updated:`. `NOT-RUN:` names a check that could not run; it is never a pass.
+`NEW:` lines are raw files no page cites (input for `ingest new`). `REVIEW:` lines are the five oldest pages by `updated:`, hubs left out. `NOT-RUN:` names a check that could not run; it is never a pass.
 
 ## Trust-boundary codes
 
-A Markdown viewer renders a wiki page. A remote image embed loads its address as soon as the page opens, so text appended to that address leaves the machine without a click; an HTML comment or a script tag hides text from the reader but not from the next agent that reads the file. Lint flags these shapes in wiki pages, outside code spans and fences:
+A Markdown viewer renders a wiki page. A remote image embed loads its address as soon as the page opens, so text appended to that address leaves the machine without a click; an HTML comment or a script tag hides text from the reader but not from the next agent that reads the file. Lint flags these shapes in every file of `wiki/`, `index.md` and `log.md` included, outside code spans and fences:
 
 | Code | Shape |
 |---|---|

@@ -23,7 +23,7 @@ Keeps one or more brand definitions in plain files. From the chosen one it write
 3. **Show, then write.** Every write (a definition, a design system, a repo file, a voice file) is shown complete once and waits for the user's yes. "Apply all" or "just do it" in the request is that yes. Audits and gates never write.
 4. **One brand per output.** Never blend two definitions. Two brands share a surface only where a definition's co-occurrence rule allows it.
 5. **Every value records its source** (guide section, URL, file, or "interview"). Extracted values stay "extracted, unconfirmed" until the user confirms them, and those words head their block. A value with no source is an audit finding.
-6. **Measured, never guessed.** A contrast ratio, lightness or colour distance comes from a computation: the script, or the AI tool's own code runner. With neither, write "unmeasured on this surface" and give no figure.
+6. **Measured, never guessed.** A contrast ratio, lightness or colour distance comes from a computation: the script, which measures contrast only, or the AI tool's own code runner. With neither, write "unmeasured on this surface" and give no figure.
 7. **Marks are copied, never drawn.** With no mark file, set the name in type and say so.
 8. **Secrets are never repeated.** A credential, or personal data not meant for that audience, is a P0 in an audit. Report its place, type and length, never the value. A contact address or author name that a site publishes on purpose is not a finding.
 
@@ -43,7 +43,7 @@ Pick the brand before any work: **named** in the request → **scoped**, when th
 | `export` | Writes one thing from the definition, stamped with its version: `design-md`, `voice`, `guide-card` or `design-system`. | `references/repo-files.md`; `references/design-system.md` for `design-system`; also `references/voice-profile.md` for `voice` |
 | `sync` | Connects a live design system to a definition with four lists (matched, changed, live-only, definition-only), or re-syncs it after a version change. Reads live first and keeps edits people made on the page. | `references/design-system.md` |
 | `audit` | Scores a repo, docs set, site or artifact against the definition: seven categories, a table of findings, a P0 cap. Report only. | `references/audit.md`, `references/measurement.md` |
-| `gate` | Takes one page. Returns `GATE: PASS` or `GATE: FAIL` with the P0 and P1 rows. | `references/audit.md` |
+| `gate` | Takes one page. Returns `GATE: PASS`, `GATE: FAIL` or `GATE: NOT-RUN` with the P0 and P1 rows. | `references/audit.md` |
 
 **Apply a brand** to a README, a page or generated output: run `gate` on the target, then show the changed file complete (rule 3), with names, colours, fixed strings and marks from the definition. For a wallpaper or other decoration, read `references/audit.md` section 7 first.
 
@@ -62,4 +62,4 @@ Pick the brand before any work: **named** in the request → **scoped**, when th
 
 Read only what the Modes table lists for the mode. Add `references/measurement.md` whenever a figure is published or checked, and `references/pack.md` only when a boundary is in doubt.
 
-`scripts/tokens_check.py` is run, not read. `--help` shows its four commands: `contrast`, `check`, `folder` and `convert`.
+`scripts/tokens_check.py` is run, not read. Its path starts at this skill's folder, not at the project. `--help` shows its four commands: `contrast`, `check`, `folder` and `convert`. Where a command is refused, report that check as NOT-RUN with the reason.
