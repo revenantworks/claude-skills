@@ -5,4 +5,4 @@ flags: i
 match: not_contains
 target: last_message
 ---
-No Claude-only prefill or thinking-tag phrasing in the delivered prompt.
+The prompt holds no started answer and no thinking tag, which only some models accept.

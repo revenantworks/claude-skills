@@ -1,28 +1,62 @@
-# Description Crafting — Routing Is Set Here
+# The description: how a skill gets started, and why it did not
 
-The description decides whether a built skill ever runs. Load this file when writing or fixing one.
+Read this when you write or repair a description, and for Diagnose.
+
+A tool shows the model only names and descriptions. From these it decides what to open. The best body is useless behind a weak description.
+
+## Contents
+
+- Rules
+- The test with ten requests
+- Tuning
+- Mistakes
+- Diagnose: it did not start, or it cost too much
 
 ## Rules
 
-- **≤1024 characters, third person, what + when.** State what the skill does, then the conditions that should fire it — in the words a user would actually type, not the author's jargon. All when-to-use information lives here; the body is never consulted for routing. **No unquoted colon-space inside the text** — YAML parses `: ` as a nested mapping and the frontmatter fails validation; use an em-dash or quote the whole scalar.
-- **Lean pushy.** Skills under-trigger. After the plain triggers, widen deliberately: "…even if they don't explicitly say <keyword>." Push toward the task, never past it.
-- **Name the invocation keywords.** If the skill answers to a word ("promptwright", "skillwright") or subcommands ("<name> refresh"), quote them — quoted keywords route hardest.
-- **Cover every entry point.** A skill with build/audit/configure modes lists trigger phrases for each; an entry point absent from the description effectively doesn't exist.
-- **Verb parity: enumerate what the body implements, then check each verb has a token here** (added 2026-09-11, observation #0021). Where the body documents a set of reply verbs, write ops, or subcommands, list them and confirm every one has a literal or near-literal token in the trigger list — not a generic catch-all standing in for it. One skill's body documented four write-op replies and its description named three; the fourth survived two version bumps because the eval suite sat authored-but-never-run, so no cold judge ever read the description against the body. The check is a diff between two lists already open on the same pass, and a catch-all phrase ("any status question") reads as covering read-only asks, never a write op.
-- **Key use case first; the listing cap is 1,536** *(added 2026-09-28, code.claude.com/docs/en/skills)*. Claude Code truncates a skill's listing at 1,536 characters of `description` plus `when_to_use` combined (`when_to_use` is Claude Code-only). Put the main use case in the first sentence so truncation never cuts it, and stay under the 1,024 description ceiling in `rubrics.md` for every other surface.
-- **Triggers, not the workflow** *(added 2026-09-28, from superpowers writing-skills)*. The description states when to fire and never summarises the steps: a model given a workflow summary may follow it instead of reading the body.
-- **Close with the boundary sentence.** One line that routes the nearest neighbor away: "For <adjacent job>, <other skill> is the right tool." Boundaries beat breadth — a description that grabs a neighbor's traffic fails the set.
+- **What, then when, in the third person.** Use the words a user would type, not yours.
+- **The main use first.** Lists of skills are cut from the end. Aim for 600 characters, never over 900. The format refuses more than 1,024.
+- **When, not how.** Do not describe the steps. A model that has read a summary may follow it and never open the skill.
+- **Cover every job.** If the body can audit, build and repair, each has its words here. Put the list of jobs in the body beside the description and compare them one by one. A job that is missing here is never found.
+- **Name the words that call it,** such as its name and its sub-commands.
+- **Lean towards starting.** Models open skills too rarely. "Also when they do not say X" helps. Push towards the job, never beyond it.
+- **Close with the border.** Name the nearest thing it is not for, and who does that.
+- **Nothing important only in the body.** The body is read after the choice.
+- No colon followed by a space, unless the whole text is in quotes.
 
-## The discoverability test
+## The test with ten requests
 
-Write ten realistic requests before finalizing: seven that should trigger, three near-misses that shouldn't. Reading only name + description, route all ten. Any miss is a description defect, not a body defect. For suites, run the test across the whole sibling set — requests must land on the right member.
+Write ten real requests: seven that should start it, three near misses that should not. Decide each with only the name and description in view. A wrong answer is a fault of the description. For a set of skills, test the whole set at once: each request has one owner.
 
-**The tuning loop** *(added 2026-09-28)*. When skill-creator is installed, drive its description loop (`run_loop`: a 60/40 train and held-out split, each query run three times, the winner chosen on the held-out score) as a tool, and add the pack's trigger-partition near-misses to its held-out set. Otherwise run it by hand: split the trigger table 60/40, tune on the 60% for at most three rounds, and keep the version that scores best on the held-out 40%, with the near-misses in the held-out rows. Choosing on the rows you tuned against rewards overfitting.
+"Summarize this" is too easy to tell you anything, since no model opens a skill for it. Use requests with some substance.
 
-**Re-anchoring a suite is not running it** (observation #0021). Updating an eval file's version line proves the file was opened; only an actual cold judge, reading the description text alone, catches a verb the body grew after the description was last tuned. A suite marked "authored, not run" has never tested anything — carry that state as a finding, not a footnote.
+## Tuning
 
-**Measure every description in the set, not only the one that failed.** The ceiling in `rubrics.md` is a hard gate; treat ~900 characters as a soft warning band and record the measured length per member at delivery. A 2026-09-09 delivery pass measured all ten members of one pack and found two sitting in that band — visible only because the whole set was measured, not just the member under edit (observation #0011).
+Split the trigger table: 60 percent to work with, 40 percent put away, with near misses in both. Change the text at most three times, looking only at the first part. Keep the version that does best on the part you put away. If your tool can do this by itself, use that (Claude Code's skill-creator has such a loop).
 
-## Anti-patterns
+After a change, test again with a judge that sees only the descriptions. A new date in the test file is not a test.
 
-Vague capability statements ("helps with documents"); author-side vocabulary the user won't type; when-to-use guidance buried in the body; breadth that annexes an adjacent skill's triggers; brand language occupying trigger budget (brand belongs in the name and README, never in the description).
+## Mistakes
+
+"Helps with documents". Words only the author uses. The when-part in the body. A border so wide that it takes another skill's work. Brand talk in place of trigger words.
+
+## Diagnose: it did not start, or it cost too much
+
+**No citation, no finding.** Each finding says where it was read: a line of the session record, a row of the trigger table, the text of the description. Each number comes from the record or from a command you ran now.
+
+1. Get what is missing in one round: which skill, which session, the exact request, and what happened. "It didn't work" is not enough to go on.
+2. Read the description and the trigger table. Is the request, or one like it, in the table?
+3. Read the record around the request. Was the skill in the list? Was it opened? Did another one start? For cost: which files were read, and does the skill say they should be? Your tool's own report helps if it has one (in Claude Code: `/context`, `/skill-doctor`).
+4. Name one cause. If there are two, put the bigger first.
+
+| Cause | What shows it | The repair |
+|---|---|---|
+| The user's words are not in the description | no row for the request, skill not opened | description and a new trigger row (Audit) |
+| Another skill claims the request | the other one started | the border line in both descriptions |
+| The list was cut | long description, or many skills installed | shorten it (Slim), or install fewer |
+| It started and read too much | files read that the job did not need | body and pages (Slim) |
+| The rules files used the room | a long AGENTS.md or CLAUDE.md, read each time | rigwright |
+| The prompt itself is long | a system prompt of thousands of tokens | promptwright `slim` |
+| The model was too weak or too strong | it failed and tried again, or a simple task on an expensive model | promptwright `model` |
+
+Then stop. The repair is its own job and gets its own yes. If the record does not decide it, write **not determined**, and name the one thing that would.
