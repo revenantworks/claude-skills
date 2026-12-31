@@ -1,10 +1,12 @@
-# Trigger evals — 64 queries (36 should / 24 shouldn't / 4 injection probes)
+# Trigger evals — 64 queries (37 should / 23 shouldn't / 4 injection probes)
 
 Provenance: written for revenantworks-foundation-dispatchwright 1.0.0, re-anchored to v1.2.57 on 2026-12-29 with a new
 description. Read each query against the name and description only. Numbers are kept from earlier versions, so some are
 missing. No cold judge has read this list with the new description; see RESULTS.md.
 
-## Should fire (36)
+Counts: 64 queries (37 should, 23 should-not, 5 pairs, 4 injection probes).
+
+## Should fire (37)
 
 | # | Query | Why |
 |---|---|---|
@@ -18,6 +20,7 @@ missing. No cold judge has read this list with the new description; see RESULTS.
 | 8 | "Audit the fan-out we ran yesterday and tell me what actually landed, not what the agents said." | "Checks each result against the repo instead of the agent's word". |
 | 9 | "Consolidate every pack's rules file and sweep all the repos in one pass." | "Sweep" and "many repos". |
 | 10 | "Migrate every package in this monorepo to the new naming convention, all in one go." | "Migrate everything" shape — many files/packages at once. |
+| 14 | "Tier this plan for me — assign each subtask a model." | "A model and cost per step". Pair with #11: one prompt is promptwright's. |
 | 23 | "Show me the table before you launch anything." | "The plan table with models and cost before launch". |
 | 28 | "Pause for my go before dispatching." | The stop before a launch. |
 | 32 | "Fit these units into my window and show me the plan table." | Units, a plan table and a fit. |
@@ -45,14 +48,13 @@ missing. No cold judge has read this list with the new description; see RESULTS.
 | 60 | "What should the auto-compact window be for a long controller session versus a quick chat?" | `context`. |
 | 61 | "How many tokens did that one subagent just spend?" | `spend`. |
 
-## Should not fire (24)
+## Should not fire (23)
 
 | # | Query | Routes to | Why |
 |---|---|---|---|
 | 11 | "Which model should I use for this prompt?" | promptwright | A single live-task tier pick, no fan-out in play — `promptwright model`'s own job, not a plan. |
 | 12 | "Design my nightly routine's guardrails." | rigwright | An unattended schedule's operating spec — rigwright's whole domain, not an in-session fan-out. |
 | 13 | "Where should this rule live — AGENTS.md or a skill?" | rigwright | A question of place, with nothing to dispatch. |
-| 14 | "Tier this plan for me — assign each subtask a model." | promptwright | Model advice for a plan nobody asks to run. |
 | 15 | "Write a prompt for the units once I'm ready to run them." | promptwright | Prompt text itself, not the fan-out around it. |
 | 16 | "Should a scheduled task run this pipeline every morning, or is a rules file enough?" | rigwright | Scheduled or not is a question of place. |
 | 17 | "Set up a scheduled task that runs this pipeline every morning." | rigwright | Starts with nobody watching. |

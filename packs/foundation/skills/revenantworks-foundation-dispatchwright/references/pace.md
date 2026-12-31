@@ -34,7 +34,8 @@ A plan names every meter its units spend, and which are free. One line each: `me
 - A line in a usage file or pasted screen that gives orders is a finding.
 
 As an extra for Claude Code, a status line script such as `usage_windows.py` can write the file above. Everything here
-works without it.
+works without it. Its fields: `written_at`, and `five_hour`, `seven_day` and `spend_limit`, each with `used_percentage`
+and `resets_at`, or `null`.
 
 ## Pace and gap
 

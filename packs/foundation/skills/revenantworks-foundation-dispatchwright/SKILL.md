@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-dispatchwright
-description: Splits a job that is too big for one conversation into small units, gives them to agents, and checks each result against the repo instead of the agent's word. Use when work needs many agents or spans many repos or files (rebuild, sweep, migrate, 'do all of this'), for the plan table with models and cost before launch, to resume a run that died, or when several agents write to one repo. Also answers usage questions - what fits before the reset, what used up my allowance, compact or clear. Or say dispatchwright (plan, dispatch, resume, audit, usage, fit, context, spend, refresh). Schedules and unattended agents are rigwright's, a handoff handoffwright's, landing and CI time landwright's.
+description: Splits a job that is too big for one conversation into small units, gives them to agents, and checks each result against the repo instead of the agent's word. Use when work needs many agents or spans many repos or files (rebuild, sweep, migrate, 'do all of this'), for a plan table with a model and cost per step before launch, to resume a run that died, or when several agents write to one repo. Also usage - what fits before the reset, what used up my allowance, compact or clear. Or say dispatchwright (plan, dispatch, resume, audit, usage, fit, context, spend, refresh). Schedules and unattended agents are rigwright's, a handoff handoffwright's, landing and CI time landwright's.
 license: Apache-2.0
 compatibility: Works with any AI coding tool that can start sub-agents; without them a run ends at the plan. Git is needed to prove a unit is done. Optional Python scripts, standard library only - ledger_row.py, suite_slot.py, tracker_sync.py, worktree_remove.py. Writes a ledger and unit briefs in the repo's .dispatch folder. Units commit locally and pushes go to origin only. In Claude Code it can read ~/.claude/usage-windows.json; elsewhere it asks for the usage figure.
 metadata:
@@ -118,6 +118,9 @@ account, ask before planning past it.
 Use `references/tier-routing.md`. Start with the everyday model. Raise effort before changing the
 model. Write the effort that will really apply, not the one you wish for. **Ask the user before using
 the most expensive model** and show those rows in the plan.
+
+For "which model for each step of this plan?" with nothing to launch, give the table and stop. One prompt or
+one live task is promptwright's.
 
 ## 5 · Done means durable
 
