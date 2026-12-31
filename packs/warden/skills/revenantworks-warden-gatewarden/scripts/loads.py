@@ -22,7 +22,7 @@ Kinds: 1 claude.ai sync twin (synced plus another copy) · 2 synced, no local co
 differ by hash) · 6 one plugin both installed and synced (the install wins, not a double
 load) · 7 a machine-driving skill on claude.ai (a review row, the owner's choice). A twin
 already set to "off" in skillOverrides reads `handled`. 8 MCP twin: a user, local or project MCP
-server that runs the same script as an installed plugin's server (`mcp_twins`; observation 0689).
+server that runs the same script as an installed plugin's server (`mcp_twins`).
 
 Output: names, redacted paths and SKILL.md hashes only; no file content is printed. The
 fix is a proposal: a complete skillOverrides block or one command. Applying a settings
@@ -264,7 +264,7 @@ def plugin_ids(home: Path, settings: dict) -> dict:
     """enabledPlugins ids no installed plugin carries, and installed ids enabledPlugins never names.
 
     A plugin rename leaves the old id in enabledPlugins and the new one out of it, so the new
-    plugin reads as disabled while every check run inside it stays silent (observation 0602).
+    plugin reads as disabled while every check run inside it stays silent.
     """
     enabled = settings.get("enabledPlugins") if isinstance(settings.get("enabledPlugins"), dict) else {}
     data = read_json(home / "plugins" / "installed_plugins.json")
@@ -451,7 +451,7 @@ def classify(name: str, srcs: list[dict], off: dict, retired: set[str], carried:
             fixes.append("re-upload the current skill zip on claude.ai by hand (Customize > Skills); "
                          "never switch it off there, that removes it from Cowork too")
         else:
-            fixes.append("copies differ: drift.py --pair LIVE TRACKED names the files")
+            fixes.append("copies differ: git diff --no-index <one copy> <the other> shows the lines")
         if status == "handled":
             status = "stale"
     if machine:
@@ -505,7 +505,8 @@ ORDER = {"finding": 0, "stale": 1, "review": 2, "handled": 3}
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
+                                 epilog='example: python loads.py --project . --json -')
     ap.add_argument("--home", default=os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude",
                     help="Claude Code config folder (default ~/.claude)")
     ap.add_argument("--project", action="append", default=[],

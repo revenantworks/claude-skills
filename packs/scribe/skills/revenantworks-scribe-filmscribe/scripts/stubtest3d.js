@@ -1,6 +1,13 @@
+const HELP=`Play a built 3D film page in a stubbed browser and count its errors; exits 1 when there are any.
+It runs the logic, not the picture. Example: node stubtest3d.js film3d.html`;
+if(process.argv.slice(2).some(a=>a==='-h'||a==='--help')){console.log(HELP);process.exit(0);}
+const need=(f,how)=>{if(!require('fs').existsSync(f)){console.error(`stubtest3d: ${f} is missing here. ${how}`);process.exit(1);}};
+const PAGE=process.argv[2];if(!PAGE){console.error('stubtest3d: name the page, for example: node stubtest3d.js film3d.html');process.exit(1);}
+need(PAGE,'Run python build3d.py.');
 // Stub test for the 3D film page: node stubtest3d.js film3d.html. Mocks THREE, the DOM and Web Audio, renders every 0.25 s of the timeline, then plays the whole film through the real loop.
-const fs=require('fs');const html=fs.readFileSync(process.argv[2],'utf8');
-const js=/<script>\n([\s\S]*?)<\/script>/.exec(html)[1];
+const fs=require('fs');const html=fs.readFileSync(PAGE,'utf8');
+const found=/<script>\r?\n([\s\S]*?)<\/script>/.exec(html);if(!found){console.error(`stubtest3d: ${PAGE} holds no film script`);process.exit(1);}
+const js=found[1];
 const errs=[];
 function El(tag){const o={tagName:tag,children:[],style:{},dataset:{},classList:{s:new Set(),add(...a){a.forEach(x=>this.s.add(x))},remove(...a){a.forEach(x=>this.s.delete(x))},toggle(x,f){if(f===undefined)f=!this.s.has(x);f?this.s.add(x):this.s.delete(x);return f},contains(x){return this.s.has(x)}},
  _l:{},addEventListener(e,f){(this._l[e]=this._l[e]||[]).push(f)},appendChild(c){this.children.push(c);return c},setAttribute(){},getBoundingClientRect(){return{left:0,width:1000}},querySelectorAll(){return []},querySelector(){return El('q')},insertAdjacentHTML(){},setPointerCapture(){},offsetWidth:10,closest(){return null},focus(){},scrollIntoView(){},contains(){return true},

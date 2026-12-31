@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post-commit nudge for revenantworks/claude-skills.
+"""Post-commit nudge for revenantworks/agent-skills.
 
 Wired as a PostToolUse hook on `git commit` calls (the `if` rules in
 .claude/settings.json; Bash and PowerShell each need one). It runs the read-only
@@ -22,7 +22,7 @@ LIMIT = 60  # seconds for the gate; the hook's own timeout in settings.json must
 
 
 def say(msg: list[str]) -> None:
-    print(json.dumps({"systemMessage": "claude-skills: " + " · ".join(msg)}))
+    print(json.dumps({"systemMessage": "agent-skills: " + " · ".join(msg)}))
 
 
 def main() -> int:

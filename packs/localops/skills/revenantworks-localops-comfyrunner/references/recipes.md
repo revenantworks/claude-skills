@@ -1,8 +1,7 @@
-# Recipes — what each model family needs before submit
+# Recipes: what each model family needs before submit
 
 **Read this file when:** Classify names the family of a workflow, or a submit came back with
-`node_errors`, or a job is a thumbnail. Measured times are this machine's, never a promise
-for another card.
+`node_errors`, or a job is a thumbnail.
 
 ## Contents
 
@@ -76,15 +75,9 @@ A family that is not installed is named with the job it would serve, never subst
 
 ### Style reference plus layout (IP-Adapter and ControlNet together)
 
-IP-Adapter carries a reference image's look; a ControlNet carries a layout (canny edges from the
-core `Canny` node, depth, lineart). Used together they compete, and IP-Adapter is what breaks
-first: at weight 0.7 with ControlNet at 0.6 the render streaks and over-saturates. A same-seed
-sweep on SDXL (Illustrious) gave clean output at **IP-Adapter Plus 0.35, linear, V only** with
-**ControlNet Union (ProMax) 0.55, ending at 0.7, cfg 5**. Keep IP-Adapter at or below about 0.4
-when a ControlNet is on, and let the ControlNet hold the layout. A union ControlNet needs
-`SetUnionControlNetType` (canny and lineart share one type) between the loader and
-`ControlNetApplyAdvanced`. Tune with a same-seed sweep of three variants and a contact sheet,
-never one render at a time.
+IP-Adapter carries a reference image's look, a ControlNet carries a layout (edges, depth, lines). Together they compete, and too much IP-Adapter gives streaks and harsh colours. **Keep IP-Adapter at or
+below about 0.4 and let the ControlNet hold the layout.** A start that was clean on SDXL (Illustrious): IP-Adapter Plus 0.35, linear, V only; ControlNet Union (ProMax) 0.55, ending at 0.7; cfg 5. A
+union ControlNet needs `SetUnionControlNetType` between the loader and `ControlNetApplyAdvanced`. Tune with three variants at one seed, side by side.
 
 ### Batching by model
 
@@ -92,8 +85,7 @@ The first load dominates a short job. Run a batch grouped by model (every Klein 
 Z-Image job), never interleaved; a switch evicts and reloads. `submit` refuses while the queue is
 not empty, so a batch is a sequential loop: submit, `wait`, submit the next. A refused
 submit exits with code 2: stop the loop on it. Families that share a text encoder
-(Klein and Z-Image both use `qwen_3_4b`) switch faster than unrelated ones, which the measured
-times show.
+(Klein and Z-Image both use `qwen_3_4b`) switch faster than unrelated ones.
 
 ### Reference edits (FLUX.2 Klein)
 
@@ -134,35 +126,20 @@ in the positive is drawn:
 
 | Family and job | Size | Steps | Measured | Source |
 |---|---|---|---|---|
-| Wan 2.2 TI2V 5B, plain decode | 1024×1024×121 | 20 | about 133 s a step; the decode crashed the machine | media-budgets.md section 1 |
-| SDXL base, image | 1024×1024 | — | 1.5 it/s | media-budgets.md section 3 |
-| FLUX.2 Klein 4B, one-reference edit | 512×512 test | 4 | 18-24 s | /history, 2026-10-02 |
-| FLUX.2 Klein 4B, one-reference edit | 1024×1024 | 4 | 50-70 s (first run includes the load) | /history, 2026-10-02 |
-| FLUX.2 Klein 4B, two-reference edit | 1024×1024 | 4 | 184-196 s | /history, 2026-10-02 |
-| Z-Image Turbo, text to image | 1024×1024 | 8 | 34 s first after a Klein session (text encoder already resident), 26 s warm | /history, 2026-10-03 |
-| SDXL (Illustrious XL), image | 1024×1024 | 24 | 20.8 s (512×512 test at 8 steps: 8.4 s) | /history, 2026-10-13, torch 2.14 ROCm 10.1 |
-| SDXL (Illustrious XL) + one LoRA, image | 1024×1024 | 24 | 25.6 s | /history, 2026-10-13 |
-| SDXL + IP-Adapter Plus + ControlNet Union, image | 1024×1024 | 24 | 36-42 s warm; 77.5 s first (loads included) | /history, 2026-10-13 |
-| BiRefNet-general cutout (RMBG node) | 1024×1024 | — | 20.7 s, first run including the model download | /history, 2026-10-13 |
+| Wan 2.2 TI2V 5B, video, plain decode | 1024×1024×121 | 20 | about 133 s a step; the decode crashed the machine | media-budgets.md section 1 |
+| SDXL (Illustrious XL), image | 1024×1024 | 24 | 20.8 s | /history, 2026-10-13 |
+| Z-Image Turbo, text to image | 1024×1024 | 8 | 34 s first, 26 s warm | /history, 2026-10-03 |
 | ACE-Step 3.5B, music | 30 s of audio | 50 | 25.6 s | /history, 2026-10-13 |
-| Any other family or size | — | — | not measured | the first clean test run measures it |
 
+All on one 16 GB AMD card. They show the order of size, and promise nothing for another card: your first clean test measures yours.
 A row is added only from a finished run's `/history` wall time, with its date, size, steps and
 decode settings. The test run (media-budgets.md section 6) is the measurement; a projection is
 never written here as a measured time.
 
 ## 4. Thumbnail brief
 
-For a video thumbnail generated in ComfyUI (obsrunner grabs frames from a recording; this is
-generating new art):
-
-- **Size:** 16:9 at 1280×720 or larger for a long video; 9:16 for a short. Generate near 1 MP
-  at the aspect, then upscale as a second pass to the target size.
-- **Text:** never generated. Leave clear space for a title; the words are placed afterwards
-  by hand or in an editor, and their wording is commscribe's.
-- **Faces and likeness:** only the user's own material, from a reference image the user
-  supplies.
-- **Output:** two to four candidates, each recorded with its seed, for the user to pick.
+Generate near 1 MP at 16:9 (9:16 for a short) and upscale to 1280×720 or more. Never let the model write the text: leave clear space for the title, whose words are commscribe's. A picture
+taken from a recording is whisperrunner's.
 
 ## 5. Refreshing this file
 

@@ -10,7 +10,9 @@ import io
 import json
 import math
 import os
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import tracemalloc
@@ -249,6 +251,44 @@ class AudioPostTests(unittest.TestCase):
         self.assertEqual(checks(rep["files"][0])["target"]["status"], "FAIL")
         self.assertEqual(code, 1)
 
+    def test_a_target_on_a_file_too_short_for_loudness_is_not_run(self):
+        f = self.wav("tick.wav", [tone(1000, 48000, 0.2, 0.126)])       # sample peak about -18 dBFS
+        code, rep = run_json("measure", f, "--target-lufs", "-18")
+        self.assertEqual(checks(rep["files"][0])["target"]["status"], "NOT-RUN")
+        self.assertEqual(code, 0)
+
+    def test_a_batch_with_a_short_file_uses_one_metric(self):
+        # same level everywhere: at 60 Hz the K-weighted figure and RMS differ by more than the spread
+        names = [self.wav(f"{n}.wav", [tone(60, 48000, s, 0.3)]) for n, s in (("a", 1), ("b", 0.2), ("c", 0.2))]
+        _, rep = run_json("measure", *names, "--category", "sfx")
+        self.assertEqual(rep["spread"]["metric"], "RMS")
+        self.assertEqual({checks(r)["category-spread"]["status"] for r in rep["files"]}, {"PASS"})
+
+    def test_loop_gap_adds_both_sides_and_sees_points_inside_the_file(self):
+        pad = [0.0] * 720                                               # 15 ms
+        f = self.wav("pad.wav", [pad + tone(480, 48000, 0.5, 0.5) + pad])
+        c = checks(run_json("measure", f, "--loop")[1]["files"][0])["loop-gap"]
+        self.assertEqual((c["status"], c["value"]), ("WARN", "30.0 ms"))
+        sound = tone(480, 48000, 0.2, 0.5)
+        g = self.wav("inner.wav", [sound + [0.0] * 9600 + sound + sound])
+        c = checks(run_json("measure", g, "--loop-begin", "9600", "--loop-end", "28800")[1]["files"][0])["loop-gap"]
+        self.assertEqual((c["status"], c["value"]), ("WARN", "200.0 ms"))
+
+    def test_a_wav_needs_no_temporary_folder_and_a_denied_one_never_ends_the_batch(self):
+        wav, mp3 = self.wav("ok.wav", [tone(440, 48000, 0.5, 0.3)]), self.dir / "x.mp3"
+        mp3.write_bytes(b"ID3" + b"\x00" * 60)
+        with mock.patch.object(ap.tempfile, "TemporaryDirectory", side_effect=PermissionError(13, "Permission denied")):
+            code, rep = run_json("measure", wav, str(mp3))
+        self.assertEqual([r["status"] for r in rep["files"]], ["measured", "ERROR"])
+        self.assertEqual(code, 2)
+
+    def test_a_pattern_the_shell_did_not_expand_is_expanded(self):
+        for n in ("s1.wav", "s2.wav"):
+            self.wav(n, [tone(440, 48000, 0.5, 0.3)])
+        code, rep = run_json("measure", str(self.dir / "s*.wav"))
+        self.assertEqual([Path(r["file"]).name for r in rep["files"]], ["s1.wav", "s2.wav"])
+        self.assertEqual(code, 0)
+
     # ---- whole-mix mode
     def test_mix_platform_targets_and_capture_length(self):
         s = tone(1000, 48000, 4, 0.0631)                               # stereo: about -24 LUFS
@@ -351,6 +391,21 @@ class AudioPostTests(unittest.TestCase):
         code, rep = run_json("measure", str(bad))
         self.assertEqual(rep["files"][0]["status"], "ERROR")
         self.assertEqual(code, 2)
+
+    def test_help_shows_an_example(self):
+        code, out = run("--help")
+        self.assertEqual(code, 0)
+        self.assertIn("audio_post.py measure theme.ogg --category music --loop", out)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not on PATH")
+    def test_flac_decodes_to_the_same_numbers_as_its_wav(self):
+        wav, flac = write_wav(self.dir / "t.wav", [tone(997, 48000, 1.0, 0.5)]), self.dir / "t.flac"
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(wav), str(flac)], check=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        code, rep = run_json("measure", str(wav), str(flac))
+        self.assertEqual(code, 0)
+        a, b = rep["files"]
+        self.assertAlmostEqual(a["integrated_lufs"], b["integrated_lufs"], places=3)
 
     def test_usage_error_exit_2(self):
         with contextlib.redirect_stderr(io.StringIO()):

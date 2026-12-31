@@ -1,21 +1,18 @@
-# CI guards — the assertion shapes, with worked bash
+# CI guards: checks that can fail
 
-Loaded by **Entry — Guard**, and by **Entry — Check** step 4 to find the pinned counts. The bash here is for a GUT run under GitHub Actions; the
-shapes are runner-agnostic, the commands are not.
+Read this for `guard`, and in `check` when you look for the pinned counts. The shapes fit any test runner. The commands
+are for GUT under GitHub Actions.
 
 ## Contents
 
-1. The full guard, annotated
-2. Why the floor is bounded rather than exact
-3. The honest-red pattern
-4. Guard smells
+1. The full guard
+2. Why the test count is a floor, and the script count is exact
+3. A known failure stays visible
+4. Guards that look fine and are not
 5. What "green" means
 6. Every script parses
-7. What a green guard proves
 
----
-
-## 1. The full guard, annotated
+## 1. The full guard
 
 ```yaml
       - name: Tests
@@ -30,6 +27,8 @@ shapes are runner-agnostic, the commands are not.
           # by exact text in ci/benign-errors.txt, each with a comment saying why.
           ERR='SCRIPT ERROR|Parse Error|Failed to load|Cannot open file|Resource file not found'
           ERR="$ERR|Failed loading resource"
+          # Without the file grep stops with an error, and the `if` below would read that as clean.
+          [ -r ci/benign-errors.txt ] || { echo "ci/benign-errors.txt is missing"; exit 1; }
           if grep -E "$ERR" gut.log | grep -v -F -x -f ci/benign-errors.txt; then
             echo "engine errors (above)"; exit 1
           fi
@@ -57,63 +56,39 @@ shapes are runner-agnostic, the commands are not.
             || { echo "the floor is $slack behind the suite -- raise TESTS_FLOOR to $tests_count"; exit 1; }
 ```
 
-Four things that are easy to get wrong:
+Easy to get wrong:
 
-- **`set -o pipefail` is load-bearing.** Without it, `godot ... | tee` returns `tee`'s
-  status and a crashed runner passes the step.
-- **The error grep runs first, and it greps the whole marker set.** Order is the rule, not a
-  preference. `SCRIPT ERROR` alone misses a missing resource or an unopenable file, and
-  Godot's exit code does not cover for it. The allow-list is exact lines, never a pattern:
-  a broad exclusion hides the next real error of the same shape. An empty allow-list file
-  must still exist, or `grep -f` fails the step for the wrong reason.
-- **The `-n` check on `tests_count` is not paranoia.** If the summary format changes, the
-  arithmetic comparison silently becomes a string test against empty and the guard stops
-  guarding. Fail on the missing line instead.
-- **Anchored patterns.** `^\s*Scripts\s+43\s*$` matches the summary row and not a passing
-  mention of the word elsewhere in a 100 KB log.
+- **43 and 411 are examples.** Put in the totals you counted in this project.
 
-## 2. Why the floor is bounded rather than exact
+- **Keep `set -o pipefail`.** Without it the step returns the status of `tee`, and a crashed runner passes.
+- **Look for error lines before you read the summary.** Godot can log an error and still exit 0. The list of harmless
+  lines holds exact lines, never a pattern. The file must exist even when it is empty.
+- **Fail when the `Tests` line is missing.** Otherwise a changed summary format turns the guard off without a word.
+- **Anchor the patterns**, so they match the summary row and not a line that mentions the word.
 
-Both assertions in the same step are written at the same time against the same run for the
-same purpose, and they decay at completely different rates.
+## 2. Why the test count is a floor, and the script count is exact
 
-| | Exact assert | Bare floor |
-|---|---|---|
-| Can go stale silently | no | **yes** |
-| Maintenance moment | every change, enforced by a red build | none |
-| Cost of a real change | edit one number | nothing, so nobody edits it |
-| Failure it leaves open | none | anything inside the margin |
+The script count changes rarely, so an exact check costs little and cannot go stale. The test count changes with almost
+every commit. An exact check there teaches people to edit the number without reading it. A bare floor is worse: every new
+test widens the gap, and that many tests can vanish while CI stays green. So use a floor, print the gap on every run, and
+fail when the gap grows too large. Ten is a fair limit for a suite that gains a few tests a week.
 
-Making the test count exact too is the tempting wrong fix: a total that legitimately moves
-on nearly every commit turns every real change into a two-line change, and trains people to
-edit the number without reading it. Bounding the slack keeps the floor cheap and gives it
-the one property it lacked — it now fails when it falls behind, and names the number to
-raise it to.
+**An exact check never takes its expected total from the floor or from a document.** Both may lag. Run the base once,
+or count its test functions with the command below (one sum, inner classes included, in any shell). Do it before the long
+run, and stop at once when the numbers differ.
 
-Pick `SLACK_MAX` from how fast the suite grows. Ten is right for a suite adding a few tests
-a week; smaller for a stable one.
+```
+python -c "import subprocess as s; print(len(s.check_output(['git','grep','-hE','^[[:space:]]*func test_','<base>','--','tests/']).splitlines()))"
+```
 
-**A floor lets the documented figure lag, so an exact check never takes it as its baseline**
-(observation 0697). Where a pull request may add tests without moving the floor or the doc's
-count line, the expected total for an exact check (a land walk, a count sync) comes from the
-tree at its base: a static count of test functions (`git grep -c '^func test_' <base> --
-tests/`) or a baseline run, never the doc line or a remembered number. Run that count first,
-before anything long: a 103-minute walk once ran green on both platforms and failed on its
-last line, 6811 against an expected 6809 taken from a doc that lagged main by two. A tool
-that takes an expected total compares it with the static count at start and exits at once on
-a mismatch, naming both figures.
+## 3. A known failure stays visible
 
-## 3. The honest-red pattern
-
-A check that fails because the game genuinely fails is information. Keep it running and
-keep it visible — and **assert how it fails, not only that it does.** A bare
-`continue-on-error` tolerates any failure. When the failure changes shape (the harness now
-dies before it reaches the measurement it is named for) the log still prints the same
-"failed, continuing" line, and everyone matches it against the documented reason.
+A check that fails because the game really fails is information. Keep it running, and check **how** it fails. A bare
+`continue-on-error` accepts any failure, also the day the script crashes before it measures anything.
 
 ```yaml
-      # Known red, pending the user's ruling on <decision id>: the harness fails
-      # its own survival bar. Remove this wrapper when that ruling closes.
+      # Known red, pending a decision on <id>: the harness fails
+      # its own survival bar. Remove this wrapper when that is decided.
       - name: Survival year (known red)
         run: |
           set +e
@@ -128,212 +103,68 @@ dies before it reaches the measurement it is named for) the log still prints the
             || { echo "known-red check failed for an unexpected reason"; exit 1; }
 ```
 
-The step is now a real guard: it fails when the pinned fragment is absent **or** when the
-check starts passing, and stays green only while the failure is the documented one. The
-comment carries what the tolerance costs: **which ruling it waits on, and the condition that
-removes it.** A tolerance with no comment becomes permanent, and a permanent one is the same
-as deleting the check with extra steps. The same holds for every other way of turning a
-failure into a note: a skipped test, a quarantined case, an expected-failure marker, a
-known-issue line in a status file. Each carries the failure's signature, not just its
-existence. A local-CI runner fails on any skip not in its reviewed list; adding that gate
-finds old silent skips on its first run, and a skip guarded on a tracked file's presence
-skips in every clone, hosted CI included (#0490; gatewarden's ci_stamp holds the stamp side).
+This step fails when the expected message is missing, and also when the check starts to pass. The comment says which
+decision it waits for and when the wrapper goes. The same rule holds for a skipped test, a quarantined test and a line in
+a list of known issues. Never lower the bar until the check passes.
 
-A design that depends on a measurement names the harness by **file and function**, never by
-a label ("the tool policy"). When that harness goes known red, the design's measurement row
-is flagged in the same commit.
+## 4. Guards that look fine and are not
 
-Never soften the bar itself. A survival floor lowered until the check passes is not a check.
-
-## 4. Guard smells
-
-- **A guard that can fail three ways with one message.** Diagnosing it costs more than it
-  saves. One guard, one reason.
-- **An expected number with no comment saying where it came from.** The next person cannot
-  tell a deliberate bar from a stale one, so they raise it to match the failure.
-- **A number in the guard, in a doc, and in a handoff, with nothing reconciling them.**
-  Pick one home; have the others quote it and name the source.
-- **A guard that only runs on one branch.** It is not a guard, it is a preference.
-- **A step that reports a figure it did not compute.** If the step prints a frame rate it
-  read from another job's summary, it is repeating a claim, not making one.
-- **Known red with no signature.** A `continue-on-error` (or skip, or quarantine) that does
-  not grep for its expected failure fragment. Section 3.
-- **A guard narrower than its name.** A check called "no one starves" that only tests the
-  first day. The failure message names its actual subject (what was checked, over which
-  population, at which tick), and a design that cites the guard quotes its assert line,
-  not its name.
-- **Pins over a dead state.** A set of pinned values taken at checkpoints that are all the
-  same state (everyone is dead by the first one, the store is empty at all three) collapses
-  silently: every later change "keeps" the pins. Assert the checkpoints are distinguishable
-  (`assert_ne(mid, final)`, a precondition such as heads > 0 at each one), and pair every
-  "over all X" invariant with a positive control that X was actually exercised.
-- **A source scan that names its files** (observation 0555). A test that reads a script's source
-  for a forbidden call, or a guard that walks a hand-kept list of files, checks those files, not
-  the feature. When the code moves (a split, a new file), the scan stays green over code it no
-  longer reads. GDScript's `get_script_constant_map()` holds only that script's own constants,
-  not inherited ones, so a lookup by constant goes blind the same way. Glob the directories,
-  assert how many files the scan read and name them, walk the base-script chain for constants,
-  and plant one violation in a moved or new file to prove the scan still fails. In one split of
-  a 7,300-line script into seven, four tests and one runtime lookup outside `tests/` went blind
-  while every run stayed green.
-- **A short-run mode a gate tool inherits** (observation 0553). A switch that makes a check
-  cheaper by checking less is refused by every tool that gives a gate verdict, not cleared by the
-  one tool that sets it. `test-tiers.md` section 7.
-- **A default that exists only in the source repo.** Print what it resolved to, and name every
-  variable in the CI page.
-- **A lint or parse step with a folder list.** A helper script outside the list can stay broken
-  across many commits, each unit calling the error older than its own change. Section 6.
-- **A toolchain fetch with no retry** (observation 0639). The engine download (and any other
-  network fetch in an install step) carries a bounded retry before its checksum check:
-  `curl -fL --retry 4 --retry-delay 5 --connect-timeout 20 -o godot.zip <url>` (curl's
-  `--retry` covers timeouts and 408, 429 and 5xx). The retry sits before the integrity check,
-  never in place of it. One HTTP 504 from the release host once failed a main run in 9 s,
-  before any check ran. When two reds arrive together, read each run's log on its own before
-  naming one cause.
-- **A per-platform fixture changed on one platform only** (observation 0668). A check that
-  reads `*_linux.txt` on CI and `*_windows.txt` on the rig holds a pair. A commit that re-takes
-  one side re-takes the other or names it as owed, and a guard (CI or pre-push) fails when one
-  side of a pair changes alone. Twenty-two pull requests once landed on Linux CI alone: three
-  re-took only the Linux HUD dumps, the Windows walk on main stayed red for days, and nobody saw
-  it until a land needed that walk. A platform whose only verdict is a step some lands skip
-  rots silently.
+- **Nobody saw it fail.** Take each new guard out once, on a copy, and name the test that goes red. Match the guard's own
+  message, not any error. Prove it is wired by running the real caller without it.
+- **It can fail in three ways with one message.** One guard, one reason.
+- **Its number has no source.** Say in a comment which run or command produced it. Keep the number in one place and let the
+  documents quote it.
+- **It checks less than its name says.** "No one starves" that tests only the first day. The message names what was
+  checked, over which cases, up to which tick.
+- **It compares dead states.** Pinned values taken when every colonist is already dead never move again. Check that the
+  checkpoints differ and that the thing you count exists.
+- **It reads source files by name.** When code moves to another file, the scan stays green over code it no longer reads.
+  Scan the folder, check how many files were read, and plant one violation in a moved file to see it fail.
+  `get_script_constant_map()` lists only a script's own constants, not inherited ones.
+- **It covers a hand-kept list of folders.** A helper outside the list can stay broken for weeks. See section 6.
+- **It covers one platform.** When a fixture exists once per platform, a change to one side also renews the other side or
+  names it as owed, and a guard fails when only one side moved.
+- **A download has no retry.** Use a bounded retry (`curl -fL --retry 4 --retry-delay 5 --connect-timeout 20`) before the
+  checksum, never in place of it.
+- **A gate accepts a cheaper mode.** See `test-tiers.md` section 4.
 
 ## 5. What "green" means
 
-**Green means every step the CI file runs, and the list of those steps is read from the
-workflow file — never from a document that describes it.** A brief, a README, a CLAUDE.md or
-a reviewer's checklist is a copy of the verification contract, and a copy drifts the moment
-the contract grows a step. In one real project the workflow gained a lint step; every brief
-written afterwards restated the older list, three review rounds reported green on every check
-they had been told about — and they were green, for the checks named — while two pushes sat
-red on lint alone over thirty findings in a single new test file. Nobody ran the linter
-because nobody was told to, and the reviewer was reading the same list as the implementer, so
-the gap was invisible from inside the work.
+**Green means every step the workflow file runs.** Read the list from that file now. A brief, a README, an AGENTS.md or a
+CLAUDE.md is a copy, and copies fall behind.
 
-So: derive the checklist by opening `.github/workflows/ci.yml` (or the runner's equivalent)
-at the moment the checklist is written, name that file in it, and quote each step's own
-command rather than a paraphrase. A check nobody is told to run is a check nobody runs.
-
-The consequences:
-
-- **A push is verified by the remote run on that commit, not by a local pass.** A sha on
-  `origin` says the work arrived, not that it is green.
-- **The local CI is the push verdict only on the head that is pushed, and only through the
-  stamp the push gate reads.** A full local run made bare, or before the land commit (counts,
-  docs, CI literals), proves a head nobody pushes, and the gate sends it round again: write the
-  land commit first, then run the suite once through the stamp (observation 0433).
-- **A stamp that a run happened is not a result.** A verify hook that accepts a turn because
-  a marker file is newer than the last edit records that something ran, not what it found.
-  Verification is the recorded numbers (script, test and failure counts from a run on that
-  commit); with none recorded, the check is UNMEASURED.
-- **A red step hides every step after it.** While an early gate is red the later steps never
-  execute, so their results are *unverified*, not passing. In one run that gap ran eight
-  commits deep: the first CI run to reach the test step failed two tests that had been green
-  locally on every one of them, for a reason no local run could have shown
-  (`determinism-and-state.md` section 3). A red gate loses its own signal and the signal of
-  everything downstream, and work that lands on a red base inherits an unknown — say so
-  rather than calling it untested.
-- **A change that removes a platform's pins lands through a branch.** When only the CI
-  runner can produce one platform's pinned values, push the change to a branch first. Its
-  CI run fails on exactly the expected tests; derive that platform's values from the log,
-  commit them on the branch, and let the branch go green. `main` fast-forwards only to the
-  green commit, so it never goes red. Landing on `main` and re-pinning afterwards spends the
-  green base every later merge depends on.
-- **A guard that skips a branch-tested sha works only with a fast-forward** (observation 0467).
-  A CI file whose main job skips a sha that already has a green run saves the suite only when
-  `main` moves to that same sha. A PR merge commit is a new sha, so the full suite runs again
-  on `main`. Read the workflow's triggers, guards and dispatch paths before a land rule adds a
-  run.
-- **A check that compares a measured font width to a constant states the constant's platform**
-  (observation 0509). Fonts measure differently on Linux and Windows: a HUD check equal on the
-  Windows walk failed in the Linux CI job after hours of test jobs. Store the constant per
-  platform or compare with a tolerance. A test that fakes the platform stubs the module's own
-  `os` object, never the global `os.name`: patching it to `"nt"` built a `WindowsPath` on the
-  Linux runner.
-- **Code that talks to the operating system needs each CI platform's proof before the land**
-  (observation 0447). `OS.is_process_running`, `OS.kill`, file locks, absolute paths, line
-  endings and cleanup on quit behave differently across platforms: on Linux,
-  `is_process_running` raises for a pid that is not the caller's child. A change touching any of
-  them runs its tests on every platform the CI file runs (the local Linux container where one
-  exists) before it lands; a Windows-only green is a one-platform verdict.
-- **A local stand-in for a CI step owes that step's other commands** (observation 0565). A
-  local walk that replaces a step with its own run (a sharded GUT run for the Tests step)
-  proves only what it ran: a tool test on another line of the same step never ran, local read
-  GREEN, and the branch failed four minutes in. The stand-in runs every other command line of
-  the step as written and reports each, and its parity check fails on a step command it does
-  not run.
-
----
+- **A push is proven by the run on that commit.** That the commit arrived says nothing about its tests.
+- **A marker file that says "verified" proves that something ran, not what it found.** Without recorded script, test and
+  failure counts for that commit the check is UNMEASURED.
+- **A red step hides every step after it.** Those are unverified, not passing.
+- **A local replacement for a CI step runs every command of that step.** A local test run that leaves out the tool tests on
+  the next line of the step reads green too early.
+- **Prove each platform that CI runs** when the change touches processes, file locks, paths, line endings or measured font
+  sizes. These differ between Linux and Windows.
+- **Pinned values that only a CI machine can produce come through a branch.** Let the branch fail on exactly those tests,
+  take the values from its log, commit them there, and merge when it is green. The main branch never goes red.
 
 ## 6. Every script parses
 
-A lint step covers the folders it names, and a suite drops a script it cannot parse, so a helper
-outside both can stay broken with every check green. Parse every `.gd` file the repo holds:
+A linter covers the folders it is given. A test runner drops a file it cannot read. So a helper outside both can stay
+broken while everything is green. Parse every `.gd` file:
 
 ```
-python scripts/godot_check.py --project <repo root> --parse-all [--exclude "<path>=<reason>"]...
+python <skill-dir>/scripts/godot_check.py --project <repo root> --parse-all [--exclude "<path>=<reason>"]...
 ```
 
-- **What it runs.** The headless import of each project that holds a script, nested projects
-  included, then `godot --headless --path <project> --check-only -s res://<file>`, per file. Godot's
-  own parser sees what a lint cannot, such as a private helper whose name matches a virtual of the
-  engine class it extends (a signature mismatch, and the whole script fails to load). A failure is a
-  nonzero exit or an error marker. One exception: an engine crash that names no error (a signal, or
-  a Windows 0x8… / 0xC… status) is run once more and printed as a `note` line; a second crash fails.
-  A note that names the same file in two runs is a finding, not load: its static initialiser may be
-  the crash.
-- **It runs some of the code.** `--check-only` runs no `_init` and no `_ready`, but static
-  initialisers do run: a `static var x = _boom()` and a `static func _static_init()` both ran and
-  exited 0 (Godot 4.7.2). So this is not a sandbox. Do not point it at code you would not run: in CI,
-  a pull request's code from outside runs with whatever the job can reach, so give that job no
-  secrets, or run the step only on a branch you trust.
-- **It writes.** The import writes `.godot/`, a `.gd.uid` beside each script that lacks one, and
-  `.import` files beside assets, in every project it finds. Run it on a clean checkout, so that what
-  it wrote cannot mix with your own changes.
-- **The positive control.** Before any file, Godot must reject a broken script and accept a valid
-  one. Otherwise the run is NOT-RUN (exit 3): a check that cannot see a parse error proves nothing.
-  Both go in a temp folder under `.godot/` and by `res://`, the route the real files take, and are
-  removed after.
-- **What fails the run, beyond a file that does not parse.** A folder it cannot read, a linked folder
-  holding `.gd` files, a file with no `project.godot` at or above it, an exclusion that matches no
-  file, a failed import, and finding nothing to parse. None of these reads as clean. An error marker in the import alone does not fail
-  it: the per-file list says which script, and the Check entry judges the rest of the import.
-- **What it reads.** Everything under `--project` but hidden folders (`.git`, `.godot`, tool
-  folders), so `addons/` and a `.gdignore` folder are parsed too. A linked folder is not followed:
-  with scripts inside it fails the run, without them it is printed. A file or linked folder meant to
-  be left out, such as a parser test's input, needs `--exclude` with its reason, which the report
-  prints.
-- **Cost.** About 0.25 s a file on the build machine: 301 files took 78 s serial, 25 s at `--jobs 4`
-  (the default ceiling) and 16 s at `--jobs 8` (Godot 4.7.2, 2026-11-03). Run it on a schedule or on
-  merge if that is more than the push can bear; do not narrow the folders.
+- **A CI workflow has no skill folder.** Copy the script into the repository and let the workflow call that copy.
+- **Use it on code you trust.** Parsing runs no `_init` and no `_ready`, but static initialisers do run. In CI, give a job
+  that parses a stranger's pull request no secrets.
+- **It writes.** The import creates `.godot/`, `.uid` and `.import` files. Start from a clean checkout.
+- **It tests itself first.** Godot must reject a broken script and accept a valid one. Otherwise the result is NOT-RUN
+  (exit 3).
+- **It also fails on** a folder it cannot read, a linked folder with scripts in it, a script in no project, an exclusion
+  that matches nothing, a failed import, and nothing found to parse.
+- **It looks everywhere** except in hidden folders, so `addons/` counts too. A file that is broken on purpose needs
+  `--exclude` with a reason.
+- **A crash of the engine itself** is tried once more and printed as a note. The same file in two notes is a finding.
+- **Time:** about a quarter of a second a file, less with `--jobs`. If that is too much for every push, run it at each
+  merge. Do not leave folders out.
 
-Where the repo does not carry the script, the same shape in a workflow step, under the same warning
-about static initialisers and a pull request's code:
-
-```yaml
-      - name: Every script parses
-        run: |
-          godot --headless --import > /dev/null 2>&1 || true
-          # The positive control: if this parses clean, the step proves nothing.
-          printf 'extends RefCounted\nfunc x(:\n\tpass\n' > .godot/parse_control.gd
-          if godot --headless --check-only -s res://.godot/parse_control.gd > /dev/null 2>&1; then
-            echo "::error::a broken control script parsed clean"; exit 1
-          fi
-          fail=0
-          while IFS= read -r f; do
-            if ! godot --headless --check-only -s "res://${f#./}" > parse.log 2>&1 ||
-               grep -qE 'SCRIPT ERROR|Parse Error|Failed to load' parse.log; then
-              echo "::error file=$f::does not parse"; cat parse.log; fail=1
-            fi
-          done < <(find . -name '*.gd' -not -path './.*')
-          exit "$fail"
-```
-
-## 7. What a green guard proves
-
-- **Each new guard is seen to fail.** After the tests are final, take each new guard out once (on
-  a copy, or with a restore at the start) and name the failing test. The first mutant is a
-  control. Match the guard's own message, not any error. (0777)
-- **Values come from the real source.** A guard reads the switch registry, the engine or a real
-  trace, or a second test compares its stand-in with that source. Prove a guard is wired by
-  running the real caller with the guard removed. (0778)
+Without the script, mark this check NOT-RUN. A linter or a green test run does not stand in for it.

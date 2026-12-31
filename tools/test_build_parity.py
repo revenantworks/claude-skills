@@ -65,46 +65,6 @@ class ParityLoadedFromFolder(unittest.TestCase):
         self.assertNotIn("loaded from checkout", out)
 
 
-class ParityCoversMods(unittest.TestCase):
-    """B7 (observation 0420): a stale mod cache is drift, even while the CLI reports a checkout load."""
-
-    def setUp(self):
-        import shutil
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.home = Path(tmp.name)
-        plugins = self.home / ".claude" / "plugins"
-        self.cache = plugins / "cache" / "revenantworks" / "vigil" / "1.0.0"
-        shutil.copytree(build.MODS / "vigil", self.cache,
-                        ignore=shutil.ignore_patterns(*build.PARITY_SKIP, "*.pyc", "node_modules"))
-        (plugins / "installed_plugins.json").write_text(json.dumps({"plugins": {"vigil@revenantworks": [
-            {"scope": "user", "version": "1.0.0", "installPath": str(self.cache)}]}}), encoding="utf-8")
-
-    def run_parity(self):
-        out = io.StringIO()
-        folders = {"vigil@revenantworks": str(build.MODS / "vigil")}
-        with mock.patch("pathlib.Path.home", return_value=self.home), \
-                mock.patch.object(build, "_plugin_folders", return_value=folders), redirect_stdout(out):
-            rc = build.parity({}, mods=["vigil"])
-        return rc, out.getvalue()
-
-    def test_mod_cache_matching_the_checkout_is_clean(self):
-        rc, out = self.run_parity()
-        self.assertEqual(rc, 0, out)
-        self.assertIn("the CLI says loaded from checkout", out)
-
-    def test_mod_cache_one_commit_stale_is_drift(self):
-        stale = sorted(p for p in self.cache.rglob("*.ts") if p.is_file())[0]
-        stale.write_text(stale.read_text(encoding="utf-8") + "\n// one commit older\n", encoding="utf-8")
-        rc, out = self.run_parity()
-        self.assertEqual(rc, 1, out)
-        self.assertIn("DRIFT", out)
-        self.assertIn(f"differs: {stale.relative_to(self.cache).as_posix()}", out)
-
-    def test_the_mod_list_holds_dash_and_privacy(self):
-        self.assertEqual(build.mod_plugins(), ["shroud", "vigil"])
-
-
 class PluginFolders(unittest.TestCase):
     def test_reads_read_from_folder_out_of_plugin_list_json(self):
         listing = [{"id": PLUGIN_ID, "readFromFolder": "/clone/packs/foundation"},

@@ -110,9 +110,9 @@ def parse_ledger(text, item_pattern=ITEM_ID):
         recovery = None if exited else {"since": m.group(1).strip(), "what": m.group(2).strip(),
                                         "fixer": m.group(3).strip(), "rule": "nothing lands until green"}
     meters = None
-    for m in re.finditer(r"Meters at [^(]*\(([^)]+)\):\s*weekly all-models (\d+)%,\s*weekly Fable (\d+)%"
+    for m in re.finditer(r"Meters at [^(]*\(([^)]+)\):\s*weekly (?:all-models )?(\d+)%,\s*(?:weekly Fable|top model) (\d+)%"
                          r"(?:,\s*resets ([\d-]+))?", text):
-        meters = {"at": m.group(1), "weekly_all": int(m.group(2)), "weekly_fable": int(m.group(3)),
+        meters = {"at": m.group(1), "weekly_all": int(m.group(2)), "weekly_top": int(m.group(3)),
                   "resets": m.group(4)}
     return {"units": units, "order": order, "recovery": recovery, "meters": meters, "warnings": warnings}
 
@@ -218,7 +218,11 @@ def _read(p):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="example:\n  python tracker_sync.py check --ledger LEDGER.md --tracker LEDGER.tracker.json\n"
+               "  python tracker_sync.py render --ledger LEDGER.md --tracker LEDGER.tracker.json --out page.html\n"
+               "exit codes: 0 in step, 1 check found drift, 2 refused or a file could not be read")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("render", "check"):
         s = sub.add_parser(name)
@@ -231,7 +235,21 @@ def main(argv=None):
             s.add_argument("--now")
             s.add_argument("--force", action="store_true")
     a = ap.parse_args(argv)
+    try:
+        return run(a)
+    except json.JSONDecodeError as e:
+        print("tracker_sync: %s is not valid JSON: %s" % (a.tracker, e), file=sys.stderr)
+    except re.error as e:
+        print("tracker_sync: run.item_pattern in %s is not a valid pattern: %s" % (a.tracker, e), file=sys.stderr)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        print("tracker_sync: %s" % e, file=sys.stderr)
+    return 2
+
+
+def run(a):
     tracker = json.loads(_read(a.tracker))
+    if not isinstance(tracker, dict):
+        raise ValueError("%s does not hold one JSON object" % a.tracker)
     ledger = parse_ledger(_read(a.ledger), tracker.get("run", {}).get("item_pattern", ITEM_ID))
     for w in ledger["warnings"]:
         print("WARN " + w)

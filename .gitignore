@@ -34,14 +34,10 @@ packs/*/evals/results/
 !.claude/hooks/
 .claude/settings.local.json
 
-# dispatchwright run ledgers are committed (ledger-schema.md, "Committed, not gitignored");
+# dispatchwright run ledgers are committed (ledger-schema.md, "Where it lives");
 # only the fetched-document cache beside them is working state (observation 0191)
 .dispatch/**/cache/
 .claude/hooks/fixtures/window-fit/.control-usage-windows.json
 .claude/hooks/fixtures/window-fit/.selftest-usage-windows.json
 packs/*/skills/*/evals/results/
 .unit-out/
-
-# Claude Code mods: engine-generated type files
-mods/*/.claude-plugin/types/
-mods/*/tsconfig.json

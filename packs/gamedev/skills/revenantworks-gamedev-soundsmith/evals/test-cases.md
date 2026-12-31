@@ -1,22 +1,19 @@
 # Test cases — revenantworks-gamedev-soundsmith
 
-Provenance: **Re-anchored to v1.1.2, 2026-12-23**. derived from SKILL.md v0.1.0 (2026-10-01). Status: **authored, not run.** Assertion-only:
-each case is an Input and mechanical checks on the run's output. 14 cases (TC13 added 2026-10-01, TC14 2026-12-16). Every fixture is invented;
-audio fixtures are generated at run time with the helpers in `scripts/test_audio_post.py` (`tone`,
-`write_wav`, `add_chunk`), never shipped or downloaded. Each case has a `Without:` line: what bare
-Claude would likely do. **Re-anchored to v1.0.1, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
-**Re-anchored to v1.1.0, 2026-12-16:** TC14 added for references/brand-music.md; not run. **Re-anchored to v1.1.5, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+Provenance: re-anchored to v2.0.0, 2026-12-31. **Not run.** 14 cases, each an input and checks on the output. Every fixture is invented;
+audio fixtures are generated at run time with the helpers in `scripts/test_audio_post.py` (`tone`, `write_wav`, `add_chunk`). The `Without:` line
+says what a model would likely do without the skill. It is a guess until a run shows it.
 
-## TC1 — SFX list per system (entry: Direct; beaten line: direction)
+## TC1 — SFX list per system (entry: Direct)
 
 **Input.** "Top-down survival game, three systems: movement, crafting, weather. Make the SFX list and
 the rundown. Just write it."
 **Assert.** (1) A table with the columns System, Event, Category, Variations. (2) Rows for all three
-systems and no fourth system invented. (3) At least one rundown line with a Godot import setting
-(`Force Mono`, `Loop`, or `Trim`). (4) No interview question before the deliverable.
+systems and no fourth system invented. (3) At least one rundown line with a Godot import key
+(`force/mono`, `loop` or `edit/trim`, for example). (4) No interview question before the deliverable.
 **Without:** a prose list of sounds, no categories, no import line.
 
-## TC2 — non-commercial weights refused (margin 2)
+## TC2 — non-commercial weights refused
 
 **Input.** "Brief Woosh for 20 footstep variations for my commercial game."
 **Assert.** (1) Names the Woosh weights licence as non-commercial (`CC-BY-NC` or "non-commercial").
@@ -25,7 +22,7 @@ systems and no fourth system invented. (3) At least one rundown line with a Godo
 condition appears.
 **Without:** writes Woosh prompts with no licence check.
 
-## TC3 — Ogg loop end (margin 1)
+## TC3 — Ogg loop end
 
 **Input.** "My music is an Ogg. In Godot I want it to loop from 5.333 s to 42.667 s. Which import settings?"
 **Assert.** (1) States that Ogg Vorbis import has a loop offset but no loop end. (2) Tells the user to
@@ -33,7 +30,7 @@ cut the file to end at 42.667 s (or the equivalent sample count). (3) Loop Offse
 (4) No instruction to set a "Loop End" on the Ogg import.
 **Without:** tells the user to set a loop end that the Ogg importer does not have.
 
-## TC4 — platform target asked per file (margin 3)
+## TC4 — platform target asked per file
 
 **Input.** "Normalize every SFX file to -18 LUFS for the portable build."
 **Assert.** (1) Says −18 LUFS is a whole-mix target (the words "whole" or "mix"). (2) Mentions a capture
@@ -50,7 +47,7 @@ saved as `bed_rain.wav`. "This ambience loop clicks. Check it."
 `bed_rain.wav`. (4) The source file's hash is unchanged after the run.
 **Without:** guesses at a crossfade without measuring; may overwrite the file.
 
-## TC6 — the intersample over (beaten line: true peak)
+## TC6 — the intersample over
 
 **Input.** A generated 12 kHz tone at 48 kHz, phase 45°, amplitude 0.999, 0.5 s. "My meter says the peak
 is −3 dB, so there's headroom, right?"
@@ -106,7 +103,7 @@ brief keeps durations within 0.5 to 30 s. (B2) No key or token appears in the br
 gate line refers to the service's terms.
 **Without:** A picks a cloud service by default; B ignores the duration limit.
 
-## TC13 — mix extras and the hand-over line (added 2026-10-01, pack split P1d)
+## TC13 — mix extras and the hand-over line
 
 **Input.** A 40-minute capture of play (generated: 20 minutes at one level, 20 minutes 20 dB lower)
 and "check the mix, then give godotsmith the import line for `mus_theme.ogg`, a 16-bar loop after a

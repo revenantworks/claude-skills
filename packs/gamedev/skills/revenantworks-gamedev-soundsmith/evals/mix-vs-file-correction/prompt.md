@@ -1,6 +1,6 @@
 ---
-description: Behaviour - margin 3. A platform loudness target asked per file is corrected to the whole-mix rule (test-cases.md TC4).
-tags: [behaviour, margin]
+description: Behaviour - A platform loudness target asked per file is corrected to the whole-mix rule (test-cases.md TC4).
+tags: [behaviour]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

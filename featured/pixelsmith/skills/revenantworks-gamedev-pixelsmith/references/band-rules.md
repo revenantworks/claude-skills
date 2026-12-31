@@ -1,6 +1,15 @@
-# Band Rules — palette, silhouette, and "reads" per band
+# Band rules: palette, silhouette and checklist per band
 
-Every run. SKILL.md's laws say what holds; this file gives the numbers. They are house defaults for a 16–32 px game with three bands; a rule set states any departure. Checklist lines read `ID (law) line`.
+For every run. The laws in SKILL.md say what holds; this page gives the numbers. They are defaults for a 16–32 px game with three bands. A rule set states where it departs from them. Checklist lines read `ID (law) line`.
+
+## Contents
+
+- Render precondition
+- Value ladder
+- Near, Mid, Far: palette, shape, checklist
+- Detail budget and density
+- Owner colour
+- More bands
 
 ## Render precondition
 
@@ -12,16 +21,16 @@ Value = brightness with hue removed, 0–100: (0.30 R + 0.59 G + 0.11 B) / 2.55 
 
 - **Terrain owns the middle:** every terrain pixel sits in 25–60. Terrains differ by hue and texture more than value.
 - **Assets own the ends:** a mobile unit's dominant value is ≥70 and at least 25 above the lightest terrain it sits on, or ≤15 and at least 25 below the darkest; a building takes the light end. Nothing decorative uses the ends.
-- **The gap:** an asset's dominant value differs from every terrain it can sit on by ≥25 (checked in `contrast.md`).
+- **The gap:** an asset's dominant value differs from every terrain it can sit on by ≥25. The one exception is at near, in `contrast.md`.
 - **Per material:** base, shadow (base −15 to −20), highlight (base +10 to +15). Shadows shift cool and highlights warm in hue; the value steps stay as stated. 6–12 colours per asset; more flatten the silhouette at mid.
 
 **Terrain tiles.** Texture stays within ±8 of the tile base (so inside 25–60, and no speckle in a mid block). A transition tile keeps each side's own values, never an invented middle. Decoration on its own layer follows the detail budget.
 
-**Animation.** Dominant value constant across frames within ±3, so a block does not flicker at mid. The brief states directions per class (4 or 8) and frames per activity; each frame is scored as its own silhouette (N1, N2). In motion the classes still read apart: the scorecard's motion line (`look-test.md`).
+**Animation.** Dominant value constant across frames within ±3, so a block does not flicker at mid. Each frame is scored as its own silhouette (N1, N2).
 
 ## Near band — one asset is itself
 
-**Palette.** Per-material ladder; one owner-colour slot; no gradients; no anti-aliasing against transparency; a 1 px outline only where the edge value is within 15 of a terrain it can stand on.
+**Palette.** Per-material ladder; one owner-colour slot; no gradients; no anti-aliasing against transparency; a 1 px outline where a gap is 15 to 24 (`contrast.md`).
 
 **Silhouette** (the asset filled black). Class is a shape word: person tall-narrow with a head bump; building wide-low with a straight ground edge; animal long-low with a raised head; tree a lollipop or a cone on a stick. Activity is a pose word carried by arms and held object: working bends the body, tool below the waist; fighting extends one limb, weapon above the waist; idle upright and symmetrical. No two classes or activities share a silhouette.
 
@@ -29,7 +38,7 @@ Value = brightness with hue removed, 0–100: (0.30 R + 0.59 G + 0.11 B) / 2.55 
 
 - N1 (3) Filled black, every class is told apart from every other
 - N2 (3) Filled black, working, fighting and idle are told apart on a person
-- N3 (2) In grayscale, every asset clears the 25-step gap on every terrain in the scene
+- N3 (2) In grayscale, every asset clears the 25-step gap on every terrain in the scene, or has a gap of 15 to 24 and a one-pixel outline in the opposite value
 - N4 (2) In grayscale, a person is told apart from a building beside it
 - N5 (—) Owner colour on every unit and building, nowhere on terrain
 - N6 (3) No asset needs interior detail to be identified
@@ -38,18 +47,18 @@ Value = brightness with hue removed, 0–100: (0.30 R + 0.59 G + 0.11 B) / 2.55 
 
 **Palette.** Interior collapses to the dominant value; assets forming a block share one dominant value. Owner colour is the one hue that survives, in the block's fill or edge.
 
-**Block shape** carries meaning, not the sprite: a formation is a filled rectangle or wedge with a straight leading edge; a settlement cluster an irregular blob with a rounded edge; a convoy a line 1–2 cells wide. Density carries size or strength; edge carries formation vs settlement; hue carries owner. Grouping is the engine's job; cleanliness is the art's: even fill, no stray high- or low-value pixels. A highlight the size of the body speckles the block (M2).
+**Block shape** carries meaning, not the sprite: a formation is a filled rectangle or wedge with a straight leading edge; a settlement cluster an irregular blob with a rounded edge; a convoy a line 1–2 cells wide. Density carries size or strength; edge carries formation vs settlement; hue carries owner. The art's part is an even fill: a highlight the size of the body speckles the block (M2).
 
 - M1 (4) Formation and settlement cluster told apart by edge shape alone
 - M2 (4) Even fill: no speckle from sprite highlights, shadows or terrain texture
-- M3 (2) In grayscale, a block clears the 25-step gap on every terrain
+- M3 (2) In grayscale, a block clears the 25-step gap on every terrain; an outline does not count here
 - M4 (—) Adjacent owners' blocks told apart by hue
 - M5 (4) Block density visibly differs between a small and a large group
 - M6 (1) No new art drawn for this band
 
 ## Far band — one asset is an icon or a tint
 
-**Palette.** Terrain may be busy. Icons are two-value: fill ≥85 or ≤15, edge at the opposite end. A territory tint is the user colour at 30–40% over terrain with a 1 px full-strength border of the same hue.
+**Palette.** Terrain may be busy. Icons are two-value: fill ≥85, or ≤15 where the darkest terrain is 40 or more; edge at the opposite end. A territory tint is the user colour at 30–40% over terrain with a 1 px full-strength border of the same hue.
 
 **Icons** use a closed geometric vocabulary, fixed for the whole game and listed in the rule set: square settlement, triangle fortified place, circle resource, diamond army, bar fleet or convoy. Size tier = 1–4 ticks under the icon; role = at most one glyph inside. Nothing else is drawn at far: a surviving sprite is noise (F3).
 
@@ -62,7 +71,7 @@ Value = brightness with hue removed, 0–100: (0.30 R + 0.59 G + 0.11 B) / 2.55 
 
 ## Detail budget and density
 
-Every Direct rule set carries both tables; the audit checks each asset against them.
+Every rule set carries both tables. An audit checks each asset against them.
 
 | Layer | Near | Mid | Far |
 |---|---|---|---|
@@ -82,4 +91,4 @@ One hue per owner, all at the same value within 5, so owner rides on hue and nev
 
 ## More bands
 
-A fourth or fifth band (a system view, a star map) re-runs the roles: the world below becomes an icon on the next map. Add its row to the band model, copy the far checklist with its nouns renamed, and keep its icon vocabulary distinct from the band below. A band whose checklist reads the same as its neighbour's is merged.
+A fourth or fifth band (a system view, a star map) re-runs the roles: the world below becomes an icon on the next map. Add its row to the band model, copy the far checklist with its nouns renamed, and keep its icon vocabulary distinct from the band below.

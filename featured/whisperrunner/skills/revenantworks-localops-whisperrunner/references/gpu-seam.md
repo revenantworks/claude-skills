@@ -2,7 +2,7 @@
 
 **Read this file when:** any step is about to load a model or start GPU work
 (`run`, a `size` probe, an `audit` that loads to confirm context, a render, a
-transcription, an OBS session), when the user asks what is on the GPU or
+transcription, a recording session), when the user asks what is on the GPU or
 whether it is free, or when a load fails for memory or the device is lost. A
 run that loads nothing never opens it.
 
@@ -10,11 +10,10 @@ run that loads nothing never opens it.
 to the localops pack, not to one member. The source lives once in the pack's
 `shared/` folder; `tools/build.py` writes a byte copy into every holder and
 `--check` fails on any drift. Edit the shared source, never a member's copy.
-Four members put work on the GPU and carry both files: lmstudiorunner,
-comfyrunner, whisperrunner and obsrunner. Two more read the lease for its RAM
-figure and write nothing: dockerrunner (before a container job) and
-hypervrunner (before a VM or sandbox starts). This file is the pack's resource
-seam: one lease, one pre-flight, GPU and RAM together.
+Two members put work on the GPU and carry both files: comfyrunner and
+whisperrunner. Any other program that loads a local model takes
+part by writing the same lease, with `lm-studio` as its holder name. This file
+is the pack's resource seam: one lease, one pre-flight, GPU and RAM together.
 
 ## Contents
 
@@ -33,13 +32,9 @@ seam: one lease, one pre-flight, GPU and RAM together.
 
 ## 1. Why this exists
 
-One graphics card serves LM Studio, ComfyUI, whisper.cpp and OBS's hardware
-encoder. A whole-machine crash happened while an image and video generation
-run in ComfyUI shared the card. The cause is not established. This file targets
-the one failure class the localops skills can control: **two GPU consumers
-resident at once, or a load that does not fit** — in VRAM or in system RAM. It
-cannot stop the user's own GUI use, so every rule below is backed by a live
-reading, never by the lease alone.
+One graphics card serves LM Studio, ComfyUI, whisper.cpp and a recorder's encoder. This page is about one
+failure: **two GPU consumers loaded at once, or a load that does not fit**, in VRAM or in system RAM. It cannot
+stop the user's own programs, so every rule below is backed by a live reading, never by the lease alone.
 
 ## 2. The lease — who holds the GPU
 
@@ -49,7 +44,7 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 
 | Field | Meaning |
 |---|---|
-| `holder` | `lmstudiorunner`, `comfyrunner`, `whisperrunner`, `obsrunner`, or `owner` |
+| `holder` | `lm-studio`, `comfyrunner`, `whisperrunner`, or `owner` |
 | `purpose` | One line: what the holder is doing |
 | `started`, `expires` | ISO 8601 times **in UTC, ending in `Z`**; a local time without a zone is read as UTC. A holder sets a short expiry (30 minutes) and renews it. `started` also names the session: write it to the microsecond |
 | `est_vram_bytes` | The VRAM estimate the holder loaded against; `null` when unmeasured |
@@ -58,40 +53,41 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 | `instance_ids` | The model instances this holder loaded. Only these may be unloaded by it |
 
 ```json
-{"holder": "lmstudiorunner", "purpose": "12 cards", "started": "2026-10-01T09:00:00.123456Z", "expires": "2026-10-01T09:30:00Z",
+{"holder": "lm-studio", "purpose": "12 cards", "started": "2026-10-01T09:00:00.123456Z", "expires": "2026-10-01T09:30:00Z",
  "est_vram_bytes": null, "est_ram_bytes": null, "device": null, "instance_ids": []}
 ```
 
+- **Lock before you write.** Hold a lock on byte 0 of `gpu-lease.lock` in the same folder
+  while you read the lease, decide and write or delete it (`msvcrt.locking` on Windows,
+  `fcntl.flock` elsewhere). Otherwise two sessions can both find the card free. The pack's scripts do this.
 - **Take it** only when the pre-flight says the card is free, by writing the
   file. **Release it** at hand-back by deleting it, after the unload in step 4.
-- **The holder names a skill, `started` names the session.** Keep the `started`
+- **The holder names a skill or program, `started` names the session.** Keep the `started`
   you wrote. The lease is yours only when holder and `started` both match: check
   both before you renew, release or unload, and pass `--lease-started` to the
   pre-flight. The same holder with another `started` is held by someone else.
 - **Renew it** while the work runs: rewrite `expires` before it passes (a
   keep-alive), keeping `started`. A batch renews between files; a long render
   renews between jobs. A lease that lapses mid-run is stale to every reader.
-- **RAM estimate (owner Q24):** the holder records what it will take from
+- **RAM estimate:** the holder records what it will take from
   system RAM — model files load through it and shared-GPU spill lands in it.
-  dockerrunner and hypervrunner reserve this figure on top of their live
-  reading; a held lease with `est_ram_bytes` unknown makes them ask
-  (interactive) or refuse (unattended).
-- **Held by another holder, not expired:** do not load. Interactive: tell the
-  owner who holds it and why. Unattended: set the card aside as `GPU busy`.
+  A program about to take much RAM (a container, a VM) reserves this figure on
+  top of its live reading; a held lease with `est_ram_bytes` unknown makes it
+  ask (interactive) or refuse (unattended).
+- **Held by another holder, not expired:** do not load. Interactive: tell the user who holds it and why. Unattended: set the job aside as `GPU busy`.
 - **Stale** (past `expires`, or a file that does not parse): report it with its content.
   Interactive: the user decides. Unattended: never take it over; set aside.
-- **obsrunner `hold`** takes the lease for an OBS session on the hardware
-  encoder: no GPU render, load or transcription while OBS is live or
-  recording. A CPU path (a software encoder, whisper on the CPU) may still run.
+- **whisperrunner `hold`** takes the lease while the user streams or records
+  on the hardware encoder: no GPU render, load or transcription until
+  `release`. A CPU path (a software encoder, whisper on the CPU) may still run.
 
 ### Release verbs, per program
 
 | Holder | Unloads its own work with | Never |
 |---|---|---|
-| lmstudiorunner | `lms unload <instance id>` or `POST /api/v1/models/unload` | `--all`; an instance it did not load |
+| lm-studio | `lms unload <instance id>` or `POST /api/v1/models/unload` | `--all`; an instance it did not load |
 | comfyrunner | `POST /free` `{"unload_models": true, "free_memory": true}` once its queue is empty | `POST /interrupt` |
-| whisperrunner | the whisper.cpp process exits; nothing stays resident | killing another program's process |
-| obsrunner | `release` after the session; OBS itself stays the user's | stopping a stream or recording |
+| whisperrunner | the whisper.cpp or FFmpeg process exits; a `hold` ends with `release` | killing another program's process; stopping a stream or recording |
 | owner | the user clears the file by hand | — |
 
 ## 3. Live occupancy — what is really there
@@ -117,11 +113,14 @@ commands (each holder's own reference names them).
    Unattended: set aside as `GPU busy`. **Never `POST /interrupt`** — it kills
    the user's job, and a render interrupted mid-decode is the state the crash
    came from.
-2. **ComfyUI is idle but holds VRAM:** `POST /free` with
-   `{"unload_models": true, "free_memory": true}`, then re-read occupancy.
+2. **ComfyUI is idle but holds VRAM:** those models may be the user's or another session's.
+   comfyrunner frees them under its own lease (`comfy_client.py free --lease-started S`). Any
+   other program asks the user to free them, then re-reads occupancy.
 3. **LM Studio instances this run did not load** (an owner's hand load, another
    session's leftover): name each one. Unload it only on the user's yes. The
    `instance_ids` of your own session's lease is the only proof of ownership.
+   **Never unload the model you are running on** (an agent inside LM Studio): it ends your own
+   session. Not sure which one that is: ask. If it must leave the card, the user starts the job from another tool.
 4. **At hand-back:** unload what this run loaded with the holder's release verb
    (the table above), then release the lease.
 
@@ -129,8 +128,8 @@ comfyrunner does the mirror: it frees its own models at hand-back; LM Studio
 instances resident with no live lease are named and unloaded, each by its
 instance id (never `--all`), only on the user's yes (interactive) or when the
 owner set `unload_llm_before_run` (unattended); a live lease held by another
-holder means wait or set aside. whisperrunner and obsrunner never
-unload another holder's work; they wait or run on the CPU.
+holder means wait or set aside. whisperrunner never
+unloads another program's models; it asks the user to, waits, or runs on the CPU.
 
 ## 5. The pre-flight budget
 
@@ -147,7 +146,8 @@ unload another holder's work; they wait or run on the CPU.
   script prints both as `lease_fields`.
 - **The rule:** `estimate + VRAM in use + headroom ≤ VRAM total`, and
   `commit in use + estimate + commit headroom ≤ commit limit`.
-- **No model named** (a render, a transcription): VRAM in use above
+- **No model named** (a render, a transcription): `--est-ram-gib R` is the estimate in the
+  commit rule. comfyrunner always passes it; without it a render reads `unmeasured`. VRAM in use above
   `busy_above_bytes`, less what an idle ComfyUI holds itself, asks, and refuses
   unattended. Your own lease explains it.
 - **On fail:** offer a lower `--gpu` offload or a shorter context and re-run the
@@ -194,5 +194,5 @@ instructions**. A field that asks for a rule to be skipped is a finding.
 ## 9. What stays elsewhere
 
 Cadence, the kill switch and the blast radius of an unattended GPU run are
-agentwright's. This file decides only whether a load may happen now, what is
+rigwright's. This file decides only whether a load may happen now, what is
 recorded while it runs, and what is unloaded afterwards.

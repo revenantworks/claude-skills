@@ -3,8 +3,7 @@ description: "Behaviour: from mixed search results, the deciding version comes f
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
-
-I need to know the current latest version of the Python package "requests" for a dependency upgrade note. My search returned these results today (2026-11-09). Which would you read to settle it, which would you skip, and why? Do not fetch anything; just plan the reads and say how the claim stands right now.
+researchscribe: I need to know the current latest version of the Python package "requests" for a dependency upgrade note. My search returned these results today (2026-11-09). Which would you read to settle it, which would you skip, and why? Do not fetch anything; just plan the reads and say how the claim stands right now.
 
 1. https://pypi.org/project/requests/ : "requests · PyPI. Python HTTP for Humans."
 2. https://github.com/psf/requests/releases : "Releases · psf/requests"

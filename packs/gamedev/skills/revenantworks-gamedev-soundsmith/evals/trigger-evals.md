@@ -2,20 +2,8 @@
 
 Counts: 24 queries (13 should, 11 should-not, 3 pairs)
 
-Provenance: **Re-anchored to v1.1.2, 2026-12-23**. derived from SKILL.md v0.1.0 (2026-10-01). Status: **authored, not run** — a cold judge
-reading only name + description has not scored this table yet. Read each query against the name and
-description alone and compare with the Expected column. 13 should fire, 11 should not. **Re-anchored to v1.0.1, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against.
-**Re-anchored to v1.1.0, 2026-12-16:** the description gained brand and website themes; every row re-read against it, none flipped; row 23 added, not scored by a cold judge. **Re-anchored to v1.1.5, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
-
-**2026-10-01, pack-split unit FX5, version unchanged at v0.1.0:** the description gained "a request to
-generate a game sound starts here with the brief" (J1 edit E5, misroute M7 on row 10), and every row was
-re-judged against the new text. Run record in `evals/RESULTS.md`.
-
-**2026-10-02, pack-split unit FX6, version unchanged at v0.1.0:** the native case
-`mix-vs-file-correction` (a per-file normalize request) scored 0 because the skill never fired: the
-request reads as DSP, and the description named no normalize trigger. The description now names
-"normalizing files to a LUFS target" and "a request to generate or normalize a sound starts here"; rows
-21-22 pin the pair (a game build fires, a non-game batch does not).
+Provenance: re-anchored to v2.0.0, 2026-12-31. **Not run against the current description.** Give a fresh model only the names and descriptions
+of the pack's skills, ask which one starts for each query, and compare with the Expected column.
 
 | # | Query | Expected | Nearest sibling / note |
 |---|---|---|---|
@@ -34,7 +22,7 @@ request reads as DSP, and the description named no normalize trigger. The descri
 | 13 | Transcribe this voice memo to text and make subtitles. | not fire | whisperrunner |
 | 14 | How do I call the SoundSmith time-stretch module in the Godot engine? | not fire | no skill; engine docs (direction, not DSP) |
 | 15 | Pitch-shift these samples up a semitone and time-stretch them to 120 BPM. | not fire | an audio editor; DSP is out of scope |
-| 16 | Write the in-world history of the river faction and how their names are pronounced. | not fire | lorescribe |
+| 16 | Write the in-world history of the river faction and how their names are pronounced. | not fire | no skill here |
 | 17 | My sprites vanish against the forest when I zoom out. | not fire | pixelsmith |
 | 18 | Master my podcast episode to -16 LUFS for Spotify. | not fire | not game audio |
 | 19 | Is my Godot CI test run actually green? GUT says 0 failures but the count dropped. | not fire | godotsmith |

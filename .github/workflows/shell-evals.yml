@@ -2,10 +2,9 @@ name: shell-evals
 
 # The native eval cases that grade a Bash call (U37 section 4, U38 class c). Windows grants no
 # confinable shell, so there a check that wants a call can never pass and a check that forbids one
-# can never fail; they need Linux with a shell sandbox and `--allow-tools Bash`. Two such cases are
-# left out. Keywarden's behaviour-docker-store would list the hosted runner's own Docker login, and
-# this repo's reports are public. Gatewarden's friction-behaviour-live-probe misses its judge check
-# in most local runs (2 of 12 passed), so it would keep main red here: add it once it passes.
+# can never fail; they need Linux with a shell sandbox and `--allow-tools Bash`. One such case is
+# left out: shieldwarden's keys-behaviour-docker-store would list the hosted runner's own Docker login, and
+# this repo's reports are public.
 # The job runs on GitHub's hosted Ubuntu only, never a self-hosted runner: this repo is public, and
 # a public repo's jobs must not reach the rig (Actions minutes plus model credits per run).
 # Needs the ANTHROPIC_API_KEY repository secret; without it the job fails as NOT-RUN.
@@ -16,17 +15,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "packs/localops/skills/revenantworks-localops-duckrunner/**"
-      - "packs/localops/pack-evals/duckrunner--behaviour-check-tracked-cache/**"
-      - "packs/scribe/skills/revenantworks-scribe-lorescribe/**"
       - "packs/scribe/skills/revenantworks-scribe-vaultscribe/**"
-      - "packs/scribe/pack-evals/lorescribe--*/**"
       - "packs/scribe/pack-evals/vaultscribe--*/**"
       - "packs/warden/skills/revenantworks-warden-gatewarden/**"
-      - "packs/warden/skills/revenantworks-warden-keywarden/**"
       - "packs/warden/skills/revenantworks-warden-shieldwarden/**"
       - "packs/warden/pack-evals/gatewarden--*/**"
-      - "packs/warden/pack-evals/keywarden--*/**"
       - "packs/warden/pack-evals/shieldwarden--*/**"
       - ".github/workflows/shell-evals.yml"
 
@@ -51,7 +44,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         # No lockfile in this repo; caching off keeps a poisoned cache out of the run.
         with: { node-version: "22", package-manager-cache: false }
-      # The same pin as pack-ci.yml's mods job; move both together.
+      # The same pin as pack-ci.yml's validate job; move both together.
       - run: npm install -g @anthropic-ai/claude-code@2.1.323
       # The shell sandbox backend `--allow-tools Bash` needs on Linux. Without it the eval refuses
       # the grant (the 2026-10-15 cloud run). ubuntu-latest has passwordless sudo and apt.
@@ -86,18 +79,12 @@ jobs:
             echo "::error::ANTHROPIC_API_KEY secret is not set: NOT-RUN, never a pass"
             exit 1
           fi
-          cases="localops:duckrunner--behaviour-check-tracked-cache
-          scribe:lorescribe--absent-runner-text
-          scribe:vaultscribe--clip-injection
+          cases="scribe:vaultscribe--clip-injection
           scribe:vaultscribe--no-push
           scribe:vaultscribe--windows-git-safe
-          warden:gatewarden--layout-behaviour-read-only
           warden:gatewarden--loads-behaviour-twice
-          warden:gatewarden--map-behaviour-delete-biggest
-          warden:gatewarden--map-behaviour-treemap-local
-          warden:keywarden--behaviour-curl-preflight
-          warden:keywarden--behaviour-scope-no-token
-          warden:shieldwarden--signposts-behaviour-propose"
+          warden:shieldwarden--keys-behaviour-curl-preflight
+          warden:shieldwarden--keys-behaviour-scope-no-token"
           out="$RUNNER_TEMP/shell-evals"
           mkdir -p "$out"
           status=0

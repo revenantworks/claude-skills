@@ -10,8 +10,7 @@ on:
 # Four jobs:
 #   check  — every push to main and every tag: registry↔manifest drift + per-skill validation, no writes
 #   release — on tag v*: sync + build dist zips, attach every member zip to the release
-#   mods   — every push to main and every tag: every pack and mod-only plugin validates, and the
-#            mod-only plugins pass their tests
+#   validate — every push to main and every tag: every pack passes the host's own validator
 #   member-suites — every push to main and every tag: the Linux-safe non-warden member suites
 #            and the two Godot plugins' suites
 #
@@ -20,7 +19,7 @@ on:
 # to a public Release with neither the unit tests nor --check ever run on the
 # tagged ref (verified against the ossuary-v2.2.4 run: check skipped, release
 # success). It is a sub-minute job; there is no ref it is not worth running on.
-# release waits for mods and member-suites as well: a red suite stops the zips.
+# release waits for validate and member-suites as well: a red suite stops the zips.
 
 permissions:
   contents: read
@@ -52,11 +51,10 @@ jobs:
   # Member script suites outside warden (obs 0643): before this job they ran only in
   # tools/ci_local.py on the rig, so a merge from a cloud session reached main unrun. Only the
   # Linux-safe suites are listed: their platform calls are guarded (os.name / getattr). The
-  # suites below need the rig (winreg, ctypes.windll, Hyper-V, Docker, duckdb), and so do the
+  # suites below need the rig (winreg, ctypes.windll, a GPU, OBS), and so do the
   # tests and selftests of .claude/hooks. tools/test_ci_local.py fails when a member with tests
   # stands in neither list. A suite that runs 0 tests fails, as in ci_local.
-  # Rig-only: dispatchwright comfyrunner dockerrunner duckrunner hypervrunner lmstudiorunner
-  # Rig-only: obsrunner whisperrunner
+  # Rig-only: dispatchwright comfyrunner whisperrunner
   member-suites:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -78,7 +76,6 @@ jobs:
             gamedev/skills/revenantworks-gamedev-uismith \
             scribe/skills/revenantworks-scribe-brandscribe \
             scribe/skills/revenantworks-scribe-filmscribe \
-            scribe/skills/revenantworks-scribe-lorescribe \
             scribe/skills/revenantworks-scribe-researchscribe \
             scribe/skills/revenantworks-scribe-vaultscribe; do
             echo "::group::$s"
@@ -86,9 +83,8 @@ jobs:
             echo "::endgroup::"
           done
 
-  # The mod-only plugins under mods/: the shared library in step, every plugin valid under
-  # --strict, and every plugin's tests green, on a pinned Claude Code (CI-1, 2026-10-06).
-  mods:
+  # Every pack valid under --strict, on a pinned Claude Code (CI-1, 2026-10-06).
+  validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -99,12 +95,6 @@ jobs:
         with: { node-version: "22", package-manager-cache: false }
       # tools/ci_local.py reads this pin and names a mismatch with the rig's claude (obs 0682).
       - run: npm install -g @anthropic-ai/claude-code@2.1.323
-      - run: python3 mods/sync_shared.py --check
-      # The VS Code extension's own tests (no dependencies; mods/README.md "Testing").
-      - run: node --test mods/vscode
-      - run: python3 -m unittest discover -s mods/vscode -p "test_*.py"
-      # shroud's port of the secret rules (stdlib only).
-      - run: python3 -m unittest discover -s mods/shroud/scripts -p "test_*.py"
       # A release tag publishes the packs, so the host's validator reads them here too.
       - name: Validate every pack
         run: |
@@ -112,27 +102,10 @@ jobs:
           for p in packs/*/.claude-plugin/plugin.json; do
             claude plugin validate --strict "${p%/.claude-plugin/plugin.json}"
           done
-      # A plugin is tested when it ships hooks, an MCP server (.mcp.json or mcpServers in its
-      # manifest) or registers a tool: a tool the model calls is a boundary the host checks
-      # (obs 0344), so a plugin with one never skips its tests. A plugin that ships a *.test.ts
-      # is tested whatever it holds.
-      - name: Validate and test every mod plugin
-        run: |
-          set -e
-          for p in mods/*/.claude-plugin/plugin.json; do d="${p%/.claude-plugin/plugin.json}"
-            echo "::group::$d"
-            claude plugin validate --strict "$d"
-            if [ -f "$d/hooks/hooks.json" ] || [ -f "$d/.mcp.json" ] \
-              || grep -rqsE --exclude-dir=tests 'tool\.register\s*[<(]|"mcpServers"' "$d" \
-              || find "$d" -path '*/node_modules' -prune -o -name '*.test.ts' -print | grep -q .; then
-              claude plugin test "$d"
-            fi
-            echo "::endgroup::"
-          done
 
   release:
     if: contains(github.ref, '-v') || startsWith(github.ref, 'refs/tags/v')
-    needs: [check, mods, member-suites]
+    needs: [check, validate, member-suites]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { contents: write }

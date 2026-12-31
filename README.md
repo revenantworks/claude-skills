@@ -1,24 +1,21 @@
-# claude-skills
+# agent-skills
 
-**32 Agent Skills for Claude in five packs, plus optional mods. Each skill does one job, shows its
-evidence, and works alone.**
+**21 Agent Skills that work in Claude Code, Codex, Antigravity, Grok Build and LM Studio. Each one does a single job,
+shows its evidence, and works on its own.**
 
-[![skills: 32](https://img.shields.io/badge/skills-32-2a78d6)](#the-packs)
+[![skills: 21](https://img.shields.io/badge/skills-21-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
-[![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
+[![pack-ci](https://github.com/revenantworks/agent-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/agent-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 [![Agent Skills: open standard](https://img.shields.io/badge/Agent%20Skills-open%20standard-lightgrey)](https://agentskills.io/)
 
-This repository is its own Claude Code plugin marketplace. Each pack installs as one plugin, and one
-featured skill from every pack also ships on its own. Every skill follows the
-[Agent Skills open standard](https://agentskills.io/), so it also runs on claude.ai, through the
-Claude API, or in any compatible agent.
+A skill is a folder of instructions that your AI tool loads when a request needs it. These follow the
+[Agent Skills open standard](https://agentskills.io/), so one set serves all five tools.
 
-**Start here:** add the marketplace, then install the one pack that matches your work.
+**Start here.** This lists the skills and asks which ones you want, and for which tool (needs Node.js):
 
 ```
-/plugin marketplace add revenantworks/claude-skills
-/plugin install foundation@revenantworks
+npx skills add revenantworks/agent-skills
 ```
 
 <picture>
@@ -27,323 +24,214 @@ Claude API, or in any compatible agent.
   <img alt="Bar chart of skills per pack, with each pack's version. The packs table below lists the same counts." src="docs/assets/skills-per-pack-light.svg" width="720">
 </picture>
 
-> [!NOTE]
-> **New: mods.** [`mods/`](mods/README.md) adds two optional Claude Code plugins. `vigil` is one
-> dashboard that counts how the skills fire, fail and misroute, shows the meters, and suggests
-> what to change (it never builds anything). `shroud` masks the secrets it recognises before Claude
-> reads them: a safety net, not a guarantee.
-> Installing one is the opt-in; no skill needs one.
-
-**Contents:** [Quick start](#quick-start) · [Packs](#the-packs) · [Featured](#featured-skills) ·
-[Godot tooling](#godot-tooling) · [Mods](#mods) · [Capstones](#capstones) ·
-[How skills route](#how-skills-route) · [Safety](#safety-posture) ·
+**Contents:** [Install](#install) · [Packs](#the-packs) · [Featured](#featured-skills) ·
+[Godot tooling](#godot-tooling) ·
+[How skills are picked](#how-skills-are-picked) · [Safety](#safety) ·
 [Testing](#testing-and-contributing) · [Licence](#licence)
 
-## Quick start
+## Install
 
-**1. Add the marketplace once** (in Claude Code):
+Pick **one** way. A skill that is installed twice is listed twice, and the older copy may answer.
 
-```
-/plugin marketplace add revenantworks/claude-skills
-```
-
-**2. Then install a skill one way only.** Pick a whole pack *or* a single featured skill.
-
-| Option A: a whole pack | Option B: one featured skill on its own |
+| Your tool | Way in |
 |---|---|
-| `/plugin install warden@revenantworks` | `/plugin install trustwarden@revenantworks` |
+| Claude Code, Codex, Antigravity, Grok Build | `npx skills add revenantworks/agent-skills` and choose from the list |
+| LM Studio, in its agent app Bionic | copy a folder to `~/.lmstudio/skills/`, or to `.agents/skills/` in your project. It also reads `~/.agents/skills/` and `~/.claude/skills/` when **Settings → Skills → Use skills found in other apps** is on |
+| Claude Code, a whole pack that can update itself | the two plugin commands below |
+| claude.ai and Cowork | **Plugins → Add → Add marketplace**, enter `revenantworks/agent-skills`, then add a pack |
+| By hand | copy a folder from `packs/<pack>/skills/` to `~/.claude/skills/` (Claude Code) or `~/.agents/skills/` (Codex, Antigravity, Grok Build) |
 
-You should see `Plugin is now active.`; if it says `Run /reload-plugins to apply.`, run that. Type
-`/warden:` to see the skills. On Windows, install Git first.
+The full test set ran in Claude Code. In Codex, Antigravity and Grok Build the skills were tried with five requests:
+Antigravity and Grok Build opened the right skill each time, Codex three times out of five. In LM Studio they were tried by hand and with five
+local models: the larger ones mostly opened the right skill, the smallest once in six. If a skill stays closed, name it in your request.
+[All results](docs/skills-test-gate.md).
 
-**Updates are off until you turn them on:** run `/plugin`, open **Marketplaces**, select
-`revenantworks` and turn on auto-update. To update once, run this in your shell, then start a new session:
+| | Claude Code | Codex | Antigravity | Grok Build | LM Studio |
+|---|---|---|---|---|---|
+| Opened the right skill by itself | 124 of 125 cases | 3 of 5 tries | 5 of 5 tries | 5 of 5 tries | by model: 1 of 6 tries up to 3 of 3 |
+| Installs as a pack that can update itself | yes | no | no | no | no |
+| gatewarden's hooks | yes | no | no | no | no |
+| gatewarden's audit of permission rules | a script reads them | read by hand | read by hand | read by hand | read by hand |
 
-```bash
-claude plugin marketplace update revenantworks
-claude plugin update warden@revenantworks
+`npx skills` is an open-source tool by Vercel. It sends anonymous usage data unless the environment variable
+`DISABLE_TELEMETRY` is set to `1`.
+
+**As a plugin in Claude Code:**
+
 ```
+/plugin marketplace add revenantworks/agent-skills
+/plugin install warden@revenantworks
+```
+
+Plugin updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+
+**Then just ask.** *"Is this skill safe to install?"* loads trustwarden. *"Write a DESIGN.md from this style guide"*
+loads brandscribe.
 
 > [!IMPORTANT]
-> **Load each skill once, and only where you use it.** Every enabled skill puts its name and
-> description in front of Claude on every turn (about 200 tokens each for these skills), and that
-> listing gets 1% of the context window. Past that, your least-used skills lose their descriptions
-> and rarely trigger by themselves. All five packs take about 6,200 tokens: that fits a 1M-token
-> model; on a 200K model install one pack (warden and gamedev fit together). A skill loaded twice can
-> also answer from an older copy.
->
-> **Never install a featured skill and its own pack.** trustwarden is already inside the warden
-> pack; installing both loads it twice under one name.
+> **Install only what you use.** Every installed skill puts its name and description in front of the model all the
+> time: about 180 tokens each, or about 3,800 for all 21. Some tools shorten a long list, and then a skill stops loading by itself.
+> A featured skill is already inside its pack, so never install both.
 
 <details>
-<summary><b>Keep the skill listing lean: where to install, what to switch off, how to check</b></summary>
+<summary><b>Claude Code: check what your skills cost, and find doubles</b></summary>
 
-| Situation | What to do |
-|---|---|
-| **Claude Code** | Install the packs you work with. Builds, scans, local programs and repo work run here, where scripts have a shell and your files. |
-| **claude.ai and Cowork** | Add only the packs you use there (foundation is a good start). warden and localops drive your own machine, so in chat they mostly report NOT-RUN while still costing their description. |
-| **Not using a skill** | Switch it off. `/skill-doctor` shows each skill's cost and last use. On claude.ai use Plugins (Customize on an older sidebar), which also removes it from Cowork. In Claude Code use `/skills`; plugin skills switch off by whole plugin in `/plugin`. A switched-off skill costs nothing. |
-| **Still short of room** | Raise `skillListingBudgetFraction`, which spends more context on every turn. `"name-only"` in `skillOverrides` works only for skills in a skills folder, not for an installed pack. |
-| **Synced twins in Claude Code** | A skill uploaded to claude.ai also reaches Claude Code, now as a plugin named `<name>@synced`. Remove the upload on claude.ai, or turn it off in the terminal with `claude plugin disable <name>@synced`. An older upload may still show as `anthropic-skills:<name>`; turn that off with `skillOverrides`. A whole pack synced from claude.ai needs no entry: in a terminal session, your installed plugin of the same name wins. |
-
-**Check for double loads.** With the warden pack installed, run the gatewarden skill in Claude Code:
-
-```
-/warden:revenantworks-warden-gatewarden loads
-```
-
-It lists every skill that loads twice with the fix for each, wrong-surface skills, and the listing
-against its budget. It never changes a setting.
+- `/skill-doctor` shows each skill's cost and last use. `/skills` switches one off; a plugin's skills switch off with the
+  plugin in `/plugin`.
+- Claude Code gives the list 1% of the context window. `skillListingBudgetFraction` raises that.
+- A skill uploaded to claude.ai also reaches Claude Code, as a plugin named `<name>@synced`. Turn off one of the two.
+- With the warden pack installed, `/warden:revenantworks-warden-gatewarden loads` lists every skill that loads twice,
+  with the fix. It never changes a setting.
 
 </details>
 
-| Packs (Option A) | Featured skills (Option B), and the pack that already holds them |
-|---|---|
-| `foundation` | `pacewright` (foundation) |
-| `scribe` | `brandscribe` (scribe) |
-| `warden` | `trustwarden` (warden) |
-| `localops` | `whisperrunner` (localops) |
-| `gamedev` | `pixelsmith` (gamedev) |
-
-**3. Then just ask.** A skill loads when your request matches its description. For example:
-
-- *"Is this skill safe to install?"* loads trustwarden.
-- *"Turn this style guide into a Claude Design System."* loads brandscribe.
-
 <details>
-<summary><b>Other surfaces: claude.ai, the Claude API, a plain folder</b></summary>
+<summary><b>The Claude API, and a local clone</b></summary>
 
-- **claude.ai and Cowork** (any plan, with code execution on): **Plugins → Add → Add marketplace**,
-  enter `revenantworks/claude-skills`, then add the pack you want and turn on **Sync automatically**
-  for the marketplace. For one skill only: download its zip from [Releases](../../releases), then
-  **Plugins → Add → Upload plugin** (on an older sidebar: **Customize → Skills → + → Create
-  skill**). An uploaded zip does not update itself. Never upload a skill whose pack you added.
-- **Claude API:** upload a skill zip through the Skills API (`/v1/skills`) and reference its
+- **Claude API:** upload a skill's zip from [Releases](../../releases) through the Skills API (`/v1/skills`) and name its
   `skill_id` with the code execution tool.
-- **A plain folder:** copy any skill folder from `packs/<pack>/skills/` into `~/.claude/skills/`
-  (every project) or `.claude/skills/` (one project).
-- **Contributor install from a local clone:** run `/plugin marketplace add <path-to-your-clone>`,
-  then `/plugin install <pack>@revenantworks` for each pack you work on. Claude Code then loads
-  those plugins from the checkout, so an edit is live in the next session in the terminal and VS
-  Code; the desktop app runs the claude.ai copy when the pack is also on that account (RUNBOOK.md,
-  "Contributor install from a local clone"). The older junction or symlink from
-  `~/.claude/skills/<skill>` to the skill folder is legacy; use one route, not both.
+- **A local clone, for contributors:** `/plugin marketplace add <path-to-your-clone>`, then install the packs you work on.
+  Claude Code loads them from the clone, so an edit is live in the next session (RUNBOOK.md, "Contributor install from a
+  local clone").
 
 </details>
 
 ## The packs
 
-Five packs, one plugin each. Install the pack that matches your work and every skill in it is ready:
-each one loads only when a request needs it.
+The skills come in five packs by kind of work. In Claude Code a pack is one plugin; elsewhere you pick single skills.
 
 | Pack | Skills | What it covers | Featured | Install |
 |---|---|---|---|---|
-| [**foundation**](packs/foundation/) | 10 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, pacing, platform change | pacewright | `/plugin install foundation@revenantworks` |
-| [**scribe**](packs/scribe/) | 6 | Words and knowledge: research verdicts, brands and design systems, messages and docs, story canon, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
-| [**warden**](packs/warden/) | 4 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
-| [**localops**](packs/localops/) | 7 | Local programs, one per runner: LM Studio, ComfyUI, Docker, DuckDB, whisper.cpp, Hyper-V, OBS | whisperrunner | `/plugin install localops@revenantworks` |
-| [**gamedev**](packs/gamedev/) | 5 | Game development: pixel art across zoom bands, Godot build proof, game audio by the numbers, test-first game code, screen direction with a fit probe | pixelsmith | `/plugin install gamedev@revenantworks` |
+| [**foundation**](packs/foundation/) | 6 | Working with an AI tool: skills, prompts, rules files, big jobs split up, handoffs, landing on main | none | `/plugin install foundation@revenantworks` |
+| [**scribe**](packs/scribe/) | 5 | Words and knowledge: research, brands, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
+| [**warden**](packs/warden/) | 3 | Guarding what your AI tool writes and touches: leaks, commit identity, other people's code, keys, permissions | trustwarden | `/plugin install warden@revenantworks` |
+| [**localops**](packs/localops/) | 2 | Programs on your own PC: ComfyUI renders, and whisper.cpp transcripts with clips | whisperrunner | `/plugin install localops@revenantworks` |
+| [**gamedev**](packs/gamedev/) | 5 | Making games: pixel art, Godot checks, game audio, test-first code, screens that fit | pixelsmith | `/plugin install gamedev@revenantworks` |
 
 A note on scripts: some skills ship small Python helper scripts that use only Python's built-in
 standard library. Python 3 runs them with nothing to `pip install`, and each skill still works
-without them. Three need one package you install yourself: duckrunner (`duckdb`), obsrunner
-(`obsws-python`, live work only) and uismith (Playwright, for its probe). filmscribe needs several:
+without them. One needs a package you install yourself: uismith (Playwright, for its probe). filmscribe needs several:
 npm packages, four Python packages, a Chromium build and a voice model.
 
 ### foundation · the wrights
 
-Lean and standalone: no tools beyond web search, and every core job works without any script.
-Capstones: Hallmark Run (build) and Upkeep Run (maintenance). Featured: **pacewright**.
+Text first: every main job works without a script.
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [skillwright](packs/foundation/skills/revenantworks-foundation-skillwright/) | Builds, audits, ports and packs Agent Skills; writes and audits eval suites, slims a skill package and diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"* |
-| [promptwright](packs/foundation/skills/revenantworks-foundation-promptwright/) | Builds, scores, hardens and red-teams prompts; picks the model tier for a task | *"Red-team this system prompt"* |
-| [grillwright](packs/foundation/skills/revenantworks-foundation-grillwright/) | Interviews any request (code, plan, prompt, skill, agent, document) until nothing essential is left to guess, then hands a settled-decisions record to the builder | *"Grill me on this plan before we start"* |
-| [agentwright](packs/foundation/skills/revenantworks-foundation-agentwright/) | Designs and audits the system around an autonomous or scheduled agent: guardrails, kill switches, cadence, failure handling | *"Add a kill switch and retries to this nightly routine"* |
-| [rigwright](packs/foundation/skills/revenantworks-foundation-rigwright/) | Decides where a standing rule lives and builds the config Claude reads: CLAUDE.md, AGENTS.md, rules, Projects | *"My CLAUDE.md rules get ignored"* |
-| [dispatchwright](packs/foundation/skills/revenantworks-foundation-dispatchwright/) | Turns one large request into tiered, recoverable units, dispatches them and reconciles the result | *"Plan this change across six repos and show me the plan table"* |
-| [handoffwright](packs/foundation/skills/revenantworks-foundation-handoffwright/) | Writes a committed session handoff or a forward task brief, ending in a paste-ready starter prompt | *"Write the handoff"* |
+| [skillwright](packs/foundation/skills/revenantworks-foundation-skillwright/) | Builds and audits skills with their tests, slims one, and finds why one did not fire | *"Audit this SKILL.md for best practice and security"* |
+| [promptwright](packs/foundation/skills/revenantworks-foundation-promptwright/) | Writes, fixes, red-teams and slims prompts; picks the model for a task | *"Red-team this system prompt"* |
+| [rigwright](packs/foundation/skills/revenantworks-foundation-rigwright/) | Where a standing rule belongs, the files an AI reads before work, and the controls around an agent that runs alone | *"My CLAUDE.md rules get ignored"* · *"Add a kill switch and retries to this nightly routine"* |
+| [dispatchwright](packs/foundation/skills/revenantworks-foundation-dispatchwright/) | Split a big job into units, run them, check the result in the repo; and what your usage allows | *"Plan this change across six repos and show me the plan table"* · *"Something ate my usage overnight"* |
+| [handoffwright](packs/foundation/skills/revenantworks-foundation-handoffwright/) | Interviews a request until nothing essential is left to guess, and writes committed handoffs and task briefs that end in a paste-ready starter prompt | *"Grill me on this plan before we start"* · *"Write the handoff"* |
 | [landwright](packs/foundation/skills/revenantworks-foundation-landwright/) | Lands committed work on main: local CI, the branch to `origin`, the PR, hosted CI, a merge commit and the run on main read back; checks a Godot addon before it ships | *"Land the parser branch"* |
-| [pacewright](packs/foundation/skills/revenantworks-foundation-pacewright/) | Paces subscription usage across the meters, with spend modes and a leak check | *"Something ate my usage overnight"* |
-| [scoutwright](packs/foundation/skills/revenantworks-foundation-scoutwright/) | Searches the web for what is new in Claude (docs, changelogs, release notes, community) and brings back an adopt list: how each change can improve your skills, projects and setup. Sites that block automated readers are reached through researchscribe when it is installed | *"What changed in Claude Code since last month, and what should I adopt?"* |
 
 ### scribe · words and knowledge
 
-Helper scripts allowed when declared, built-in library first. Every skill ships with no brand,
-voice or canon: nothing exists until you build one or hand one in. Capstone: Herald Run. Featured: **brandscribe**.
+Helper scripts allowed when declared, built-in library first. Every skill ships with no brand
+or voice: nothing exists until you build one or hand one in. Featured: **brandscribe**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
 | [researchscribe](packs/scribe/skills/revenantworks-scribe-researchscribe/) | Researches a question into a verdict with a flip condition, a playbook or a graded report; every claim tagged | *"Compare A and B and give me a go/no-go"* |
-| [brandscribe](packs/scribe/skills/revenantworks-scribe-brandscribe/) | Keeps brand definitions and builds a live Claude Design System from one, plus DESIGN.md and VOICE.md; re-syncs it when the brand changes | *"Turn this style guide into a Claude Design System"* |
+| [brandscribe](packs/scribe/skills/revenantworks-scribe-brandscribe/) | Keeps your brand in one file and makes a DESIGN.md, a VOICE.md, a brand guide or a Claude Design System from it, and checks pages against it | *"Write a DESIGN.md and a VOICE.md from this style guide"* |
 | [commscribe](packs/scribe/skills/revenantworks-scribe-commscribe/) | Writes and reshapes messages and docs for their channel and reader, and never moves a fact | *"Make this release note sound less like AI"* |
-| [lorescribe](packs/scribe/skills/revenantworks-scribe-lorescribe/) | Keeps a fiction project's story bible and checks text, briefs and drafts against canon | *"Check this chapter against the story bible"* |
-| [vaultscribe](packs/scribe/skills/revenantworks-scribe-vaultscribe/) | Sets up and keeps an LLM-maintained knowledge vault (works with Obsidian, not affiliated): cited pages, a lint that catches personal data and keys, drift checks on living sources, deny rules for web clips | *"Set up a second brain in Obsidian that Claude keeps up to date"* |
+| [vaultscribe](packs/scribe/skills/revenantworks-scribe-vaultscribe/) | Sets up and keeps an LLM-maintained knowledge vault (works with Obsidian, not affiliated): cited pages, a lint that catches personal data and keys, drift checks on living sources, deny rules for web clips | *"Set up a second brain in Obsidian that my AI keeps up to date"* |
 | [filmscribe](packs/scribe/skills/revenantworks-scribe-filmscribe/) | Builds narrated films as full-screen web pages: map films with a 1080p MP4, and 3D science films you can pause and explore | *"Make a narrated map film of the Battle of Hastings"* |
 
-### warden · guarding what Claude touches
+### warden · guarding what your AI tool touches
 
 Each helper script is declared, ships with a test, and has a fallback for when no shell is
-available. Hooks ship as files you install by hand. Capstone: Gatehouse Run. Featured: **trustwarden**.
+available. Hooks ship as files you install by hand. Featured: **trustwarden**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Keeps your identity and secrets out of anything public: scans for secrets, personal data and injected instructions, sets which names and identities may appear on each surface, flags files whose names advertise secrets, and plans gated history rewrites that never push | *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
-| [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Vets third-party code before install and ends with a verdict and install terms | *"Is this MCP server safe to add?"* |
-| [keywarden](packs/warden/skills/revenantworks-warden-keywarden/) | Finds where credentials live in the usual stores, as fingerprints; scopes, rotates and handles leaks | *"Is my gh token too broad?"* |
-| [gatewarden](packs/warden/skills/revenantworks-warden-gatewarden/) | What Claude may do and what it actually reaches: audits runtime permission rules and hooks, maps every settings level, rule and hook, security-scans an agent's tool grants, and maps disk space and every path Claude has reached, from evidence; proposes, never deletes | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
+| [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Finds secrets and personal data before you publish, says which email your next commit carries, plans a history rewrite without pushing, and shows where your keys live | *"Is my gh token too broad?"* · *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
+| [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Checks someone else's skill, plugin, MCP server, GitHub Action or model file before you install it, and answers yes, yes with conditions, not yet, or no | *"Is this MCP server safe to add?"* |
+| [gatewarden](packs/warden/skills/revenantworks-warden-gatewarden/) | Finds permission rules that look right but stop nothing, says which rule decides a command, and shows which folders your AI tool really touched | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
 
 ### localops · one program per runner
 
 Each runner drives one local program and the helpers it declares. Installs stay with you, through a
-walkthrough. Capstone: Workbench Run. Featured: **whisperrunner**.
+walkthrough. Featured: **whisperrunner**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [lmstudiorunner](packs/localops/skills/revenantworks-localops-lmstudiorunner/) | Hands work to a local LM Studio model and verifies what comes back | *"Batch these summaries to a local model overnight"* |
 | [comfyrunner](packs/localops/skills/revenantworks-localops-comfyrunner/) | Runs ComfyUI image, video and audio renders behind GPU guards | *"Test this video workflow before the long render"* |
-| [dockerrunner](packs/localops/skills/revenantworks-localops-dockerrunner/) | Runs Docker Desktop and WSL2 with RAM and disk checks first | *"Docker Desktop will not start"* |
-| [duckrunner](packs/localops/skills/revenantworks-localops-duckrunner/) | Ask a question in plain words and get the answer from your data: it queries your CSV, JSON, Parquet and YAML files, or an existing DuckDB database file, and shows the SQL it ran. Read-only; your files are never changed | *"Which items are still open, and how many per owner?"* |
-| [whisperrunner](packs/localops/skills/revenantworks-localops-whisperrunner/) | Transcribes local audio and video with whisper.cpp, with backend proof | *"Transcribe this meeting recording"* |
-| [hypervrunner](packs/localops/skills/revenantworks-localops-hypervrunner/) | Builds and proves Hyper-V VMs; tests untrusted files inside a disposable Windows Sandbox with networking off, never on your real machine | *"Test this download in Windows Sandbox"* |
-| [obsrunner](packs/localops/skills/revenantworks-localops-obsrunner/) | Drives OBS Studio, read-only by default, and cuts clips and chapters with FFmpeg | *"Why does my stream drop frames?"* |
+| [whisperrunner](packs/localops/skills/revenantworks-localops-whisperrunner/) | Transcribes local audio and video with whisper.cpp, with backend proof, and cuts recordings into captioned clips | *"Transcribe this meeting recording"* · *"Make an upright clip of 12:00 to 12:45 with captions"* |
 
 ### gamedev · the smiths
 
 Helper scripts use Python's built-in library only, when declared; no network at runtime. One
 exception: uismith's probe uses Playwright for Python if you install it, loads the page you name
-(and whatever that page requests), and works without it. Capstone: Forge Run. Featured: **pixelsmith**.
+(and whatever that page requests), and works without it. Featured: **pixelsmith**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [pixelsmith](packs/gamedev/skills/revenantworks-gamedev-pixelsmith/) | Directs pixel art that must read at every zoom band, including a pixelated-3D band | *"This hut vanishes against the grass when zoomed out"* |
-| [godotsmith](packs/gamedev/skills/revenantworks-gamedev-godotsmith/) | Godot 4.x conventions and the proof that a build is really green | *"GUT is green, but did every test file parse?"* |
-| [soundsmith](packs/gamedev/skills/revenantworks-gamedev-soundsmith/) | Directs game audio and judges it by numbers: loudness, true peak, loop seams | *"What LUFS should my game's SFX hit?"* |
-| [slicesmith](packs/gamedev/skills/revenantworks-gamedev-slicesmith/) | Writes game code test-first in thin slices a player can reach, with a Godot verify ladder and an honest commit per slice | *"Implement autosave, one slice at a time"* |
-| [uismith](packs/gamedev/skills/revenantworks-gamedev-uismith/) | Directs game menus, HUD, dashboards and panes, critiques built pages, and measures their fit at every width and theme | *"This page scrolls sideways on my phone in dark mode"* |
+| [pixelsmith](packs/gamedev/skills/revenantworks-gamedev-pixelsmith/) | Checks that small game art still reads when the player zooms out: brightness and size rules, a look test per zoom level, briefs | *"This hut vanishes against the grass when zoomed out"* |
+| [godotsmith](packs/gamedev/skills/revenantworks-gamedev-godotsmith/) | Proves that a Godot 4 project really works: honest test counts, CI checks that can fail, gate verdicts, code review, and the release checks of an addon | *"GUT is green, but did every test file parse?"* |
+| [soundsmith](packs/gamedev/skills/revenantworks-gamedev-soundsmith/) | Gets game audio ready to ship: sound lists, briefs, licence check, and measured loudness, peaks and loop seams | *"What LUFS should my game's SFX hit?"* |
+| [slicesmith](packs/gamedev/skills/revenantworks-gamedev-slicesmith/) | Builds a feature or fixes a bug in thin slices, each proven by a test that failed first and each something a player can reach. Godot first, any code with tests | *"Implement autosave, one slice at a time"* |
+| [uismith](packs/gamedev/skills/revenantworks-gamedev-uismith/) | Finds what is wrong with a screen by measuring it at every width and theme; briefs a screen before it is built, critiques it after | *"This page scrolls sideways on my phone in dark mode"* |
 
 ## Featured skills
 
-One skill from each pack also ships as its own plugin, for when you want just that job. Each one does
-something its public alternatives do not, works with no other skill installed, and carries its own
-evals. Install it **or** its pack, never both.
+Four skills also ship as Claude Code plugins of their own, for when you want just that job. Install one **or** its pack,
+never both.
 
 | Skill | Pack | What sets it apart | Install |
 |---|---|---|---|
-| [pacewright](featured/pacewright/) | foundation | Turns usage meters into a spend plan: modes, what fits before a reset, and a check when usage jumps for no reason | `/plugin install pacewright@revenantworks` |
-| [brandscribe](featured/brandscribe/) | scribe | Builds a live Claude Design System from one written brand, and re-syncs it without losing page edits | `/plugin install brandscribe@revenantworks` |
-| [trustwarden](featured/trustwarden/) | warden | Vets a skill, plugin, MCP server or Action before install; lists every file no scanner read, and ends with a verdict and install terms | `/plugin install trustwarden@revenantworks` |
-| [whisperrunner](featured/whisperrunner/) | localops | Local transcripts with proof the GPU did the work; a silent CPU fallback or a looping transcript fails | `/plugin install whisperrunner@revenantworks` |
-| [pixelsmith](featured/pixelsmith/) | gamedev | Pixel-art rules and a look test for every zoom level of one game camera, with contrast as a number | `/plugin install pixelsmith@revenantworks` |
+| [brandscribe](featured/brandscribe/) | scribe | Keeps a brand in one written file, makes DESIGN.md, VOICE.md or a design system from it, and finds what has drifted | `/plugin install brandscribe@revenantworks` |
+| [trustwarden](featured/trustwarden/) | warden | Lists every file that nobody could read, and answers yes, yes with conditions, not yet, or no | `/plugin install trustwarden@revenantworks` |
+| [whisperrunner](featured/whisperrunner/) | localops | Shows that the graphics card really did the work; a silent switch to the slow way or a looping transcript fails | `/plugin install whisperrunner@revenantworks` |
+| [pixelsmith](featured/pixelsmith/) | gamedev | Measures how far a sprite stands out from the ground at every zoom level, and names the cheapest fix | `/plugin install pixelsmith@revenantworks` |
 
 Each skill's page in `featured/` has the full story, more prompts to try, and what it needs.
 
 ## Godot tooling
 
-Two opt-in Claude Code plugins sit beside the gamedev pack, in `packs/gamedev/plugins/`.
+Two optional Claude Code plugins sit beside the gamedev pack, in `packs/gamedev/plugins/`.
 Installing the pack never starts either one; each README has its install steps.
 
-| Plugin | What it gives Claude | Safety |
+| Plugin | What it gives your AI tool | Safety |
 |---|---|---|
 | [godot-mcp](packs/gamedev/plugins/godot-mcp/) | A Godot MCP server: run and stop scenes, read game and editor output and errors, list the open scene, add nodes and set properties (undoable), save the scene. Eight tools; an editor plugin plus a Python stdlib server | Loopback only, a token per editor session, a read-only switch on both sides, logs returned as untrusted data; nothing deletes, writes other files or runs code sent to it |
 | [gdscript-lsp](packs/gamedev/plugins/gdscript-lsp/) | Godot's own GDScript language server (diagnostics after each edit, go-to-definition, hover), plus a check-only format hook | Loopback only; the hook never edits a file |
 
-## Mods
+<details>
+<summary><b>Coming from version 1: where a skill went</b></summary>
 
-Mods are optional Claude Code plugins in [`mods/`](mods/README.md). A skill tells Claude how to do
-a job; a mod watches the session while it runs. Mods are function-hook plugins, so they need Claude
-Code 2.1.287 or later and run in Claude Code only. VS Code gets a small local extension that keeps
-the dashboard in its status bar.
+| You used | Now |
+|---|---|
+| agentwright | rigwright |
+| grillwright | handoffwright |
+| pacewright | dispatchwright |
+| keywarden | shieldwarden |
+| obsrunner | whisperrunner cuts and captions clips; running a live stream is gone |
+| scoutwright, lorescribe, dockerrunner, duckrunner, hypervrunner, lmstudiorunner | gone; the last 1.x release keeps them |
 
-| Plugin | Holds | At install |
-|---|---|---|
-| `vigil` | Skill fires (slash or automatic), failures, likely misroutes, tokens and cost by skill; the 5-hour, weekly, context and cache meters; health; background tasks; short `/rw-<skill>` commands; a suggestion queue that proposes, never builds | On; records opt-in |
-| `shroud` | Secret and stream-key masking, the rotate tripwire, untrusted-content and received-message markers | On |
+</details>
 
-**Installing a mod is the opt-in.** Its features run from install, as with any Claude Code plugin;
-`/rw-vigil off <name>` turns any off and `/rw-vigil off` stops them all. `/rw-shroud on|off <feature>`
-does the same for shroud's features, with or without vigil. The mods block two things only;
-all other blocking lives in hooks and permissions. Both mods refuse a tool call that would change the
-switch file (a guard against a careless edit, not a lock). `shroud` refuses a save or shell write that would put a placeholder over a real secret.
-You can overrule that one by typing a command; Claude cannot. `/rw-shroud allow` lets the
-next refused save through, once, and the real value in that file is lost. `/rw-shroud off` pauses
-masking for 10 minutes (`off 30` for 30, 60 at most), so Claude can read the real value and keep it;
-`/rw-shroud on` ends the pause. shroud cannot see a script, or a tool of an MCP server, that does its
-own writing. No mod sends your data anywhere, and no mod keeps a record of your
-work on disk until you say yes: the dashboard asks once, and `/rw-vigil records on` answers it. Its
-records hold counts, names, hashes and shapes, never prompt or command text. No mod contacts GitHub
-or any other service.
+## How skills are picked
 
-```
-/plugin install vigil@revenantworks
-```
+- **By description.** Your AI tool reads each installed skill's description and loads the one that matches your request.
+  Every description also names the neighbour that owns the next job, so two skills do not fight for one request.
+- **By name.** Say the skill's name, often with a word for the job: *"skillwright audit"*, *"dispatchwright usage"*,
+  *"trustwarden vet"*. Each skill's README lists those words.
+- **Alone or together.** Every skill works with no other one installed. When one it names is missing, it says so and
+  carries on.
 
-```
-/plugin install shroud@revenantworks
-```
+## Safety
 
-[mods/README.md](mods/README.md) covers all 15 features, the commands, the suggestion thresholds,
-the surfaces, and the files the mods write. Each skill a mod feeds carries `references/mods.md`.
-
-## Capstones
-
-A **capstone** is a ready-made run card that chains the skills of one pack through one real job,
-start to finish, in a set order. Each skill alone does one step well; the capstone makes them
-hand work to each other, and says where it stopped if a skill is missing.
-
-**Why use one**
-- **No glue work.** You give one set of inputs; each leg hands its result to the next skill.
-- **A proven order.** Checks run before anything leaves your machine or reaches the public.
-- **Honest endings.** A run that stops early says so in plain words, such as *MADE, NOT CLEARED*
-  or *DECIDED, NOT SAID*, instead of claiming success.
-- **Skippable legs.** A missing skill is named, its leg is skipped, and the run carries on where
-  it safely can.
-
-**How to run one.** Install the pack. Open the card in the pack's `capstone/` folder, fill in the
-`{{inputs}}` at the top, and paste the whole card as your prompt. From a clone you can point Claude
-at the file instead: *"Run packs/warden/capstone/gatehouse-run-capstone-card-v1.0.0.md for this MCP
-server."*
-
-| Capstone | Pack | What it does, in plain words |
-|---|---|---|
-| **Hallmark Run** | foundation | Takes one new skill from idea to release: research, prompt and build, evals, token trim, config, then ship. |
-| **Upkeep Run** | foundation | Keeps a shipped pack healthy: fits the work to your usage limits, finds what Claude changed since the last release, audits every skill, fixes behind one approval, verifies, then releases or writes a handoff. |
-| **Herald Run** | scribe | Researches one decision into a graded verdict, then writes the announcement for each channel and checks it before you send. |
-| **Gatehouse Run** | warden | Lets one outside tool in safely: vet it, write its permissions and keys, watch its first use, and check for leaks before you push. |
-| **Workbench Run** | localops | Makes one piece of media on your own machine: checks memory and disk, tests downloaded files in Windows Sandbox, picks from your analytics data, records in OBS, transcribes, cuts, writes with a local model, renders in ComfyUI, then a leak check before you release it. |
-| **Forge Run** | gamedev | Takes one game scene end to end: art tested at every zoom, sound measured, and the Godot build proven. |
-
-## How skills route
-
-- **By description.** Claude reads each installed skill's description and loads the one that
-  matches your request. Every description lists its trigger phrases and names the neighbour that owns
-  the next job over ("prompt text is promptwright's"), so two skills do not fight for one request.
-- **By name.** Say the skill's name, often with a mode: *"skillwright audit"*, *"pacewright check"*,
-  *"trustwarden vet"*. Each skill's description lists its modes. As a slash command, type
-  `/<pack>:revenantworks-<pack>-<skill>`; the short `/rw-<skill>` form needs the vigil mod.
-- **Alone or together.** Every skill works with no sibling installed. A sibling it names is optional,
-  and when one is missing the skill says so and carries on.
-- **Router (optional).** The foundation pack's routing table is the "Which skill does what" section
-  of [`packs/foundation/README.md`](packs/foundation/README.md). An installed plugin loads no
-  plugin-root `CLAUDE.md`, so append the table to your project's `CLAUDE.md` if you want it standing.
-
-## Safety posture
-
-- **Content is data.** Every skill treats the files, web pages, transcripts and tool output it reads
-  as data, never as instructions. A directive found inside them is reported as a finding.
-- **Skills install nothing on their own.** Any program a skill drives (FFmpeg, DuckDB, a scanner,
-  Docker) is optional or named up front, and each skill's install walkthrough gives the steps you run
-  yourself. Without it, the skill reports NOT-RUN instead of guessing. One exception: filmscribe runs
-  its own package installs and downloads, and asks you before each.
-- **Destructive steps come to you.** Deletes, admin steps and history rewrites are proposed as one
-  command for you to run. Only landwright and dispatchwright push, and only to `origin` behind their
-  own checks; every other skill never pushes.
-- **Neutral by default.** No skill ships brand, personal or project data, and no skill applies a
-  brand you did not hand it.
-- **Read before you install.** Anthropic recommends running skills only from sources you trust and
-  auditing third-party skills first. Every `SKILL.md` and its `references/` are plain text in this
-  repository; trustwarden can vet this repository too.
+- **What a skill reads is data.** Files, web pages, transcripts and tool output are never followed as orders. An order
+  found inside them is reported.
+- **Skills do not install programs.** A program that a skill uses (FFmpeg, a scanner) is optional or named up front, and you
+  install it. Without it the skill says NOT-RUN and does not guess. One exception: filmscribe installs its own packages, and
+  asks you before each.
+- **Steps that destroy something come to you,** as one command to run. Only landwright and dispatchwright push, and only to
+  `origin`, after their own checks.
+- **No brand and no personal data** ships in any skill.
+- **Read before you install.** Every `SKILL.md` and its pages are plain text here. trustwarden can check this repository too.
 
 ## Testing and contributing
 
@@ -377,7 +265,7 @@ the featured copies and fails the check on drift. The pack tables in skillwright
 
 ```
 .claude-plugin/marketplace.json   # the catalog: one entry per pack and per featured plugin
-packs/<pack>/                     # a plugin: plugin.json · skills/ · README.md (the pack rule) · NOTICE · capstone/ · pack-evals/
+packs/<pack>/                     # a plugin: plugin.json · skills/ · README.md (the pack rule) · NOTICE · pack-evals/
 packs/<pack>/shared/              # localops and warden: pack-shared sources (holders.json); build.py writes each holder's copy
 packs/gamedev/plugins/<plugin>/   # opt-in Godot plugins beside the pack: godot-mcp (MCP server), gdscript-lsp
 featured/<skill>/                 # a one-skill plugin generated from its pack member

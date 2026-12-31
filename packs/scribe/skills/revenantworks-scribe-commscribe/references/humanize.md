@@ -1,32 +1,21 @@
 # Humanize: the deep catalog
 
-H1 to H9 live in the SKILL body with their counting units. This file states no hard rule and restates none. It carries how each rule is detected and repaired, the judgement-tier tells no hard rule catches, the lexicon procedure, a copyable check list with patterns, one worked repair, and what this doctrine gets wrong. If a line here reads like a hard rule, the body is right and this file is wrong.
-
-**When to open it.** For humanize, for audit, and for a draft long or tell-dense enough to earn the cost. Never on a standard short draft.
-
-**Self-applied.** This file carries no banned dash in its own prose. The worked repair's BEFORE block is a specimen fenced as `specimen` and carries banned characters on purpose; the skill's own eval lints every file outside that block.
+Read on humanize, on audit, and for a long draft full of AI tells. H1 to H9 stand in `SKILL.md`; this page shows how to find and repair a breach, and lists the softer tells that no hard rule covers. If a line here seems to add a hard rule, `SKILL.md` is right.
 
 ## Contents
 
 - The six categories
 - Check list with patterns
-- Applying the hard rules
-- Tell catalog by category
-- A. Staging instead of stating
-- B. Rhythm by rule
-- C. Inflation and borrowed authority
-- D. Formatting by rule
-- E. Leftovers from the chat and the draft
-- F. Writing for the wrong reader
-- What replaces a tell
+- Repair notes for the hard rules
+- The tell list: A. Staging, B. Rhythm, C. Inflation, D. Formatting, E. Leftovers, F. Wrong reader
 - Where humanize yields
-- Residual risks
+- Signs of a bad repair
 - Worked repair
-- Contested repairs
+- Disputed repairs
 
 ## The six categories
 
-Findings are filed under six categories, the vocabulary of the most-used public humanizer skill (blader/humanizer, read 2026-10-01; ideas only, nothing installed). The counting units stay ours.
+Every finding gets one of these letters. The categories come from blader/humanizer (ideas only).
 
 | Code | Category | Hard rules filed here |
 |---|---|---|
@@ -37,11 +26,11 @@ Findings are filed under six categories, the vocabulary of the most-used public 
 | E | Leftovers from the chat and the draft | H5 help-offer closer, H6 recap |
 | F | Writing for the wrong reader | none; judgement only |
 
-Audit findings run **strongest first**: P0 before P1 before P2, and inside a level the tell a reader notices first.
+Audit findings run P0, P1, P2, and inside a level the most visible tell first.
 
 ## Check list with patterns
 
-Run all five, in order, before a draft goes out. Where a code tool exists, the patterns below run as one-line checks (JavaScript regex with the `u` flag; in Python write `\U0001F000` for `\u{1F000}`); where none exists, scan by eye against the same list. A failed item sends the draft back to repair.
+Run all five in order before a draft goes out. With a code tool, run the patterns (JavaScript with the `u` flag; in Python write `\U0001F000` for `\u{1F000}`). Without one, look by eye.
 
 ```
 [ ] 1. Codepoints (H1, H2, under the active switch)
@@ -55,27 +44,23 @@ Run all five, in order, before a draft goes out. Where a code tool exists, the p
        opener:  ^(Great question|Absolutely|Certainly|Sure|Of course|I'd be happy to)
        closer:  (Let me know if|Feel free to (reach out|ask)|Hope this helps|Happy to help)
 [ ] 5. H3 count: one sentence of 8 words or fewer per five; past about forty
-       words, one over fifteen and no four in a row inside a four-word band.
+       words, one over fifteen and no four in a row within four words.
 ```
 
-Item 2 wins any conflict: a fact never leaves to meet a ceiling or a rhythm floor. A fact that will not fit is a question for the requester.
+Item 2 wins any conflict: a fact never leaves to meet a ceiling or a rhythm floor. A fact that will not fit is a question for the user.
 
-## Applying the hard rules
+## Repair notes for the hard rules
 
-Three tiers. H1 and H2 settle on a codepoint scan. H5 and H7 have an exact-match core and a judgement rim. H3, H4, H6, H8 and H9 turn on a counting unit or a register floor.
+- **H1, repair order.** Full stop first, usually right. Then a colon when the second half delivers on the first; parentheses when the aside is optional; a comma only when the aside is short and the sentence stands without it. "The fix shipped, it cut latency in half" is a splice. "The fix shipped. It cut latency in half." is the recast. If parentheses pile up instead, promote the aside to its own sentence or cut it.
+- **H2.** Where you do not know if the platform renders a shortcode, cut it.
+- **H3.** The tell is a band: nearly every sentence between 15 and 25 words. Bullets should not all have the same shape and length either.
+- **H4.** The formal opening of a letter or legal notice is not preamble.
+- **H5, H6.** Ask what the last paragraph does: name a date, make an ask, promise an action, or only signal presence. "I will share updates as they come" does the last.
+- **H7.** Look for the shape once the listed strings are gone: a frame that promotes a claim and adds no fact.
+- **H8.** Split the sentence into independent clauses, then count in each. "Roughly 200 accounts may be affected" has one hedge, "may": "roughly" is measurement precision. Both carry fact, so both stay.
+- **H9.** "A decision was made to defer the migration, and clarification will be provided following the completion of the review" passes H1 to H8 and is plainly machine. When the source names the platform team: "The platform team deferred the migration and will explain once the review finishes." When it names nobody, use a form that needs no actor (an intransitive verb, a noun label in a bullet), and a stative verb only where the source reports a state. Then run the read-back test in `fact-integrity.md`.
 
-- **H1, repair order.** Full stop first, usually right. Then a colon when the second half delivers on the first; parentheses when the aside is optional; a comma only when the aside is short and the sentence stands without it. A swap without a recast leaves a splice ("The fix shipped, it cut latency in half" is a splice; "The fix shipped. It cut latency in half." is the recast).
-- **H1, where the habit migrates.** Parentheses are the usual repair and so the place the rhythm reappears; that is what the per-paragraph cap is for. Promote the aside to its own sentence, or cut it.
-- **H2, shortcodes.** Rendering depends on the platform. Treat any colon-wrapped token the target renders as emoji; where the platform is unknown, cut it.
-- **H3, what uniformity looks like.** When nearly every sentence lands between 15 and 25 words, the band is the tell. Bullets get the check on their own terms: not every bullet the same shape and length.
-- **H4, what is not preamble.** The opening move a formal letter or legal notice is expected to make. What it bites: restated requests, enthusiasm, runway, and comments about the edit itself.
-- **H5 and H6, reading the close.** Ask what the last paragraph does: name a date, make an ask, promise an action, or only signal presence. "I will share updates as they come" does the last.
-- **H7, the family.** An inflation frame promotes a claim without adding a fact. Look for that shape once the listed strings are gone.
-- **H8, seeing the count.** Split the sentence into independent clauses first, then count inside each. When two qualifiers in one clause both carry fact ("roughly 200 accounts may be affected"), recast to move one into the verb: "We expect roughly 200 accounts to be affected" (only when the source names "we").
-- **H9, the specimen.** "A decision was made to defer the migration, and clarification will be provided following the completion of the review" clears H1 to H8 and is plainly machine. Repaired, when the source names the platform team: "The platform team deferred the migration and will explain once the review finishes."
-- **H9, the middle move.** When the source names no actor, recast to a form that needs none (an intransitive verb, a nominal bullet label). Reach for a stative verb only where the source reports a state. Every H9 repair then runs the read-back test in `fact-integrity.md`.
-
-## Tell catalog by category
+## The tell list
 
 ### A. Staging instead of stating
 
@@ -123,26 +108,19 @@ Three tiers. H1 and H2 settle on a codepoint scan. H5 and H7 have an exact-match
 - **Explaining what the reader knows,** or skipping what they do not (an acronym a customer has never seen). Write for the named reader.
 - **Writer-side framing.** The message describes the writer's process ("after reviewing the logs carefully") when the reader needs the outcome.
 
-### What replaces a tell
-
-On actorless source text, contractions are often unreachable (they live on subject-verb pairs the freeze forbids inventing); none is then a pass.
-
 ## Where humanize yields
 
 - **Required structure is not a tell.** A Slack bold lead, Keep-a-Changelog buckets, YouTube chapters: contracts, not decoration.
-- **A named voice.** Its lexicon list beats the smell list. A voice sign-off with a dash gets recast unless the voice's dash switch is off.
-- **The profile owns register; humanize owns humanity.** Formal plus humanized is plain, complete, tell-free sentences. It is not casual.
+- **A named voice.** Its word list beats the tell list. A sign-off with a dash gets recast unless the voice's dash switch allows it.
+- **The profile sets the register.** Formal and humanized means plain, complete sentences, not casual ones.
+- **Text without actors** often cannot take contractions. None is then a pass.
 
-## Residual risks
+## Signs of a bad repair
 
-- **The dash and emoji defaults are policy, not laws of writing.** Em dashes are normal in good human prose; the real tell is uniform overuse. The bright line is cheap to enforce, which is why it is the default and why a voice file can switch it off. On Discord, social and YouTube, emoji are native convention; the per-message ask exists for that.
-- **H9 is the rule most likely to break the freeze.** In the predecessor skill's first assertion run, the only two failures were H9 repairs: one invented an actor, one shed a manner fact.
-- **A repair can keep every word and still move a claim.** See the near miss in the worked repair.
-- **A large shrink is a signal, not a success.** If the AFTER is under half the BEFORE, look at what did the shrinking.
-- **One voice across a set.** Uniform rules make uniform output; the cadence mode's variation rule is the counter.
-- **Over-application reads dead.** Every sentence clipped, fragments as decoration, contractions forced into a legal notice. If the repair makes the sentence worse, the tell was not the problem.
-- **A hedge is sometimes the truth.** Where something is unknown, the honest repair says so once.
-- **Humanize never fakes humanity.** No invented typos, manufactured casualness, borrowed slang or anecdotes.
+- The result is under half as long as the source. Look at what went.
+- Every sentence is clipped, or contractions sit in a legal notice. If the repair reads worse, the tell was not the problem.
+- Every word is kept and a claim still moved. See the near miss below.
+- An honest "we do not know yet" is gone. Where something is unknown, say so once.
 
 ## Worked repair
 
@@ -173,18 +151,18 @@ if you have any questions!
 AFTER:
 
 ```
-**The database migration is complete** as of Tuesday. The team worked diligently on it for several weeks, and the dependencies were complex.
+The database migration is complete as of Tuesday. The team worked diligently on it for several weeks and did a thorough job on complex dependencies.
 
-p95 query latency fell from 840ms to 210ms, and no writes failed during the cutover window.
+p95 query latency fell from 840ms to 210ms. The database is also more reliable: no writes failed during the cutover window.
 
-We're monitoring through Friday.
+We'll keep monitoring through Friday.
 ```
 
-Report line: removed the opener, three em dashes, an emoji shortcode, mid-sentence bold, a header over two lines, a nested one-line bullet, the help offer, six smell words, four inflation frames, and a closing line with no claim; kept the Slack bold lead and the writer's read of the team and the dependencies, in plainer words.
+Report line: removed the opener, three em dashes, an emoji shortcode, mid-sentence bold, a header over two lines, a nested one-line bullet, the help offer, six smell words, four inflation frames, and a closing line with no claim; kept the writer's read of the team, the dependencies and the reliability, in plainer words.
 
 The claim check runs before the report and is not printed: Tuesday, several weeks, the dependencies, 840 to 210, the failed writes and Friday all trace with their source subjects. **The near miss:** "the team spent several weeks on the dependencies" uses only source nouns and still reattaches a duration the source put on the whole migration (move 3). A noun-membership check passes it; the claim check rejects it.
 
-## Contested repairs
+## Disputed repairs
 
 **An incident update posted to Slack.** The passive floor covers the postmortem and the status-page notice. A channel post about the same incident is a different artifact: it names the actors the source supplies and recasts the rest.
 

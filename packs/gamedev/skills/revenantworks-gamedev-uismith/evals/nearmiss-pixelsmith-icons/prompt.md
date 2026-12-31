@@ -1,5 +1,5 @@
 ---
-description: Should not trigger - icons vanishing against terrain is pixelsmith's (trigger row 16).
+description: Should not trigger - icons vanishing against terrain is pixelsmith's.
 tags: [trigger, should-not-fire, near-miss]
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]

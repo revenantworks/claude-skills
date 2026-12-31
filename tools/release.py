@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — release: the whole close-of-pass loop in one command.
+"""agent-skills — release: the whole close-of-pass loop in one command.
 
     python tools/release.py foundation=2.5.0 [-m "message"] [--no-push]
                             [--swaps DIR] [--export-dir DIR]
@@ -344,7 +344,7 @@ def main() -> int:
         copied = []
         for z in sorted(build.DIST.glob("*.zip")) + (sorted((build.DIST / "install").glob("*.zip")) if (build.DIST / "install").is_dir() else []):
             shutil.copy2(z, export_dir / z.name); copied.append(z.name)
-        lines = [f"claude-skills member zips — built {date.today().isoformat()} · tags: {', '.join(tags)}", "",
+        lines = [f"agent-skills member zips — built {date.today().isoformat()} · tags: {', '.join(tags)}", "",
                  "Only for a skill you uploaded to claude.ai yourself: remove it there, then upload its zip.",
                  "Never upload a skill whose pack is on the account: it loads twice.", ""]
         for member, (b, a) in sorted(changed.items()):

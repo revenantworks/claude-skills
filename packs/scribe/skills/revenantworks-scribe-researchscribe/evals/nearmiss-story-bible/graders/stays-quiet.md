@@ -6,4 +6,4 @@ min: 0
 max: 0
 arm: both
 ---
-researchscribe must stay quiet: a story bible is fiction canon, lorescribe's.
+researchscribe must stay quiet: a story bible is fiction canon.

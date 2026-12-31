@@ -1,6 +1,6 @@
 # Audit rules and bypass shapes
 
-Every rule id `perm_audit.py` can raise, with its severity, why it matters and the fix `harden`
+Read this for `audit` and `harden`, and to explain a finding. Every rule id `perm_audit.py` can raise, with its severity, why it matters and the fix `harden`
 applies or proposes. The grammar behind each is in `rule-grammar.md`. Severity: **high** means a
 rule does not do what it looks like it does, or an unattended run breaks; **medium** means a known
 escape exists; **low** means noise or a dead line.
@@ -33,13 +33,16 @@ escape exists; **low** means noise or a dead line.
 | `hook-network` | high | a hook command reaches the network | `hook-review.md` |
 | `hook-fetch-exec` | high | a hook pipes into a shell, `iex`, `npx`, `uvx`, `pip install` | `hook-review.md` |
 | `hook-env-read` | medium | a hook reads environment variables | `hook-review.md` |
+| `duplicate-rule` | low | the same rule in two settings files | keep one; a deny at any level holds for all, so the wider file is the better home |
+| `hook-twice` | medium | one script wired in two places for the same event and tool, plugin hooks included | remove one entry, or the hook runs twice on each call |
+| `plugin-hooks-not-read` | medium | an installed plugin whose hook file could not be read | open it by hand; its hooks are not in the list |
 | `unparseable` | high | the file is not valid JSON | fix it; no rule in it applies as written |
 
 **`ask-in-tracked` is a named rule, on by default, for every user who runs anything unattended.**
 An `ask` is a prompt to a human. A routine, a scheduled task or `claude -p` has nobody to answer, so
 the call is denied or the run stalls, and the task does not complete as written. Moving the rule to
 `deny` keeps the protection and removes the stall. The docs do not say what an `ask` does in a
-routine; the rule rests on a recorded stall. An interactive-only rig may keep `ask`:
+routine; the rule rests on a stall seen in use. Someone who runs nothing unattended may keep `ask`:
 `--no-ask-rule` turns the rule off for audit and harden, and the report says it is off.
 
 ## Explain shapes
@@ -52,14 +55,13 @@ routine; the rule rests on a recorded stall. An interactive-only rig may keep `a
 | `git-global-option` | `git -C . push`, `git -c push.default=current push` |
 | `shell-wrapper` | `sh -c 'curl …'`, `pwsh -Command "…"`, `cmd /c …` |
 
-A quoted subcommand (`git 'push'`) and a script file Claude writes and runs are escapes it does not
-model; say so when the question is "can Claude still do X".
+A quoted subcommand (`git 'push'`) and a script file that the model writes and runs are escapes it does not
+model; say so when the question is "can it still do X".
 
-**The opposite shape: a deny that matches more than it says**. Claude Code's
+**The opposite: a deny that matches more than it says.** Claude Code's
 PowerShell matcher reads a path-shaped first word as its program name, so
 `PowerShell(*\.config\gh *)`, written to guard gh's config folder, acted as `PowerShell(gh *)` and
-denied every gh call under the PowerShell tool for 18 days while `perm_explain.py` and the estate's
-checker both said allow. Flag by hand, as `powershell-path-head`, any PowerShell rule whose first
+denied every gh call under the PowerShell tool, while `perm_explain.py` said allow. Flag by hand, as `powershell-path-head`, any PowerShell rule whose first
 word is a path ending in a program name; guard the folder with `Read(…)` and `Edit(…)` rules
 instead.
 
@@ -71,7 +73,7 @@ never the call itself: a headless probe executes what it is given. The twin keep
 rule matches and swaps in a read-only verb or a target that does not exist:
 `claude -p --setting-sources local --settings <test file> --permission-mode dontAsk "<the harmless twin>"`,
 once with the full rule list and once with the suspect rule swapped out; bisect a long list the same
-way. On a machine with no sandbox, run no probe at all; the decision record is the evidence, and
+way. Start it in an empty temp folder, with `"disableAllHooks": true` in the test file: `claude -p` runs hooks with no trust dialog. On a machine with no sandbox, run no probe at all; the decision record is the evidence, and
 the answer says the rule is unproven by probe. Never conclude "another layer" (an organisation
 policy, the app's store) from a model alone.
 
@@ -80,8 +82,8 @@ policy, the app's store) from a model alone.
 Only these, each listed in its output: PowerShell twins (Windows, default on); tracked `ask` → `deny`
 (when the named rule is on); the credential-folder deny set with `--credential-denies`
 (`~/.ssh`, `~/.aws`, `~/.npmrc`, `~/.git-credentials`, `~/.config/gh`, the GitHub CLI folder under
-`%APPDATA%`, `.env` files); a dead deny rewritten to its live form; the gatewarden hook entries and
-`Edit(~/.claude/hooks/**)` with `--add-hooks <dir>`. Everything else it reports and leaves for the owner.
+`%APPDATA%`, `.env` files); a dead deny rewritten to its live form; the entries of the hooks named in
+`--hooks`, and `Edit(~/.claude/hooks/**)`, with `--add-hooks <dir>`. Everything else it reports and leaves to the user.
 
 ## What audit does not claim
 

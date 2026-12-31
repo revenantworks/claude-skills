@@ -1,12 +1,12 @@
 {
   "name": "localops",
   "displayName": "Revenantworks Localops",
-  "version": "1.1.0",
-  "description": "revenantworks-localops — skills for running work on this machine, on the -runner motif, one program per runner. Seven members: lmstudiorunner, comfyrunner, dockerrunner, duckrunner, whisperrunner, hypervrunner and obsrunner. A runner may drive a declared helper tool or package, named in its description and README and installed by the user.",
+  "version": "2.0.0",
+  "description": "Two skills for programs on your own computer: comfyrunner (pictures, video and sound with ComfyUI, each job checked first so a heavy one does not take the PC down) and whisperrunner (speech to text with whisper.cpp, and clips from recordings with FFmpeg). You install those programs yourself. Each works alone.",
   "author": {
     "name": "Revenantworks"
   },
-  "repository": "https://github.com/revenantworks/claude-skills",
+  "repository": "https://github.com/revenantworks/agent-skills",
   "license": "Apache-2.0",
   "experimental": {
     "evals": "pack-evals"

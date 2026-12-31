@@ -1,5 +1,5 @@
 ---
-description: Should trigger - a personal address in unpushed history (identity --range). Carried from identitywarden (2026-10-08 consolidation).
+description: Should trigger - a personal address in unpushed history (identity --range).
 tags: [trigger, should-fire]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

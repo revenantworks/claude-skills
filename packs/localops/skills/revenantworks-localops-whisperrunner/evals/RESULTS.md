@@ -1,12 +1,6 @@
-# Results — revenantworks-localops-whisperrunner
+# Results: revenantworks-localops-whisperrunner
 
-Run record for this member's evals. Hand-run suites: `trigger-evals.md` and
-`test-cases.md`; native cases: `evals/<case>/`. Script tests run with
-`python -m unittest discover -s scripts -p "test_*.py"` from the member folder.
-
-## Native suite runs
-
-One line per run of `claude plugin eval` over this skill's cases, one try a case. `later` means the first try failed and at least two of three more passed; `shell` and `web` name a tool the run did not grant.
+`claude plugin eval` over this skill's native cases, one try a case. `later` means the first try failed and at least two of three more passed.
 
 | Date | Version | CLI, system | Model | Passed | Not passed at the first try |
 |---|---|---|---|---|---|
@@ -14,9 +8,10 @@ One line per run of `claude plugin eval` over this skill's cases, one try a case
 | 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 4 of 5 | `backend-failed-gpu` (later) |
 | 2026-12-24 | 1.0.3 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
 | 2026-12-24 | 1.0.6 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
+| 2026-12-31 | text of 2026-12-31 | 2.1.358, Windows | claude-opus-5-6 | 8 of 8 | none |
 
-## Model tiers checked
+**Never run:** any case on a smaller model or in another AI tool, and the hand suites `trigger-evals.md` and `test-cases.md`. No run compared
+the skill with no skill.
 
-**Opus 5.6** (`claude-opus-5-6`), 2026-12-24: the native suite, see "Native suite runs" on this page.
-No run of another tier is on record. The trigger tables were judged by reading, from name +
-description only (the 2026-10-01 cold re-judge included), not on a model.
+The scripts have unit tests (`python -m unittest discover -s scripts` in the skill's folder). `whisper_run.py` is tested against a fake whisper-cli, with no
+graphics card. `clip.py` is also tested on small made-up recordings with a real FFmpeg on the processor. A GPU encode was never part of a test.

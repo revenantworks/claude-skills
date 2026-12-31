@@ -1,6 +1,6 @@
 """Tests for comfy_client.py (stdlib unittest; run from this folder or by discover). No server is called.
 
-K7-5-10: fetch with no --out once wrote server outputs into the current folder, which may be a
+fetch with no --out once wrote server outputs into the current folder, which may be a
 repo. It now refuses before any network call.
 """
 import argparse
@@ -9,8 +9,10 @@ import io
 import json
 import sys
 import tempfile
+import threading
+import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -120,6 +122,14 @@ class SubmitGate(TempState):
         code, out = self.submit(self.small, self.verdict(self.small))
         self.assertEqual((code, out["submitted"], len(self.sent)), (0, True, 1), out)
 
+    def test_a_verdict_that_powershell_redirected_is_read(self):
+        v = self.verdict(self.small)
+        text = v.read_text(encoding="utf-8")
+        for codec in ("utf-16", "utf-8-sig"):
+            v.write_text(text, encoding=codec)
+            code, out = self.submit(self.small, v)
+            self.assertEqual((code, out["submitted"]), (0, True), (codec, out))
+
     def test_another_workflows_go_never_submits(self):
         code, out = self.submit(self.big, self.verdict(self.small))
         self.assertEqual((out["submitted"], self.sent), (False, []))
@@ -141,7 +151,7 @@ class SubmitGate(TempState):
         v = self.verdict(self.small)
         self.file.unlink()
         self.assertIn("lease", self.submit(self.small, v)[1]["why"])
-        for holder, started, minutes in (("comfyrunner", "other", 30), ("obsrunner", "s1", 30), ("comfyrunner", "s1", -5)):
+        for holder, started, minutes in (("comfyrunner", "other", 30), ("whisperrunner", "s1", 30), ("comfyrunner", "s1", -5)):
             self.write_lease(holder, minutes, started)
             self.assertFalse(self.submit(self.small, v)[1]["submitted"], (holder, started, minutes))
         self.assertEqual(self.sent, [])
@@ -165,6 +175,29 @@ class LeasePerSession(TempState):
             self.assertEqual(out["lease"][key], first[key], key)
         self.assertEqual(out["lease"]["est_ram_bytes"], 24 * 1024 ** 3)
 
+    def test_a_lapsed_lease_is_renewed_by_its_own_session_only(self):
+        """A render longer than its lease: the session takes its own lease again, nobody else does."""
+        for holder, given in (("comfyrunner", None), ("comfyrunner", "other"), ("whisperrunner", "s1")):
+            self.write_lease(holder, minutes=-5)
+            before = self.lease()
+            out = self.cli("lease", "take", *(["--lease-started", given] if given else []))[1]
+            self.assertEqual((out["taken"], out["state"]), (False, "stale"), (holder, given))
+            self.assertEqual(self.lease(), before)
+        self.write_lease(minutes=-5, purpose="clip", est_ram_bytes=7)
+        code, out = self.cli("lease", "take", "--lease-started", "s1", "--minutes", 90)
+        self.assertEqual((code, out["taken"], out.get("renewed")), (0, True, True))
+        new = self.lease()
+        self.assertEqual((new["started"], new["purpose"], new["est_ram_bytes"]), ("s1", "clip", 7))
+        self.assertGreater(datetime.fromisoformat(new["expires"]), datetime.now(timezone.utc) + timedelta(minutes=80))
+
+    def test_a_lapsed_lease_that_another_program_took_stays_theirs(self):
+        for holder, started in (("whisperrunner", "s2"), ("comfyrunner", "s2")):
+            self.write_lease(holder, started=started)
+            before = self.lease()
+            code, out = self.cli("lease", "take", "--lease-started", "s1")
+            self.assertEqual((code, out["taken"], out["state"]), (2, False, "held"), holder)
+            self.assertEqual(self.lease(), before)
+
     def test_a_damaged_lease_is_stale_and_kept(self):
         for text in ('{"holder": "obsr', "[]", "{}"):
             self.file.write_text(text, encoding="utf-8")
@@ -172,6 +205,76 @@ class LeasePerSession(TempState):
             self.assertEqual((out["taken"], out["state"]), (False, "stale"), text)
             self.assertFalse(self.cli("lease", "release")[1]["released"])
             self.assertEqual(self.file.read_text(encoding="utf-8"), text)
+
+
+class OneCardOneSession(TempState):
+    def test_two_sessions_at_the_same_moment_and_one_gets_the_card(self):
+        real, out = comfy_client.read_lease, []
+
+        def slow():  # wide open between the read and the write
+            cur = real()
+            time.sleep(0.2)
+            return cur
+        ask = argparse.Namespace(action="take", lease_started=None, purpose="x", minutes=30, est_vram_gib=None, est_ram_gib=1)
+        with mock.patch.object(comfy_client, "read_lease", side_effect=slow):
+            both = [threading.Thread(target=lambda: out.append(comfy_client.lease(ask))) for _ in range(2)]
+            for t in both:
+                t.start()
+            for t in both:
+                t.join()
+        self.assertEqual(sorted(r["taken"] for r in out), [False, True])
+        self.assertEqual(self.lease(), next(r["lease"] for r in out if r["taken"]))
+
+    def test_free_needs_this_sessions_lease(self):
+        sent = []
+        with mock.patch.object(comfy_client, "call", side_effect=lambda a, path, *r, **k: sent.append(path) or {}):
+            for holder, given in ((None, "s1"), ("whisperrunner", "s1"), ("comfyrunner", "other"), ("comfyrunner", None)):
+                self.write_lease(holder) if holder else None
+                code, out = self.cli("free", *(["--lease-started", given] if given else []))
+                self.assertEqual((code, out["freed"]), (2, False), (holder, given))
+            self.assertNotIn("/free", sent)
+            self.write_lease(minutes=-5)  # a render that outlived its lease still cleans up
+            self.assertEqual(self.cli("free", "--lease-started", "s1")[0], 0)
+        self.assertIn("/free", sent)
+
+
+class ExitCodes(TempState):
+    def test_a_shell_chain_stops_where_the_job_did(self):
+        def ended(status, *messages):
+            return {"p": {"status": {"status_str": status, "completed": status == "success", "messages": list(messages)}}}
+        for hist, want in ((ended("success"), 0), ({}, 2), ({"p": {}}, 1),
+                           (ended("error", ["execution_error", {"node_id": "4"}]), 1),
+                           (ended("success", ["execution_interrupted", {}]), 1)):
+            with mock.patch.object(comfy_client, "call", side_effect=lambda a, path, *r, **k: hist if "history" in path else {}):
+                self.assertEqual(self.cli("wait", "p", "--timeout", "0")[0], want, hist)
+        with mock.patch.object(comfy_client, "call", return_value={}):
+            self.assertEqual(self.cli("fetch", "p", "--out", self.dir / "o")[0], 1)
+            self.assertEqual(self.cli("nodes")[0], 1)
+        self.assertEqual(self.cli("lease", "release")[0], 2)
+        self.write_lease("whisperrunner")
+        self.assertEqual(self.cli("lease", "take")[0], 2)
+
+
+class PlainMistakes(unittest.TestCase):
+    def test_a_bad_file_is_one_clear_line_and_never_a_server_fault(self):
+        with tempfile.TemporaryDirectory() as td:
+            for text, want in (("x", "unreadable"), ("[1]", "Save (API)"), (None, "wf.json")):
+                f = Path(td) / "wf.json"
+                f.write_text(text, encoding="utf-8") if text else f.unlink()
+                buf = io.StringIO()
+                with mock.patch.object(sys, "argv", ["comfy_client.py", "nodes", str(f)]), redirect_stdout(buf):
+                    self.assertEqual(comfy_client.main(), 1)
+                out = json.loads(buf.getvalue())
+                self.assertIn(want, out["error"])
+                self.assertNotIn("reachable", out)
+
+    def test_a_command_without_its_target_stops_before_any_call(self):
+        for cmd in ("submit", "wait", "upload", "fetch"):
+            with mock.patch.object(sys, "argv", ["comfy_client.py", cmd]), redirect_stderr(io.StringIO()) as err, \
+                    self.assertRaises(SystemExit) as stop:
+                comfy_client.main()
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn(f"{cmd} needs a", err.getvalue())
 
 
 class FetchNeverOverwrites(TempState):

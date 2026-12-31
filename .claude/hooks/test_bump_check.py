@@ -59,7 +59,7 @@ class BumpCheck(unittest.TestCase):
         self.gate("  ⚠ pack bump needed: warden — content moved\n"
                   "  ⚠ pack bump needed: scribe — content moved\n"
                   "  ⚠ member bump needed: revenantworks-warden-keywarden — content moved")
-        self.assertEqual(self.go(), "claude-skills: pack bump needed: warden · pack bump needed: scribe · "
+        self.assertEqual(self.go(), "agent-skills: pack bump needed: warden · pack bump needed: scribe · "
                                     "member bump needed: keywarden")
 
     def test_a_red_gate_is_flagged(self):

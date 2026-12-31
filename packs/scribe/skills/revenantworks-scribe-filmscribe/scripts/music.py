@@ -1,7 +1,19 @@
-"""Original orchestral-style score bed, synthesized from scratch, then mixed with the narration.
-Reads ./durs.json (scene starts and lengths) and voice.json; writes soundtrack.wav (48 kHz stereo)."""
-import json, numpy as np, soundfile as sf
-from scipy.signal import fftconvolve, butter, sosfilt, resample_poly
+"""An original score, made in code, mixed with the narration.
+
+Run it in the episode folder after mkvo.py and render.py info. Reads durs.json, timeline.json and voice/; writes
+voice/soundtrack.wav, voice/music_only.wav and voice/voice_only.wav (48 kHz). Example: python music.py
+"""
+import json, os, sys
+if {'-h', '--help'} & set(sys.argv[1:]):
+    print(__doc__); sys.exit(0)
+for f in ('durs.json', 'timeline.json', 'voice/voice.json'):
+    if not os.path.exists(f):
+        sys.exit(f'music: {f} is missing here. Run python tts.py, python mkvo.py, node build.js and python render.py info first.')
+try:
+    import numpy as np, soundfile as sf
+    from scipy.signal import fftconvolve, butter, sosfilt, resample_poly
+except ImportError as e:
+    sys.exit(f'music: {e}. Run pip install scipy==1.18.1 soundfile==0.14.0')
 
 SR = 24000
 D = json.load(open('./durs.json', encoding='utf-8'))

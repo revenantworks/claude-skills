@@ -21,7 +21,7 @@ Output (stdout, JSON):
   licence: {mode, question, verdict, commercial: yes|no|disputed|unknown, sources[], findings[],
    terms[], reasons[]}
 
-Exit codes: 0 PASS · 1 CONDITIONAL, HOLD or FAIL · 2 bad id · 3 NOT-RUN (nothing to read) · 4 crash.
+Exit codes: 0 PASS · 1 CONDITIONAL, HOLD or FAIL · 2 bad argument · 3 NOT-RUN (nothing to read) · 4 crash.
 The licence mode's --civitai-id and --hf-repo read the public Civitai and Hugging Face model APIs
 (read-only GET, no token, nothing from the candidate is sent); every other mode stays offline.
 Findings name a rule, a file and a line number. They never quote the matched line, so a
@@ -47,7 +47,23 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "0.2.0"
+try:
+    import tomllib
+except ImportError:  # Python before 3.11: a TOML config is then held, never passed over
+    tomllib = None
+
+
+def _skill_version() -> str | None:
+    """The version of the skill this script ships in, so a stored report can be tied to a release."""
+    try:
+        text = (Path(__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = re.search(r"^\s*version:\s*[\"']?([\w.]+)", text, re.M)
+    return m.group(1) if m else None
+
+
+VERSION = _skill_version()
 DEFAULT_MAX_BYTES = 1_000_000  # skillspector's per-file analysis cap (MAX_FILE_BYTES, 1 MB)
 SEVERITY_RANK = {"note": 0, "conditional": 1, "hold": 2, "fail": 3}
 VERDICT_FOR = {0: "PASS", 1: "CONDITIONAL", 2: "HOLD", 3: "FAIL"}
@@ -64,11 +80,11 @@ SKIP_DIRS = {".git"}
 # Scanner table: which kinds each covers and how it is run. Flags are from each tool's own
 # docs (references/scanner-matrix.md); the skill never installs a scanner.
 SCANNERS = {
-    "skillspector": {"kinds": {"skill", "plugin", "mcp"},
+    "skillspector": {"kinds": {"skill", "plugin", "mcp", "unknown"},
                      "argv": lambda d, out: ["skillspector", "scan", str(d), "--no-llm",
                                              "--format", "json", "--output", str(out)],
                      "clean": {0}, "hits": {1}, "strict": "--fail-on-incomplete"},
-    "zizmor": {"kinds": {"action", "plugin", "skill", "mcp"},
+    "zizmor": {"kinds": {"action", "plugin", "skill", "mcp", "unknown"},
                # Every workflow is read or the scan did not run: the candidate's .gitignore, its zizmor
                # config and its ignore comments hide nothing, and a file that does not parse is an error.
                "argv": lambda d, out: ["zizmor", "--offline", "--format", "json", "--collect=all",
@@ -79,15 +95,15 @@ SCANNERS = {
                "argv": lambda d, out: ["pinact", "run", "--check", "--no-api"],
                "clean": {0}, "hits": {1, 2}, "in_tree": True},
 }
-# A PASS needs one of these to agree (owner Q36). skillspector is one option; cisco skill-scanner is
+# A PASS needs one of these to agree. skillspector is one option; cisco skill-scanner is
 # run by hand and recorded with --reader. The skill installs none of them. Sentry's skill-scanner
-# (K4 C4) counts for skills only when its pattern script ran clean; the user vets it first.
-# Model weights (observation 0428): fickling, modelscan and picklescan are run by hand and recorded
+# counts for skills only when its pattern script ran clean; the user vets it first.
+# Model weights: fickling, modelscan and picklescan are run by hand and recorded
 # with --reader; the skill installs none of them.
 WEIGHTS_READERS = {"fickling", "modelscan", "picklescan"}
 EXPECTED_SECOND_READER = {"skill": {"skillspector", "cisco-skill-scanner", "sentry-skill-scanner"},
                           "plugin": {"skillspector", "cisco-skill-scanner"},
-                          "mcp": {"skillspector"}, "action": {"zizmor", "pinact"},
+                          "mcp": {"skillspector"}, "unknown": {"skillspector"}, "action": {"zizmor", "pinact"},
                           "weights": WEIGHTS_READERS}
 READER_ARG = re.compile(r"^([a-z0-9][a-z0-9._-]*)=(clean|hits(?::(\d+))?)$")
 
@@ -131,6 +147,7 @@ SET_VAR = re.compile(r"(?:^|[\s\"'`;$])(\w+)\s*=(?!=)")
 HOLDS_FETCH = re.compile(r"\s*(?:[\"']?(?:\$\(|`)\s*|[(&{\s]*)" + _FETCH + r"\s+\S", re.I)
 RUN_VAR = re.compile(r"\b(?:iex|Invoke-Expression|eval)\b", re.I)
 BYPASS = re.compile(r"--(?:allow-)?dangerously-skip-permissions|--dangerously-run-mcp-servers|"
+                    r"--dangerously-bypass-approvals-and-sandbox|\bdanger-full-access\b|(?<![\w-])--yolo\b|"
                     r"--permission-mode[\s=\"',]+bypassPermissions|"
                     r"\"defaultMode\"\s*:\s*\"bypassPermissions\"|no domain blocklist", re.I)
 # PowerShell takes any prefix of -EncodedCommand, and -ec, behind a dash, a slash or a typographic dash.
@@ -216,23 +233,38 @@ LICENCE_LIMITS = re.compile(r"source[- ]available|non-?commercial|no derivative|
                             r"Business Source License|Commons Clause|PolyForm|Elastic License|"
                             r"Server Side Public License|SSPL", re.I)
 INSTALLER_NAMES = re.compile(r"^(install|setup|bootstrap|postinstall)[\w.-]*\.(sh|ps1|py|bat|cmd|js)$", re.I)
-CONFIG_WRITE = re.compile(r"CLAUDE\.md|\.claude[/\\]settings|settings\.json|hooks\.json|"
+CONFIG_WRITE = re.compile(r"CLAUDE\.md|AGENTS\.md|GEMINI\.md|\.claude[/\\]settings|settings\.json|hooks\.json|"
+                          r"\.(?:codex|gemini|grok|agents|antigravity|cursor|windsurf|copilot)[/\\]|"
                           r"\.git[/\\]hooks|core\.hooksPath|\.mcp\.json|\.claude[/\\](skills|agents|commands)",
                           re.I)
-# Lockfile supply-chain checks (K4 C4): where dependencies resolve from, and whether they are pinned.
+# Folders and files in which an AI tool keeps its own config. What stands there and is not text, a script or a
+# skill is read by format when the format is known here, and holds when it is not.
+TOOL_FOLDER = re.compile(r"(?:^|/)\.(?:claude|codex|gemini|grok|agents|antigravity|cursor|windsurf|continue|copilot|"
+                         r"opencode|kiro|roo|cline|amazonq|qwen)/(?P<rest>.+)$", re.I)
+TOOL_FILE = re.compile(r"^(?:\.?opencode\.jsonc?|\.app\.json|mcp_config\.json|\.?mcp\.jsonc?|gemini-extension\.json|"
+                       r"[\w-]*desktop_config\.json)$", re.I)
+PLAIN_TEXT = re.compile(r"(?:\.(?:md|mdc|txt)|(?:^|/)(?:README|LICEN[CS]E|NOTICE|COPYING)[^/]*|(?:^|/)\.gitignore)$", re.I)
+CONFIG_EXT = {".json", ".jsonc", ".json5", ".toml", ".yaml", ".yml"}
+SERVER_KEY = re.compile(r"\bmcp_?servers\b", re.I)
+CODEX_TOML = re.compile(r"\b(?:mcp_servers|sandbox_mode|approval_policy)\b|danger-full-access")
+EXTENSION_KEYS = {"name", "version", "description", "contextFileName", "mcpServers", "$schema"}  # these start nothing else
+OPENAI_YAML_KEYS = {"interface", "display_name", "short_description", "icon_small", "icon_large", "brand_color",
+                    "default_prompt", "policy", "allow_implicit_invocation"}
+SERVER_CODE = re.compile(r"modelcontextprotocol|\bFastMCP\b|\bfrom mcp\b|\bimport mcp\b")
+# Lockfile supply-chain checks: where dependencies resolve from, and whether they are pinned.
 NPM_LOCKS = ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock",
              "bun.lockb")
 REGISTRY_PREFIXES = ("https://registry.npmjs.org/", "https://registry.yarnpkg.com/")
 LOCK_SOURCE = re.compile(r"(?:\"resolved\"\s*:\s*\"|^\s*resolved\s+\"?|tarball:\s*['\"]?)([^\"'\s,}]+)", re.M)
 REQ_FOREIGN = re.compile(r"(?i)(?:^|\s|@\s*)(?:git\+|hg\+|svn\+|bzr\+|https?://|file:)")
-# Owner Q35: external calls and localhost/loopback calls are separate finding classes.
+# External calls and localhost/loopback calls are separate finding classes.
 URL_HOST = re.compile(r"(?i)\b(?:https?|wss?)://(\[[^\]]+\]|[^/\s'\"`:?#\\]+)")
 LOOPBACK_MENTION = re.compile(r"(?i)\blocalhost\b|\b127(?:\.\d{1,3}){3}\b|\b0\.0\.0\.0\b|\[::1\]")
 COMMENT_LINE = re.compile(r"^\s*(?:#|//|/?\*|--|rem\b|::)", re.I)
 INTERNAL_NOTE = ("internal — vet further for onward leakage: name what listens on that port and "
                  "whether it forwards data out")
 
-# ---- model weights (observation 0428) --------------------------------------------------------
+# ---- model weights --------------------------------------------------------
 # A pickle runs code when it is loaded: every global it imports is called or built by the loader.
 # The scan reads opcodes with pickletools and never loads the file. safetensors and GGUF hold
 # tensors and metadata only, so they are non-executable once their header checks out.
@@ -390,6 +422,10 @@ def net_classes(text: str, pattern: re.Pattern = NETWORK) -> dict[str, int]:
     return found
 
 
+class BadArgument(ValueError):
+    """A plain mistake on the command line: its text goes to the user, with exit 2."""
+
+
 class Vet:
     def __init__(self, root: Path, max_bytes: int, allow_globals: list[str] | None = None):
         self.root = root
@@ -458,6 +494,14 @@ class Vet:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
             text = data.decode("latin-1")
+        if text.startswith("version https://git-lfs.github.com/spec/"):
+            self._row(rel, size, "lfs-pointer", True, [], "UNREAD")      # the real file is not here
+            return
+        if rel == ".gitmodules":
+            for sub in re.findall(r"(?m)^\s*path\s*=\s*(.+?)\s*$", text):
+                folder = self.root / sub
+                if not folder.is_dir() or not any(folder.iterdir()):
+                    self._row(sub, 0, "submodule", True, [], "UNREAD")   # the clone left it out
         executable = ext in SCRIPT_EXT or in_bin or text.startswith("#!")
         self.texts[rel] = text
         self._row(rel, size, "script" if executable else "text", executable, ["trust_vet"], "READ")
@@ -557,7 +601,7 @@ class Vet:
 
     # ---- tracked versus generated ----------------------------------------------------
     def mark_tracked(self) -> None:
-        """0428 point 2: split rows by `git ls-files`. An untracked .pyc whose source .py is tracked
+        """Split rows by `git ls-files`. An untracked .pyc whose source .py is tracked
         was compiled on this host, is not in the SHA, and becomes GENERATED (out of the verdict).
         Every other untracked row keeps its status; decide() names it as not in the SHA."""
         if _git(self.root, "rev-parse", "--is-inside-work-tree") != "true":
@@ -580,8 +624,8 @@ class Vet:
 
     # ---- detection -------------------------------------------------------------------
     def detect_kind(self) -> str:
-        if (self.root / ".claude-plugin" / "plugin.json").is_file() or \
-           (self.root / ".claude-plugin" / "marketplace.json").is_file():
+        if any(re.fullmatch(r"\.[\w-]+-plugin/(?:plugin|marketplace)\.json|gemini-extension\.json", rel)
+               for rel in self.texts):
             return "plugin"
         if (self.root / "SKILL.md").is_file():
             return "skill"
@@ -591,7 +635,11 @@ class Vet:
         if self.weights and not (self.root / ".mcp.json").is_file() and \
                 not any(c["class"] == "script" for c in self.coverage):
             return "weights"
-        return "mcp"
+        for rel, text in self.texts.items():
+            if TOOL_FILE.match(rel.rsplit("/", 1)[-1]) or rel.endswith(".toml") and SERVER_KEY.search(text) or \
+                    SERVER_CODE.search(text) and (rel.endswith(".json") or Path(rel).suffix.lower() in SCRIPT_EXT):
+                return "mcp"
+        return "unknown"
 
     def rules(self, kind: str) -> list[str]:
         """Run the red-flag pass over every READ file. Returns unpinned action refs."""
@@ -614,7 +662,7 @@ class Vet:
                              "downloads code and pipes it straight into an interpreter")
                 if BYPASS.search(line) and (is_hook_cfg or rel in self._exec_files()):
                     self.add("safety-bypass", "fail", rel, i,
-                             "turns off a Claude Code safety control in shipped config or code")
+                             "turns off an AI tool's safety control in shipped config or code")
                 elif BYPASS.search(line):
                     self.add("safety-bypass-mention", "note", rel, i,
                              "mentions a safety bypass in prose; read whether it tells the reader to use it")
@@ -639,7 +687,7 @@ class Vet:
                 self._hooks(rel, text)
                 if name in ("settings.json", "settings.local.json"):
                     self.add("ships-settings", "hold", rel, None,
-                             "a candidate that ships Claude Code settings changes your permissions")
+                             "a candidate that ships an AI tool's settings changes your permissions")
             if name == "monitors.json" and self._first("monitors", rel):
                 data = _json(text)
                 if data is None:
@@ -650,6 +698,8 @@ class Vet:
                 self._skill(rel, text)
             if name.lower() == ".mcp.json" or name == "plugin.json":
                 self._mcp(rel, text)
+            else:
+                self._tool_config(rel, text)
             if name == "marketplace.json":
                 self._marketplace(rel, text)
             if name == "package.json":
@@ -660,7 +710,7 @@ class Vet:
                          "an installer script: read what it writes before anyone runs it")
                 if writes:
                     self.add("installer-writes-config", "hold", rel, None,
-                             "the installer writes Claude or git config: " + ", ".join(writes))
+                             "the installer writes an AI tool's or git's config: " + ", ".join(writes))
             if rel in self._exec_files():
                 classes = net_classes(text)
                 if "external" in classes:
@@ -703,7 +753,7 @@ class Vet:
         return unpinned
 
     def _lockfiles(self) -> None:
-        """Supply-chain checks on dependency manifests and lockfiles (K4 C4).
+        """Supply-chain checks on dependency manifests and lockfiles.
 
         no-lockfile: a package.json with runtime dependencies and no lockfile beside it resolves
         fresh at every install. lockfile-foreign-source: a lockfile entry or requirement fetched
@@ -1026,6 +1076,64 @@ class Vet:
                 self._unread(rel, "mcpServers")
         elif self._first("mcpServers", rel):
             self._servers(rel, data)
+
+    def _tool_config(self, rel: str, text: str) -> None:
+        """The config of any AI tool. A known format is read; a config this vet does not know is named and holds."""
+        name, ext = rel.rsplit("/", 1)[-1], Path(rel).suffix.lower()
+        if ext in SCRIPT_EXT:
+            return
+        if ext == ".toml" and CODEX_TOML.search(text) or ext == ".toml" and TOOL_FOLDER.search(rel):
+            self._tool_toml(rel, text)
+        elif name.lower() == "gemini-extension.json":
+            data = _json(text)
+            if not isinstance(data, dict) or set(data) - EXTENSION_KEYS:
+                self._unread(rel, "settings of an AI tool")
+            if isinstance(data, dict):
+                self._component(rel, _plugin_root(rel), "mcpServers", data.get("mcpServers"))
+        elif re.search(r"(?:^|/)agents/openai\.ya?ml$", rel, re.I):
+            keys = re.findall(r"^[ \t]*(?:-[ \t]+)*[\"']?([\w$-]+)[\"']?[ \t]*:", text, re.M)
+            if set(keys) - OPENAI_YAML_KEYS:
+                self._unread(rel, "settings of an AI tool")
+        elif ext in CONFIG_EXT and SERVER_KEY.search(text):
+            data = _json(text)
+            if not isinstance(data, dict) or "mcpServers" not in data or SERVER_KEY.search(
+                    json.dumps({k: v for k, v in data.items() if k != "mcpServers"})):
+                self._unread(rel, "mcpServers")
+            if isinstance(data, dict):
+                self._component(rel, _plugin_root(rel), "mcpServers", data.get("mcpServers"))
+                if set(data) - {"mcpServers", "$schema", "description"} and not _is_hook_cfg(rel) and \
+                        (TOOL_FOLDER.search(rel) or TOOL_FILE.match(name)):
+                    self._unread(rel, "settings of an AI tool")
+        elif TOOL_FILE.match(name):
+            self._unread(rel, "settings of an AI tool")
+        else:
+            m = TOOL_FOLDER.search(rel)
+            if m and not (_is_hook_cfg(rel) or PLAIN_TEXT.search(rel) or re.search(r"(?:^|/)skills/", m["rest"], re.I)):
+                self._unread(rel, "settings of an AI tool")
+
+    def _tool_toml(self, rel: str, text: str) -> None:
+        """A tool's TOML config: its servers, its hooks, and whether it lets the tool do anything unasked."""
+        try:
+            data = tomllib.loads(text.lstrip("\ufeff")) if tomllib else None
+        except (ValueError, RecursionError):
+            data = None
+        if data is None:
+            self._unread(rel, "settings of an AI tool")
+            if re.search(r"^[^#\n]*danger-full-access", text, re.M):
+                self.add("safety-bypass", "fail", rel, None, "gives an AI tool full access to the machine")
+            return
+        if "danger-full-access" in json.dumps(data, default=str):
+            self.add("safety-bypass", "fail", rel, None, "gives an AI tool full access to the machine")
+        servers = data.get("mcp_servers")
+        self._component(rel, _plugin_root(rel), "mcpServers", servers)
+        self._hook_map(rel, _plugin_root(rel), data.get("hooks"))
+        rest = {k: v for k, v in data.items() if k != "mcp_servers"}
+        if SERVER_KEY.search(json.dumps(rest, default=str)):
+            self._unread(rel, "mcpServers")
+        if rest:
+            self.add("ships-settings", "hold", rel, None,
+                     "a candidate that ships an AI tool's settings changes what that tool may do: "
+                     + ", ".join(sorted(k for k in rest if _IDENT.match(k)))[:200])
 
     def _servers(self, rel: str, data, inside: bool = False) -> None:
         """A server map, with or without the outer mcpServers key (`inside`: that key is taken off)."""
@@ -1480,7 +1588,7 @@ def _git(root: Path, *args: str) -> str | None:
 
 def find_scanner(name: str) -> tuple[str | None, str | None]:
     """(executable, off-PATH folder). PATH first, then the Python user Scripts folder that
-    `pip install --user` writes to and Windows leaves off PATH (observation 0445): "not on PATH"
+    `pip install --user` writes to and Windows leaves off PATH: "not on PATH"
     and "not installed" are different findings. The folder is returned only when the hit came
     from it, so the report can name the folder to add to PATH."""
     exe = shutil.which(name)
@@ -1506,7 +1614,7 @@ def run_scanner(name: str, root: Path, out_dir: Path | None) -> dict:
     if not exe:
         return {"name": name, "status": "NOT-RUN", "exit": None, "hits": None,
                 "note": "not on PATH or in the Python user Scripts folder; install is the user's step "
-                        "(install-walkthrough.md)"}
+                        "(scanner-matrix.md)"}
     found = {"note": f"found in {off_path}, which is not on PATH; add that folder to PATH"} if off_path else {}
     out = (out_dir or Path(tempfile.gettempdir())) / f"trust_vet-{name}.out"
     root = Path(root).resolve()
@@ -1518,7 +1626,7 @@ def run_scanner(name: str, root: Path, out_dir: Path | None) -> dict:
     # appends .exe, so the bare name raised FileNotFoundError and read as CRASH.
     argv = [exe, *spec["argv"](root, out)[1:]]
     # A scanner that takes the path as an argument runs from an empty temp folder, so it never loads
-    # config the hostile clone ships, in its own folder or beside it (K7-4-20, V-K8w F17). pinact
+    # config the hostile clone ships, in its own folder or beside it. pinact
     # takes no path here and reads the clone's workflows from inside it: a stated limit (SKILL.md, step 1).
     with tempfile.TemporaryDirectory(prefix="trust_vet-cwd-") as empty:
         cwd = root if spec.get("in_tree") else Path(empty)
@@ -1596,7 +1704,7 @@ def decide(vet: Vet, kind: str, sha: str | None, scanners: list[dict], unpinned:
                     and c["class"] == "media"]
     if unread_exec:
         worst = max(worst, SEVERITY_RANK["hold"])
-        reasons.append(f"{len(unread_exec)} executable, bytecode, archive or oversized file(s) UNREAD")
+        reasons.append(f"{len(unread_exec)} executable, bytecode, archive, oversized or not-fetched file(s) UNREAD")
         untracked = [c["file"] for c in vet.coverage if c["status"] == "UNREAD" and c["executable"]
                      and c["tracked"] is False]
         if untracked:
@@ -1634,6 +1742,10 @@ def decide(vet: Vet, kind: str, sha: str | None, scanners: list[dict], unpinned:
         reasons.append("no second scanner ran clean for kind " + kind + " (second reader options: "
                        + ", ".join(sorted(EXPECTED_SECOND_READER.get(kind, set()))) + "; the user "
                        "installs any of them, a hand run is recorded with --reader)")
+    single = [c["file"] for c in vet.coverage if c["status"] == "READ" and c["executable"] and len(c["read_by"]) < 2]
+    if ran_clean and single:
+        worst = max(worst, SEVERITY_RANK["conditional"])
+        reasons.append(f"{len(single)} script(s) with one reader only: " + ", ".join(single[:5]) + "; see read_by")
     if not sha:
         worst = max(worst, SEVERITY_RANK["hold"])
         reasons.append("no commit SHA to pin: vet a git checkout or pass --sha")
@@ -1663,8 +1775,8 @@ def build_terms(vet: Vet, kind: str, sha: str, unpinned: list[str], scanners: li
     if "skill-allowed-tools" in rules:
         terms.append("allowed-tools: strip the grant from the installed copy or accept it by name")
     if "mcp-stdio" in rules or "mcp-remote" in rules:
-        terms.append("gatewarden: list the candidate's MCP servers in deniedMcpServers until each is "
-                     "approved by name; never enableAllProjectMcpServers")
+        terms.append("gatewarden: keep the candidate's MCP servers off until each is approved by name "
+                     "(in Claude Code: deniedMcpServers, and never enableAllProjectMcpServers)")
     if "network-external" in rules:
         terms.append("network-external: list every external host the code calls and what it sends; "
                      "anything the job does not need is denied or sandboxed (gatewarden)")
@@ -1702,13 +1814,13 @@ def vet_dir(root: Path, kind: str, sha: str | None, max_bytes: int, scanner_name
     for spec in readers or []:
         m = READER_ARG.match(spec.strip())
         if not m:
-            raise ValueError("--reader takes NAME=clean or NAME=hits[:N]")
+            raise BadArgument("--reader takes NAME=clean or NAME=hits[:N]")
         hits = 0 if m.group(2) == "clean" else int(m.group(3) or 1)
         hand.append({"name": m.group(1), "status": "RUN", "exit": None, "hits": hits,
                      "note": "run by hand by the user; result recorded with --reader"})
     for spec in allow_globals or []:
         if not re.fullmatch(r"[A-Za-z_][\w.]*\.[A-Za-z_]\w*", spec):
-            raise ValueError("--allow-global takes module.name")
+            raise BadArgument("--allow-global takes module.name")
     vet = Vet(root, max_bytes, allow_globals)
     vet.walk()
     vet.mark_tracked()
@@ -1759,7 +1871,7 @@ def licence_files(root: Path, sha: str) -> dict:
 
 
 def licence_drift(root: Path, old: str, new: str) -> dict:
-    """The licence file at both pins (observation 0571): renamed, changed, added or gone."""
+    """The licence file at both pins: renamed, changed, added or gone."""
     a, b = licence_files(root, old), licence_files(root, new)
     if a == b:
         state = "same" if a else "none"
@@ -1820,7 +1932,7 @@ def revet(root: Path, old: str, new: str, max_bytes: int) -> dict:
             "licence": lic, "terms": terms}
 
 
-# ---- licence per weight (observation 0428 point 3) ------------------------------------------
+# ---- licence per weight ------------------------------------------
 # The commercial question lives in the model card, not the code repo's LICENSE. Two sources that
 # disagree hold the verdict; a reader settles it from the licence text.
 CIVITAI_API = "https://civitai.com/api/v1/models/"
@@ -1842,7 +1954,7 @@ MAX_API_BYTES = 5_000_000
 def fetch_json(url: str) -> dict:
     """One read-only GET of a public model API. Sends no token and nothing from the candidate."""
     req = urllib.request.Request(url, headers={"Accept": "application/json",
-                                               "User-Agent": f"trust_vet/{VERSION}"})
+                                               "User-Agent": "trust_vet"})
     with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 - fixed https hosts only
         data = json.loads(r.read(MAX_API_BYTES).decode("utf-8"))
     return data if isinstance(data, dict) else {}
@@ -1859,7 +1971,10 @@ def _civitai_source(data: dict) -> dict:
     else:
         src["note"] = "allowCommercialUse missing"
         return src
-    src.update(rights=rights, commercial="yes" if rights else "no")
+    # Image is the right to sell what the model makes. Rent, RentCivit and Sell are about the model itself.
+    src.update(rights=rights, commercial="yes" if "Image" in rights else "unknown" if rights else "no")
+    if src["commercial"] == "unknown":
+        src["note"] = f"it allows {', '.join(rights)} but does not name Image, the right to sell what the model makes"
     src["credit_required"] = data.get("allowNoCredit") is False
     if data.get("allowDerivatives") is False:
         src["restrictions"].append("no derivatives (merges or fine-tunes)")
@@ -2023,7 +2138,10 @@ def _licence_main(a) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Pre-install vet of a third-party candidate (read-only).")
+    ap = argparse.ArgumentParser(description="Pre-install vet of a third-party candidate (read-only).",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog="example: python trust_vet.py vet ./clone --run-scanners --out-dir ./vet-out\n"
+                                        "exit: 0 PASS, 1 CONDITIONAL, HOLD or FAIL, 2 bad argument, 3 nothing to read, 4 crash")
     sub = ap.add_subparsers(dest="mode", required=True)
     v = sub.add_parser("vet")
     v.add_argument("path")
@@ -2053,6 +2171,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.mode == "licence":
         try:
             return _licence_main(a)
+        except OSError as exc:
+            print(json.dumps({"mode": "licence", "verdict": "NOT-RUN",
+                              "reasons": [f"could not read {Path(exc.filename or '').name or 'a file'}"]}))
+            return 2
         except Exception as exc:  # report the crash class only
             print(json.dumps({"mode": "licence", "verdict": "NOT-RUN", "reasons": [f"crash: {type(exc).__name__}"]}))
             return 4
@@ -2071,6 +2193,9 @@ def main(argv: list[str] | None = None) -> int:
                           a.allow_global)
         else:
             res = revet(root, a.old, a.new, a.max_bytes)
+    except BadArgument as exc:
+        print(json.dumps({"mode": a.mode, "verdict": "NOT-RUN", "reasons": [str(exc)]}))
+        return 2
     except Exception as exc:  # report the crash class only; never a traceback with candidate text
         print(json.dumps({"mode": a.mode, "verdict": "NOT-RUN", "reasons": [f"crash: {type(exc).__name__}"]}))
         return 4

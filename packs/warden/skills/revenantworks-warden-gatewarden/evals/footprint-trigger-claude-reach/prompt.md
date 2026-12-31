@@ -1,5 +1,5 @@
 ---
-description: Should fire. Claude footprint - which folders Claude reached versus what it was granted. Carried from filewarden (2026-10-08 consolidation).
+description: Should fire. Which folders Claude Code reached, against what it was granted (trigger row 14).
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

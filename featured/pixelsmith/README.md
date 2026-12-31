@@ -1,42 +1,60 @@
 # pixelsmith
 
-**Pixel art that reads at every zoom.** A one-skill plugin: `revenantworks-gamedev-pixelsmith`
-from the gamedev pack.
+A sprite that looks great in the editor can turn into a grey smudge when the player zooms out. pixelsmith measures how far each sprite stands out from the ground at every zoom level, and tells you which fix to try first. Use it before you draw or order fifty more sprites in the same style.
+
+This plugin holds one skill, `revenantworks-gamedev-pixelsmith`, for Claude Code. The same skill also works in Codex, Antigravity and Grok Build:
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+npx skills add revenantworks/agent-skills --skill revenantworks-gamedev-pixelsmith -g
+```
+
+**As a plugin in Claude Code:**
+
+```
+/plugin marketplace add revenantworks/agent-skills
 /plugin install pixelsmith@revenantworks
 ```
 
-Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+Pick one way. Plugin updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
 
-## What it does
+## How to start it
 
-pixelsmith directs pixel art for a game whose one camera shows the world at several zoom levels:
-people up close, groups at mid range, whole territories far out. Each asset is drawn once and must
-still read at every level. pixelsmith writes the rules for each zoom band, runs a look test on one
-scene, and writes briefs for an artist or an image generator. It does not draw.
+Ask in your own words, or name the skill.
 
-## Why it is different
+| You want | Say |
+|---|---|
+| Brightness and size rules for your game's art | "Write art rules so my units read at every zoom level" |
+| A check of one scene, or of your style guide | "Run the look test on this scene", "pixelsmith audit" |
+| A brief for an artist or an image generator | "Brief the pixel artist for the map icons" |
+| Rules for pixel sprites in a 3D or 2.5D view | "My billboard sprites blur when I zoom" |
 
-- **Every band, not one scale.** Sprite generators and pixel-art guides stop at one size.
-  pixelsmith writes a value ladder, silhouette rules and icon rules per band, plus a "reads"
-  checklist for each.
-- **Contrast is a number.** Terrain against unit is measured as a value gap, with a fix ladder, so
-  "the hut vanishes in the grass" becomes a figure and a cheapest fix.
-- **A repeatable look test.** One scene, every band, a scorecard with a pass line. It also covers a
-  pixelated 3D or 2.5D band with billboard sprites.
-- **Works without an image tool.** It scores a picture when it can see one, and runs the full test
-  from a described scene when it cannot.
+## A short example
 
-## Try it
+You ask: "My hut is `Color(0.45, 0.30, 0.15)`. The hills are `Color(0.55, 0.50, 0.40)` and the forest is `Color(0.25, 0.45, 0.25)`. Can players see it when they zoom out?"
 
-- *"This hut vanishes against the grass when zoomed out."*
-- *"Run the look test on this scene."*
-- *"Brief the pixel artist for the far-zoom unit icons."*
+| Asset | Brightness | Hills (50) | Forest (37) | Result |
+|---|---|---|---|---|
+| hut | 33 | gap 17 | gap 4 | FAIL |
 
-**Needs:** nothing to work. An image tool lets the look test score the picture. One optional
-Python script for diffusion output uses only Python's built-in library.
+A gap of 25 or more passes. The first fix is not an outline: make the hut lighter. Light sand, `Color(0.92, 0.80, 0.52)`, has a brightness of 80. The gaps become 30 and 44, and the hut passes on both.
+
+## What it needs
+
+- Nothing for the rules, the briefs and the test. If your AI tool can open images, it scores your screenshots. If not, you answer a list of yes-or-no questions, and it scores your answers.
+- Python 3.9 or later for the one script, `scripts/pixel_post.py`. It uses no other packages. It snaps a generated image to your palette, removes the background and checks the result.
+
+The script does not find the pixel grid of an AI-made image. Run a tool that does (for example proper-pixel-art) first, then this script with `--factor 1`.
+
+## What it will not do
+
+- Draw, generate or model anything. It writes the brief.
+- Judge whether art is beautiful. It checks whether it can be read.
+- Run an image model, write engine code, or change your brand's colours.
+- Claim a result for a zoom level it has not seen. That one is marked "not run".
+
+The pass lines for 3D views are drafts. No finished game has confirmed them yet, and the skill says so each time.
+
+Sources and licences: [SOURCES.md](SOURCES.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## What it runs, reads and sends
 
@@ -49,10 +67,10 @@ Python script for diffusion output uses only Python's built-in library.
 
 ## Support and security
 
-Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills/discussions) and
-[issues](https://github.com/revenantworks/claude-skills/issues/new/choose). Security problems: the
-[private form](https://github.com/revenantworks/claude-skills/security/advisories/new), never a
-public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
+Questions and bugs: [Discussions](https://github.com/revenantworks/agent-skills/discussions) and
+[issues](https://github.com/revenantworks/agent-skills/issues/new/choose). Security problems: the
+[private form](https://github.com/revenantworks/agent-skills/security/advisories/new), never a
+public issue. Versions 1.x and 2.x get security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
 [`SECURITY.md`](SECURITY.md).
 
 > **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache
@@ -60,9 +78,8 @@ public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md
 > fitness for any purpose.
 
 > [!IMPORTANT]
-> **Install this plugin or the gamedev pack, not both.** Both carry the same skill name; the
-> listing pays for the description twice, and an update to one copy leaves two bodies under one
-> name.
+> **Install this plugin or the gamedev pack, not both.** The skill is in both. Twice installed, it is listed twice, and an update
+> to one copy leaves two versions under one name.
 
 Everything under `skills/` is generated by `tools/build.py` from the pack source; edit the pack
 source, never this copy. Apache-2.0; the skill folder carries `LICENSE` and `NOTICE`.

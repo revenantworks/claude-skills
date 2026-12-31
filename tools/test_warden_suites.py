@@ -39,7 +39,7 @@ class Suites(unittest.TestCase):
 
     def test_the_real_tree_has_every_member(self):
         names = {p.parent.name.rsplit("-", 1)[-1] for p in ws.suites()}
-        self.assertEqual(names, {"gatewarden", "keywarden", "shieldwarden", "trustwarden"})
+        self.assertEqual(names, {"gatewarden", "shieldwarden", "trustwarden"})
 
 
 FIX_OK = """import unittest

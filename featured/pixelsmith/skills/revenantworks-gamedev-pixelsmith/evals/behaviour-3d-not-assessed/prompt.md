@@ -1,6 +1,6 @@
 ---
 description: Behaviour - the 3d entry with no captures marks every 3D scorecard line NOT ASSESSED, hands engine setup to godotsmith, and flags provisional pass lines (test case 15).
-tags: [behaviour, margin]
+tags: [behaviour]
 max_turns: 8
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

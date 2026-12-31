@@ -46,8 +46,6 @@ SYNTH = """# Pack Registry
 |---|---|---|---|---|
 | alpha ↔ beta | the alpha half | the beta half | the object | both descriptions |
 
-**demo capstone:** none.
-
 **demo canonical repo:** `github.com/example/demo`
 """
 

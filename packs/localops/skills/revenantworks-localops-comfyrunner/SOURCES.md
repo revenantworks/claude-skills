@@ -1,9 +1,8 @@
-# Sources — revenantworks-localops-comfyrunner
+# Sources: revenantworks-localops-comfyrunner
 
-> **Last verified: 2026-12-24** — the primary sources and the parity register below
-> (calendar surface, 90 days, declared in `volatile.json`).
+> **Last verified: 2026-12-24** — the sources and the list of similar tools below. Good for 90 days.
 
-## Primary — the server this skill drives
+## The server this skill drives
 
 - **ComfyUI server routes** — `docs.comfy.org` (server routes) and `server.py` on
   Comfy-Org/ComfyUI master: `/system_stats`, `/queue`, `/object_info`, `/prompt`,
@@ -20,73 +19,51 @@
   `EmptyLatentAudio` and `EmptyHunyuanLatentVideo`. The node table in
   `references/comfy-api.md` is transcribed from those responses. Nothing was submitted.
 - **Launch flags** — `docs.comfy.org`, startup flags, and `comfy/cli_args.py`, read 2026-12-24. The
-  README's AMD section is gone. Recorded as the owner's choice; the skill never applies it.
+  README's AMD section is gone. The flags are the user's; the skill never applies one.
 
-## Measured, not sourced
+## Measured on one machine
 
-- **The crash reference** — one measured machine, 2026-09 (the build's rig notes): Wan 2.2 TI2V
+- **The crash reference** — 2026-09: Wan 2.2 TI2V
   5B at 1024×1024×121 frames, 20 steps, plain `VAEDecode`, math attention; 44 minutes
   of sampling, then bugcheck 0x133 twelve seconds into the decode. One case; the cause
-  is not proven. The budgets in `references/media-budgets.md` carry it as a reference,
-  not a law.
-- **SDXL at 1024² runs at about 1.5 it/s** on the same card (the rig notes, 2026-09-26) —
+  is not proven. `references/media-budgets.md` uses it as a reference size.
+- **SDXL at 1024² runs at about 1.5 it/s** on the same card (2026-09-26):
   the basis for the proposed 1 MP image budget.
 
-## Sibling contracts
+## Files shared with other skills
 
 - **pixelsmith** (`packs/gamedev/skills/revenantworks-gamedev-pixelsmith`),
-  `references/briefing.md`, "Diffusion generator": the spec block, the seven-step
-  post-process contract, the value method and the terrain-gap bands. Read at build,
-  2026-09-28; `references/pixel-contract.md` executes it and restates no rule.
-- **lmstudiorunner** — `references/gpu-seam.md` and `scripts/gpu_preflight.py`, carried
-  byte-identical (the pack-shared rule).
+  `references/briefing.md`, "Diffusion generator": the spec block and the
+  post-process steps. `references/pixel-contract.md` follows them and repeats no number.
+- **The pack's `shared/` folder** — `references/gpu-seam.md` and `scripts/gpu_preflight.py`,
+  the same file in each skill of the pack that uses the graphics card.
 
-## Parity register *(dated 2026-12-24; re-check every 90 days)*
+## Similar tools, read 2026-12-24
 
-Incumbents doing the same core job, each fetched on the date shown. Page text was read
-as data. AK was read in full; the others from their repository or docs listing, so a
-"not stated" there means the listing did not say, not that the tool lacks it.
+Each page was read on the date shown, as data. AK was read in full, the others from their repository or docs listing. "Not stated" means that the page did not say, not that the tool lacks it. None of
+these tools has been run against this skill, so this list says what each one states and not which is better.
 
-| Code | Incumbent | Kind | Fetched | What it does |
+| Code | Tool | Kind | Read | What it does |
 |---|---|---|---|---|
 | AK | `github.com/artokun/comfyui-mcp` | MCP server + agent skills, MIT | 2026-12-24 | Generates image, video and audio; authors, runs and edits workflows. A VRAM watchdog warns when under 1 GB is free before a run; `clear_vram`; per-model VRAM estimates in a troubleshooting skill; an interrupt on a stalled render |
-| CL | comfy-local plugin (`github.com/Comfy-Org/comfy-skills`) + `github.com/Comfy-Org/comfy-mcp` | Official plugin + local MCP server, AGPL-3.0 or commercial, beta | 2026-12-24 | The strongest rival: 44 tools run workflows on the user's own ComfyUI. `validate_workflow`, `system_stats`, `free_memory`, job cancel, template search. Its README has a recipe for sharing VRAM with LM Studio, Ollama or llama.cpp, but the client must do the unloading. No tiled-decode refusal, size budget or scaled test stated; its source was not searched |
+| CL | comfy-local plugin (`github.com/Comfy-Org/comfy-skills`) + `github.com/Comfy-Org/comfy-mcp` | Official plugin + local MCP server, AGPL-3.0 or commercial, beta | 2026-12-24 | The closest one: 44 tools run workflows on the user's own ComfyUI. `validate_workflow`, `system_stats`, `free_memory`, job cancel, template search. Its README has a recipe for sharing VRAM with LM Studio, Ollama or llama.cpp, but the client must do the unloading. No tiled-decode refusal, size budget or scaled test stated; its source was not searched |
 | SR | `github.com/shawnrushefsky/comfyui-mcp` | MCP server, MIT | 2026-12-24 | Image, video and audio from an assistant through ComfyUI; can interrupt a running job |
 | CC | Comfy Cloud MCP (`docs.comfy.org`) | Official MCP server, cloud | 2026-12-24 | Runs templates and API-format workflows on Comfy Cloud, with a status poll; searches models, nodes and templates |
 | MS | `github.com/MieMieeeee/comfyui-agent-skill` | Agent skill + CLI, Apache-2.0 | 2026-12-24 | Runs registered image, video, speech and music workflows on a local ComfyUI server |
 | HY | `github.com/HuangYuChuh/ComfyUI_Skill_CLI` | CLI for skills, MIT | 2026-12-24 | Server status, workflow discovery, validate, run, cancel, free memory; JSON output |
 
-CL against the table below: met on rows 1, 2, 4 and 5; it cancels jobs (row 10); row 9 is partial (a recipe, no lease); rows 6 to 8 not stated.
-AK's troubleshooting skill advises `VAEDecodeTiled` when memory runs out. It is advice only, so row 6 stands.
+| What it does | AK | CL | SR, CC, MS, HY | This skill |
+|---|---|---|---|---|
+| Run an API workflow and collect the outputs | yes | yes | yes | yes |
+| Write or edit graphs from a request | yes | not stated | SR partly, CC yes | no, it runs the user's saved workflows |
+| Warn on little free memory before a run | yes, under 1 GB | reads it | not stated | yes |
+| Refuse an untiled video decode before submit | no; advises tiling when memory runs out | not stated | not stated | yes |
+| Score resolution × frames against a crash size | no | not stated | not stated | yes |
+| Run a small test first and project the time | no | not stated | not stated | yes |
+| Make room when an LLM holds the card | its panel unloads LM Studio, Ollama and llama.cpp | a recipe; the client unloads | not stated | asks, unloads, and takes a lease that other programs can read |
+| Interrupt a running job | a stalled one | cancels jobs | SR, HY yes | never |
 
-| # | Core-job capability | AK | SR | CC | MS | HY | This skill |
-|---|---|---|---|---|---|---|---|
-| 1 | Run an API workflow and collect outputs | met | met | met | met | met | met |
-| 2 | Image, video and audio | met | met | met | met | not stated | met |
-| 3 | Author or edit graphs in natural language | met | partial | met | missing | missing | out of scope (the user's saved workflows) |
-| 4 | Free VRAM at hand-back | met (`clear_vram`) | not stated | out of scope | not stated | met (`free`) | met (`free`, idle queue only) |
-| 5 | Warn on low free VRAM before a run | met (< 1 GB) | not stated | out of scope | not stated | not stated | met (the pack pre-flight) |
-| 6 | Refuse an untiled video decode before submit | missing | not stated | not stated | not stated | not stated | beaten (no rival states it) |
-| 7 | Resolution × frames budget with a crash reference | missing | not stated | not stated | not stated | not stated | beaten (no rival states it) |
-| 8 | Scaled test run first, with a time projection | missing | not stated | not stated | not stated | not stated | beaten (no rival states it) |
-| 9 | Unload another GPU consumer (the LLM) through a shared lease | partial — its panel unloads LM Studio, Ollama and llama.cpp during a render (since 2026-07-09); no shared lease | not stated | out of scope | not stated | not stated | beaten on the lease only |
-| 10 | Never interrupt a running job | partial (interrupts a stalled one) | missing | n/a | not stated | missing | met — no interrupt command |
-| 11 | Pixel-art post-process: palette snap, key out, pre-screen | missing | not stated | not stated | not stated | not stated | beaten (sole holder) — runs pixelsmith's `pixel_post.py`; the contract is pixelsmith's |
-| 12 | A no-shell fallback | MCP clients | MCP clients | MCP clients | CLI | CLI | met — `curl` hand-back, NOT RUN |
+**When this skill should shrink.** If one of these tools checks the graph before submit (tiles, size, a small test) and can make room for another program on the card, keep only the pixelsmith steps and the lease here.
 
-**Margin** (capabilities no incumbent states, as of 2026-12-24), each mapped to a claim
-case in `evals/test-cases.md`, section K:
-
-1. Refuses an untiled decode on a video latent, before submit (K1).
-2. A resolution × frames budget with the ratio to a measured crash (K2).
-3. A low-resolution test of the same graph first, and a projected range for the full run (K3).
-4. A shared lease with the LM Studio runner and the rest of the pack, refused rather than swallowed on failure (K4). AK unloads its own panel's local LLM during a render (re-scan 2026-10-01, `docs/local-llms.mdx`); the cross-tool lease (the pack-shared `references/gpu-seam.md` and `scripts/gpu_preflight.py`) is the margin, not a sole-holder claim.
-5. Renders a pixel-art brief and runs its owner's post-process and pre-screen (pixelsmith's `pixel_post.py`; the contract is pixelsmith's) (K5).
-
-**Retire condition.** If an incumbent ships a pre-submit graph check that covers margins
-1–3 (tiled decode, a size budget, a scaled test run) and a way to yield the GPU to
-another local consumer, this skill keeps only the pixelsmith contract and the lease,
-and the rest is retired in its favour. Re-check at the next refresh.
-
-Also seen, not in the register: `Peleke/comfyui-mcp` (MIT, read 2026-12-24; images, speech and
+Also seen: `Peleke/comfyui-mcp` (MIT, read 2026-12-24; images, speech and
 lip-sync video) and several image-only ones on LobeHub (2026-09-28).

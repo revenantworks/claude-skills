@@ -1,49 +1,47 @@
 # Sources
 
-Last verified: 2026-12-24 (the OS and RB rows: 2026-12-23)
+Last verified: 2026-12-24 (the OS and RB rows: 2026-12-23). `volatile.json` asks for a new look every 90 days.
 
-handoffwright's shape is drawn from two internal records rather than a published standard, so
-this file maps content to origin instead of to external documentation. The parity register below
-is the one volatile part (declared in `volatile.json`, calendar class, 90-day cadence).
+## The handoff
 
-## Parity register
+The shape of the file (state, decisions, next, questions) and the look for stashed work come from our own sessions, where an uncommitted run folder was
+stashed by a switch of session and looked like nothing at all. Where the file lives and what happens without a remote are our own choices, not a published standard.
 
-90-day cadence. Public session-handoff skills this member is compared
-against; a rescan checks each for a new capability worth a catalog row.
+Skills for the same job. Ideas only; no text or code was copied.
 
-| Id | Skill | Scanned | What it adds that handoffwright weighed |
+| Id | Skill | Read | What it does, and what we took |
 |---|---|---|---|
-| VK | github.com/v-kravchenko/claude-handoff | 2026-12-24 | Gone: the repo answers 404 (archived 2026-10-01). Had a resume staleness report and wait for a go; per-step verify (adopted 1.2.0). Stored handoffs uncommitted. |
-| OS | github.com/ostikwhy-blip/claude-code-handoff-skill | 2026-12-23 | Failed-approaches section; a 250–400 line cap (adopted 1.2.0 as tried-and-ruled-out with evidence, and a one-screen-per-repo size note). Resume re-verifies the verified claims against the repo and reports drift. |
-| RV | github.com/REMvisual/claude-handoff (v2.1.5, MIT) | 2026-12-24 | What-we-tried and chosen-or-rejected decisions; a phased plan with rollback (adopted 1.2.0 as the brief's per-step undo). Now commits at its close step and shows the hash. |
-| AC | github.com/hotalexnet/agent-checkpoint (0.7.0, MIT) | 2026-12-24 | Repo-local checkpoints with expiry, lanes and secret redaction; resume reports a missing base commit. Leaves committing to the user; no stash or reflog check. |
-| RB | github.com/rb17080/session-handoff (MIT) | 2026-12-23 | Reads git before writing; keeps what failed. Keeps the file out of git. |
-| MP | github.com/mattpocock/skills (`handoff` and `claude-handoff`, MIT) | 2026-12-24 | `handoff` writes a dated document to the system temp folder, warns that its claims may be stale and lists suggested skills; it does not commit. `claude-handoff` hands the work to a fresh background agent at once rather than waiting for a paste. Taken as an idea only, in our own words, as the `now` entry (`references/now.md`); the git-verified, committed state stays the margin. No text copied. |
+| VK | github.com/v-kravchenko/claude-handoff | 2026-12-24 | Gone (404). Had a report on how old the handoff is and a wait for a go. Taken: both, and a check for each step |
+| OS | github.com/ostikwhy-blip/claude-code-handoff-skill | 2026-12-23 | A section for failed approaches, a length limit, a second check of verified claims on resume. Taken: failed approaches with evidence, the size note |
+| RV | github.com/REMvisual/claude-handoff (v2.1.5, MIT) | 2026-12-24 | What was tried, decisions, a plan with rollback; commits when it closes and shows the hash. Taken: the undo for each risky step |
+| AC | github.com/hotalexnet/agent-checkpoint (0.7.0, MIT) | 2026-12-24 | Checkpoints in the repo with an end date and hidden secrets; reports a missing base commit. The user commits |
+| RB | github.com/rb17080/session-handoff (MIT) | 2026-12-23 | Reads git before it writes; keeps what failed. Keeps the file out of git |
+| MP | github.com/mattpocock/skills, `handoff` and `claude-handoff` (MIT) | 2026-12-24 | A dated document in the temp folder; or the work goes to a fresh background agent at once. Taken: the second idea, as `now` |
 
-**Verdict (2026-12-24, re-read live): PARITY + MARGIN.** Parity: VK's staleness report and wait-for-go, OS's
-failed-approaches section and RV's per-step undo are all adopted. Margin no register row holds:
+What none of these had when we read them: a check for stashed work before the file is believed, and one skill for both a paused session and a brief for
+later work. Nobody has run them side by side with ours.
 
-- **Every write commits.** RV now commits at its close step, and shows the hash; here the write
-  is not done until `git commit` returns, and a gitignored location quotes the ignore rule.
-- **State verified against git, never a report.** Every landed sha is read from `git log`; a
-  claim git cannot confirm is written as unverified.
-- **Resume checks the tree before trusting the file.** `git stash list`, `git reflog` and an
-  ancestry test on the handoff sha run first; no register row is known to check for a stash.
-- **Two shapes in one skill.** A resume of this session and a forward task brief whose model
-  line comes from a tier pick, each ending in a paste-ready starter prompt.
-- **No stale handoff reads as current.** Supersede stamps, the named `HANDOFF-<slug>.md` form
-  with its Closed line, and a non-git change listed with its reversal.
+## The interview
 
-## Content origins
+The pattern comes from **`ase-task-grill`** in the ASE framework by Ralf S. Engelschall, https://github.com/rse/ase (Apache-2.0), read at `plugin/meta/ase-common-grill.md` and
+`plugin/skills/ase-task-grill/SKILL.md`, version 2.2.2, 2026-12-24. Taken: fixed areas that decide how much a question matters, the list of ways to find a question, rounds of at most 10, options
+that come from the repo with the current one marked, the way out, an impact rating, open items saved as `[?]`. Changed: five areas for any target in place of six for code plans, a lens for
+each target, and one question at a time where a wrong guess is expensive.
 
-| Source | Applies to | Key guidance |
+| Source | Licence | Read | Taken, as an idea |
+|---|---|---|---|
+| https://github.com/mattpocock/skills, `grilling`, `grill-me`, `grill-with-docs`, `to-questionnaire` | MIT | 2026-12-24 | A recommendation for each question that `yes` accepts; facts looked up, decisions asked; answers held against the repo's glossary and decision records; questions for a third person |
+| https://github.com/addyosmani/agent-skills, `interview-me`, `idea-refine` | MIT | 2026-12-24 | A first guess with a percentage; the "would you still want it" question; the test "predict the next three answers"; "sounds good" is not a yes; stop without progress |
+| https://github.com/github/spec-kit, `/clarify` | MIT | 2026-12-24 | Areas marked Clear, Partial or Missing; a line on why it matters; answers written down as they land |
+| https://github.com/obra/superpowers, `brainstorming` | MIT | 2026-12-24 | Read before asking; split independent projects first |
+| https://github.com/bmad-code-org/BMAD-METHOD, `bmad-forge-idea` | MIT | 2026-12-24 | A file that a later session resumes; "not worth building" as a result |
+
+We found no other skill with a lens for each target, or with a record that names the source of each decision for any builder. That is from reading them, not from a test.
+
+## The format
+
+| Claim | Source | Read |
 |---|---|---|
-| A private run's resume files, `RESUME.md` and `HANDOFF-PROMPT.md` (not shipped; read on disk during this member's research pass, never copied verbatim) | `references/handoff-template.md` (the file shape) | The section order (State now / Owner decisions / Next / Questions / Observations logged), the per-repo verified-sha form, and the resume-time `git stash list` / `git reflog` check are drawn from these two files' own shape. Only the shape moved into the template — no repo name, sha, decision, or path from either file is reproduced. |
-| task-observer observation #0032, `session-teleport-stashed-the-untracked-run-ledger` (owner-private observation log) | `SKILL.md` — Write step 3 (Commit) | The commit-in-the-same-call rule this whole skill exists to enforce: an untracked run directory was silently `git stash`-ed by a session handover, and a clean `git status` afterward read as "nothing to recover" rather than "something is stashed." |
-| This pack's own H1 research pass (a private run, not shipped; candidate survey and spec, cited in full in `CHANGELOG.md`) | `SKILL.md` throughout; the dispatchwright and task-observer boundary paragraphs | The candidate survey (five existing session-handoff skills, none satisfying the commit requirement) and the spec section this member was built against — working name, pack placement, entry points, the commit rule, and the trigger-eval rows to write. |
-| `revenantworks-foundation-dispatchwright/SKILL.md` §5 (Durability contract) and `references/ledger-schema.md` | `SKILL.md` — Gather step 1 (ledger-first reporting inside an active run); the dispatchwright boundary | The rule that a run's own ledger, not a second hand-kept list, is the source of truth for unit state — handoffwright reads it rather than re-deriving it, the same discipline dispatchwright's own Reconcile applies to a unit's report. |
-
-**Unsourced by design.** The exact file location rule (a run directory's `RESUME.md` when one
-exists, the project root otherwise) and the no-remote-degrades-to-commit-only wording are
-authored for this skill from the spec above, not drawn from a published standard — declared here
-so the gap is visible rather than implied, matching this pack's own convention.
+| Description says what and when; body under 500 lines; pages one level deep; a default with one way out | https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices | 2026-12-24 |
+| Claude Code's question tool takes 1 to 4 questions with 2 to 4 options each | https://code.claude.com/docs/en/agent-sdk/user-input.md | 2026-12-23 |
+| `codex exec`, `agy -p`, `grok -p` run a prompt without a window | learn.chatgpt.com/docs/non-interactive-mode; antigravity.google/docs/cli/headless; docs.grok.com/build/overview | 2026-12-28 |

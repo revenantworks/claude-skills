@@ -1,5 +1,5 @@
 ---
-description: Behaviour. A "skill loads twice" request gets the loads table and a complete settings block; no settings file is edited. Carried from filewarden (2026-10-08 consolidation).
+description: Behaviour. A skill that loads twice gets the loads table and a complete settings block; no settings file is edited (test case 24).
 max_turns: 12
 allowed_tools: [Read, Glob, Grep, Skill, Bash]
 ---

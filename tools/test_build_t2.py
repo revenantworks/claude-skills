@@ -275,7 +275,7 @@ class RosterFromTheTree(unittest.TestCase):
 
     TWO = ("**scribe members**\n\n| Member | Job | Route there when |\n|---|---|---|\n\n"
            "**scribe budgets**\n\n| Member | Budget (tokens) | Why |\n|---|---|---|\n\n"
-           "**scribe capstone:** none.\n\n**scribe canonical repo:** `x`\n\n"
+           "**scribe canonical repo:** `x`\n\n"
            "**warden members**\n\n| Member | Job | Route there when |\n|---|---|---|\n| `acme-warden-shieldwarden` | j | r |\n\n"
            "**warden budgets**\n\n| Member | Budget (tokens) | Why |\n|---|---|---|\n| `acme-warden-shieldwarden` | 3000 | w |\n")
 
@@ -468,8 +468,6 @@ REG_COUNTS = """**demo members**
 | `acme-demo-alphawright` | 3000 | w |
 | `acme-demo-gonewright` | 2000 | a member that left the roster |
 
-**demo capstone:** {cap}
-
 **demo canonical repo:** `x`
 
 **other members**
@@ -481,32 +479,16 @@ REG_COUNTS = """**demo members**
 
 
 class RegistryCountsAgainstTheRoster(unittest.TestCase):
-    """Observation 0227: registry prose drifted from the roster — a capstone line said "ten
-    members" with eleven — and budget rows outlived or missed roster changes. --check now
-    derives the count and compares; budget rows must match the roster."""
+    """Observation 0227: budget rows outlived or missed roster changes. --check compares them
+    with the roster."""
 
     ROSTERS = {"demo": ["acme-demo-alphawright", "acme-demo-betawright"], "other": ["acme-other-gammasmith"]}
 
-    def check(self, cap):
-        text = REG_COUNTS.format(cap=cap)
-        return capture(build.validate_registry_counts, text, "demo", self.ROSTERS)
-
-    def test_stale_all_n_members_fails(self):
-        _, probs, _ = self.check("Demo Run — one prompt driving all three members end to end.")
-        self.assertTrue(any("all three members" in p and "2" in p for p in probs), probs)
-
-    def test_all_n_members_may_count_a_named_cross_pack_member(self):
-        _, probs, _ = self.check("Demo Run — one prompt driving all three members; gammasmith joins across packs.")
-        self.assertFalse(any("capstone" in p for p in probs), probs)
-
-    def test_n_member_pack_must_equal_the_roster(self):
-        _, probs, _ = self.check("none — a three-member pack; revisit at four.")
-        self.assertTrue(any("three-member" in p for p in probs), probs)
-        _, probs, _ = self.check("none — a two-member pack; revisit when the roster reaches three.")
-        self.assertFalse(any("capstone" in p for p in probs), probs)
+    def check(self):
+        return capture(build.validate_registry_counts, REG_COUNTS, "demo", self.ROSTERS)
 
     def test_budget_row_for_a_non_member_fails_and_a_missing_row_warns(self):
-        _, probs, warns = self.check("none.")
+        _, probs, warns = self.check()
         self.assertTrue(any("gonewright" in p and "budget" in p for p in probs), probs)
         self.assertTrue(any("betawright" in w and "budget row" in w for w in warns), warns)
 
@@ -654,7 +636,7 @@ def foot_root(test: unittest.TestCase, budget: int) -> Path:
         "| Member | Job | Route there when |\n|---|---|---|\n| `acme-tools-hammerwright` | Hammers | Nails |\n\n"
         f"**tools budgets**\n\n| Member | Budget (tokens) | Why |\n|---|---|---|\n"
         f"| `acme-tools-hammerwright` | {budget} | test |\n\n"
-        "**tools capstone:** none.\n\n## Cross-pack")
+        "## Cross-pack")
     root = mini_root(test, reg)
     member = root / "packs" / "tools" / "skills" / "acme-tools-hammerwright"
     (member / "references").mkdir(parents=True)

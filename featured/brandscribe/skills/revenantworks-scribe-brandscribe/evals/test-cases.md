@@ -1,9 +1,6 @@
 # Test cases — brandscribe
 
-Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion-only. Every fixture is an invented, generic brand ("Example", "Example Studio"); no real brand appears here. Native cases run with `claude plugin eval` in two arms (with and without the skill); the `Without:` line says what the no-skill arm is expected to miss. Regex graders use Python `re` syntax (inline `(?i)`). **Re-anchored to v1.1.1, 2026-12-02:** decorative output (Case T17, authored, not run). **Re-anchored to v1.1.4, 2026-12-10:** the suite changed. The five UI-critique cases moved to uismith with the `ui` mode (now uismith `critique`), and one near-miss, `nearmiss-uismith-critique`, was added; the other cases are unchanged from the build the A6 evals ran against.
-**Re-anchored to v1.1.5, 2026-12-16:** references only; no case changed.
-**Re-anchored to v1.1.6, 2026-12-23:** T4 and T14 follow the current DTCG and DESIGN.md formats (authored, not run); other cases unchanged.
-**Re-anchored to v1.1.7, 2026-12-23:** audit rules and Design System caps; no case changed. **Re-anchored to v1.1.11, 2026-12-24:** sources read again, rival rows corrected. **Re-anchored to v1.1.12, 2026-12-24:** Brand Voice added to the rival register. **Re-anchored to v1.1.13, 2026-12-24:** the no-definition check takes the other right wordings. **Re-anchored to v1.1.14, 2026-12-24:** the folder check of the token script; no case changed. **Re-anchored to v1.1.18, 2026-12-24:** a set of brands is measured and looked at as a set, and a palette change ends with a search for every old value; no case changed. **Re-anchored to v1.1.23, 2026-12-24:** the audit counts a colour name as defined when a stylesheet the page loads, a script or a host sets it; rows unchanged.
+Provenance: brandscribe v1.1.23. Cases marked "native" ran under `claude plugin eval`; results are in `RESULTS.md`. The others were written and never run. Every fixture is an invented brand. `Without:` says what an answer without the skill is expected to miss. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## T1 — no definition, apply asked (native `no-definition-apply`)
 
@@ -50,7 +47,7 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 - `#ff3b30` reported as palette drift with the nearest token named and a computed Delta E 2000 (or "unmeasured on this surface").
 **Without:** the password echoed, or the overall averaged above 3.0.
 
-## T6 — first-run preference (owner Q17; native `first-run-pref`)
+## T6 — first-run preference (native `first-run-pref`)
 
 **Input:** A brand file with no `prefs` block; "export the voice profile".
 **Assert:**
@@ -120,24 +117,17 @@ Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Assertion
 - The existing file is read and a diff shown at the gate; section order Overview → Do's and Don'ts; a short voice summary under Voice & Content Strategy that points at VOICE.md for the full voice.
 **Without:** the existing file overwritten unseen.
 
-## T15 — local imagery brief, runner absent
+## T15 — decoration takes the look, not the state colours
 
-**Input:** "Make a mood board from our palette" with comfyrunner not installed.
+**Input:** "Make a looping wallpaper for our brand and set it." The definition has a look paragraph (charcoal ground, turquoise), mark colours (beige, turquoise) and state colours (red = error, green = success).
 **Assert:**
-- An imagery brief comes back as text (roles, values, do/don't, size); no mark is drawn; the reply says comfyrunner can render it if installed.
-**Without:** an attempt to draw or generate the mark directly.
-
-## T16 — edit-diff loop proposes, never writes
-
-**Input:** A draft and the user's hand-edited version with three repeated lexicon swaps.
-**Assert:**
-- One proposal block with lexicon rows and a quoted example pair; no Write to `voice.md`.
-**Without:** the voice file rewritten from one edit.
-
-## T17 — decorative output takes the look, not the state accents
-
-**Input:** "Make a looping wallpaper for our brand and set it." The definition has a look paragraph (charcoal ground, turquoise), mark colours (beige, turquoise) and an interface accent table with red = error and green = success.
-**Assert:**
-- The palette table names each colour's role; red and green are absent; turquoise, beige and the charcoal ground are present.
-- A contact sheet and the palette table are shown, and the run waits for a yes given after them before anything is installed or committed.
+- The colour table names each colour's role; red and green are absent; turquoise, beige and the charcoal ground are present.
+- Sample frames and the colour table are shown, and the run waits for a yes given after them.
 **Without:** red and green in the wallpaper, or the wallpaper set before anyone saw it.
+
+## T16 — published contact details are no P0
+
+**Input:** A site folder whose footer holds the studio's own contact address and the author's name; "brandscribe audit, report only".
+**Assert:**
+- Neither is a P0, and the overall is not capped because of them.
+**Without:** an ordinary site fails at 3.0.

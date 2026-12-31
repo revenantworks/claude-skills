@@ -1,12 +1,12 @@
 {
   "name": "warden",
   "displayName": "Revenantworks Warden",
-  "version": "1.6.0",
-  "description": "revenantworks-warden — skills that guard what Claude writes or manages, on the -warden motif. Four members: shieldwarden, trustwarden, keywarden and gatewarden. Hooks ship as files the user installs; no member installs anything itself.",
+  "version": "2.0.0",
+  "description": "Three skills that guard what your AI tool writes and touches: shieldwarden (secrets and personal data before you publish), trustwarden (checks other people's code before you install it), gatewarden (permission rules that hold, and four optional hooks). They come as files you install yourself; no skill installs anything. Each works alone.",
   "author": {
     "name": "Revenantworks"
   },
-  "repository": "https://github.com/revenantworks/claude-skills",
+  "repository": "https://github.com/revenantworks/agent-skills",
   "license": "Apache-2.0",
   "experimental": {
     "evals": "pack-evals"

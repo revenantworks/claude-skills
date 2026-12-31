@@ -3,5 +3,9 @@
     "file": "SOURCES.md",
     "class": "calendar",
     "cadence_days": 90
+  },
+  {
+    "file": "references/project-hygiene.md",
+    "class": "event-driven"
   }
 ]

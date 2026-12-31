@@ -17,7 +17,7 @@ import os
 import unittest
 from pathlib import Path
 
-from test_hooks_shapes import G, U, PushShapeBase, bash, run_hook
+from test_hooks_shapes import G, U, PushShapeBase
 
 ASK = "ASK='%B%n%an %ae%n%cn %ce'"
 GUARD = f"""#!/bin/sh
@@ -139,57 +139,6 @@ class Obs0392Tests(PushShapeBase):
     TSX = ("import { useState } from 'react';\nexport function StreamPanel({ vm }: Props) {\n"
            "  const [s, set] = useState(`${vm.name} live`);\n  return <div className=\"p\">{s} | vm</div>;\n}\n")
 
-    def verdicts(self, code, hook, cmds, tool="Bash"):
-        for cmd in cmds:
-            with self.subTest(hook=hook, tool=tool, cmd=cmd):
-                got, _, err = run_hook(hook, bash(cmd, self.work, tool), env=self.env)
-                self.assertEqual(got, code, f"{hook} {tool}: {cmd!r}: {err.strip()}")
-
-    # golive_block: a commit message on stdin is data
-    def test_commit_message_heredoc_naming_a_golive_word_passes(self):
-        self.verdicts(0, "golive_block.py", [
-            f"{G} commit -F - <<'EOF'\nfeat: the {self.WS} bridge\nEOF\nbash -c \"$CMD\"",
-            f"{G} commit -qF - <<'EOF'\nobs: {self.WS} retry\nEOF\n$x = 'a'; & $x"])
-
-    def test_the_same_words_run_by_a_shell_still_refused(self):
-        self.verdicts(2, "golive_block.py", [
-            f"bash <<'EOF'\nfeat: the {self.WS} bridge\nEOF\nbash -c \"$CMD\"",
-            f"cat > gen.py <<'EOF'\nc.{self.SS}()\nEOF\n{self.PYN}3 gen.py"])
-
-    # heredoc_guard: a literal array element and a printed or stored backtick are data
-    def test_array_of_names_in_a_hash_compare_passes(self):
-        self.verdicts(0, "heredoc_guard.py", [
-            f"$names = @('{self.DASH}', 'privacy'); foreach ($n in $names) {{ (Get-FileHash \"A\\$n.ts\").Hash }}"],
-            tool="PowerShell")
-
-    def test_a_name_held_in_a_variable_and_invoked_still_refused(self):
-        self.verdicts(2, "heredoc_guard.py", [f"$x = '{self.DASH}'; & $x"], tool="PowerShell")
-
-    def test_printed_or_stored_backtick_words_pass(self):
-        self.verdicts(0, "heredoc_guard.py", [
-            f"printf -- '- `{self.PYN} - <<EOF` hangs\\n' >> notes.md",
-            f"echo 'see {self.BASH} and {self.NODE}' >> notes.md",
-            f"cat >> CHANGELOG.md <<'EOF'\n- the {self.BASH} hook and the `PowerShell` tool\nEOF",
-            f"gh pr create --title x --body \"$(cat <<'EOF'\nthe {self.BASH} hook\nEOF\n)\"",
-            f"{G} commit -qm 'docs: the {self.BASH} hook'",
-            "claude -p \"list files\" --allowedTools \"Bash(ls:*)\""])
-
-    def test_backtick_words_that_run_still_refused(self):
-        self.verdicts(2, "heredoc_guard.py", [
-            f"echo \"see {self.BASH} here\" >> notes.md",
-            f"cat >> n.md <<EOF\n- the {self.BASH} hook\nEOF",
-            f"echo 'see {self.BASH}' | sh",
-            f"x='{self.BASH}'; eval \"$x\"",
-            f"bash -c 'echo {self.BASH}'",
-            f"{G} -c 'alias.x=!{self.BASH}' x",
-            "claude -p \"list files\" --allowedTools \"Bash(ls:*)\" && bash"])
-
-    def test_stdin_fed_python_with_a_full_heredoc_passes(self):
-        # owner 2026-11-04 kept this refused (0352); owner 2026-12-17 reversed it: a closed heredoc with a
-        # body feeds the call. The empty heredoc still hangs, so it stays refused.
-        self.verdicts(0, "heredoc_guard.py", [f"{self.PYN}3 - <<'EOF'\nprint(1)\nEOF"])
-        self.verdicts(2, "heredoc_guard.py", [f"{self.PYN}3 - <<'EOF'\nEOF"])
-
     # push_gate: printed, searched, returned or stored text that names push is data
     def test_printed_searched_returned_or_stored_push_words_pass(self):
         self.expect(0, [f"{G} status -sb | head; grep -l \"{self.DASH}board\" *.md | head",
@@ -219,18 +168,3 @@ class Obs0392Tests(PushShapeBase):
                         f"$a = @('{U}', '--force'); {G} @a origin main",
                         f"$m = @('{U}', '--force'); & $g $m",
                         f"Write-Output '{U}' | & $g"], tool="PowerShell")
-
-    # hyperv_lock and golive_block: a code heredoc written to a file is data
-    def test_tsx_written_through_a_heredoc_passes(self):
-        gen = "cat > gen.py <<'EOF'\nsrc = '''" + self.TSX + "'''\nopen('x.tsx','w').write(src)\nEOF"
-        direct = "mkdir -p src && cat > src/x.tsx <<'EOF'\n" + self.TSX + "EOF"
-        for hook in ("hyperv_lock.py", "golive_block.py"):
-            self.verdicts(0, hook, [gen, direct])
-        self.verdicts(0, "hyperv_lock.py", [
-            f"{G} commit -qF - <<'EOF'\nremove the old vm snapshot step\nEOF\n$x = 'a'; & $x"])
-
-    def test_vm_words_that_run_still_refused(self):
-        self.verdicts(2, "hyperv_lock.py", [
-            f"cat > gen.sh <<'EOF'\n{self.RM} -Name x\nEOF\nbash gen.sh",
-            "bash <<'EOF'\nremove the old vm snapshot step\nEOF\n$x = 'a'; & $x"])
-

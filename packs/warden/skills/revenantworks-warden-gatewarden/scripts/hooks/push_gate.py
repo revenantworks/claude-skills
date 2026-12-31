@@ -8,9 +8,9 @@ git, the PowerShell tool) it:
   2. works out the commit range each pushed ref would send, measured against the
      remote's real branch tip (`git ls-remote`; it never fetches). A branch the remote
      lacks counts every commit the remote does not hold; when the remote cannot be
-     reached it falls back to the local remote-tracking ref and says so (0356);
+     reached it falls back to the local remote-tracking ref and says so;
   2b. refuses a branch carrying commits not on the remote's main when the repository is public
-     (`push_gate.public_branch`, observation 0441): visibility from a cached `gh api` answer
+     (`push_gate.public_branch`): visibility from a cached `gh api` answer
      (`push_gate.py visibility`); unknown visibility checks the push as before and says so; a
      fast-forward of the remote's main with no merge commit passes and says it goes public
      (P-2026-11-04-01; the PR then lands it), once the leak checks pass on its range: the gate's own
@@ -25,7 +25,7 @@ git, the PowerShell tool) it:
 
 Wired on PostToolUse as well (same matcher), it checks after the call that the remote holds what was
 pushed: a remote that did not move is reported to Claude as a failed push (`decision: block` with the
-reason) and to the owner in one line, whatever git printed (observation 0399: "Everything up-to-date"
+reason) and to the owner in one line, whatever git printed ("Everything up-to-date"
 with two commits ahead). That pass only reads; it asks for no intent or stamp.
 
 Record an intent (the range the request named) before pushing:
@@ -42,23 +42,21 @@ word `push` is blocked with the reason; anything else passes. Pushes are found a
 unwraps the command (line continuations, splices, `sh -c`, `pwsh -Command`, `eval`, `iex`,
 substitutions, -EncodedCommand, script files, piped scripts, a `cd` earlier on the line). The body of
 a heredoc that only feeds text to git or gh (a commit message, a PR body) is prose, not a command, and
-is not read for a push (observation 0355; per segment for `git commit -F -` after a `cd`, observation
-0381); nor is a quoted string that a prose command (echo, grep,
+is not read for a push (per segment for `git commit -F -` after a `cd`); nor is a quoted string that a prose command (echo, grep,
 rg, git commit -m, gh, Set-Content, Out-File) only prints, searches or writes to a file no shell or
-interpreter runs (`.md`, `.txt`, `.json`; V-K8w FP1, V-K8w2 FP-B); nor is a heredoc that cat or tee
-only writes to a file the line never runs (V-K8w2 FP-A). A program name built at run time counts in
-the pipeline that names push, not in an earlier `&&` or `;` step (`$PYTHON x.py && git push`, V-K8w2
-FP-D). Remote ref writes through gh are hard refusals too: `gh api` DELETE on `git/refs/…`, `gh api`
-PATCH there with `force=true`, `gh repo sync --force` (V-K8w2). Refused as hard shapes (guard in every
-mode, since any of them can carry a force push; warden audit K7-4-01, V-K8w): an inline alias, a
+interpreter runs (`.md`, `.txt`, `.json`); nor is a heredoc that cat or tee
+only writes to a file the line never runs. A program name built at run time counts in
+the pipeline that names push, not in an earlier `&&` or `;` step (`$PYTHON x.py && git push`). Remote ref writes through gh are hard refusals too: `gh api` DELETE on `git/refs/…`, `gh api`
+PATCH there with `force=true`, `gh repo sync --force`. Refused as hard shapes (guard in every
+mode, since any of them can carry a force push): an inline alias, a
 pushing alias or one nested past five levels, a run-time subcommand or program name (`git $x`,
 `$G push`), Start-Process or xargs feeding git, a redirected git dir or config (GIT_DIR, --git-dir,
 GIT_CONFIG_*, HOME, --exec-path), a push in inline code, a git config change to an alias, remote or
 url setting on a push line, a script written and run on the same push line, a push argument filled in
-at run time (`git push $F origin main`, `"$@"`, `$1`; V-K8w2 B3, B4), a glob in the command word that
+at run time (`git push $F origin main`, `"$@"`, `$1`), a glob in the command word that
 may name git on a push segment (`gi[t] push`; B9), a config include (`-c include.path`, `includeIf`,
 `--config-env`, a GIT_CONFIG_* include) on a line whose git subcommand is not a builtin and so may be
-an alias the gate cannot read (B5; on a push it counts as a redirected config), an alias set through
+an alias the gate cannot read, an alias set through
 the environment (GIT_CONFIG_KEY_n=alias.<name>, GIT_CONFIG_VALUE_n) that pushes or whose value cannot be
 read, a config redirect (GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM, GIT_CONFIG_NOSYSTEM, HOME,
 XDG_CONFIG_HOME) on a line whose git subcommand is not a builtin (M14e), a non-builtin subcommand
@@ -66,11 +64,11 @@ that is a pushing alias in any folder or git dir the line names, or where one of
 time (FIX-GW2: an order-independent candidate set, read lexically and through junctions; inline code
 that runs such an alias or builds a program name at run time), and a push the gate
 sees but cannot parse. So is a
-shell script on disk too large or locked to read, a shell script over 256 KB that names push, and a mirror or `+`/`:` push refspec set in git config (K7-4-03, K7-4-07).
+shell script on disk too large or locked to read, a shell script over 256 KB that names push, and a mirror or `+`/`:` push refspec set in git config.
 A git command that moves HEAD (commit, merge, cherry-pick, am, rebase, pull, revert, reset, checkout,
 switch, update-ref, stash branch) before a push on the same line is refused under `push_gate.range`:
 the range is read before the line runs, so a clear on "commits 0" would send a commit no one checked
-(observation 0407). Split the commit and the push into separate calls. Hard refusals still apply.
+. Split the commit and the push into separate calls. Hard refusals still apply.
 Limits: it binds the commands Claude runs, not the owner's own terminal; it does not read an
 interpreter's source file (release tooling pushes by design); a stamp file written by hand defeats
 step 4.
@@ -130,7 +128,7 @@ VALUELESS = {"-p", "--paginate", "-P", "--no-pager", "--bare", "--no-replace-obj
 CODE_PUSH = re.compile(r"""(?i)(?<![\w-])git(?:\.exe)?['"]?(?:[\s,\[(]+['"]?[^\s,'"()\[\]]+['"]?){0,4}?"""
                        r"""[\s,\[(]+['"]?push(?![\w-])""")
 PUSH_HINT = re.compile(r"(?i)(?<![a-z])push(?![a-z])")
-# Inline code that can start a process, load code by name or evaluate a string (B1): with a push named in
+# Inline code that can start a process, load code by name or evaluate a string: with a push named in
 # it, the push may run. Code with none of these only computes and writes text, so a push in it is data.
 # Broad on purpose: a false hit keeps the old refusal.
 CODE_RUNS = re.compile(r"(?i)(?<![\w])(?:os\s*\.\s*(?:system|popen|exec\w*|spawn\w*|posix_spawn\w*|startfile|fork\w*)"
@@ -152,7 +150,7 @@ FEEDERS = {"xargs", "parallel"}
 LAUNCH = {"&", "!", "time", "nohup", "command", "exec", "builtin", "env", "sudo", "doas", "nice", "ionice",
           "stdbuf", "xargs", "parallel", "timeout", "if", "then", "else", "elif", "while", "until", "do",
           "{", "(", "call"}
-# FP1 (V-K8w): programs that only print or search their quoted words, and the pipes they may feed.
+# FP1: programs that only print or search their quoted words, and the pipes they may feed.
 PROSE_PROGS = {"echo", "printf", "write-host", "write-output", "write-error", "write-warning", "write-verbose",
                "write-debug", "write-information", "grep", "egrep", "fgrep", "rg", "ag", "ack", "findstr",
                "select-string", "sls", "gh"}
@@ -167,7 +165,7 @@ CONFIG_CHANGES: list[str] = []
 def without_message_heredocs(cmd: str) -> str:
     """Blank the body of a heredoc whose line runs only git or gh, with no pipe or redirect:
     `git commit -F - <<'EOF'` reads a message, and a message that names `git push` is not a push
-    (observation 0355). Any other heredoc keeps its body, since a shell may run it. Line count kept."""
+   . Any other heredoc keeps its body, since a shell may run it. Line count kept."""
     lines, out, i = cmd.split("\n"), [], 0
     ends = hl.LineIndex(lines)
     while i < len(lines):
@@ -197,7 +195,7 @@ GIT_HEAD_OPTS = {"-C"}  # a git option before the subcommand that takes a value 
 
 def commit_stdin_segment(line: str) -> bool:
     """The heredoc on this line feeds `git commit -F -` (or `-F /dev/stdin`, `--file=-`, `--file -`) in its
-    own segment, with no pipe into or out of that segment and no redirect in it (observation 0381). The
+    own segment, with no pipe into or out of that segment and no redirect in it. The
     other segments of the line (a `cd`, a `git add`) do not read the body, so they do not keep it."""
     ops = hl.split_ops(line)
     at = next((k for k, (s, _) in enumerate(ops) if HEREDOC.search(s)), None)
@@ -340,7 +338,7 @@ def glob_free_bodies(text: str) -> set[int]:
 
 def split_heredocs(text: str, free: set[int] | None = None) -> tuple[str, list[tuple[str, str]]]:
     """(the text with heredoc bodies blanked, [(program that reads the body, body)]). A body a writer
-    (cat, tee, git, gh) reads is parsed for a literal push, never alias-resolved (V-K8w F5). A cat or tee
+    (cat, tee, git, gh) reads is parsed for a literal push, never alias-resolved. A cat or tee
     body whose mark line is in `free` (glob_free_bodies) gets the reader `data`: a writer that also skips
     the glob rule."""
     lines, head, bodies, i = text.split("\n"), [], [], 0
@@ -373,13 +371,13 @@ class RefBlock(PushBlock):
 
 
 class HeadMoveBlock(PushBlock):
-    """A command that moves HEAD runs before a push on the same line (observation 0407). The range is
+    """A command that moves HEAD runs before a push on the same line. The range is
     read before the line runs, so it misses what the line adds. A soft rule: it follows the range mode."""
     rule = "push_gate.range"
     hard = False
 
 
-# Git commands that can move HEAD or the branch a push sends (observation 0407). `checkout` and `reset`
+# Git commands that can move HEAD or the branch a push sends. `checkout` and `reset`
 # with a `--` path list only touch files, so they do not count; of `stash`, only `stash branch` does.
 HEAD_MOVERS = {"commit", "merge", "cherry-pick", "am", "rebase", "pull", "revert", "reset", "checkout", "switch",
                "update-ref", "stash"}
@@ -401,7 +399,7 @@ GH_API_VALUE_OPTS = {"-X", "--method", "-H", "--header", "-f", "--raw-field", "-
 
 
 def gh_ref_check(toks: list[str]) -> None:
-    """Remote ref writes through gh that skip git push (V-K8w2 scope row), refused as hard rules: `gh api`
+    """Remote ref writes through gh that skip git push, refused as hard rules: `gh api`
     DELETE on a `git/refs/…` endpoint, `gh api` PATCH on one with a `force=true` field, and
     `gh repo sync --force` (it hard-resets the remote branch). Literal words only."""
     k = command_index(toks)
@@ -450,7 +448,7 @@ _ALIAS_UNREAD: dict[str, str] = {}  # repo key -> why the alias table could not 
 
 
 def aliases(repo: str) -> dict[str, str]:
-    """Every alias the repo sees, read once per run (V-K8w F5: one git call per word ran past the
+    """Every alias the repo sees, read once per run (one git call per word ran past the
     hook timeout on a long heredoc). A table that cannot be read is recorded in _ALIAS_UNREAD, and
     alias_of() then refuses any non-builtin subcommand: a timeout must not let an alias through."""
     key = os.path.normcase(os.path.abspath(repo or "."))
@@ -1031,8 +1029,8 @@ def command_index(toks: list[str]) -> int | None:
 
 
 def shape_checks(toks: list[str], carries_push: bool = True, names: str = "", ps: bool = False) -> None:
-    """Hard shapes on a text that names push (V-K8w F3, F4). A program built at run time counts only in
-    the pipeline that itself names push (V-K8w2 FP-D): `$PYTHON x.py && git push` runs the push plainly."""
+    """Hard shapes on a text that names push. A program built at run time counts only in
+    the pipeline that itself names push: `$PYTHON x.py && git push` runs the push plainly."""
     ran = [tail[k] for tail in [toks] + [toks[s:] for s in hl.after_values(toks)]
            for k in [command_index(tail)] if k is not None]
     # Behind a redirection too (`2>/dev/null $G`). `$r = …` sets a variable; it is no program. PowerShell runs
@@ -1153,13 +1151,13 @@ def _plain_git(seg: str) -> bool:
     return k is not None and hl.prog(toks[k]) == "git" and not re.search(r"\$|`", seg)
 
 
-# A push argument the shell fills in at run time (V-K8w2 B3, B4): `$x`, `${x}`, `$(…)` (flattened to
+# A push argument the shell fills in at run time: `$x`, `${x}`, `$(…)` (flattened to
 # `$__SUB` before this runs, backticks too), `"$@"`, `$*`, `$1`..`$9`, and cmd's `%x%`. Read raw, before
 # hooklib.despliced drops `$@` and `$*` as empty splices.
 RUN_TIME_ARG = re.compile(r"\$[A-Za-z_{(@*#?!0-9]|%[A-Za-z_]\w*%")
-# A git program a glob in the command word may name (V-K8w2 B9: `/usr/bin/gi[t] push`).
+# A git program a glob in the command word may name.
 GIT_NAMES = ("git", "git.exe", "git-push", "git-push.exe")
-# A config include loads a file the gate never reads (V-K8w2 B5), so an alias defined there cannot be
+# A config include loads a file the gate never reads, so an alias defined there cannot be
 # resolved: `-c include.path=…`, `-c includeIf.<cond>.path=…`, `--config-env include.path=ENV`, and
 # a GIT_CONFIG_KEY_n or GIT_CONFIG_PARAMETERS assignment that sets one. A key filled in at run time
 # (`-c "$CFG"`, `GIT_CONFIG_KEY_0=$K`) may be an include, so it counts as one.
@@ -1245,7 +1243,7 @@ def glob_git(toks: list[str], seg: str) -> None:
     k = command_index(toks)
     if k is None:
         return
-    # Observation 0392: in a `case` body the word after a pattern's `)` is a command word too
+    # in a `case` body the word after a pattern's `)` is a command word too
     # (`case $x in a) gi? push …`, `*) /usr/bin/gi[t] push …` after a `;;` split). Only adds checks.
     if hl.unquote(toks[k]) == "case" or toks[k].endswith(")"):
         for j in range(k, len(toks) - 1):
@@ -1305,7 +1303,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
                 ps: bool | None = None, globs: bool = True, arms: bool = False) -> list[dict]:
     pushes = []
     flat_cmd = hl.despliced(command)
-    # Observation 0392: push in text the line only prints, searches, sends as a message, returns or lists
+    # push in text the line only prints, searches, sends as a message, returns or lists
     # (hooklib.prose_view) does not make it name push. A literal push is still parsed from the full text.
     view = hl.prose_view(command, hl.is_powershell() if ps is None else ps)
     named = bool(PUSH_HINT.search(hl.despliced(view)))
@@ -1328,7 +1326,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
     # The exemption holds only when every segment naming push is a plain `git …` command: a push word in
     # an assignment (`Y=push; $X $Y`) or any other place keeps the line-wide rule.
     plain = all(_plain_git(ops[idx][0]) for idx in naming)
-    moved: list[str] = []  # segments before this point that move HEAD (observation 0407)
+    moved: list[str] = []  # segments before this point that move HEAD
     # FIX-GW2: the line's candidate folders for the alias check (order-independent), set by all_pushes;
     # computed here when find_pushes runs on its own.
     line_dirs_, line_cause = _LINE.get("dirs"), _LINE.get("cause", "")
@@ -1416,7 +1414,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
                 continue
             w = hl.word(toks[j])
             # A PowerShell splat (`git @a`) or subexpression (`git (F)`) hands git words from a variable or a
-            # call (observation 0392: an array of strings is data only until it is splatted).
+            # call (an array of strings is data only until it is splatted).
             if w == "\x00" or re.match(r"^(?:@[A-Za-z_(]|\()", toks[j]):
                 raise PushBlock("push gate: a git subcommand built at run time cannot be checked. Blocked; "
                                 "write the subcommand out.")
@@ -1456,7 +1454,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
             if moves_head(sub, [arg(t) for t in toks[j + 1:j + 2]] + (["--"] if "--" in toks[j + 1:] else [])):
                 moved.append(seg.strip()[:80])
             if sub not in ("push", "config", "remote", "send-pack", "http-push", "subtree") and expansion is None:
-                continue  # its arguments are never read: no O(n) copy per word on a long line (V-K8w F5)
+                continue  # its arguments are never read: no O(n) copy per word on a long line
             rest = [arg(x) for x in parts[1:]] + [arg(t) for t in toks[j + 1:]]
             if sub == "config" and config_write(rest) or sub == "remote" and \
                     any(a.lower().startswith("--mirror") for a in rest):
@@ -1465,7 +1463,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
                 name, depth = sub, 0
                 while expansion is not None:
                     depth += 1
-                    if depth > ALIAS_DEPTH:  # V-K8w F10: never pass an alias the gate did not resolve
+                    if depth > ALIAS_DEPTH:  # never pass an alias the gate did not resolve
                         raise PushBlock(f"push gate: the git alias `{name}` names another alias more than "
                                         f"{ALIAS_DEPTH} levels deep. Blocked; run the command it stands for.")
                     if expansion.lstrip().startswith("!"):
@@ -1504,7 +1502,7 @@ def find_pushes(command: str, cwd: str, resolve: bool = True, head_moves: bool =
                     raise HeadMoveBlock(
                         f"push gate: `{moved[0]}` runs before the push on the same line. The gate reads the "
                         "range before the line runs, so it cannot see what that command adds or moves "
-                        "(observation 0407). Blocked; split the commit and the push into separate calls, "
+                        ". Blocked; split the commit and the push into separate calls, "
                         "then record the intent and the CI stamp for the new head.")
                 pushes.append({"repo": repo, "args": rest, "segment": seg.strip()[:160]})
     return pushes
@@ -1515,7 +1513,7 @@ def blank_quotes(seg: str) -> str:
     return QUOTES.sub(lambda m: m.group(0)[0] * 2 if re.search(r"\s", m.group(0)) else m.group(0), seg)
 
 
-# A file a shell or an interpreter may run (V-K8w2 FP-B): prose written anywhere else stays prose.
+# A file a shell or an interpreter may run: prose written anywhere else stays prose.
 RUNNABLE = re.compile(r"(?i)\.(?:sh|bash|zsh|ksh|fish|ps1|psm1|psd1|bat|cmd|py|pyw|js|mjs|cjs|ts|pl|rb|php|vbs)$")
 PS_WRITERS = {"set-content", "sc", "add-content", "ac", "out-file"}
 
@@ -1523,7 +1521,7 @@ PS_WRITERS = {"set-content", "sc", "add-content", "ac", "out-file"}
 def write_redirect(seg: str) -> bool:
     """True when the segment writes its output to a file a shell or interpreter may run (`> x.sh`,
     `Set-Content run.ps1`). Output to null, a stream or a data or notes file (`>> todo.txt`,
-    `> plan.json`, `Out-File notes.md`) is not (V-K8w2 FP-B): a script written and run on the same line
+    `> plan.json`, `Out-File notes.md`) is not: a script written and run on the same line
     is still refused through ex.pending. A target is read whole, quotes kept (redirect_targets, YA3)."""
     for word, kind in redirect_targets(seg):
         if kind == "file" and (not word or RUNNABLE.search(hl.unquote(word))):
@@ -1560,7 +1558,7 @@ def prose_program(toks: list[str]) -> bool:
     return j < len(toks) and hl.word(toks[j]) in GIT_PROSE
 
 
-# Observation 0850: a searcher prints lines of what it reads, never its pattern, so a pattern that names
+# a searcher prints lines of what it reads, never its pattern, so a pattern that names
 # `git push` is text even when a pipe carries the output on to a program that is not a printer
 # (`grep -rn 'git push' . | python x.py`). Only flags known to shape the search count; any other flag
 # (only-matching, replace, a label or separator, input on the line) keeps the loose count. Per program:
@@ -1587,7 +1585,7 @@ def search_pattern_blanked(seg: str) -> str:
     """The segment with its search pattern's quoted words blanked, when the segment is a searcher whose
     words are all read: grep, egrep, fgrep, rg or Select-String, every flag from SEARCHERS or SEARCH_LONG, no
     variable where a flag could stand, no input given on the line (here-string, heredoc, process or command
-    substitution), no output to a file a shell may run. Otherwise the segment unchanged (observation 0850)."""
+    substitution), no output to a file a shell may run. Otherwise the segment unchanged."""
     if write_redirect(seg) or re.search(r"<<|<\(|\$\(|`", seg):
         return seg
     toks = hl.tokens(seg)
@@ -1765,8 +1763,8 @@ def searcher_feeds_runner(cmd: str) -> str:
 def detect_count(cmd: str) -> int:
     """How many `git … push` the text holds, read loosely. A pipeline of prose commands (echo, grep,
     rg, git commit -m, gh; head, sort and the like after a pipe) with no output written to a file
-    has its quoted phrases blanked first (V-K8w FP1): `git commit -m "explain git push"` prints. In any
-    other pipeline a searcher's own pattern is blanked (search_pattern_blanked, observation 0850), but
+    has its quoted phrases blanked first: `git commit -m "explain git push"` prints. In any
+    other pipeline a searcher's own pattern is blanked (search_pattern_blanked), but
     only when every segment after it is a text reader (text_reader, XA) or it ends the pipe: its
     matched lines hold the words, and a program that runs its input would run them."""
     n = 0
@@ -1791,7 +1789,7 @@ def detect_count(cmd: str) -> int:
 
 def push_quote(*texts: str) -> str:
     """` The word push is in: `<segment>`.` for the first segment of these texts (comments aside) that
-    names push, or of a file the hook read. Every "names push" refusal carries it (observation 0392), so a
+    names push, or of a file the hook read. Every "names push" refusal carries it, so a
     refusal never blames a line without showing where the word sits."""
     for text in [*texts, *hl.FILES_READ]:
         for seg in hl.segments(text or ""):
@@ -1813,7 +1811,7 @@ def script_names_push(path: str) -> bool:
     return bool(PUSH_HINT.search(hl.despliced(hl.strip_comments(text, bool(re.search(r"(?i)\.ps[md]?1$", path))))))
 
 
-# Observation 0392: a PowerShell foreach over written-out file names that only reads each file runs no
+# a PowerShell foreach over written-out file names that only reads each file runs no
 # push, whatever its files are called. The whole line must fit: every name a quoted relative path with an
 # extension, every step one of these readers, no other variable, block, call, redirect or expression.
 LOOP_FILE = r"""(?:'[\w.-]+(?:[\\/][\w.-]+)*\.\w{1,5}'|"[\w.-]+(?:[\\/][\w.-]+)*\.\w{1,5}")"""
@@ -1853,7 +1851,7 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     try:
         ex = hl.expand(cmd, cwd, exact=True)
     except hl.Unparseable as exc:
-        if exc.script:  # B2 (observation 0419): name the script and the depth; the verdict stays
+        if exc.script:  # B2: name the script and the depth; the verdict stays
             raise PushBlock(f"push gate: the script `{os.path.basename(exc.script)}` runs commands nested more "
                             f"than {hl.MAX_DEPTH} levels deep (level {exc.depth} reached), so it cannot be "
                             "checked for a push. Blocked; run the script's steps one by one.")
@@ -1870,14 +1868,14 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
                                 + push_quote(hl.strip_comments(hl.read_small(script) or "",
                                                                bool(re.search(r"(?i)\.ps[md]?1$", script)))))
         return []
-    if ex.unread:  # a shell script on disk the gate could not read may hold a force push (K7-4-03)
+    if ex.unread:  # a shell script on disk the gate could not read may hold a force push
         raise PushBlock(f"push gate: {ex.unread[0]} cannot be checked for a push. Blocked; run the "
                         "steps it holds as plain lines, or split the script.")
     if any(PUSH_HINT.search(hl.despliced(t)) for t in ex.big):
         raise PushBlock(f"push gate: a shell script over {hl.BIG // 1000} KB that names push is not parsed "
                         "word by word. Blocked; run the push as a plain `git push` line."
                         + push_quote(*[t for t in ex.big if PUSH_HINT.search(hl.despliced(t))][:1]))
-    view = hl.prose_view(cmd, hl.is_powershell())  # observation 0392: printed or stored text is not a push
+    view = hl.prose_view(cmd, hl.is_powershell())  # printed or stored text is not a push
     named = bool(PUSH_HINT.search(hl.despliced(view)))
     if ex.pending and named:
         raise PushBlock(f"push gate: a script this line writes and runs ({os.path.basename(ex.pending[0])}) "
@@ -1914,7 +1912,7 @@ def all_pushes(cmd: str, cwd: str, head_moves: bool = True) -> list[dict]:
     for body, path in ex.code:
         # Inline code only (python -c, node -e, a quoted heredoc an interpreter reads). A source file an
         # interpreter runs is not read for pushes: release tooling pushes by design (stated limit,
-        # references/push-gate.md). Push words in code that can start no process are data (B1, 0382): a
+        # references/push-gate.md). Push words in code that can start no process are data: a
         # string the code writes to a file never runs. Any process call, dynamic import or eval keeps
         # the refusal.
         if not path:
@@ -2017,7 +2015,7 @@ def refused_flag(args: list[str]) -> str | None:
         if a.startswith("--"):
             name = a.split("=", 1)[0].lower()
             for flag, why in REFUSED_LONG.items():
-                # git takes any unique prefix of a long option (V-K8w F2): `--delet`, `--mir`, `--forc`.
+                # git takes any unique prefix of a long option: `--delet`, `--mir`, `--forc`.
                 if name == flag or (len(name) >= 3 and flag.startswith(name)):
                     return f"{why} (`{a}`)"
         elif a.startswith("-") and len(a) > 1:
@@ -2033,12 +2031,12 @@ def refused_flag(args: list[str]) -> str | None:
 
 
 def config_refusal(repo: str, args: list[str]) -> str | None:
-    """A plain push that the repo's git config turns into a mirror, force or delete push (K7-4-07):
+    """A plain push that the repo's git config turns into a mirror, force or delete push:
     `remote.<name>.mirror` true, or a `remote.<name>.push` refspec starting `+` (force) or `:`
     (delete). A refspec on the command line replaces the configured ones, so those are read only
     when the line names none. With no remote named, every remote is checked: the one git picks
     (pushRemote, pushDefault, the upstream, origin) is among them. A `remotes.<group>` name stands for
-    each remote it lists (V-K8w F11)."""
+    each remote it lists."""
     pos = push_positionals(args)
     p = subprocess.run(["git", "config", "--get-regexp", r"^remote\..*\.(mirror|push)$|^remotes\."],
                        cwd=repo or None, capture_output=True, text=True, timeout=hl.budget_timeout(15),
@@ -2114,7 +2112,7 @@ def is_tag_push(repo: str, src: str, dst: str) -> bool:
 
 
 def remote_span(repo: str, remote: str, short_dst: str, dst: str, sha: str) -> tuple[list[str], str]:
-    """The rev-list span this push sends, measured against the remote's real tip (observation 0356).
+    """The rev-list span this push sends, measured against the remote's real tip.
 
     A local remote-tracking ref goes stale when the remote is deleted, renamed or recreated: it
     then shows 0 new commits while the push sends the whole branch. So the remote is asked first.
@@ -2157,7 +2155,7 @@ def gw_dir(repo: str) -> str:
     return os.path.join(hl.run_git(repo, "rev-parse", "--absolute-git-dir"), "gatewarden")
 
 
-# ---------------------------------------------------------------- public branch (observation 0441)
+# ---------------------------------------------------------------- public branch
 # A branch pushed to a public repository publishes every commit it carries. On 2026-10-15 a branch cut
 # from a stale local main put 101 commits of rewritten history on a public repo. Owner decision
 # 2026-10-17: refuse a branch push to a public repo when the branch carries commits not on the remote's
@@ -2165,7 +2163,7 @@ def gw_dir(repo: str) -> str:
 # a cache in the state folder (VISIBILITY_TTL), refreshed by one read-only `gh api` call; when it cannot
 # be known the push is checked as before and the cleared note says "visibility unknown".
 PUBLIC_RULE = "push_gate.public_branch"
-# Observation 0734: the owner's global rule's own words, so the rule and the hook name one stop point.
+# the owner's global rule's own words, so the rule and the hook name one stop point.
 PUBLIC_STOP = "a public repo: stop before the branch push; a pushed branch is already public"
 VISIBILITY_TTL = 86400.0
 VISIBILITY_FILE = "repo-visibility.json"
@@ -2174,7 +2172,7 @@ GITHUB_URL = re.compile(r"(?i)^(?:https?://(?:[^@/\s]+@)?github\.com(?::\d+)?/|s
 _MAIN: dict[tuple[str, str], tuple[str, str, str]] = {}
 
 
-# Observation 0976: an ssh or scp address may name a host alias from the ssh configuration, which hides
+# an ssh or scp address may name a host alias from the ssh configuration, which hides
 # github.com. A one-letter host before `:` is a drive, not a host.
 SSH_URL = re.compile(r"(?i)^(?:(?:git\+)?ssh(?:\+git)?://(?:[^@/\s]+@)?([a-z0-9._][a-z0-9._-]*)(?::\d+)?/"
                      r"|(?:[^@/:\s]+@)?([a-z0-9._][a-z0-9._-]+):/?)([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
@@ -2354,7 +2352,7 @@ def fast_forward(repo: str, remote: str, sha: str) -> tuple[bool, str]:
     return True, ""
 
 
-# P-2026-11-04-01 (owner 2026-11-04): on a public repo the PR is the merge path. A fast-forward branch
+# P-2026-11-04-01: on a public repo the PR is the merge path. A fast-forward branch
 # passes once the leak checks have read its range; main (or the default branch) is not pushed straight.
 MAIN_RULE = "push_gate.public_main"
 LEAK_RULE = "push_gate.public_leak"
@@ -2485,7 +2483,7 @@ def public_branch(push: dict, rows: list[dict]) -> list[tuple[str, str]]:
         if to_main:
             out += public_main(push, r, main, slug, source)
             continue
-        # P-2026-11-04-01 (owner 2026-11-04): a fast-forward of the remote's main carries only the new
+        # P-2026-11-04-01: a fast-forward of the remote's main carries only the new
         # work, which the PR then lands; it passes once the leak checks have read that range.
         ff, ff_why = fast_forward(repo, r["remote"], r["sha"])
         if ff:
@@ -2498,7 +2496,7 @@ def public_branch(push: dict, rows: list[dict]) -> list[tuple[str, str]]:
             out.append(("leaks", checked))
             continue
         why = (f"`{branch}` carries {n} {noun} not on {where}, and {slug} is a public repository: the push "
-               f"would publish them (observation 0441). It is not a fast-forward: {ff_why}.")
+               f"would publish them. It is not a fast-forward: {ff_why}.")
         mode = hl.mode_for(PUBLIC_RULE)
         if mode == "guard":
             hl.block(hl.note("push gate", "refused", why=why,
@@ -2525,6 +2523,7 @@ def visibility_main(argv: list[str]) -> int:
     ap.add_argument("--remote", default="origin")
     ap.add_argument("--refresh", action="store_true")
     a = ap.parse_args(argv)
+    hl.need_repo(a.repo, "push_gate visibility")
     slug = github_slug(remote_url(a.repo, a.remote))
     if not slug:
         print(f"{a.remote}: visibility unknown (not a GitHub remote); the public-branch rule does not apply")
@@ -2540,7 +2539,7 @@ def refuse_hard(pushes: list[dict]) -> None:
         for push in pushes:
             why = check(push)
             if why:
-                # Name what was read (observation 0327): a refusal the agent cannot
+                # Name what was read: a refusal the agent cannot
                 # explain can only be retried or routed around.
                 hl.block(hl.note("push gate", "refused", why=f"a {why} push is refused.",
                                  rows=[("read", push.get("segment", "?")),
@@ -2575,7 +2574,7 @@ def check_push(push: dict) -> dict:
     if total == 0:
         return {"rows": view + [("status", "nothing new to push")], "items": items, "partial": [],
                 "ranges": rows, "checked": False}
-    view += public_branch(push, rows)  # observation 0441: before the intent, so the fix comes first
+    view += public_branch(push, rows)  # before the intent, so the fix comes first
     d = gw_dir(repo)
     head = rows[-1]["sha"][:12]
     intend = f'python "{os.path.join(HERE, "push_gate.py")}" intend --repo "{repo}"'
@@ -2617,7 +2616,7 @@ def check_push(push: dict) -> dict:
     for r in rows:
         if stamp.get("head") != r["sha"]:
             stamp_cmd = f'python "{os.path.join(HERE, "ci_stamp.py")}" run --repo "{repo}"'
-            if not has_ci(repo):  # observation 0455: a repo with no CI gets the gate's baseline, not improvised steps
+            if not has_ci(repo):  # a repo with no CI gets the gate's baseline, not improvised steps
                 refuse(f"no local CI pass for {r['sha'][:12]}.{bad} This repo has no CI (no tracked workflow or "
                        "ci-local script): stamp it with ci_stamp.py --no-ci, the gate's own baseline. Then push.",
                        f"{stamp_cmd} --no-ci", "push_gate.no_ci")
@@ -2625,8 +2624,8 @@ def check_push(push: dict) -> dict:
                    "--step each (or one command after --), with no `bash -c` wrapper: on Windows it can start "
                    "WSL instead of Git Bash. Then push.",
                    f'{stamp_cmd} --step "<step 1>" --step "<step 2>"', "push_gate.no_ci")
-    # A stamp that left a CI check out is partial: say so loudly (observation 0354). So is one that
-    # covered fewer of its workflow's run: steps than the workflow has (B6, observation 0367).
+    # A stamp that left a CI check out is partial: say so loudly. So is one that
+    # covered fewer of its workflow's run: steps than the workflow has.
     short = []
     try:
         total, covered = int(stamp.get("workflow_steps") or 0), int(stamp.get("steps_covered") or 0)
@@ -2634,7 +2633,7 @@ def check_push(push: dict) -> dict:
         total = covered = 0
     if total and covered < total:
         short.append(f"local CI covered {covered} of {total} run: steps in {stamp.get('workflow', 'the workflow')}")
-    # A step the run itself printed as skipped or not run is partial too (observation 0780, 2026-12-14).
+    # A step the run itself printed as skipped or not run is partial too.
     skipped = [f"{n}: skipped in the stamped run" for n in stamp.get("steps_skipped") or [] if isinstance(n, str)]
     return {"rows": view, "items": items, "partial": list(stamp.get("excluded") or []) + skipped + short,
             "ranges": rows, "checked": True, "no_ci": bool(stamp.get("no_ci"))}
@@ -2644,8 +2643,7 @@ HAS_CI = re.compile(r"(?i)^\.github/workflows/[^/]+\.ya?ml$|(?:^|/)ci[-_]local(?
 
 
 def has_ci(repo: str) -> bool:
-    """True when the repo tracks a CI workflow or a ci-local script (ci_stamp.py's HAS_CI; observation
-    0455). True when git cannot say, so the refusal keeps asking for the repo's own steps."""
+    """True when the repo tracks a CI workflow or a ci-local script (ci_stamp.py's HAS_CI). True when git cannot say, so the refusal keeps asking for the repo's own steps."""
     try:
         out = hl.run_git(repo, "ls-files")
     except Exception:  # noqa: BLE001 - a git failure must not turn into a --no-ci suggestion
@@ -2684,7 +2682,7 @@ def owner_line(views: list[dict]) -> str:
 
 
 def line_moves_head(cmd: str) -> bool:
-    """True when any segment of the line runs a git command that can move HEAD (0407's list)."""
+    """True when any segment of the line runs a git command that can move HEAD."""
     for seg in [s for t in hl.readings(cmd) for s in hl.segments(t)]:
         toks = hl.tokens(seg)
         k = command_index(toks)
@@ -2700,7 +2698,7 @@ def line_moves_head(cmd: str) -> bool:
 
 
 def verify_main(ev: dict, cmd: str) -> None:
-    """PostToolUse (observation 0399): after a shell call that pushed, ask the remote whether it now holds
+    """PostToolUse: after a shell call that pushed, ask the remote whether it now holds
     what was pushed. git once printed "Everything up-to-date" with two commits still ahead; a push the
     remote did not take is reported as a failure, never as done. Read-only: it never blocks or refuses,
     and it asks for no intent or stamp. Silent when the line moves HEAD after the push (the local head
@@ -2724,7 +2722,7 @@ def verify_main(ev: dict, cmd: str) -> None:
         r = behind[0]
         noun = "commit" if r["count"] == 1 else "commits"
         reason = (f"push gate: the remote did not move. {r['remote']}/{r['dst']} still lacks {r['count']} "
-                  f"{noun} up to {r['sha'][:12]} after this push, whatever git printed (observation 0399). "
+                  f"{noun} up to {r['sha'][:12]} after this push, whatever git printed. "
                   f"The push is not done. Run `git push -v {r['remote']} {r['dst']}` once, then compare "
                   f"`git ls-remote {r['remote']} {r['dst']}` with the local head, and report the push as "
                   "failed until they match.")
@@ -2757,7 +2755,7 @@ def hook_main() -> None:
             raise ValueError("unreadable hook input")
         if ev.get("tool_name") not in hl.SHELL_TOOLS:
             hl.allow()
-        if len(cmd) > hl.BIG:  # V-K8w F8: never parse a huge command word by word
+        if len(cmd) > hl.BIG:  # never parse a huge command word by word
             if names_push(cmd):
                 hl.block(f"push gate: a command over {hl.BIG // 1000} KB that names push is not parsed word "
                          "by word. Blocked; run the push as a plain `git push` line." + push_quote(cmd),
@@ -2767,7 +2765,7 @@ def hook_main() -> None:
         try:
             pushes = all_pushes(cmd, ev.get("cwd") or os.getcwd())
         except HeadMoveBlock as exc:
-            # A HEAD move before the push (0407) is a range question, so it follows the range mode. The
+            # A HEAD move before the push is a range question, so it follows the range mode. The
             # line is read again without that rule first, so every hard refusal and shape still applies.
             head_move = exc
             try:
@@ -2775,9 +2773,9 @@ def hook_main() -> None:
             except PushBlock as inner:
                 hl.block(str(inner), rule=inner.rule, hard=True)
         except PushBlock as exc:
-            # Hard (K7-4-01): a push the gate cannot read may be a force or delete push in disguise.
+            # Hard: a push the gate cannot read may be a force or delete push in disguise.
             hl.block(str(exc), rule=exc.rule, hard=True)
-        for p in pushes:  # B3 (observation 0435): the folder is made by this same command
+        for p in pushes:  # B3: the folder is made by this same command
             if not os.path.isdir(p["repo"]):
                 hl.block(hl.note("push gate", "refused",
                                  why="the push target is created in this same command, so it cannot be "
@@ -2812,7 +2810,7 @@ def hook_main() -> None:
         raise
     except Exception as exc:  # fail closed for a push
         if re.search(r"\bpush\b", raw or "") or hl.budget_hit():
-            # git's stderr can echo a remote URL or a ref name: mask secret shapes (K7-4-12).
+            # git's stderr can echo a remote URL or a ref name: mask secret shapes.
             hl.block(f"push gate: could not check this push ({type(exc).__name__}: {hl.scrub(str(exc))}). "
                      "Blocked.", rule="push_gate.unreadable", hard=True)
         hl.allow()
@@ -2826,6 +2824,7 @@ def intend_main(argv: list[str]) -> int:
     ap.add_argument("--ttl", type=int, default=900)
     ap.add_argument("--quiet", action="store_true", help="the one-line verdict only (it is one line already)")
     a = ap.parse_args(argv)
+    hl.need_repo(a.repo, "push_gate intend")
     d = gw_dir(a.repo)
     os.makedirs(d, exist_ok=True)
     head = a.head
@@ -2853,7 +2852,7 @@ def preflight_args(repo: str) -> list[str]:
 
 
 def before_ci(repo: str, args: list[str], most: int) -> str:
-    """The hook's own refusal of this push, as far as it needs no stamp and no intent (observation 0955);
+    """The hook's own refusal of this push, as far as it needs no stamp and no intent;
     "" when it has none. The rules' modes hold: what the hook only logs is not refused here."""
     import contextlib
     import io
@@ -2900,6 +2899,7 @@ def preflight_main(argv: list[str]) -> int:
     ap.add_argument("--dry", action="store_true", help="only the checks before the CI: no run, stamp or intent")
     ap.add_argument("command", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
+    hl.need_repo(a.repo, "push_gate preflight")
     try:
         push_args = preflight_args(a.repo)
         refused = before_ci(a.repo, push_args, a.max_commits)
@@ -2955,10 +2955,15 @@ def preflight_main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):  # typed by a person; a hook call has no argument
+        print(__doc__.strip() + "\n\nexample: python push_gate.py preflight --repo . --max 3 -- python ci.py")
+        sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == "intend":
         sys.exit(intend_main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "preflight":
         sys.exit(preflight_main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "visibility":
         sys.exit(visibility_main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.stdin.isatty():
+        sys.exit(f"push_gate: unknown command {sys.argv[1]}; use intend, preflight or visibility (--help)")
     hook_main()

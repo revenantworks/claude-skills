@@ -2,7 +2,7 @@
 """godot_check: run a Godot project's Check steps in order and print three numbers.
 
     python scripts/godot_check.py --project <dir> [--import-only] [--before "<cmd>"]
-        [--lint <paths>...] [--gut "<gut args>"] --expect-scripts N --expect-tests M
+        [--lint [<paths>...]] [--gut "<gut args>"] --expect-scripts N --expect-tests M
         [--benign FILE] [--repeat K] [--json] [--godot <exe>]
     python scripts/godot_check.py --project <dir> --script <res path> [--expect-line TEXT]
         [the options above; the two totals only if the script prints a GUT summary]
@@ -11,13 +11,15 @@
         [--exclude "<path>=<reason>"]... [--before "<cmd>"] [--jobs N] [--json] [--godot <exe>]
 
 Order is the Check entry's: an optional --before command, the headless import (Check step 1),
-then gdtoolkit's linter when it is installed (else the lint step prints NOT-RUN, never a pass),
+then with --lint gdtoolkit's linter (not installed: the lint step prints NOT-RUN, never a pass),
 then the GUT suite (or one --script) headless. Every step's output is scanned for the engine's
 error markers (SCRIPT ERROR, Parse Error, Failed to load) BEFORE the summary is read; a marker
 fails the run even under "All tests passed". The suite or script run also fails on a file it could
 not open, find or load, and on a test script GUT ignored. --benign FILE names known harmless lines
 of that run, one exact line each; they are dropped before the scan and counted. The suite prints
 scripts, tests and failures as three numbers against the expected totals with the slack (L1, L3).
+The linter runs in the
+project folder, on the paths given or on every folder with scripts except addons/.
 A --script passes on exit 0, no marker and, when given, --expect-line in its output. --repeat K
 runs the suite or script K times and prints each run.
 
@@ -41,7 +43,8 @@ itself crashed, naming no error, is run once more and noted; a second crash fail
 
 Exit: 0 every number matched and no marker fired; 1 a mismatch, a marker, a failure or a
 nonzero step; 2 a usage error; 3 NOT-RUN (no Godot binary, or a control that did not behave).
-Stdlib only; run, not read.
+A --project folder with no project.godot fails before the engine starts: Godot answers it with a
+native message box, even headless, and waits for a click. Stdlib only; run, not read.
 Godot starts headless with no window. The repo's own CI runner stays the verdict where it has
 one; this script is the shell-side Check, and it may be called by that runner.
 """
@@ -67,6 +70,13 @@ PARSE_TIMEOUT = 120  # seconds per file; a parse takes well under one
 KILL_WAIT = 5  # seconds to collect the output after killing a timed-out tree
 CONTROL_BROKEN = "extends RefCounted\nfunc broken(:\n\tpass\n"
 CONTROL_VALID = "extends RefCounted\n"
+EXAMPLES = """\
+examples:
+  python scripts/godot_check.py --project game --expect-scripts 43 --expect-tests 411
+  python scripts/godot_check.py --project game --one res://tests/test_camp.gd
+  python scripts/godot_check.py --project . --parse-all --exclude "tools/bad.gd=input of a parser test"
+
+exit: 0 all numbers match, 1 a mismatch or an error, 2 wrong usage, 3 NOT-RUN"""
 GUT_RUNNER = "addons/gut/gut_cmdln.gd"
 MARKER = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load", re.I)
 RUN_MARKER = re.compile(MARKER.pattern + r"|Cannot open file|Resource file not found|Failed loading resource"
@@ -85,7 +95,11 @@ LINE = {
 
 
 def parse_summary(log: str) -> dict | None:
-    """The last GUT Totals block, read with line-anchored patterns; None when there is none."""
+    """The last GUT Totals block, read with line-anchored patterns; None when there is none.
+
+    It starts at its `Scripts` line, so a block cut short never borrows a number from an earlier one."""
+    starts = [m.start() for m in LINE["scripts"].finditer(log)]
+    log = log[starts[-1]:] if starts else ""
     found = {k: rx.findall(log) for k, rx in LINE.items()}
     if not found["scripts"] or not found["tests"]:
         return None
@@ -198,6 +212,16 @@ def suite_cmd(godot: str, project: str, gut: str | None, script: str | None) -> 
     return head + [GUT_RUNNER] + args
 
 
+def lint_paths(project: str, given: list[str]) -> list[str]:
+    """Paths for a linter that runs in the project folder: a given one is read from there, else from the
+    caller's folder. None given: each top-level script and folder with scripts, addons/ left out."""
+    root = Path(project)
+    if given:
+        return [os.path.abspath(p) if not (root / p).exists() and Path(p).exists() else p for p in given]
+    tops = {f.relative_to(root).parts[0] for f in find_scripts(project)[0]}
+    return sorted(tops - {"addons"})
+
+
 def lint_cmd(paths: list[str]) -> list[str]:
     return [sys.executable, "-m", "gdtoolkit.linter"] + paths
 
@@ -209,8 +233,11 @@ def parse_cmd(godot: str, project: str, script: str) -> list[str]:
 def run_process(cmd: list[str], cwd: str | None = None, timeout: int | None = None) -> tuple[int, str]:
     """The only live call: run with no window, output captured."""
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
-    p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, **kw)
+    try:
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, **kw)
+    except OSError as err:
+        return 127, f"could not start {cmd[0]}: {err}\n"
     try:
         out, _ = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -373,7 +400,7 @@ def parse_all(a: argparse.Namespace, run: Callable, rec: dict) -> tuple[str, int
         rel, project, res = target
         cmd = parse_cmd(a.godot, str(project), "res://" + res)
         rc, out = run(cmd, cwd=None, timeout=PARSE_TIMEOUT)
-        if crashed(rc, out):  # once, and printed: a second crash fails the file (observation 0759)
+        if crashed(rc, out):  # once, and printed: a second crash fails the file
             retried[rel] = rc
             rc, out = run(cmd, cwd=None, timeout=PARSE_TIMEOUT)
         return rel, parse_verdict(rc, out)
@@ -418,23 +445,25 @@ def gdtoolkit_present() -> bool:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    ap = argparse.ArgumentParser(prog="godot_check.py", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="godot_check.py", description=__doc__.split("\n\n")[0], epilog=EXAMPLES,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", required=True, help="the folder holding project.godot")
     ap.add_argument("--godot", default="godot", help="Godot binary or shim (default: godot)")
     ap.add_argument("--import-only", action="store_true", help="run the headless import only")
     ap.add_argument("--before", help="a command to run first (codegen, a fixture build)")
-    ap.add_argument("--lint", nargs="+", metavar="PATH", help="paths for gdtoolkit's linter")
+    ap.add_argument("--lint", nargs="*", metavar="PATH", help="also run gdtoolkit's linter if installed, on these "
+                    "paths (default: every folder with scripts except addons/)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--gut", help="GUT arguments, quoted (default: the project's .gutconfig)")
     g.add_argument("--script", help="run one res:// script headless instead of GUT")
     g.add_argument("--one", metavar="FILE", help="run one GUT test file (res:// or a path in the project) with the "
                    "project's hooks, and fail if more ran; config keys read from GUT 9.7.1")
-    ap.add_argument("--expect-scripts", type=int)
-    ap.add_argument("--expect-tests", type=int)
+    ap.add_argument("--expect-scripts", type=int, metavar="N", help="the script total you expect, stated before the run")
+    ap.add_argument("--expect-tests", type=int, metavar="N", help="the test total you expect, stated before the run")
     ap.add_argument("--expect-line", metavar="TEXT", help="with --script: text its output must hold")
     ap.add_argument("--benign", metavar="FILE",
                     help="known harmless lines of the suite or script run, exact, one a line")
-    ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--repeat", type=int, default=1, metavar="K", help="run the suite or script K times (default 1)")
     ap.add_argument("--json", action="store_true", help="also print one JSON record last")
     ap.add_argument("--parse-all", action="store_true",
                     help="parse every .gd under --project (pass the repo root); needs no totals")
@@ -443,8 +472,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1),
                     help="with --parse-all: files parsed side by side (default min(4, cpu count))")
     a = ap.parse_args(argv)
+    for flag, text in (("--before", a.before), ("--gut", a.gut)):
+        try:
+            shlex.split(text or "")
+        except ValueError as err:
+            ap.error(f"{flag} {text!r}: {err}")
     if a.parse_all:
-        mixed = [flag for flag, on in (("--import-only", a.import_only), ("--lint", a.lint), ("--gut", a.gut),
+        mixed = [flag for flag, on in (("--import-only", a.import_only), ("--lint", a.lint is not None), ("--gut", a.gut),
                                        ("--script", a.script), ("--one", a.one),
                                        ("--expect-scripts", a.expect_scripts is not None),
                                        ("--expect-tests", a.expect_tests is not None),
@@ -492,13 +526,15 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
             print(json.dumps(rec))
         return rc
 
-    def step(name: str, cmd: list[str]) -> bool:
-        rc, out = run(cmd, cwd=None)
+    def step(name: str, cmd: list[str], cwd: str | None = None) -> bool:
+        rc, out = run(cmd, cwd=cwd)
         marks = find_markers(out)
         ok = rc == 0 and not marks
         rec["steps"][name] = {"exit": rc, "markers": marks[:5]}
         print(f"{name}: exit {rc}" + (f", {len(marks)} marker(s): {marks[0]}" if marks else "") +
               ("" if ok else " -> FAIL"))
+        if rc != 0 and not marks and out.strip():
+            print(f"  {out.strip().splitlines()[-1]}")
         return ok
 
     if a.before and not step("before", shlex.split(a.before)):
@@ -518,16 +554,21 @@ def main(argv: list[str] | None = None, run: Callable = run_process,
     a.godot = godot  # the resolved path: Windows cannot start a .cmd shim from its bare name
     if a.parse_all:
         return finish(*parse_all(a, run, rec))
+    if not (Path(a.project) / "project.godot").is_file():  # Godot would open a native box here and wait
+        print(f"project: no project.godot in {a.project}; nothing was run")
+        return finish("FAIL", 1)
     if not step("import", import_cmd(a.godot, a.project)):
         return finish("FAIL", 1)
     if a.import_only:
         return finish("PASS", 0)
-    if a.lint:
-        if have_lint():
-            if not step("lint", lint_cmd(a.lint)):
+    if a.lint is not None:
+        paths = lint_paths(a.project, a.lint)
+        if have_lint() and paths:
+            if not step("lint", lint_cmd(paths), cwd=a.project):
                 return finish("FAIL", 1)
         else:
-            print("lint: NOT-RUN (gdtoolkit not installed); not a pass")
+            why = "no script outside addons/" if have_lint() else "gdtoolkit not installed"
+            print(f"lint: NOT-RUN ({why}); not a pass")
             rec["steps"]["lint"] = "NOT-RUN"
     def start() -> tuple[int, str]:
         if not a.one:

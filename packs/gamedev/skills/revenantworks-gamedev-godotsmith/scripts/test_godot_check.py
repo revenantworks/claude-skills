@@ -65,6 +65,7 @@ class FakeRun:
 
     def __call__(self, cmd, cwd=None, timeout=None):
         self.calls.append(cmd)
+        self.cwds = getattr(self, "cwds", []) + [cwd]
         key = "import" if "--import" in cmd else "lint" if "gdtoolkit.linter" in cmd else \
             "before" if cmd[:1] == ["make"] else "suite"
         return self.answers.get(key, (0, ""))
@@ -84,6 +85,11 @@ class Summary(unittest.TestCase):
 
     def test_failing_line(self):
         self.assertEqual(gc.parse_summary(FAILING)["failures"], 2)
+
+    def test_a_summary_cut_short_takes_no_number_from_an_earlier_one(self):
+        self.assertIsNone(gc.parse_summary(GREEN + "Scripts              43\n"))
+        cut = gc.parse_summary(GREEN + "Scripts              43\nTests               411\n")
+        self.assertIsNone(cut["failures"])
 
     def test_no_summary(self):
         self.assertIsNone(gc.parse_summary("Godot Engine v4.5\nquit\n"))
@@ -148,6 +154,14 @@ class Commands(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(d.name)
+        Path("game").mkdir()
+        Path("game/project.godot").write_text("config_version=5\n", encoding="utf-8")
+
     def run_main(self, argv, run, lint=True, godot=True):
         out = io.StringIO()
         with redirect_stdout(out):
@@ -177,6 +191,37 @@ class Main(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("FAIL", out)
 
+    def lint_call(self, make, *lint):
+        """(exit, output, the linter's path arguments, its working folder) for a project made of these files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("project.godot", *make):
+                f = Path(tmp) / name
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text("", encoding="utf-8")
+            run = FakeRun({"suite": (0, GREEN)})
+            rc, out = self.run_main(["--project", tmp, "--expect-scripts", "43", "--expect-tests", "411",
+                                     "--lint", *lint], run)
+            at = [i for i, c in enumerate(run.calls) if "gdtoolkit.linter" in c]
+            if not at:
+                return rc, out, None, None
+            return rc, out, run.calls[at[0]][3:], run.cwds[at[0]] == tmp
+
+    def test_lint_without_paths_takes_the_project_but_not_addons(self):
+        rc, _, paths, in_project = self.lint_call(
+            ["main.gd", "src/deep/a.gd", "addons/gut/gut.gd", "docs/a.md", ".godot/x.gd"])
+        self.assertEqual((rc, paths, in_project), (0, ["main.gd", "src"], True))
+
+    def test_lint_paths_are_read_from_the_project_folder(self):
+        _, _, paths, in_project = self.lint_call(["src/a.gd"], "src")
+        self.assertEqual((paths, in_project), (["src"], True))
+        Path("tool.gd").write_text("", encoding="utf-8")  # not in the project: read from the caller's folder
+        self.assertEqual(self.lint_call([], "tool.gd")[2], [os.path.abspath("tool.gd")])
+
+    def test_lint_with_nothing_to_lint_is_not_run(self):
+        _, out, paths, _ = self.lint_call(["addons/gut/gut.gd"])
+        self.assertIsNone(paths)
+        self.assertIn("lint: NOT-RUN", out)
+
     def test_lint_absent_is_not_run_never_pass(self):
         rc, out = self.run_main(self.BASE + ["--lint", "src"], FakeRun({"suite": (0, GREEN)}),
                                 lint=False)
@@ -187,6 +232,37 @@ class Main(unittest.TestCase):
         rc, out = self.run_main(self.BASE, FakeRun({}), godot=False)
         self.assertEqual(rc, gc.NOT_RUN)
         self.assertIn("NOT-RUN", out)
+
+    def test_a_folder_with_no_project_file_never_starts_the_engine(self):
+        """Godot answers a folder without project.godot with a native box, even headless, and waits."""
+        Path("empty").mkdir()
+        for folder in ("empty", "nowhere"):
+            for mode in (["--import-only"], ["--script", "res://a.gd"], self.BASE[2:]):
+                with self.subTest(folder=folder, mode=mode):
+                    run = FakeRun({"suite": (0, GREEN)})
+                    rc, out = self.run_main(["--project", folder, *mode], run)
+                    self.assertEqual((rc, run.calls), (1, []))
+                    self.assertIn("no project.godot", out)
+
+    def test_a_command_that_cannot_start_fails_in_a_line_that_names_it(self):
+        rc, out = self.run_main(["--project", "game", "--import-only", "--before", "no-such-tool-xyz"], gc.run_process)
+        self.assertEqual(rc, 1)
+        self.assertIn("no-such-tool-xyz", out)
+
+    def test_an_open_quote_is_a_usage_error(self):
+        for argv in (["--before", 'make "gen'], ["--gut", '-gdir="res://tests']):
+            err = io.StringIO()
+            with self.subTest(argv=argv), redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+                gc.parse_args(self.BASE + argv)
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn(argv[0], err.getvalue())
+
+    def test_help_shows_an_example(self):
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+            gc.parse_args(["--help"])
+        self.assertEqual(stop.exception.code, 0)
+        self.assertIn("python scripts/godot_check.py --project", out.getvalue())
 
     def test_godot_starts_by_the_resolved_path(self):
         run = FakeRun({"suite": (0, GREEN)})
@@ -318,6 +394,7 @@ class One(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.root = Path(d.name) / "my game"
         (self.root / "tests").mkdir(parents=True)
+        (self.root / "project.godot").write_text("config_version=5\n", encoding="utf-8")
         (self.root / "tests/test_a.gd").write_text(self.PLAIN, encoding="utf-8")
         (self.root / ".gutconfig.json").write_text(json.dumps(ONE_CONFIG), encoding="utf-8")
 
@@ -687,7 +764,7 @@ class ParseAll(unittest.TestCase):
 
     def test_usage(self):
         for argv in (["--parse-all", "--gut", "x"], ["--parse-all", "--expect-tests", "1"],
-                     ["--parse-all", "--lint", "src"], ["--parse-all", "--import-only"],
+                     ["--parse-all", "--lint", "src"], ["--parse-all", "--lint"], ["--parse-all", "--import-only"],
                      ["--parse-all", "--script", "x"], ["--parse-all", "--exclude", "nowhy"],
                      ["--parse-all", "--jobs", "0"], ["--exclude", "a=b", "--import-only"]):
             with self.subTest(argv=argv), self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):

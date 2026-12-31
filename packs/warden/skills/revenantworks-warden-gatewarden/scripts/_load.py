@@ -30,19 +30,6 @@ CLONE_BACKOFF = (0.5, 1.0, 2.0)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def sed_sandbox_works() -> bool:
-    """Whether the sed on PATH is a GNU sed that takes --sandbox (observation 0894)."""
-    sed = shutil.which("sed")
-    if not sed:
-        return False
-    try:
-        p = subprocess.run([sed, "--sandbox", "-e", "s/a/b/"], input="a\n", capture_output=True, text=True,
-                           timeout=10, creationflags=NO_WINDOW)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return p.returncode == 0 and p.stdout == "b\n"
-
-
 def budget_env(env: dict) -> dict:
     """env with GATEWARDEN_BUDGET defaulted to TEST_BUDGET (a value the case set wins)."""
     env.setdefault("GATEWARDEN_BUDGET", TEST_BUDGET)
@@ -56,7 +43,7 @@ def _listing(folder: str) -> list:
 
 def make_template(cls, build) -> None:
     """From setUpClass: build(folder) makes the git fixture once for the class, each test works on its own
-    copy (copy_template), and the class fails when a test wrote to the template (observation 0725)."""
+    copy (copy_template), and the class fails when a test wrote to the template."""
     cls.template = tempfile.mkdtemp(prefix="gw-template-")
     cls.addClassCleanup(force_rmtree, cls.template)
     build(cls.template)
@@ -84,20 +71,23 @@ def _clone_target(args) -> str | None:
     if "clone" not in args:
         return None
     rest = [a for a in args[args.index("clone") + 1:] if not a.startswith("-")]
-    return rest[1] if len(rest) >= 2 else None
+    return rest[-1] if len(rest) >= 2 else None
 
 
 def run_git(argv: list, cwd, **kw) -> subprocess.CompletedProcess:
     """subprocess.run(argv, cwd=cwd, check=True, **kw), retrying a `clone` that exits 128."""
     is_clone = "clone" in argv
     tries = CLONE_TRIES if is_clone else 1
+    target = _clone_target(argv)
+    target = os.path.join(str(cwd), target) if target else None      # an absolute target wins the join
+    if target and os.path.lexists(target):
+        target = None                                                # not made by this clone: never remove it
     for attempt in range(tries):
         p = subprocess.run(argv, cwd=cwd, **kw)
         if p.returncode == 0 or not (is_clone and p.returncode == 128) or attempt == tries - 1:
             break
-        target = _clone_target(argv)
         if target:
-            force_rmtree(target if os.path.isabs(target) else os.path.join(str(cwd), target))
+            force_rmtree(target)
         time.sleep(CLONE_BACKOFF[min(attempt, len(CLONE_BACKOFF) - 1)])
     if p.returncode != 0:
         raise subprocess.CalledProcessError(p.returncode, argv, p.stdout, p.stderr)

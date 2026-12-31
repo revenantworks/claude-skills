@@ -119,6 +119,21 @@ class Copy(unittest.TestCase):
                 self.assertIn("not a safe", out)
                 self.assertFalse((f.vault / "raw/snapshots/2026-11-01").exists())
 
+    def test_a_link_that_leads_out_of_its_group_is_refused_before_any_copy(self):
+        f = Fixture(self, LIST + "team/tools:out/secret.txt\n")
+        f.put(f.src.parent / "private/secret.txt", b"not for the vault\n")
+        link, target = f.src / "team/tools/out", f.src.parent / "private"
+        if sys.platform == "win32":  # a junction needs no administrator
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+        else:
+            link.symlink_to(target, target_is_directory=True)
+        for args in (("--date", "2026-11-01"), ("--date", "2026-11-01", "--dry-run")):
+            code, out = f.run(*args)
+            self.assertEqual(code, 2, out)
+            self.assertIn("leads out of team/tools", out)
+        self.assertFalse((f.vault / "raw/snapshots").exists())
+
     def test_usage_errors(self):
         f = Fixture(self)
         self.assertEqual(f.run("--date", "tomorrow")[0], 2)
@@ -126,6 +141,26 @@ class Copy(unittest.TestCase):
         code, out = f.run()
         self.assertEqual(code, 2)
         self.assertIn("no raw/ folder", out)
+
+    def test_a_list_that_is_no_utf_8_is_named(self):
+        f = Fixture(self)
+        f.put(f.vault / "tools/snapshot-sources.txt", b"team/h\xffndbook:README.md\n")
+        code, out = f.run()
+        self.assertEqual(code, 2)
+        self.assertIn("snapshot-sources.txt is not UTF-8 text", out)
+
+    def test_a_target_that_cannot_be_written_is_one_line(self):
+        f = Fixture(self)
+        f.put(f.vault / "raw/snapshots", b"a file stands where the folder goes\n")
+        code, out = f.run("--date", "2026-11-01")
+        self.assertEqual((code, out.count("\n")), (2, 1), out)
+
+    def test_help_shows_an_example(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as stop:
+            vault_snapshot.main(["--help"])
+        self.assertEqual(stop.exception.code, 0)
+        self.assertIn("python tools/vault_snapshot.py --check --root", buf.getvalue())
 
 
 class Check(unittest.TestCase):

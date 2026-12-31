@@ -1,242 +1,94 @@
-# Probe: a rendered page runs, holds its content and fits, at every width and theme
+# Probe: does a rendered page run, hold its content and fit
 
-Last verified: 2026-12-24 (the Playwright for Python facts in section 7; 90-day calendar).
+Last verified: 2026-12-24 (the Playwright facts in sections 2 and 6). Read them again after 90 days.
 
-Load on Probe and Audit. `scripts/probe.py` runs the checks below; this file is the contract it
-keeps and the reading of its report.
+For Probe. `python scripts/probe.py --help` lists every flag. This page says how to aim the probe, what a result means and what it cannot see.
 
 ## Contents
 
-1. Target and the fresh-build rule
-2. Widths and themes
-3. What is measured
-4. Evidence check
-5. Report and exit codes
-6. Limits
-7. Playwright facts and the no-Playwright path
+1. Aim it at a fresh build
+2. Widths, themes and views
+3. What is a finding
+4. Reading the result
+5. What the probe cannot see
+6. Without Playwright
+7. Special checks per feature
 
-## 1. Target and the fresh-build rule
+## 1. Aim it at a fresh build
 
-The target is a local HTML file or a URL the user names, usually a dev server the user started.
-The probe never starts a server and never signs in. It loads the named file or URL and whatever that
-page itself requests (scripts, web fonts, images, frames, analytics, from any host, redirects
-followed, just as a browser would); it adds no request and sends no data of its own. A local file
-that links a web font or a CDN script reaches the network for it.
+The target is a local HTML file or a URL the user names, usually a server the user started. The probe never starts a server and never signs in. It loads what the page itself requests and sends nothing of its own.
 
-A local file with no doctype (a saved artifact page: the host adds the skeleton) is probed through a
-copy in the output folder with the host skeleton in front (doctype, UTF-8 charset, viewport meta, a
-`<base>` back to the file's folder), and the report's stderr says so. `--bare` probes the file as it
-is. Bare pages rendered at desktop width with mojibake in three probe passes before the probe did
-this itself (observation 0657).
-
-A page built by a generator (a dashboard script, a static-site build, an artifact made from a
-template) is rebuilt from the generator at the current commit, into a scratch folder, and that build
-is probed. A committed copy older than its generator is reported **stale** with both commits; its
-findings point at the generator, never at the copy.
-
-When, and only when, the copy is stale, the audit reply opens with that report, stated flatly,
-before anything else, in this shape (a hand-written page, or a copy no older than its generator,
-gets no stale line):
+**A page made by a generator** (a script, a static-site build, a template) is built again from the generator at the current commit, into a scratch folder, and that build is probed. The build command runs the project's own code: name it and ask before you run it. When the committed copy is older than its generator, the reply opens like this:
 
 ```
 Stale: <page> (last changed at <page-commit>) is older than its generator <script> (changed at <generator-commit>).
-Plan: rebuild from <script> into a scratch folder (never over <page>), probe that build, and aim
+Plan: after your yes, rebuild from <script> into a scratch folder (never over <page>), probe that build, and aim
 every fix at <script>. The committed copy is not audited as the source and never hand-edited.
 ```
 
-Name both commits even when the repo is absent or git cannot confirm them; the user's statement is
-the evidence, and the line says so. A missing file changes what was run (NOT-RUN rows), never the
-stale line or the plan. Regenerating the committed copy is a separate step after the generator fix.
+**No yes, or the generator cannot write to a scratch folder:** the rebuild is NOT-RUN. Probe the built file as it is, and say that the figures belong to that older copy. Fixes still go to the generator.
 
-**Mockups are probed too** (L15, observation 0751). A mockup page, a theme or any visual work is
-probed like a shipped page before anyone builds on it, and the person who asked sees a **contact
-sheet** (one image or page laying out every width × theme screenshot) before the work is installed,
-published or committed. Visual work once went in before its owner had seen it; the contact sheet is
-the gate's evidence, and "probed, not yet seen" is never "approved".
+Name both commits. If git cannot confirm them, the user's word counts, and the line says so. A page written by hand, or a copy no older than its generator, gets no such line.
 
-## 2. Widths and themes
+A file with no doctype gets a standard page head from the probe (doctype, UTF-8, viewport), because hosts often add it. `--bare` turns that off. A file opened from disk cannot fetch data or load modules: ask the user to serve the folder (`python -m http.server 8000 --bind 127.0.0.1`, which this machine alone can reach) and probe `http://127.0.0.1:8000/`. If that is refused, those checks are NOT-RUN.
 
-**Widths**, default `320, 375, 768, 1024, 1440` CSS px. 320 is the width WCAG 2.2 criterion 1.4.10
-Reflow names; 1440 stands for a desktop window. A plugin pane adds the narrowest width its host lets
-it shrink to (`surfaces.md`). The height is a fixed desktop-like value; the screenshot is full page.
+## 2. Widths, themes and views
 
-**Themes**, every theme the page offers:
+- **Widths:** 320, 375, 768, 1024 and 1440 CSS px. 320 is the width WCAG names for reflow. Add the narrowest width a host panel allows. The height is 900, a desktop figure: for a phone add a run with `--widths 320,375 --height 667`.
+- **Themes:** every theme the page offers. The probe finds `prefers-color-scheme` rules, a `data-theme` attribute, a `.dark` class and VS Code body classes or variables. Name another switch with `--theme-attr`, `--theme-class` or `--vscode`; `--themes` takes only light, dark and high-contrast. A theme with its own class (`.theme-dracula`) is measured for fit as dark: `--theme-class theme-dracula --themes light,dark`. If a theme changes no colour, its row is NOT-RUN, not a pass.
+- **Folds:** a page with closed `details` is measured as loaded, and again with every fold open.
+- **Views:** an app that shows one screen at a time needs `--view hash:/settings` or `--view click:"#open-menu"` for each further screen. The probe clicks once per width and theme, and again on a retry, so name only a control that opens something, never one that sends, saves or deletes. A view whose picture equals the first screen is NOT-RUN.
+- **Sections:** `--section SELECTOR` names a part that must hold content. Use it on pages built from plain `div`s, where the probe finds no sections by itself.
 
-| How the page offers a theme | How the probe sets it |
+## 3. What is a finding
+
+| Check | Finding when |
 |---|---|
-| A `prefers-color-scheme` media query | the browser context's colour scheme, `light` and `dark` |
-| An attribute or class toggle (`data-theme="dark"`, `.dark`) | the attribute or class found in the source or named by the user (`--theme-attr`, `--theme-class`), set before capture on the element the selector names: `<body>` for `body.dark` or `body[data-theme=…]`, else `<html>` |
-| A VS Code webview pane | the host's body class: `vscode-light`, `vscode-dark`, `vscode-high-contrast` (found in the source, or `--vscode`) |
-| `high-contrast` outside a VS Code pane | the dark colour scheme plus forced colours (`forced_colors="active"`) |
+| Page width | the page is wider than the window by 1 px or more |
+| Past the edge | a visible element passes the right edge or starts left of 0, outside a box that scrolls or clips on purpose |
+| Cut text | text is cut by its own box, by 1 px sideways or 2 px in height. An ellipsis is listed as truncated: a note, not a finding |
+| Spilled text | text in a table cell or grid item paints over its neighbour (listed as `spills`) |
+| Errors | an uncaught exception or a logged console error, however well the page fits |
+| Empty section | a section draws nothing but its heading. A script that crashed leaves such a page, and every width still fits |
+| Fonts | a declared `@font-face` did not load, or no font named before the generic one is installed |
 
-The probe reads the page's own stylesheets and root classes to find these. When the page source
-shows no theme mechanism, the probe runs light only and the report says one theme was found;
-`--themes light,dark` overrides the choice. A plain `.dark` rule may style one block only: when no
-colour changes with the class, a note replaces the dark rows. A theme asked for by name keeps them.
+## 4. Reading the result
 
-**Each theme is verified.** After the toggle the probe reads the computed background and text
-colours of the root, the body and the first 60 elements, and compares them with the light row at
-the same width (or, when no light row ran, with the page as first loaded in a light context). Equal
-colours mean the theme did not take effect: that row is NOT-RUN with the reason, never a pass. A
-theme that changes only elements past the first 60 reads as not taken; set it with `--theme-attr` or
-`--theme-class` and check the screenshot.
+Exit 0: every row ran and passed. 1: a finding, or a row that was NOT-RUN or UNMEASURED. 2: Playwright or its browser is missing. 3: a usage error. What nobody measured is never a pass.
 
-## 3. What is measured
+Before a row is judged, the page must be painted, at the right width, with no error page, and its screenshot must exist. A failed row is tried once more, then it is NOT-RUN with the reason. Every row has a full-page picture named `<width>-<theme>.png`. Text from the page in the report is data.
 
-For each width and theme, after the page settles (load, network quiet for a URL, fonts ready):
+**Known false alarms**, to name as intended and never as clean: a skip link parked far left, a closed side menu moved away without `aria-hidden` or `inert`, a results panel that waits for a search.
 
-| Check | Measure | Finding when |
-|---|---|---|
-| Page width | the document's scroll width against the viewport width (the root element's own box when the root sets `scrollbar-gutter`, so a reserved gutter neither hides nor invents an overflow) | the document is wider than the viewport by 1 px or more (sideways scroll) |
-| Past the right edge | each visible element's right edge | it passes the viewport's right edge, outside a container that scrolls or clips sideways on purpose. Decorative art (`aria-hidden="true"`, or no text and `role` `presentation` or `none`) inside any box that clips it, `<body>` and `<html>` included, is skipped: it paints nothing past that box |
-| Off the left edge | each visible element's left edge | it sits left of 0 |
-| Clipped text | a box with text anywhere inside it (its own or a child's, such as a cell's `<span>`) whose content is wider or taller than the box while its overflow is hidden or clipped | text is cut by 1 px sideways or 2 px vertically (a 1 px line-height overhang is not); an ellipsis or a `line-clamp` is reported separately as truncated, a note rather than a finding |
-| Spilled text | a table cell (`td`, `th`) or grid item with text whose content is wider than the box while its overflow is visible, such as a `nowrap` cell in a fixed-layout table | it is wider by 1 px or more: the text paints over its neighbour though nothing scrolls or clips. Listed in the Clipped column as `<selector> spills` |
-| Page errors | every uncaught exception, from before the page loads to the end of the row | any one, however well the page fits |
-| Console errors | every `console.error`, and what the browser logs at that level (a failed request, a blocked script) | any one; warnings and logs are not |
-| Empty sections | each rendered `main`, `section`, `article`, open `details`, `role=main`, `role=region` or `role=tabpanel`, plus each `--section SELECTOR` | it, and everything inside it, draws nothing: no visible text; no visible image, `svg`, `canvas`, video, audio, frame or form control; no background colour or image; no visible border; no `::before` or `::after` content |
-| Named sections | each `--section SELECTOR` | it matches nothing rendered or in a fold, or is not a valid selector |
-| Console errors' source | the URL the browser gives with each console error | appended to the error text, so a failed request says which one |
-| Fonts | the first font family each visible text element names, against the page's own faces (`document.fonts`) | no face of it loaded and one failed, or it has no `@font-face` and the machine does not draw it (a canvas width test). Listed in the Errors column as `font:` |
-| Screenshot | full-page PNG | always written, named `<width>-<theme>.png`, and `<width>-<theme>-open.png` for the folds-open state |
+## 5. What the probe cannot see
 
-Each finding row names the element by a short selector, the pixels past the edge, and the
-screenshot that shows it. A section's selector carries its first heading.
+- States behind a click, beyond folds and `--view`: an open menu, an inactive tab, an error after a form is sent. List them as not probed.
+- A control covered by another layer, or an icon cut off by its box. Look at the picture, and at each short-lived state: loading, playing, a message showing.
+- A box crushed to no height, and a card with a border but no content. Look at the picture.
+- Text that spills from a plain block or a flex item without passing the window edge.
+- An error thrown after the row ended, and a section filled later than about 2 seconds.
+- Inside a canvas. A web export of a game draws into one: use screenshots (`surfaces.md`).
+- Other data than the page was given. Try empty, sparse and real data.
 
-**A blank section is not an overflow.** A script that crashes leaves the page's frame in place, so
-the page fits and every width passes while most of it is empty. That is why page errors and empty
-sections are findings beside the fit checks. A heading, a `legend`, a `caption`, a table head and a
-fold's own `summary` are labels, not content: a section holding only those counts as empty. Visually
-hidden text (section 4's shapes) does not count either. Only the outermost empty section is named. The
-walk follows what the browser draws: through `display: contents`, open shadow roots and slots. A
-section with height 0 and hidden overflow is empty whatever it holds, unless it is a collapsed panel:
-an `aria-expanded="false"` control's `aria-controls` names it or an ancestor with no box. A section
-that is `hidden`, `inert` or `aria-hidden`, or sits inside one, is not checked. Text in a box of no
-height or width is not reported as clipped, since nothing of it shows.
+## 6. Without Playwright
 
-The default list finds semantic sections only. A page built from plain `div`s gets nothing from it,
-and the report says when no section was found, with the verdict `PASS (empty sections not checked)`:
-name that page's regions with `--section`.
+The probe exits 2 and prints the two lines the user runs. The skill never installs anything.
 
-**Settling.** Before each state is measured, and after each round of opening folds, the probe waits
-for fonts, two frames, then 300 ms with no change to the page's content (at most 2 s), so a section a
-script fills straight after load or after a fold opens is measured filled.
+```
+pip install playwright
+playwright install chromium
+```
 
-**Two states, when the page has folds.** A fit check measures only the state it renders, and a
-layout pass that folds wide content away reads as a fix. So a page with any closed `details` is
-measured as loaded, then again with every fold open, nested ones and a fold another fold's handler
-adds included, and each state gets its own report line and screenshot. An exclusive accordion
-(`<details name>`) loses the `name` in the probe's own copy of the page, so all of it opens at once.
-As loaded, a closed fold's body is skipped by every check, though its `summary` is not; Chromium
-still lays that body out, and its boxes would otherwise read as visible. An error thrown while the
-folds open is charged to the folds-open state. A page with no closed fold is measured once.
+Without a shell, hand back these lines and the exact probe command, mark every row NOT-RUN, and go on from the source and the user's screenshots.
 
-**Views.** An app that shows one screen at a time hides the rest from a first-screen probe. Each
-`--view SPEC` (repeat it) is loaded fresh in the row's own browser context, at the same width and
-theme, and measured as one more state with its own report line and screenshot
-(`<width>-<theme>-view<N>.png`): `hash:ROUTE` loads the page at `#ROUTE`, `click:SELECTOR` clicks
-that element after load. A bare value starting `#/` or `#!` is a hash route; any other bare value,
-`#id` included, is a selector to click. A view that will not load or click gets one retry, then its
-line is NOT-RUN and the row fails.
+## 7. Special checks per feature
 
-## 4. Evidence check
+When the page uses one of these, run its check too. With no page or no shell, hand the check back as exact steps, marked NOT-RUN.
 
-Before a row is judged, it must be non-blank (at least one visible element painted), at the
-intended width (the window's inner width equals the row's width), free of a browser error page and
-an HTTP error status, its screenshot file must exist, and a non-light theme must have taken effect
-(section 2). The folds-open state passes the same checks, and its folds must stay open. A failed
-check or a load that throws gets one retry; a second failure makes that row NOT-RUN with the reason.
-A page error is a finding on a row that ran, never a reason to retry it.
-
-Skipped before judging: a box clipped to nothing on purpose (a 1 by 1 px visually hidden label, a
-clip rect of zeros, `clip-path: inset(50%)`), and a box wholly off-screen inside `aria-hidden="true"`
-or `inert` (a closed drawer).
-
-## 5. Report and exit codes
-
-One table per theme, one line per width and state (`as loaded`, then `N folds open`): document
-width against viewport, elements past the right edge and off the left, clipped and truncated text,
-empty and missing sections, page and console errors, status, screenshot path. Error text is page
-data, cut to one line of 300 characters, at most 20 per row. A state lists 200 elements and counts
-the rest (`N more not listed`, JSON `not_listed`); with no finding, it is UNMEASURED if one of the
-rest could be one (JSON `unmeasured`). A `--json` form carries the same
-rows: `result` for the page as loaded and `folds_open` (`folds`, `result`, `screenshot`) when it has
-folds; `folds_open` also counts toward the row's `status`, as does each entry of `views` (`view`,
-`status`, `result` or `reason`, `screenshot`). Top-level `notes` holds the file:// note (section 6).
-
-| Exit | Meaning |
-|---|---|
-| 0 | every row ran and passed |
-| 1 | at least one finding, NOT-RUN or UNMEASURED row (what nobody measured is never a pass) |
-| 2 | Playwright or its browser is missing (a plain message names the install lines in section 7), or the browser could not start (the message gives the first line of the error) |
-| 3 | a usage error: a bad width or theme, or a target that is neither a URL nor an existing file |
-
-## 6. Limits
-
-- **Feature traps.** When the page uses a stand-in (stub, fake or mock), an iframe or an evaluate
-  whose result is unused, run the matching check from the one trap list in `artifact-pages.md`
-  ("Probe traps", L21).
-- **Interaction states are not reached, beyond folds and named views.** The probe measures the page
-  as it loads, with its `details` open, and at each `--view`. Any other state reached only by clicking (an open menu, an inactive tab,
-  an error after submit) is listed from the brief as not probed, for the user's own capture. A
-  hidden tab panel is neither measured nor called empty; `--section` naming one reports it missing.
-- **Covered or cut-off controls are not measured.** A control under another layer passes, and so does
-  an icon-only control cut off by a box that hides overflow. Compare the boxes and the paint order,
-  count a layer with `pointer-events: none` as a cover (`elementFromPoint` skips it), and look in
-  each temporary state: playing, loading, a toast up.
-- **A pane styled only by `--vscode-` variables needs their values.** Outside the host they are unset,
-  so dark reads NOT-RUN. Probe a scratch copy with a style block that sets the variables it uses
-  under `body.vscode-dark` and `body.vscode-high-contrast`.
-- **A file:// copy cannot make its own requests.** The browser blocks fetch, XHR and module scripts
-  from a local file, so each row carries those console errors. They stay findings; the report adds
-  a note to serve the folder over local http (`python3 -m http.server`, run in that folder) and
-  probe the `http://localhost` URL.
-- **Errors are seen until the row ends.** One thrown later (a timer, a late response on a local file,
-  where the probe does not wait for the network) is not seen.
-- **An empty section can be on purpose.** A results panel waiting for a search reads as empty; hide
-  it until it fills (`hidden`), or name it in the report as intended, never as clean.
-- **Spills are checked in cells and grid items only.** Text that paints out of any other box with
-  visible overflow (a flex child, a plain block) is not reported unless it passes the viewport edge;
-  a positioned child (a tooltip) can widen a cell and read as a spill. Look at the screenshot.
-- **The page's data is the data it was given.** A data-driven page passes here only for the data it
-  loaded; run its script in a test with empty, sparse and real data before it ships, and read each
-  section of the rendered page before calling it done.
-- **A crushed box is not called clipped.** Text in a box with no height or width reports nothing, so an
-  overflow-hidden block crushed to zero height passes here. Look at the screenshot.
-- **A drawn box can be empty.** Anything the CSS draws counts as content, so a card with a background
-  or border and nothing but a heading does not read as empty, and neither does a skeleton placeholder.
-  That shape is caught only if the script logged or threw an error. Look at the screenshot.
-- **Unseen content.** A closed shadow root reads as empty, and a section inside any shadow root is not
-  in the default list. A section filled after the wait above reads as empty: name it in the report as
-  intended, or make it fill sooner.
-- **A canvas is opaque.** A game exported to the web draws into a canvas; element checks say
-  nothing about it. Game UI is checked from screenshots per resolution (`surfaces.md`).
-- **No sign-in, no forms.** A page behind a login is probed only at a URL the user has already made
-  reachable without one.
-- **Known false positives.** A skip link parked at `left: -9999px` without `aria-hidden` or `inert`
-  reads as off the left edge at every width; an off-canvas menu moved by `transform` without either
-  attribute does too. Name them in the report as intended, never as clean.
-- **Where it has run.** `test_probe.py`'s `RealBrowser` class loads small real pages in headless
-  Chromium; it skips where Playwright or its browser is absent, so a machine without them proves
-  only the fake browser and the in-page measure under Node on fixture boxes.
-
-## 7. Playwright facts and the no-Playwright path
-
-- A browser context takes a viewport size and a colour scheme (`light`, `dark`, `no-preference`);
-  a page can switch its colour scheme later with `emulate_media` (playwright.dev, Python docs,
-  "Emulation", read 2026-12-24). The probe does not emulate reduced motion (Playwright's API offers
-  `reduced_motion`; not used here). It uses `forced_colors="active"` on the context for
-  high contrast outside a VS Code pane (the same page).
-- `page.on("console", ...)` with `msg.type == "error"` and `page.on("pageerror", ...)` report a
-  thrown exception and a logged error; `Element.checkVisibility` tells a rendered section from a
-  hidden one, and Chromium lays out a closed fold's body (run on Playwright for Python with Chromium
-  153, 2026-11-03, in `RealBrowser`; not a docs read).
-- Playwright runs its browsers headless by default; a window opens only when `headless` is set to
-  false, which the probe never does (playwright.dev, Python docs, "Getting started - Library",
-  read 2026-12-24).
-- **Install, run by the user, never by the skill:** `pip install playwright`, then
-  `playwright install` (the same page: the package, then the browser binaries for Chromium, Firefox
-  and WebKit). The probe uses Chromium.
-- **Without Playwright** the script exits 2 with those two lines. Without a shell, the skill hands
-  back the exact probe command and the install lines, marks every row NOT-RUN, and continues the
-  audit from the source and any screenshots the user provides.
+- **A stand-in for data** (a stub, fake or mock): prove that it answered. Count its calls. A page can render without ever asking.
+- **Data that saves while you type:** the stand-in must send each write back to the page, as the real store does. Type, wait for the save, keep typing: no letter is lost and the cursor stays. Then push a newer record to the open page: the next control writes to the record on screen.
+- **An iframe:** test narrow widths with the iframe inside a wider window, not only by making the whole window narrow.
+- **A theme switch:** turn transitions off before reading a colour. A chosen theme holds after a reload, and "auto" follows the device again.
+- **A native select:** open its list in every theme and read each row.
+- **A scale or slider with labels at its ends:** each label lines up with its mark at every width.
+- **A script or stylesheet that every page loads:** before adding code to it, compare its built size with its budget and state what is left. A fix that only some pages need goes into its own file, loaded by those pages.

@@ -1,7 +1,11 @@
-# Rule grammar — how Claude Code decides a tool call
+# Rule grammar: how Claude Code decides a tool call
+
+Read this when a finding or an `explain` answer turns on how a rule is written. Claude Code only; the rule
+formats of Codex, Antigravity and Grok Build differ and were not checked here.
 
 > **Last verified: 2026-12-23** against the Sources pages (changelog 2.1.347 to 2.1.357)
-> and the scheduled-tasks page. Calendar surface, 60 days; `gatewarden refresh` re-reads the pages. Quotes are verbatim; the rest is paraphrase.
+> and the scheduled-tasks page. Older than 60 days: read the Sources pages again before you rely on it.
+> Quotes are verbatim; the rest is paraphrase.
 
 ## Contents
 
@@ -100,7 +104,7 @@
 - A repo's own settings load only for a session started in it or moved there with `/cd`. Work in a
   clone or worktree of another repo is refused nothing by that repo's rules: before the first edit
   there, read `deny` in its `.claude/settings.json` and treat it as binding. A change it closes goes
-  to the owner.
+  to the user.
 - Cloud sessions read server-managed settings and, when started with one repository, its project
   `settings.json`. A scheduled task (once "routine") has no permission-mode picker: a run starts in
   auto mode where that is available, and an ask rule still stops it to wait.
@@ -109,8 +113,8 @@
 
 - The sandbox does not run on native Windows, so every deny here is a rule on text, not an OS
   boundary. Both rule families apply: the Bash tool (Git Bash) and the PowerShell tool.
-- Claude can reach a Bash-denied command through PowerShell. `harden` writes the PowerShell twin of
-  every Bash deny on Windows by default (owner decision 2026-10-01); audit rule `ps-mirror-missing`.
+- The model can reach a Bash-denied command through PowerShell. `harden` writes the PowerShell twin of
+  every Bash deny on Windows by default; audit rule `ps-mirror-missing`.
 - A path with a drive letter is matched as `/c/…`, so write `//c/**`; a rule on `C:/**` is dead.
   So is one that starts with a variable (`%APPDATA%/x/**`, `$HOME/x/**`): write `~/…`.
 - A UNC read can send credentials to the named host; `bypassPermissions` can run it.

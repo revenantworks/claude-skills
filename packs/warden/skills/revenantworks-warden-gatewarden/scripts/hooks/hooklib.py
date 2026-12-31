@@ -10,18 +10,27 @@ Contract every hook keeps (Claude Code hooks reference, read 2026-10-01):
 A hook never exits 1: Claude Code treats 1 as a non-blocking error, so a crash
 would fail open by accident. Each hook states its own fail mode instead.
 
-Modes (owner 2026-10-08: enforcement starts light and is earned by evidence):
-  - watch  — the call runs; the would-be block is logged, nobody is interrupted.
-  - nudge  — the call runs; Claude reads the reason (additionalContext), you see nothing.
-  - guard  — exit 2, as before.
-A rule marked hard (irreversible or outward: a force or delete push, destroying a VM,
-going live) is guard in every mode: no modes-file entry, snooze or GATEWARDEN_MODE changes
-it. Every other rule starts in watch. warden_review.py reads the log and suggests promotions.
+Modes. Enforcement starts light, and you turn it up on evidence:
+  - watch: the call runs; the would-be block is logged, nobody is interrupted.
+  - nudge: the call runs; the AI tool reads the reason (additionalContext), you see nothing.
+  - guard: exit 2.
+A rule marked hard (it cannot be undone, or it goes public: a force or delete push, a private name
+in a public text) is guard in every mode: no modes-file entry and no GATEWARDEN_MODE changes it.
+Every other rule starts in watch. warden_review.py reads the log and sets a mode.
 
-Time budget (verifier V-K8w F5): Claude Code reads a hook timeout or crash as allow, so a hard-rule
-hook that runs long would fail open. Each hard-rule hook starts `start_budget()`: past BUDGET seconds
-(GATEWARDEN_BUDGET, default 20, under the 30 s hook timeout) it stops and refuses when the command, or
-a script it read, names what the hook guards, and allows otherwise. Subprocess timeouts shrink to fit.
+Time budget: Claude Code reads a hook timeout or crash as allow, so a hard-rule hook that runs long
+would fail open. Each hard-rule hook starts `start_budget()`: past BUDGET seconds (GATEWARDEN_BUDGET,
+default 20, under the 30 s hook timeout) it stops and refuses when the command, or a script it read,
+names what the hook guards, and allows otherwise. Subprocess timeouts shrink to fit.
+
+How the command hooks read a line. The tests in test_hooks*.py hold each point:
+  - only a word in program position is a command; a word that is printed, searched for or stored is data;
+  - quote, escape and caret splices, `"a" + "b"`, ${IFS}, aliases and wrappers (sudo, env, timeout) are undone;
+  - the text of `bash -c`, `pwsh -Command`, `cmd /c`, eval, iex, `$(...)`, backticks, `-EncodedCommand`, a
+    script file and a script fed on stdin is read too, up to MAX_DEPTH levels;
+  - a script that the line itself writes is read when its text is plain on the line, or comes from a file
+    through a plain copy or a simple `sed`;
+  - text that cannot be read (decoded, downloaded, built at run time, too large) is a refusal for a hard rule.
 
 Copy this file beside the hooks; they import it from their own folder.
 """
@@ -186,18 +195,17 @@ def entry_mode(value, now: float) -> str | None:
             until = float(value.get("until", 0))
         except (TypeError, ValueError):
             return None
-        # A non-finite date (Infinity, NaN in a hand-edited file) never counts as live (V-K8w F12).
+        # A non-finite date (Infinity, NaN in a hand-edited file) never counts as live.
         return value["mode"] if math.isfinite(until) and until > now else None
     return None
 
 
 def mode_for(rule: str, hard: bool = False) -> str:
-    """Hard (guard, always), then the per-rule entry, then the per-hook entry, then a live snooze
-    (watch), then GATEWARDEN_MODE, then the file's default, then watch.
+    """Hard (guard, always), then the per-rule entry, then the per-hook entry, then
+    GATEWARDEN_MODE, then the file's default, then watch.
 
-    A hard rule reads no entry at all (owner 2026-10-08: a force or delete push, a Hyper-V destroy and
-    an OBS go-live refuse in every mode). The modes file sits where tools Claude runs can write it, so
-    an entry that could relax a hard rule would be a switch Claude could flip (warden audit K7-4-02)."""
+    A hard rule reads no entry at all (a force or delete push refuses in every mode). The modes file sits where tools Claude runs can write it, so
+    an entry that could relax a hard rule would be a switch Claude could flip."""
     if hard:
         return "guard"
     cfg = load_modes()
@@ -208,14 +216,6 @@ def mode_for(rule: str, hard: bool = False) -> str:
         m = entry_mode(rules.get(key), now)
         if m:
             return m
-    snooze = cfg.get("snooze") if isinstance(cfg.get("snooze"), dict) else {}
-    for key in (rule, hook):
-        try:
-            until = float(snooze.get(key, 0))
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(until) and until > now:
-            return "watch"
     env = os.environ.get("GATEWARDEN_MODE", "")
     if env in MODES:
         return env
@@ -275,7 +275,7 @@ def hooks_key() -> str:
 
 
 # The push gate's stamps (ci-pass.json, push-intent.json) are signed through keyed() so a plain file
-# write can't clear the gate (red-team R6, 2026-12-18). The MAC covers every other field in one
+# write can't clear the gate. The MAC covers every other field in one
 # canonical form (sorted keys, compact, ASCII) plus the stamp's kind, so an intent can't pass as a
 # CI stamp. Format 1 is the only one: a stamp with no signature is no stamp.
 STAMP_FORMAT = 1
@@ -458,17 +458,6 @@ def allow(context: str = "", message: str = "") -> None:
     sys.exit(0)
 
 
-# gatewarden's own hook-test batteries (observation 0375): any `test_hooks*.py` directly in the member's
-# `scripts/` folder holds fixtures that name what the hooks block. One rule, not a file list, so a new
-# battery file needs no hook change. A lookalike folder, `scripts/hooks/`, or another name is not exempt.
-HOOK_TESTS = re.compile(r"(?i)(?:^|[\\/])revenantworks-warden-gatewarden[\\/]+scripts[\\/]+test_hooks[^\\/]*\.py$")
-
-
-def hook_test_file(path: str) -> bool:
-    """True when `path` is one of gatewarden's hook-test battery files (HOOK_TESTS)."""
-    return bool(path) and bool(HOOK_TESTS.search(path.strip()))
-
-
 def segments(command: str, ps: bool | None = None) -> list[str]:
     """Split a shell line on ; && || | and newlines. Quotes are respected
     roughly (a separator inside quotes does not split).
@@ -480,14 +469,14 @@ def segments(command: str, ps: bool | None = None) -> list[str]:
     block as dead text would hide the bash lines after it. Before 2026-10-04 one apostrophe in a comment
     ("this machine's") opened a quote that swallowed the lines after it, so a
     plain `git push origin HEAD:main` was read inside a merged segment and
-    refused as a delete push (observation 0327)."""
+    refused as a delete push."""
     return [s for s, _ in split_ops(command, ps=ps)]
 
 
 def split_ops(command: str, escapes: bool = False, ps: bool | None = None) -> list[tuple[str, str]]:
     """segments() with the separator after each one (`;`, `|`, `||`, `&&`, a newline, or "").
 
-    `escapes=True` applies bash's backslash rules (observation 0410): outside quotes a backslash keeps
+    `escapes=True` applies bash's backslash rules: outside quotes a backslash keeps
     the next character literal (`a\\|b` is no pipe), and inside double quotes it does so for `"`, `\\`,
     `$` and a backtick (`"x \\" | y"` is one word). Only expand() passes it, for text it knows is not
     PowerShell; the hooks' own segment checks keep the plain split, which never merges segments.
@@ -542,7 +531,7 @@ class LineIndex:
         return found[k] if k < len(found) else max(start, len(self.lines))
 
 
-# A line continuation joins two lines into one command (V-K8w F1): `git push \<newline> --force` in
+# A line continuation joins two lines into one command: `git push \<newline> --force` in
 # sh and bash, `` git push `<newline> --force `` in PowerShell. Joined once, before any split or match.
 # An even run of backslashes (or backticks) before the newline is an escaped character, not a join.
 # Which of them join is shell_reading()'s answer.
@@ -569,7 +558,7 @@ def join_lines(text: str, ps: bool | None = None) -> str:
     return shell_reading(text, bool(ps)).joined
 
 
-# ------------------------------------------------------------ time budget (V-K8w F5)
+# ------------------------------------------------------------ time budget
 BUDGET = 20.0
 _CLOCK: dict = {}
 
@@ -637,7 +626,7 @@ def _over_budget() -> None:
             why = ("The text is too long to read in the" if size > 10_000 else "The check ran past its") + (
                 f" {_CLOCK['secs']:g} s time budget, and it names what this hook guards or runs text that was not read. "
                 "Blocked to be safe; ") + (
-                # One sentence, so the whole of it is the fix line, which no wrap breaks (0970).
+                # One sentence, so the whole of it is the fix line, which no wrap breaks.
                 "a shorter command or a script file helps; one plain command was not judged: run the same line once "
                 "more when the machine or the network is less busy." if size > 10_000 else
                 "split a line that holds several commands. One plain command was not judged: run the same line once "
@@ -1148,13 +1137,13 @@ def strip_comments(text: str, ps: bool | None = None) -> str:
     """Remove `#` line comments outside quotes; newlines are kept so a caller's
     line numbers still hold. In PowerShell a `<# … #>` block is never stripped as a comment: its `#`
     characters are blanked and its text is read as code, so neither a `#>` that would start a line comment
-    (`<# x #> git push -f`, V-K8w) nor a misread block (`Write-Host "<#"; git push -f; Write-Host "#>"`) can
+    (`<# x #> git push -f`) nor a misread block (`Write-Host "<#"; git push -f; Write-Host "#>"`) can
     hide a command. A doc block that names a guarded command is therefore refused: a retry, never a pass.
 
     Run 2026-11-26-observer-wave: two narrowings that stripped a block only when it looked like one (C2's
     quote-aware strip, C5's quote-free strip) each let a push through (here-strings, backticks, `${ <#}`,
     `--%`; R1 must-fix 3, R1b must-fix 2). Both were withdrawn. A block comment that hides its text again
-    needs a real PowerShell tokenizer (observation 0392)."""
+    needs a real PowerShell tokenizer."""
     ps = is_powershell() if ps is None else ps
     alone = ps and not text.endswith(_PLAIN)  # a carriage return alone ends the comment too
     typed = text = _LONE_CR.sub("\n", text) if alone else text
@@ -1184,6 +1173,15 @@ def strip_comments(text: str, ps: bool | None = None) -> str:
 def budget_timeout(timeout: float) -> float:
     """A subprocess timeout that ends before the hook's time budget does."""
     return max(0.5, min(timeout, remaining() - 1.0))
+
+
+def need_repo(repo: str, who: str) -> None:
+    """For the commands a person types: one line and exit 2 when --repo names no git repo."""
+    try:
+        run_git(repo, "rev-parse", "--absolute-git-dir")
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        print(f"{who}: {repo} is not a git repo", file=sys.stderr)
+        sys.exit(2)
 
 
 def run_git(cwd: str, *args: str, timeout: int = 15) -> str:
@@ -1268,17 +1266,17 @@ def unquote(token: str) -> str:
 # (hard: every hook blocks) or lands in `opaque` (each hook blocks when its own hint words
 # appear on the line). A script file on disk that it cannot read (over MAX_FILE, no access)
 # lands in `unread` (a shell runs it) or `unread_code` (an interpreter runs it): push_gate refuses
-# the first, hyperv_lock and golive_block refuse both (V-K8w FP2). A script over BIG is not parsed
-# word by word: it lands in `big` and each hook scans it with its own regexes (V-K8w F8). A script a
+# the first. A script over BIG is not parsed
+# word by word: it lands in `big` and each hook scans it with its own regexes. A script a
 # shell runs that is not on disk yet lands in `pending`: it is written on this same line.
 
 class Unparseable(Exception):
     def __init__(self, why: str, hard: bool = True, script: str = "", depth: int = 0):
         super().__init__(why)
         self.hard = hard
-        self.script = script  # the script file the line runs when the overflow is inside one (B2)
+        self.script = script  # the script file the line runs when the overflow is inside one
         self.depth = depth
-        self.scripts: list[str] = []  # the script files being read when the text stopped parsing (0597)
+        self.scripts: list[str] = []  # the script files being read when the text stopped parsing
 
 
 MAX_DEPTH = 4
@@ -1337,7 +1335,7 @@ def prog(tok: str) -> str:
     return "python3" if OTHER_PYTHON.fullmatch(w) else w
 
 
-# Observation 0377: a shell or interpreter name is a program only where a program runs. `grep -n dash
+# a shell or interpreter name is a program only where a program runs. `grep -n dash
 # x.json` reads x.json; it does not run it as a dash script. A runner name past the command word counts
 # only when that command word is a plain reader or printer from PLAIN_PROGS, reached past assignments and
 # launchers, and no flag between them hands a program on (find -exec, rg --pre). Anything else (an unknown
@@ -1381,7 +1379,7 @@ def after_values(toks: list[str], cut: bool = True) -> list[int]:
     """Where a command begins behind an assignment whose value holds a command (`x=$(rm y) ./run.sh`): the
     value's own words are not the command, what follows them is. With cut, also the word behind each `)`
     with no opener on the segment: it closes a value or a group the split cut at an operator
-    (`x=$(a | b) ./run.sh`). One pass, whatever the count of brackets (audit REV13-01). A value whose
+    (`x=$(a | b) ./run.sh`). One pass, whatever the count of brackets. A value whose
     quotes hold quotes (`x="$(rm "a b")" ./run.sh`) is read by nested_value; with an operator inside the
     inner quotes the split has cut the segment there, and the word behind the value stays unseen."""
     found: dict[int, None] = {}
@@ -1428,7 +1426,7 @@ def after_values(toks: list[str], cut: bool = True) -> list[int]:
 
 def plain_args(toks: list[str]) -> tuple[int, int] | None:
     """(start, end): toks[start:end] are words the segment's plain program only reads, so a runner name
-    there is no program. None when that cannot be decided (observation 0377)."""
+    there is no program. None when that cannot be decided."""
     k, launched = 0, False
     if after_values(toks, cut=False):
         return None  # the first plain program may be a word of a value
@@ -1499,7 +1497,7 @@ def argv_words(text: str) -> list[str]:
     """The words a program receives from a command line, for a Windows step with backslash paths: blanks
     split, quotes group and are removed, a quote inside a word quotes too (`--msg='a b'` is `--msg=a b`),
     and a backslash stays as it is (no escapes). An open quote splits as shlex does in non-POSIX mode,
-    with a whole-quoted word unquoted (observation 0823)."""
+    with a whole-quoted word unquoted."""
     out, cur, quote, word = [], [], "", False
     for ch in text:
         if quote:
@@ -1554,7 +1552,7 @@ def read_small(path: str) -> str | None:
 def read_script(path: str) -> tuple[str | None, str]:
     """(text, why it was not read). No file there gives (None, ""): a later write is checked when
     it is written. A file over MAX_FILE or one that cannot be opened gives (None, why): the caller
-    records it in Expanded.unread, and every hard-rule hook refuses (warden audit K7-4-03)."""
+    records it in Expanded.unread, and every hard-rule hook refuses."""
     try:
         if not os.path.isfile(path):
             return None, ""
@@ -1627,23 +1625,16 @@ class Expanded:
         self.derived: dict[str, str] = {}         # file key -> the text a plain `sed 's/…/…/' src >`
                                                   # gives it: the readable source plus the replacements
         self.values: _Values | None = None        # the variables of the text read now (_built_string_run)
-        self.files = True                         # False: never read a file (heredoc_guard)
+        self.files = True                         # False: never read a file
         self.exact = False                        # True: work out printf, echo, copy and tee text (expand)
-        self.running: list[str] = []              # script files being expanded, outermost first (B2)
+        self.running: list[str] = []              # script files being expanded, outermost first
         self.read: set[str] = set()               # files already expanded: a script that names itself
                                                   # (a usage comment) is read once, not to MAX_DEPTH
-        self.deep_soft = False                    # True: text past MAX_DEPTH lands in `deep` and the
-                                                  # line is read on, instead of raising (observation
-                                                  # 0789: hyperv_lock judges it on its words)
-        self.deep: list[tuple[str, str]] = []     # (text, cwd) of each text past MAX_DEPTH, unparsed
-        self.sandbox_sed = ""                     # a work-tree root: a sed that writes a script from a
-                                                  # file under it is run with --sandbox to learn the
-                                                  # exact text (observation 0824); "" = off
 
 
 QUOTED_VALUE = re.compile(r"""^[\w.:-]+=(['"])(.*)\1$""", re.S)
 
-# V-K8w2 B8: inline interpreter code (`python -c`, `node -e`, `pwsh -c`) that names both a decode call
+# inline interpreter code (`python -c`, `node -e`, `pwsh -c`) that names both a decode call
 # and a run call hands a program text the hook never sees. Plain substrings of the call names, matched
 # without case; nothing is decoded or evaluated.
 DECODE_CALLS = ("b64decode", "base64.decode", "frombase64string")
@@ -1666,7 +1657,7 @@ def counted_once(out: "Expanded", counts: list[int]) -> int:
 
 
 def decodes_and_runs(code: str) -> bool:
-    """True when inline code names a decode call and a run call (B8)."""
+    """True when inline code names a decode call and a run call."""
     low = code.lower()
     decodes = any(n in low for n in DECODE_CALLS) or ("buffer.from" in low and "base64" in low)
     return decodes and any(n in low for n in RUN_CALLS)
@@ -1679,12 +1670,12 @@ def _inline_code(code: str, out: "Expanded") -> None:
         out.unread.append(DECODE_AND_RUN)
 
 
-# V-K8w2 B2: a PowerShell segment whose command word is `iex`, `Invoke-Expression`, `&` or `.` runs a string
+# a PowerShell segment whose command word is `iex`, `Invoke-Expression`, `&` or `.` runs a string
 # the hook never sees when its argument text, or the value set on the same line for the variable it names,
 # builds that string. Plain substrings, matched without case; nothing is evaluated.
 STRING_BUILDERS = ("frombase64string", "-join", "[char]")
 # PowerShell's format operator takes a string on its left: a quote or a closing bracket right before `-f`.
-# After a native command's word (`& docker rm -f x`) `-f` is that program's flag (observation 0392).
+# After a native command's word (`& docker rm -f x`) `-f` is that program's flag.
 FORMAT_OP = re.compile(r"""['")\]]\s*-f(?=[\s('"$])""", re.I)
 STRING_RUN_WORD = re.compile(r"(?i)^\s*(iex|invoke-expression|&|\.)(?=[\s(\"'$]|$)")
 BUILT_STRING = "a PowerShell run of a string built from encoded or joined parts"
@@ -1739,7 +1730,7 @@ def _built_string_run(seg: str, segs: list[str], out: "Expanded") -> None:
         out.unread.append(BUILT_STRING)
 
 
-# V-K8w2 B1: a `$(…)` or backtick substitution that is the program text of an executor (`eval`, `sh -c`,
+# a `$(…)` or backtick substitution that is the program text of an executor (`eval`, `sh -c`,
 # `bash -c`, or the segment's command word) runs a text the hook never sees when the substitution names a
 # decoder or a fetcher. Plain substrings, matched without case; nothing is evaluated. Each nesting level
 # expand() walks is checked on its own text.
@@ -1769,8 +1760,8 @@ def _run_substitution(command: str, inner: str, ps: bool, out: "Expanded") -> No
 
 def _executor_words(seg: str, toks: list[str]) -> list[str]:
     """The words on a segment that may run a shell text. A `cd` folder is a place, not a program (a
-    folder named `dash`, observation 0410), and a word a plain reader or printer only reads is no
-    program either (observation 0377's plain_args); everything else counts, as before."""
+    folder named `dash`), and a word a plain reader or printer only reads is no
+    program either; everything else counts, as before."""
     if cd_target(seg):
         return []
     plain = plain_args(toks)
@@ -1778,7 +1769,7 @@ def _executor_words(seg: str, toks: list[str]) -> list[str]:
             and (prog(t) in EXECUTORS or t.lower() in EXECUTORS)]
 
 
-# Observation 0414: a file a line only names is data, not a script it runs. The words before which a
+# a file a line only names is data, not a script it runs. The words before which a
 # variable or a quoted word is run, not read.
 RUN_PREV = {"&", ".", "source", "iex", "invoke-expression", "start-process", "saps", "-file", "-f", "-command",
             "-c", "/c", "/k", "-e", "--eval", "-exec", "-execdir", "-ok", "-okdir", "eval", "exec", "xargs",
@@ -1838,7 +1829,7 @@ def runs_variable(text: str, ps: bool, resolved=lambda tok, k: False) -> bool:
 
 def _script_arg(toks: list[str], k: int, cwd: str, segs: list[str], si: int) -> bool:
     """True when toks[k] is an argument handed to a script file that a shell or interpreter on this
-    segment runs, and that script runs none of its arguments or variables (observation 0414): the script
+    segment runs, and that script runs none of its arguments or variables: the script
     reads the word as data. A word before the script, after a code flag, or after another launcher is
     not one."""
     for i in range(k):
@@ -1868,7 +1859,7 @@ def _script_arg(toks: list[str], k: int, cwd: str, segs: list[str], si: int) -> 
 
 
 def _data_word(toks: list[str], k: int, ps: bool, cwd: str, segs: list[str], si: int, command: str) -> bool:
-    """A quoted word the line only hands on as data (observation 0414): an argument to a script it runs
+    """A quoted word the line only hands on as data: an argument to a script it runs
     (_script_arg), or an item of a PowerShell `foreach (… in …)` list on a line that runs no variable."""
     if _script_arg(toks, k, cwd, segs, si):
         return True
@@ -1876,7 +1867,7 @@ def _data_word(toks: list[str], k: int, ps: bool, cwd: str, segs: list[str], si:
         any(prog(t) in ("foreach", "for") for t in toks[:k]) and not runs_variable(command, ps)
 
 
-# ------------------------------------------------------------ data, not commands (B1: 0382, 0392, 0435)
+# ------------------------------------------------------------ data, not commands
 # Words a command stores, prints or hands to an interpreter as code are not words the shell runs. A quoted
 # heredoc (`<<'EOF'`, `<<"EOF"`) is not expanded by the shell, so its body is one of three things:
 #   code    - the reader is an interpreter (python -, node, perl ...): the body is its program, read as
@@ -1925,7 +1916,7 @@ def bash_unquote(word: str) -> str:
 
 def shell_words(text: str) -> list[list[tuple[int, int]]]:
     """Bash words as (start, end) spans, grouped by simple command (split on ; | & and newlines outside
-    quotes). Comments are skipped; a backslash escapes as bash does (observation 0410)."""
+    quotes). Comments are skipped; a backslash escapes as bash does."""
     segs, cur, i, n = [], [], 0, len(text)
     while i < n:
         ch = text[i]
@@ -2117,7 +2108,7 @@ GIT_STDIN_FILE = {"-F-", "--file=-", "--file=/dev/stdin", "-F/dev/stdin"}
 
 def _git_reads_message(words: list[str]) -> bool:
     """git commit, tag or notes reading its message from stdin (`-F -`, `--file=-`, `-F /dev/stdin`): the
-    only git heredoc that is a message (observation 0381). `git log <<'EOF'` keeps the shell reading."""
+    only git heredoc that is a message. `git log <<'EOF'` keeps the shell reading."""
     plain = [unquote(w) for w in words]
     j = 1
     while j < len(plain) and plain[j].startswith("-"):
@@ -2125,7 +2116,7 @@ def _git_reads_message(words: list[str]) -> bool:
     if j >= len(plain) or plain[j] not in ("commit", "tag", "notes"):
         return False
     rest = plain[j + 1:]
-    # a short cluster of flags that take no value, ending in F (`-qF -`, `-aF-`), reads stdin too (0392)
+    # a short cluster of flags that take no value, ending in F (`-qF -`, `-aF-`), reads stdin too
     rest = [re.sub(r"^-[aqvsnepz]+F", "-F", t) for t in rest]
     return any(t in GIT_STDIN_FILE or (t in ("-F", "--file") and k + 1 < len(rest) and rest[k + 1] in ("-", "/dev/stdin"))
                for k, t in enumerate(rest))
@@ -2201,10 +2192,10 @@ def data_view(text: str, ps: bool = False, kinds: tuple[str, ...] = ("code", "me
     return text
 
 
-# ------------------------------------------------------------ stored or printed, not run (observation 0392)
+# ------------------------------------------------------------ stored or printed, not run
 # Words a command stores or prints are not words it runs. The content-word rules (push_gate's "names push",
-# golive_block's go-live hint, hyperv_lock's VM hint, heredoc_guard's substitution scan) read a view of the
-# line in which literal data is blanked; the parse that finds a real push, request or VM call still reads
+# the names scan of outbound_text_guard) read a view of the
+# line in which literal data is blanked; the parse that finds a real push or request still reads
 # the full text. Blanked, as spaces inside the quotes (length and line count kept, so segments still line up):
 #   prose_view   - an inert quoted argument of a printer or searcher (echo, printf, Write-Output, grep, rg,
 #                  Select-String ...) at the top of the line, whose pipeline runs only printers, searchers
@@ -2519,51 +2510,7 @@ def prose_view(text: str, ps: bool = False) -> str:
     return "".join(chars)
 
 
-@_both_ways
-def literal_view(text: str, ps: bool = False) -> str:
-    """The text with literal content blanked for the substitution scan: single-quoted words of a printer,
-    searcher, git or gh segment at the top of the line whose pipeline feeds no runner, and the bodies of
-    quoted heredocs that heredoc_kinds names code, message or data (see the block above)."""
-    lay = _layout(text, ps)
-    chars = list(text)
-    if not ps and "<<" in text:
-        lines = text.split("\n")
-        offsets = [0]
-        for line in lines:
-            offsets.append(offsets[-1] + len(line) + 1)
-        for a, b, kind, _ in heredoc_kinds(text):
-            if kind != "unread":
-                _blank(chars, offsets[a], offsets[b])
-    if not lay.ok:
-        return "".join(chars)
-    by_start = {q[0] - 1: q for q in lay.quotes}
-    groups, cur = [], []
-    for seg in lay.segs:
-        cur.append(seg)
-        if seg[2] != "|":
-            groups.append(cur)
-            cur = []
-    if cur:
-        groups.append(cur)
-    for group in groups:
-        heads = [prog(text[a:b].split()[0]) if text[a:b].split() else "" for a, b, _ in group]
-        if any(h in RUNS or h in EXECUTORS for h in heads[1:]):
-            continue
-        for (a, b, _), head in zip(group, heads):
-            if not (head in PLAIN_PROGS or head in PRINTERS or head in SEARCHERS or head in ("git", "gh")):
-                continue
-            spans = _seg_words(text, lay, a, b)
-            # git and gh: message values only (`git -c 'alias.x=!…'` runs its value)
-            picks = _message_values([text[x:y] for x, y in spans]) if head in ("git", "gh") else range(1, len(spans))
-            for k in picks:
-                x, y = spans[k]
-                q = by_start.get(x)
-                if q and q[2] == "'" and q[1] == y - 1:
-                    _blank(chars, q[0], q[1])
-    return "".join(chars)
-
-
-# Audit REV12-05: a group fed by a pipe (`cat x.sh | { true; python --version; bash; }`) hands its input to
+# a group fed by a pipe (`cat x.sh | { true; python --version; bash; }`) hands its input to
 # every command in it, so a shell further on may run a file that was read before the group.
 GROUP_ENDS = {"{": "}", "(": ")", "if": "fi", "while": "done", "until": "done", "for": "done", "select": "done",
               "case": "esac"}
@@ -2575,7 +2522,7 @@ PIPED_UNSEEN = "a script piped into a shell from a source the hook cannot read"
 
 def opens_command(toks: list[str], k: int) -> bool:
     """True when toks[k], itself where a command word may stand, is a bracket or a reserved word with a command
-    behind it (`{ ./x.sh; }`, `then ./x.sh`): the command word is the next one (audit REV13-01)."""
+    behind it (`{ ./x.sh; }`, `then ./x.sh`): the command word is the next one."""
     return not toks[k].strip("({!") or toks[k] in STARTS_COMMAND or toks[k] in ("if", "while", "until") or \
         toks[k] == "-p" and k > 0 and toks[k - 1] == "time"
 
@@ -2609,7 +2556,7 @@ def group_step(seg: str, stack: list[tuple[str, list[str], list[bool]]], live: l
     return fed, ended
 
 
-# ------------------------------------------------------------ the words around a program (audit REV19)
+# ------------------------------------------------------------ the words around a program
 # A program may stand behind assignments, redirections and launchers with options of their own, and its script
 # behind options that take a value. A word stepped over wrongly hides what the line runs. The tables name the
 # short options that take the next word as their value; every other short option stands alone.
@@ -2995,16 +2942,13 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
     text is PowerShell (None: the event's tool); `files=False` reads no file from disk; `handed` says the
     text is a quoted word that begins with a substitution, read by its caller where it runs. `exact=True`
     also works out the text that printf, echo, cat, head, tail, sed line ranges, tee and a one-file
-    copy write, so a script written that way is checked as the script (unit GOLIVEHOOK); a hook that
+    copy write, so a script written that way is checked as the script; a hook that
     leaves it off keeps refusing those writes as hidden."""
     if out is None:
         out = Expanded()
         out.files = files
         out.exact = exact
     if depth > MAX_DEPTH:
-        if out.deep_soft:  # observation 0789: the caller judges the unparsed text itself; the line reads on
-            out.deep.append((command, cwd))
-            return out
         raise Unparseable(f"commands nested more than {MAX_DEPTH} levels deep", script=(out.running or [""])[0],
                           depth=depth)
     check_budget()
@@ -3064,7 +3008,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                     data = out.files and _data_word(toks, k, ps, cwd, segs, si, command)
                     if inner.strip().startswith("$") and not inner.strip().startswith("$(") and not data:
                         out.opaque.append("a shell handed a variable to run")
-                    if data:  # still read for the words it holds, but no file it names is read (0414)
+                    if data:  # still read for the words it holds, but no file it names is read
                         out.files = False
                         try:
                             expand(inner, cwd, depth + 1, out, inner_ps)
@@ -3085,7 +3029,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
     for si, ((seg, sep), toks) in enumerate(zip(ops, toks_all)):
 
         def lit(tok: str, si: int = si) -> str:
-            """A script path held in a variable the line set to a literal (observation 0414)."""
+            """A script path held in a variable the line set to a literal."""
             return (None if ps else literal_var(tok, segs, si)) or tok
 
         if prev_sep != "|":
@@ -3109,8 +3053,6 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                 printed = sed_derive(toks, progs, cur, out.written)
                 if printed is None and out.exact:
                     printed = printed_text(toks, progs, cur, out, bool(ps))
-                if printed is None and out.sandbox_sed:
-                    printed = sed_sandboxed(toks, progs, cur, out, bool(ps))
             elif progs and progs[0] == "tee":
                 printed = fed
             copied = copy_derive(toks, progs, cur, out) if out.exact else None
@@ -3135,7 +3077,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                     out.derived[key], hidden = text, False
                 elif key in out.derived:
                     # A later write replaces what the line derived for the file. An append the hook cannot
-                    # work out lands on text that is not plain on the line: hidden (unit GOLIVEHOOK).
+                    # work out lands on text that is not plain on the line: hidden.
                     del out.derived[key]
                     hidden = hidden or kind in ("append", "tee-append")
                 out.written[key] = out.written.get(key, False) or hidden
@@ -3162,14 +3104,14 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
 
         for i, p in enumerate(runs):
             if p not in RUNS:
-                continue  # no O(n) copy per word on a long line (V-K8w F5)
+                continue  # no O(n) copy per word on a long line
             if plain and plain[0] <= line.at[i] < plain[1]:
-                continue  # a word grep or echo reads, not a program it runs (observation 0377)
+                continue  # a word grep or echo reads, not a program it runs
             rest = words[i + 1:]
             if "&" in rest and p not in PS:
                 rest = rest[:rest.index("&")]
             while rest and rest[-1] in (")", "}", "&"):
-                rest.pop()  # the end of the group the program stands in, no script it runs (REV12-05)
+                rest.pop()  # the end of the group the program stands in, no script it runs
             if i > starter:
                 rest = started_words(rest)
             reads = False
@@ -3222,7 +3164,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
             if p in INTERPRETERS:
                 break
         # The command word: past `NAME=value` assignments, which set a variable and run nothing
-        # (`S=x/new-observation.sh` alone, observation 0414; `FOO=1 ./run.sh` runs run.sh).
+        # (`S=x/new-observation.sh` alone; `FOO=1 ./run.sh` runs run.sh).
         text_from = next((k for k, p in enumerate(runs) if p == "eval" or p in STDIN_EVAL), len(runs))
         for at in places:
             if at > text_from:
@@ -3243,7 +3185,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
             shown = [resolve(t, cur) for t in toks[1:] if not t.startswith("-")]
             piped_files, live = piped_files + shown, live + shown
         elif stdin_runner and prev_sep != "|" and prints_version(words[lead:], cur, out):
-            piped_files = piped_files if lead else []  # observations 0392, 0850: it is fed and runs nothing
+            piped_files = piped_files if lead else []  # it is fed and runs nothing
         elif stdin_runner:
             code_runner = bool(runs) and runs[lead] in INTERPRETERS
             kept, piped_files = piped_files, live if lead else piped_files  # `then bash`: only a pipe feeds it
@@ -3273,13 +3215,13 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                     else:
                         expand(t, cur, depth + 1, out, ps or bool(re.search(r"(?i)\.ps[md]?1$", f)))
             # A file read before this pipeline (`cat README.md; …`) is checked, but does not feed the shell, so it
-            # does not stand for what does (observation 0392).
+            # does not stand for what does.
             if files and whole and live:
                 pass
             elif (whole or not files) and (prev_sep != "|" or prev_vis):
                 pass  # nothing piped in (a heredoc body is read on this line), or a plain echoed literal
             elif (whole or not files) and fed is not None:
-                # `printf 'a\nb\n' | sh`: the exact text printed into the runner (unit GOLIVEHOOK).
+                # `printf 'a\nb\n' | sh`: the exact text printed into the runner.
                 if code_runner:
                     out.code.append((fed, ""))
                 elif len(fed) > BIG:
@@ -3288,7 +3230,7 @@ def expand(command: str, cwd: str = "", depth: int = 0, out: Expanded | None = N
                     expand(fed, cur, depth + 1, out, ps)
             else:
                 # What a decoder, a download or a variable pipes into a shell never shows. Unread, so
-                # every hard-rule hook refuses whatever the line says (K8w2, beyond the verifier's list).
+                # every hard-rule hook refuses whatever the line says.
                 (out.unread_code if code_runner else out.unread).append(PIPED_UNSEEN)
             piped_files = kept if lead else []
         said += _bodies_of(seg, bodies)
@@ -3352,7 +3294,7 @@ def _write_kinds(seg: str, toks: list[str], progs: list[str], fed_visibly: bool,
     p, args = progs[0], [unquote(t) for t in toks[1:] if not t.startswith("-")]
     if p == "tee":
         append = any(t in ("-a", "--append") for t in toks[1:])
-        # A heredoc or here-string on tee's own segment feeds it from this line (unit GOLIVEHOOK).
+        # A heredoc or here-string on tee's own segment feeds it from this line.
         found += [(a, not (fed_visibly or "<<" in seg), "tee-append" if append else "tee")
                   for a in args if not re.match(r"^\d*[<>&]", a)]
     elif p in COPIERS and args:
@@ -3367,7 +3309,7 @@ def _write_kinds(seg: str, toks: list[str], progs: list[str], fed_visibly: bool,
     return found
 
 
-# Observation 0392: a script derived from a readable file by sed and run on the same line
+# a script derived from a readable file by sed and run on the same line
 # (`sed -e 's#a#b#' prior/x.py > x.py && python x.py`). Only plain `s` commands count: one per -e or
 # script word, a literal delimiter, flags g and a number. sed's e, w, r, W and R commands and flags run or
 # touch other files, and -i, -f, -n, -z or any other option, a second input, a pipe into sed, or a `$`,
@@ -3442,7 +3384,7 @@ def sed_derive(toks: list[str], progs: list[str], cwd: str, written: dict | None
     return "\n".join(_sed_line(line, subs) for line in text.split("\n"))
 
 
-# Observation 0824: a regex pattern is applied too, from a subset where Python's first match is the match
+# a regex pattern is applied too, from a subset where Python's first match is the match
 # GNU sed picks (leftmost-longest): characters, `.`, bracket lists (same-class ranges, a few [:class:]
 # names), `*` and ERE `+ ?` (GNU BRE `\+ \?`) on one atom, `^` first and `$` last, `&` in the replacement.
 # Anything else keeps the file hidden: groups, back-references, alternation, intervals, `\w` and other
@@ -3602,7 +3544,7 @@ def _sed_line(line: str, subs: list[tuple]) -> str:
     return line
 
 
-# ------------------------------------------------------------ exact printed text (2026-12, unit GOLIVEHOOK)
+# ------------------------------------------------------------ exact printed text
 # A line that writes a script and runs it is refused when the hook cannot see what the file will hold.
 # Lanes hit that on harmless shapes whose text the hook can work out exactly: printf or `echo -e` with
 # escapes, cat, head and tail of readable files, a line-address sed, a copy of a readable file, an append
@@ -3878,88 +3820,6 @@ def printed_text(toks: list[str], progs: list[str], cwd: str, out: "Expanded", p
     return _sed_lines(words, read)
 
 
-# Observation 0824 (2026-12-14): `sed -e 's/a.c/x/' tools/src.py > b.py && python b.py` writes a script from
-# a file on disk with a regular expression the hook cannot apply exactly itself (sed_derive takes literal
-# `s` commands only). A hook that opts in (Expanded.sandbox_sed, hyperv_lock only) runs that sed for real,
-# with --sandbox (GNU sed refuses its e, r, R, w and W commands, so it runs and writes nothing else), on the
-# one source file, and checks its output as the script. Only when: the line is bash (in PowerShell sed is
-# another program's quoting); every word is plain (shell_word); the options are the ones below; one input
-# file, under the work-tree root, on disk now and not written earlier on the line; no input redirection.
-# Anything else, a sed without --sandbox (BSD sed), a non-zero exit or output over MAX_FILE: None, and the
-# file stays hidden, as before.
-SED_SANDBOX_LONG = {"--quiet", "--silent", "--regexp-extended", "--posix", "--unbuffered", "--null-data",
-                    "--separate", "--sandbox"}
-SED_SANDBOX_SHORT = set("nEruzs")
-
-
-def sed_sandboxed(toks: list[str], progs: list[str], cwd: str, out: "Expanded", ps: bool) -> str | None:
-    """The exact text a sed writes from one file under the work-tree root, learnt by running it with
-    --sandbox (observation 0824). None when the segment is anything else or the run gives no answer."""
-    import shutil
-    root = out.sandbox_sed
-    if ps or not root or not toks or progs[0] != "sed" or shell_word(toks[0]) != toks[0]:
-        return None
-    raw = _plain_args(toks)
-    if raw is None:
-        return None
-    words = [shell_word(t) for t in raw]
-    if any(w is None for w in words):
-        return None
-    flags, scripts, files, i = [], [], [], 0
-    while i < len(words):
-        w = words[i]
-        if w in ("-e", "--expression"):
-            if i + 1 >= len(words):
-                return None
-            scripts.append(words[i + 1])
-            i += 2
-            continue
-        if w.startswith("--expression="):
-            scripts.append(w.split("=", 1)[1])
-        elif w.startswith("--"):
-            if w not in SED_SANDBOX_LONG:
-                return None
-            flags.append(w)
-        elif w.startswith("-") and len(w) > 1:
-            if not set(w[1:]) <= SED_SANDBOX_SHORT:
-                return None
-            flags.append(w)
-        else:
-            files.append(w)
-        i += 1
-    if not scripts:
-        if not files:
-            return None
-        scripts.append(files.pop(0))
-    if len(files) != 1 or files[0] == "-" or re.search(r"[*?\[{~$`]", files[0]):
-        return None
-    path = resolve(files[0], cwd)
-    key = os.path.normcase(os.path.abspath(path))
-    if key in out.written or not _under(key, os.path.normcase(os.path.abspath(root))):
-        return None
-    try:
-        if not os.path.isfile(path) or os.path.getsize(path) > MAX_FILE:
-            return None
-    except OSError:
-        return None
-    sed = shutil.which("sed")
-    if not sed:
-        return None
-    args = [sed, "--sandbox", *[f for f in flags if f != "--sandbox"]]
-    for script in scripts:
-        args += ["-e", script]
-    try:
-        p = subprocess.run(args + ["--", path], cwd=cwd or None, capture_output=True, stdin=subprocess.DEVNULL,
-                           timeout=budget_timeout(10), creationflags=NO_WINDOW)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if p.returncode != 0 or len(p.stdout) > MAX_FILE:
-        return None
-    text = p.stdout.decode("utf-8", errors="replace")
-    FILES_READ.append(text)
-    return text
-
-
 COPY_PROGS = {"cp", "mv", "copy-item", "cpi", "move-item", "mi"}
 CP_FLAGS = {"-f", "--force", "-p", "-v", "--verbose", "--preserve"}
 PS_COPY_FLAGS = {"-force", "-passthru"}
@@ -4023,7 +3883,7 @@ def copy_derive(toks: list[str], progs: list[str], cwd: str, out: "Expanded") ->
 
 def prints_version(toks: list[str], cur: str, out: Expanded) -> bool:
     """`python --version`, the whole command: it prints text and reads no standard input. A program named by
-    a path counts when its file is a real Windows executable that this line does not write (0850)."""
+    a path counts when its file is a real Windows executable that this line does not write."""
     if len(toks) != 2 or prog(toks[0]) not in ("python", "python3", "py", "node"):
         return False
     if toks[0] in ("python", "python3", "py", "node"):
@@ -4049,7 +3909,7 @@ def _run_file(path_tok: str, cwd: str, depth: int, out: Expanded, shell: bool) -
     out.read.add(key)
     hidden = out.written.get(key)
     if hidden is False and key in out.derived:
-        # Observation 0392: `sed 's/a/b/' src.py > run.py && python run.py`: the new file is the source
+        # `sed 's/a/b/' src.py > run.py && python run.py`: the new file is the source
         # the hook can read plus the replacement text the line shows, so that is what is checked.
         hidden, text, why = None, out.derived[key], ""
     else:
@@ -4065,7 +3925,7 @@ def _run_file(path_tok: str, cwd: str, depth: int, out: Expanded, shell: bool) -
     if text is None:
         text, why = read_script(path)
     if why:
-        # On disk but unread: fail closed for hard rules (K7-4-03), by who runs it (V-K8w FP2).
+        # On disk but unread: fail closed for hard rules, by who runs it.
         (out.unread if shell else out.unread_code).append(why)
         return
     if text is None:
@@ -4084,128 +3944,4 @@ def _run_file(path_tok: str, cwd: str, depth: int, out: Expanded, shell: bool) -
             out.running.pop()
 
 
-# ------------------------------------------------------------ scratch rewrite (observation 0384)
-# A PowerShell line that reads a script under the Claude scratch root, edits the text with a visible
-# literal transform (`.Replace('a', 'b')`, `-replace 'a', 'b'`), writes it back to the same file and runs
-# it is not hidden content: its source is the file on disk plus what the line shows. Only that exact
-# shape is settled, and only when the scratch root is set in the hook's own environment
-# (CLAUDE_CODE_TMPDIR, which a command cannot change). Any other content source on the line keeps the
-# write-then-run rule: a download, a decode, a copy or move, another file read, a program's output in an
-# assignment, a pipe or redirect into the file, a path built from anything but a literal on the line, a
-# cd. Each hook then checks the file's current text and the line against its own domain words
-# (settle_rewrites); a hit keeps the refusal.
-SCRATCH_ENV = "CLAUDE_CODE_TMPDIR"
-REWRITE_FEEDS = re.compile(r"(?i)(?<![\w-])(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer"
-                           r"|bitsadmin|certutil|base64|frombase64string|xxd|openssl|copy-item|cpi|move-item|mi|cp|mv"
-                           r"|rsync|scp|robocopy|xcopy|tee|tee-object|webclient|downloadstring|downloadfile"
-                           r"|import-clixml|\[io\.file\]|\[system\.io\.file\])(?![\w-])")
-_LIT = r"""(?:'[^'\n]*'|"[^"$`\n]*")"""
-LIT_ASSIGN = re.compile(r"""^\$([A-Za-z_]\w*)\s*=\s*(?:'([^'\n]*)'|"([^"$`\n]*)")$""")
-READ_ASSIGN = re.compile(r"""(?i)^\$([A-Za-z_]\w*)\s*=\s*\(?\s*(?:get-content|gc|cat|type)\s+(.+?)\s*\)?$""")
-XFORM_ASSIGN = re.compile(r"(?i)^\$([A-Za-z_]\w*)\s*=\s*\$[A-Za-z_]\w*(?:\.(?:replace|trim\w*)\((?:\s*" + _LIT
-                          + r"\s*,?)*\)|\s+-c?[ri]?replace\s+" + _LIT + r"(?:\s*,\s*" + _LIT + r")?)+$")
 WRITE_VERBS = {"set-content", "sc", "add-content", "ac", "out-file"}
-WRITE_FLAGS = {"-nonewline", "-force"}
-WRITE_VALUE_FLAGS = {"-encoding"}
-
-
-def _under(path: str, root: str) -> bool:
-    try:
-        return os.path.commonpath([path, root]) == root
-    except ValueError:  # another drive
-        return False
-
-
-def scratch_rewrites(command: str, cwd: str) -> dict[str, str]:
-    """{file key as expand() records it: current text} for each script under the scratch root that this
-    PowerShell line rewrites in place with a visible literal transform. Empty when any part of the line
-    falls outside that shape."""
-    root = os.environ.get(SCRATCH_ENV) or ""
-    if not root or not is_powershell() or len(command) > BIG:
-        return {}
-    root = os.path.normcase(os.path.abspath(root))
-    if REWRITE_FEEDS.search(command) or OPAQUE.search(command) or "$(" in command or "@(" in command:
-        return {}
-    lits: dict[str, str] = {}
-    reads: list[str] = []
-    writes: list[str] = []
-    prev_sep = ""
-    for seg, sep in split_ops(join_lines(command, True)):
-        toks = tokens(seg)
-        if any(is_encoded_flag(t) for t in toks) or cd_target(seg) or prev_sep == "|" or sep == "|":
-            return {}
-        if REDIR_TARGET.search(re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", " ", seg)):
-            if any(not (m.group(1).startswith("&") or m.group(1).lower() in ("$null", "nul", "/dev/null"))
-                   for m in REDIR_TARGET.finditer(re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", " ", seg))):
-                return {}
-        prev_sep = sep
-        m = LIT_ASSIGN.match(seg)
-        if m:
-            lits[m.group(1).lower()] = m.group(2) if m.group(2) is not None else m.group(3)
-            continue
-        m = READ_ASSIGN.match(seg)
-        if m:
-            args = [t for t in tokens(m.group(2)) if t.lower() not in ("-raw", "-path", "-literalpath")]
-            if len(args) != 1 or args[0].startswith("-"):
-                return {}
-            reads.append(args[0])
-            continue
-        if XFORM_ASSIGN.match(seg):
-            continue
-        if re.match(r"^\$[A-Za-z_][\w:]*\s*[-+*/]?=", seg):
-            return {}  # any other assignment: its value comes from somewhere the line does not show
-        if toks and prog(toks[0]) in WRITE_VERBS:
-            args, k = [], 1
-            while k < len(toks):
-                low = toks[k].lower()
-                if low in WRITE_VALUE_FLAGS:
-                    k += 2
-                    continue
-                if low in WRITE_FLAGS or low in ("-path", "-literalpath", "-filepath", "-value", "-inputobject"):
-                    k += 1
-                    continue
-                if low.startswith("-"):
-                    return {}
-                args.append(toks[k])
-                k += 1
-            if len(args) != 2 or not re.match(r"^\$[A-Za-z_]\w*$", args[1]):
-                return {}
-            writes.append(args[0])
-            continue
-
-    def real(tok: str) -> str | None:
-        t = re.sub(r"\$([A-Za-z_]\w*)", lambda v: lits.get(v.group(1).lower(), "\x00"), unquote(tok))
-        if "\x00" in t or "$" in t or "`" in t:
-            return None
-        return os.path.normcase(os.path.abspath(resolve(t, cwd)))
-
-    if not writes:
-        return {}
-    write_real = {w: real(w) for w in writes}
-    read_real = {real(r) for r in reads}
-    if None in write_real.values() or None in read_real or not read_real <= set(write_real.values()):
-        return {}
-    out: dict[str, str] = {}
-    for tok, full in write_real.items():
-        if not _under(full, root):
-            return {}
-        text, why = read_script(full)
-        if why or text is None or len(text) > BIG:
-            return {}
-        out[os.path.normcase(os.path.abspath(resolve(tok, cwd)))] = text
-    return out
-
-
-def settle_rewrites(ex: "Expanded", command: str, cwd: str, clean) -> None:
-    """Drop the write-then-run reasons of scratch rewrites (scratch_rewrites) whose current text and line
-    `clean(text)` passes for the calling hook; every other unread reason stays."""
-    if not ex.hidden_runs:
-        return
-    settled = scratch_rewrites(command, cwd)
-    for key, why in ex.hidden_runs:
-        text = settled.get(key)
-        if text is None or not clean(text):
-            continue
-        for bucket in (ex.unread, ex.unread_code):
-            if why in bucket:
-                bucket.remove(why)

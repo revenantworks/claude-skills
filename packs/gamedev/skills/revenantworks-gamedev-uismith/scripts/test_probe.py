@@ -264,6 +264,18 @@ class MissingDependency(unittest.TestCase):
         f.write_text("<p>hi</p>", encoding="utf-8")
         return f
 
+    def test_help_shows_an_example(self):
+        text = probe.build_parser().format_help()
+        self.assertIn("python scripts/probe.py page.html", text)
+        self.assertIn("--view", text)
+
+    def test_out_that_is_a_file_is_a_usage_error(self):
+        f = self._page()
+        err = io.StringIO()
+        with unittest.mock.patch.object(probe, "load_playwright", return_value=object()), redirect_stderr(err):
+            self.assertEqual(probe.main([str(f), "--out", str(f)]), 3)
+        self.assertIn("--out", err.getvalue())
+
     def test_no_playwright_exits_2_with_install_lines(self):
         f = self._page()
         err = io.StringIO()
@@ -271,7 +283,7 @@ class MissingDependency(unittest.TestCase):
                 redirect_stderr(err):
             self.assertEqual(probe.main([str(f)]), 2)
         self.assertIn("pip install playwright", err.getvalue())
-        self.assertIn("playwright install", err.getvalue())
+        self.assertIn("playwright install chromium", err.getvalue())
         self.assertIn("NOT-RUN", err.getvalue())
 
     def test_no_browser_build_exits_2(self):
@@ -310,11 +322,11 @@ class FakeBrowserRun(unittest.TestCase):
         return f"{ctx.get('color_scheme')}/{ctx.get('forced_colors')}/{applied[0] if applied else None}"
 
     def _api(self, css, measures, look=None, failing_gotos=0, sections=None, folds=(), load_errors=(),
-             open_measures=None, open_errors=(), view_measures=None, bad_clicks=()):
+             open_measures=None, open_errors=(), view_measures=None, bad_clicks=(), stuck_views=False):
         """folds: what each JS_OPEN_FOLDS call returns in turn, then 0. load_errors and open_errors
         are (kind, text) pairs fired during the load and while the folds open. view_measures(w,
         scheme, view) measures a view (its hash route or clicked selector); a selector in
-        bad_clicks raises when clicked."""
+        bad_clicks raises when clicked. stuck_views: a view changes nothing on the screen."""
         calls = {"contexts": [], "launch": None, "theme": [], "gotos": 0, "shots": [], "sections": [],
                  "urls": [], "clicks": []}
         look = look or self._default_look
@@ -385,7 +397,7 @@ class FakeBrowserRun(unittest.TestCase):
             def screenshot(self, path, full_page):
                 assert full_page
                 calls["shots"].append(Path(path).name)
-                Path(path).write_bytes(b"png")
+                Path(path).write_bytes(f"png {self.view if not stuck_views else None}".encode())
 
         class Ctx(dict):
             def new_page(self):
@@ -458,6 +470,16 @@ class FakeBrowserRun(unittest.TestCase):
         self.assertEqual([a[0] for a in calls["theme"]], ["light", "dark", "high-contrast"])
         self.assertTrue(all(a[3] for a in calls["theme"]))
 
+    def test_vscode_variables_without_a_value_get_stand_in_colours(self):
+        api, calls = self._api("body { color: var(--vscode-foreground); background: var(--vscode-editor-background) }",
+                               lambda w, s: measure(width=w))
+        _, text = self._run(["--widths", "375"], api)
+        sets = {a[0]: a[5] for a in calls["theme"]}
+        self.assertEqual(set(sets["dark"]), {"--vscode-foreground", "--vscode-editor-background"})
+        self.assertNotEqual(sets["dark"], sets["light"])
+        self.assertNotEqual(sets["dark"], sets["high-contrast"])
+        self.assertIn("stand-in colours", text)
+
     # R3-03: the toggle goes where the page's CSS reads it, and a theme that did not take is NOT-RUN.
     def test_body_class_theme_is_set_on_body(self):
         def look(ctx, applied):  # this page only changes when the class lands on <body>
@@ -480,6 +502,15 @@ class FakeBrowserRun(unittest.TestCase):
         dark = [r for r in rows if r["theme"] == "dark"]
         self.assertEqual([r["status"] for r in dark], ["not-run", "not-run"])
         self.assertIn("did not take effect", dark[0]["reason"])
+
+    def test_dark_alone_is_compared_with_light_at_the_same_width(self):
+        # the page's colours change with the width and never with the theme
+        api, _ = self._api("@media (prefers-color-scheme: dark) {}", lambda w, s: measure(width=w),
+                           look=lambda ctx, applied: f"colours at {ctx['viewport']['width']}")
+        code, text = self._run(["--widths", "320,768", "--themes", "dark", "--json"], api)
+        rows = json.loads(text)["rows"]
+        self.assertEqual((code, [r["status"] for r in rows]), (1, ["not-run", "not-run"]))
+        self.assertIn("did not take effect", rows[1]["reason"])
 
     # A bare .dark rule may not be a theme (.swatch .dark): when no colour changes, a note says so.
     def test_bare_dark_rule_that_changes_nothing_is_a_note_not_a_dark_row(self):
@@ -560,7 +591,7 @@ class FakeBrowserRun(unittest.TestCase):
         api, calls = self._api("", lambda w, s: measure(width=w))
         code, _ = self._run(["--widths", "375", "--themes", "high-contrast"], api)
         self.assertEqual(code, 0)
-        self.assertEqual([c.get("forced_colors") for c in calls["contexts"][1:]], ["active"])
+        self.assertEqual([c.get("forced_colors") for c in calls["contexts"][1:]], [None, "active"])  # the light look first
 
     # A page that throws, a section left empty, a fold hiding overflow: each passed before.
     def test_page_error_is_a_finding_though_the_page_fits(self):
@@ -703,6 +734,14 @@ class ViewsAndNotes(unittest.TestCase):
         self.assertEqual(calls["clicks"], [".gone", ".gone"])  # one retry
         self.assertIn("beyond the 1 named view(s)", text)
 
+    def test_a_view_that_changes_nothing_is_not_run_never_a_pass(self):
+        for spec in ("click:.dead", "hash:/ignored"):
+            api, _ = self._api("", lambda w, s: measure(width=w), stuck_views=True)
+            code, text = self._run(["--widths", "375", "--view", spec, "--json"], api)
+            view = json.loads(text)["rows"][0]["views"][0]
+            self.assertEqual((code, view["status"]), (1, "not-run"))
+            self.assertIn("did not open", view["reason"])
+
     def test_without_views_the_run_is_unchanged(self):
         api, calls = self._api("", lambda w, s: measure(width=w))
         code, text = self._run(["--widths", "375", "--json"], api)
@@ -750,6 +789,19 @@ class Fonts(unittest.TestCase):
         ]}
         self.assertEqual(probe.missing_fonts(fonts), [])
         self.assertEqual(probe.missing_fonts(True), [])  # a fake or failed read is not a finding
+
+    def test_a_later_installed_font_passes_a_failed_face_does_not(self):
+        def stack(first, *later):
+            return {"families": [{"sel": "p", **first, "later": list(later)}]}
+        gone = {"family": "SF Pro Text", "faces": [], "installed": False}
+        here = {"family": "Segoe UI", "faces": [], "installed": True}
+        broken = {"family": "Brand Sans", "faces": ["error"], "installed": None}
+        self.assertEqual(probe.missing_fonts(stack(gone, here)), [])
+        self.assertEqual(probe.missing_fonts(stack(gone, here, broken)), [])
+        self.assertEqual(len(probe.missing_fonts(stack(gone, gone))), 1)
+        for fonts in (stack(broken, here), stack(gone, broken, here)):
+            self.assertEqual(probe.missing_fonts(fonts),
+                             ["Brand Sans (its @font-face failed to load; first on p)"])
 
     def test_a_missing_font_is_a_finding_in_the_errors_column(self):
         m = measure()
@@ -983,6 +1035,25 @@ class RealBrowser(unittest.TestCase):
             code, text = probe.run(args, self.api, f.as_uri(), Path(d))
         self.assertEqual([(r["theme"], r["status"]) for r in json.loads(text)["rows"]],
                          [("light", "pass"), ("dark", "finding")])
+
+    def test_a_page_with_only_vscode_variables_runs_in_every_theme(self):
+        page = ("<!doctype html><title>t</title><style>body{color:var(--vscode-foreground);"
+                "background:var(--vscode-editor-background)}</style><main><p>Text</p></main>")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "page.html"
+            f.write_text(page, encoding="utf-8")
+            args = probe.build_parser().parse_args([str(f), "--widths", "375", "--json"])
+            code, text = probe.run(args, self.api, f.as_uri(), Path(d))
+        self.assertEqual([(r["theme"], r["status"]) for r in json.loads(text)["rows"]],
+                         [("light", "pass"), ("dark", "pass"), ("high-contrast", "pass")])
+
+    def test_a_font_stack_is_read_past_its_first_name(self):
+        page = "<!doctype html><title>t</title>{}<main><p style='font-family:{}'>Text</p></main>"
+        face = "<style>@font-face{font-family:Brand;src:url(gone.woff2)}</style>"
+        self.assertEqual(self._probe(page.format("", "\"Nowhere Sans\",Arial,sans-serif"))[0], 0)
+        self.assertEqual(self._probe(page.format("", "\"Nowhere Sans\",sans-serif"))[0], 1)
+        _, row = self._probe(page.format(face, "Brand,Arial,sans-serif"))
+        self.assertIn("Brand (its @font-face failed", row["result"]["fonts_missing"][0])
 
     def test_a_nowrap_cell_painting_into_its_neighbour_is_a_spill(self):
         page = ("<!doctype html><title>t</title><main><table style='table-layout:fixed;width:300px'>"

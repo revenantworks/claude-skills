@@ -1,70 +1,74 @@
 # revenantworks-gamedev-slicesmith
 
-slicesmith runs the loop that writes game code in a Godot 4 project: spec, plan, thin vertical
-slices, a failing test first, verify, commit. General coding-loop skills stop at "the tests
-pass". slicesmith adds what a game needs on top: a proof obligation per milestone, real spikes
-before the architecture leans on them, slices a player can reach, a Godot verify ladder
-(import, zero-warning build, counted suite, scene smoke-load, export check), and a feel gate
-only the user may close.
+Ask an AI for a game feature and you often get a lot of code, with tests that were written to agree with it. slicesmith turns
+that round: a small piece at a time, a test that fails first, then the code that makes it pass. Use it to build a feature or fix
+a bug in a Godot 4 game, or in other code when you want tests first.
 
-Godot is the default. The same loop runs in TypeScript, Python and any other repo through the
-plain lens, which reads the test command from the repo's CI workflow and `CLAUDE.md` and never
-guesses a runner. Every slice passes a done gate: the expected test total is stated before the
-run, and a green run short of it, or one that never saw the new test fail, is not done.
-
-## Package
-
-```
-revenantworks-gamedev-slicesmith/
-├── SKILL.md
-├── README.md · CHANGELOG.md · SOURCES.md · LICENSE · NOTICE
-├── references/
-│   ├── spec-and-plan.md     # spec and plan: weight classes, templates, spikes, slice sizing
-│   ├── slice-and-test.md    # every slice and fix: the cycle, both verify ladders, runner discovery, fix method
-│   ├── verify-and-exit.md   # done, commit and exit: the done gate, evidence, run log, review, export gate
-│   └── pack.md              # sibling boundaries, read on boundary doubt only
-└── evals/
-    ├── trigger-evals.md · test-cases.md · RESULTS.md
-    └── <case>/              # native `claude plugin eval` cases (prompt.md + graders/)
-```
-
+<!-- steps:begin (tools/build.py) -->
 ## Install
 
-**Claude Code** — `/plugin install gamedev@revenantworks`, or drop the folder in `~/.claude/skills/`.
-**claude.ai** — Settings → Capabilities → Skills, upload the zip. With no shell it plans and
-writes slices, and marks every verify step NOT-RUN.
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
-## Commands
+```
+npx skills add revenantworks/agent-skills --skill revenantworks-gamedev-slicesmith -g
+```
 
-| Invocation | Does |
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
+
+**In Claude Code, with the rest of its pack:**
+
+```
+/plugin marketplace add revenantworks/agent-skills
+/plugin install gamedev@revenantworks
+```
+
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- steps:end -->
+
+## How to start it
+
+Ask in your own words, or name the skill and one of its entries:
+
+| Entry | What it does |
 |---|---|
-| `slicesmith spec` | Reads the code, writes the spec with its proof obligation, then stops for approval |
-| `slicesmith plan` | Read-only: spikes first, then slices with failing test, verify command and expected line |
-| `slicesmith slice` | The next unblocked slice: red, green, wire, verify, commit |
-| `slicesmith fix` | A bug in any repo: reproduce, a failing test, one hypothesis at a time with a bounded probe, stop and write up after the second failed one; then fix, revert once to prove the test, commit |
-| `slicesmith exit` | Closes a milestone: re-derived figures, fresh-context review, deletion test, deferrals, export gate |
+| `spec` | reads your code, writes a short spec with the one thing that will prove it, and waits for your yes |
+| `plan` | splits the spec into small slices, each with its test and its command |
+| `slice` | builds the next slice: test, code, check, commit |
+| `fix` | reproduces a bug, proves its cause, and fixes it |
+| `exit` | checks that a milestone is really finished, also in the exported game |
 
-## What sets it apart
+## Example
 
-- **Six laws** carried in the body, learned from building a real game: name the proof first;
-  spike for real; slices a player can reach; red first across the real seam; evidence, never a
-  claim; one slice, one honest commit.
-- **A Godot verify ladder** that states counts beside expected totals, never "green".
-- **Things tests cannot see** — scenes, resources, feel, export-only failures — each has a rung
-  or an owner.
-- **An excuses table** with game-specific rows ("it compiles, so the jump works").
+You: "Add stamina to the player. Just write the code, we can test later."
 
-## Boundaries
+slicesmith answers in one line that the test comes first, then writes it:
 
-Whether a run can be believed, CI guards and the gate ruling are **godotsmith's**; art
-**pixelsmith's**; audio **soundsmith's**. A requirements interview is **grillwright's** and a
-multi-agent fan-out **dispatchwright's** (foundation pack). A map of an unfamiliar repo is
-**researchscribe's** `map` (scribe pack); reviewing a diff belongs to a code-review skill.
+```gdscript
+func test_sprinting_uses_stamina() -> void:
+	var player: Player = autofree(Player.new())
+	player.sprint(1.0)
+	assert_lt(player.stamina, player.max_stamina, "one second of sprinting costs stamina")
+```
 
-## Staying current
+It adds an empty `sprint()` so that the test can run, and shows that it fails. Then it writes the code, connects it to the
+sprint key, says how many tests should pass now, runs them all, and commits after your yes.
 
-`SOURCES.md` carries the dated parity register on a 90-day stamp; `skillwright upkeep` sweeps it.
+## What it needs
 
-## Changelog
+- Files it can read and write. To test and commit, a shell with git.
+- For Godot: Godot 4 with the GUT or gdUnit4 test add-on, or C# with `dotnet`.
+- For other code: the test command your CI file or README names. It asks if it finds none.
+- Without a shell it plans and writes code, and marks every check as not run.
 
-See [CHANGELOG.md](CHANGELOG.md).
+## What it will not do
+
+- It does not design your game or decide if a jump feels right.
+- It does not call a slice done when fewer tests ran than expected.
+- It does not go on guessing. After three tries that failed it stops and asks you.
+- It does not delete your code, and it never force-pushes.
+
+History is in `CHANGELOG.md`, sources are in `SOURCES.md`. Licence: Apache-2.0.

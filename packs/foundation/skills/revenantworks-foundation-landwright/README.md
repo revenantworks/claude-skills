@@ -1,59 +1,69 @@
 # revenantworks-foundation-landwright
 
-Owns the last mile of finished work: from committed local work to a merged pull request with a
-green run on main. It also checks a free Godot addon before a release. Built because the landing
-flow had no owner: gatewarden holds the push and CI hooks, handoffwright commits and pauses,
-dispatchwright's controller lands units, and commscribe writes release notes, but no skill ran the
-whole land in order.
+landwright takes work you have committed and gets it onto main, step by step. It tests the exact commit on your machine, opens the pull request, reads every
+check, merges, and then reads the run on main, because a merge is not proof. It stops and asks you before anything public or hard to undo.
 
-What separates it from a commit-push-PR command:
-
-- **Local CI is the verdict.** The repo's own CI steps run on the exact commit before anything
-  leaves the machine, stamped through gatewarden's `ci_stamp` when installed. A skipped step or a
-  missing tool is not a pass.
-- **The push intent is its own call.** The commit count and head sha are recorded before the push,
-  never on the same line as a commit.
-- **Checks are read row by row, then merged in the next call.** Never chained, never a `--watch`
-  exit code. A red main, a reviewer's open objection or a moved head stops the merge.
-- **Every run on main is read.** A red run is reported at once and stops for the owner; a fixer
-  loop with a three-round limit runs only on the owner's standing go for that run.
-- **No PR checks is not a pass.** A repo whose CI runs only on push to main has none: the
-  stamped local run is the pre-merge verdict and the run on main the hosted one.
-- **The owner decides what is irreversible or public.** Force pushes, CI changes, public repos
-  (before the branch push), tags, releases and listings stop and ask.
-- **Addon ship checks.** Licence and NOTICE inside the addon folder, a SUPPORT and SECURITY policy
-  that promises no reply or fix time, `plugin.cfg` metadata and a zip that carries the folder's tracked files alone.
-- **CI time audit (`ci`).** Every step measured, cuts ranked by seconds saved, no test dropped.
-
-**Workflow:** Sync in → Land branch → Local CI (stamped) → Intent → Push branch → PR → Read
-checks → Merge → Read main
-
-## Package contents
-
-```
-revenantworks-foundation-landwright/
-├── SKILL.md                      # modes, the eight land steps, stops, rules, report
-├── README.md · LICENSE · NOTICE · CHANGELOG.md · SOURCES.md (sources + dated parity register)
-├── volatile.json                 # SOURCES.md, calendar, 90 days
-├── references/
-│   ├── land-procedure.md         # commands per step, CI step list, merge method, account switch, [skip ci], red run
-│   ├── addon-ship.md             # Godot addon release checks, tag and release with the owner's go
-│   ├── ci-speed.md               # the `ci` audit and the rules that cut CI time without moving a bar
-│   └── pack.md                   # generated pack manifest
-└── evals/                        # trigger-evals, test-cases, RESULTS, native case folders
-```
-
+<!-- steps:begin (tools/build.py) -->
 ## Install
 
-Part of the `foundation` pack: `/plugin install foundation@revenantworks`. Say `/rw-landwright`
-or "land it".
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
-## Dependencies
+```
+npx skills add revenantworks/agent-skills --skill revenantworks-foundation-landwright -g
+```
 
-git (required). The GitHub CLI `gh` for the PR, checks, merge and run-on-main steps; without it a
-land stops at the pushed branch. gatewarden's `ci_stamp` and `push_gate` hooks are optional; when
-absent the local verdict is the run's own exit code, written in the report.
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 
-## Licence
+**In Claude Code, with the rest of its pack:**
 
-Apache-2.0 (LICENSE, NOTICE).
+```
+/plugin marketplace add revenantworks/agent-skills
+/plugin install foundation@revenantworks
+```
+
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- steps:end -->
+
+## How to start it
+
+| Say | You get |
+|---|---|
+| "land it", "get this merged" | The whole way: local test run, push of the branch, pull request, checks, merge, the run on main |
+| `landwright check` | What would land and what would stop it. It reads GitHub and changes nothing there |
+| `landwright read` | The run on main for a pull request or commit, row by row |
+| "why is CI so slow", `landwright ci` | How long each step takes, and cuts ranked by seconds saved. No test is dropped |
+| "why is this check red", `landwright cause` | The one cause, proved. A fix only if you ask for one |
+| "tag a release" | A tag and a draft release, after your yes to each |
+
+## Example
+
+You: "The parser work is committed on feature/parser. Land it."
+
+The end of its report:
+
+```
+Landed: 3 commits (4f1c2ab..9d03e71) from feature/parser, merge commit 77ab012
+Local run: green. lint 12 s, tests 3 min 40 s. Nothing left out
+Pull request 41: merge commit; checks lint pass, tests pass
+Run on main: 118 tests, success
+Waiting for you: nothing
+```
+
+## What it needs
+
+git, and the GitHub command line tool `gh`, signed in. Without `gh` it stops after the push and says what is left to do. It ships no code. gatewarden is optional: it records that the exact commit was
+tested, and refuses a push you did not announce. Without it, landwright writes both in its report.
+
+## What it will not do
+
+- Force-push, or print a command that does.
+- Merge with a red or unfinished check, over a reviewer's objection, or onto a red main.
+- Push a public repo, delete a branch, tag, release or change CI without your yes.
+- Make a check green by dropping or loosening a test.
+- Check a Godot addon before a release: that is godotsmith. Release notes are commscribe's.
+
+Sources are in `SOURCES.md`, test runs in `evals/RESULTS.md`, changes in `CHANGELOG.md`. Licence: Apache-2.0.

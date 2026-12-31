@@ -1,7 +1,9 @@
 """Standard-library checks for filmscribe's shipped scripts and assets (no network, no shell tools)."""
+
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -9,6 +11,10 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import render  # noqa: E402
+import tts  # noqa: E402
 ASSETS = os.path.join(HERE, '..', 'assets')
 
 
@@ -51,13 +57,7 @@ class Package(unittest.TestCase):
 
 class Words(unittest.TestCase):
     def test_years_and_ordinals_have_no_hyphens(self):
-        src = read(os.path.join(HERE, 'tts.py'))
-        head = src.split('k = Kokoro')[0]
-        head = re.sub(r'^from kokoro_onnx import Kokoro\n', '', head, flags=re.M)
-        head = re.sub(r'^scenes = .*\n', 'scenes = []\n', head, flags=re.M)
-        head = re.sub(r'^import re, json, sys, numpy as np, soundfile as sf\n', 'import re, json, sys\n', head, flags=re.M)
-        ns = {}
-        exec(compile(head, 'tts_head', 'exec'), ns)
+        ns = vars(tts)
         self.assertEqual(ns['year'](1492), 'fourteen ninety two')
         self.assertEqual(ns['year'](1609), 'sixteen oh nine')
         self.assertEqual(ns['year'](1000), 'one thousand')
@@ -88,10 +88,7 @@ class Pauses(unittest.TestCase):
             import numpy as np
         except ImportError:
             self.skipTest('numpy is not installed')
-        src = read(os.path.join(HERE, 'tts.py'))
-        body = src[src.index('def tighten'):src.index('\n\nk = Kokoro')]
-        ns = {'np': np}
-        exec(compile(body, 'tts_tighten', 'exec'), ns)
+        ns = {'tighten': tts.tighten}
         sr = 24000
         tone = (np.sin(np.arange(int(sr * .5)) / 4) * .3).astype(np.float32)
         a = np.concatenate([tone, np.zeros(int(sr * .44), np.float32), tone])
@@ -151,6 +148,20 @@ class Build(unittest.TestCase):
             out, vo = self.build(d, real)
             self.assertNotIn('draft timing', out)
             self.assertEqual(vo, real)
+
+    def test_words_of_the_example_film_are_reported(self):
+        def warned(scenes, film):
+            with tempfile.TemporaryDirectory() as d:
+                put(d, 'film.html', film)
+                self.build(d, scenes=scenes)
+                return run([NODE, 'build.js'], d).stderr
+        example, clean = read(os.path.join(ASSETS, 'film.html')), '<title>Hastings</title>'
+        got = warned(TWO, example)
+        self.assertIn('WARNING: src.html still holds', got)
+        self.assertIn('WARNING: film.html still holds', got)
+        self.assertNotIn('film.html', warned(TWO, clean))
+        self.assertIn('scenes.js still holds', warned("const SERIES='America in Maps';\n" + TWO, clean))
+        self.assertEqual(warned(read(os.path.join(ASSETS, 'scenes.js')), example), '', 'the example itself is fine')
 
     def test_timing_of_an_older_script_falls_back_to_draft(self):
         with tempfile.TemporaryDirectory() as d:
@@ -217,6 +228,32 @@ class Score(unittest.TestCase):
 
 
 class Voice(unittest.TestCase):
+    def test_only_refuses_clips_that_belong_to_another_script(self):
+        """ONLY keeps old clips by their place; a moved scene would get another scene's narration."""
+        a, b, c = ({'id': i, 'narr': f'Line {i}.'} for i in 'abc')
+        old = [{'id': s['id'], 'len': 1, 'sent': [[0, 1, s['narr']]]} for s in (a, b)]
+        with tempfile.TemporaryDirectory() as d:
+            here = os.getcwd()
+            try:
+                os.chdir(d)
+                put(d, 'voice/s01.wav', 'x')
+                put(d, 'voice/s02.wav', 'x')
+                self.assertEqual(tts.reuse_problem([a, b], old, {'b'}), '')
+                self.assertIn('moved', tts.reuse_problem([b, a], old, {'b'}))
+                self.assertIn('moved', tts.reuse_problem([c, a, b], old, {'c'}))
+                self.assertIn('text of a', tts.reuse_problem([dict(a, narr='New.'), b], old, {'b'}))
+                self.assertIn('no scene x', tts.reuse_problem([a, b], old, {'x'}))
+                os.remove('voice/s01.wav')
+                self.assertIn('clip of a', tts.reuse_problem([a, b], old, {'b'}))
+                put(d, 'timeline.json', json.dumps({'scenes': [b, a]}))
+                put(d, 'voice/voice.json', json.dumps(old))
+                r = subprocess.run([sys.executable, os.path.join(HERE, 'tts.py')], capture_output=True, text=True,
+                                   encoding='utf-8', env=dict(os.environ, ONLY='b'))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn('moved', r.stderr)
+            finally:
+                os.chdir(here)
+
     def test_every_scene_id_gets_its_timing(self):
         with tempfile.TemporaryDirectory() as d:
             shutil.copy(os.path.join(HERE, 'mkvo.py'), d)
@@ -243,13 +280,9 @@ class Files(unittest.TestCase):
     def test_title_argument_names_every_file(self):
         with tempfile.TemporaryDirectory() as d:
             got = self.gen(d, "Rivers: the King's road")
-            self.assertEqual(sorted(got), ['Rivers the Kings road narration.txt', 'Rivers the Kings road.srt', 'assemble-voice.ps1'])
+            self.assertEqual(sorted(got), ['Rivers the Kings road narration.txt', 'Rivers the Kings road.srt'])
             self.assertTrue(got['Rivers the Kings road narration.txt'].startswith("Rivers: the King's road\n"))
-            ps = got['assemble-voice.ps1']
-            self.assertIn('-c:a aac -ac 2 ', ps)  # observation 0936: a sparse one-channel track can hang the encoder
-            self.assertIn("'Rivers the Kings road.mp4'", ps)
-            self.assertIn('s02.wav', ps)
-            self.assertNotIn('America', ps)
+            self.assertIn('00:00:01,000 --> 00:00:03,000', got['Rivers the Kings road.srt'])
 
     def test_no_title_uses_the_folder_name(self):
         with tempfile.TemporaryDirectory() as d:
@@ -298,6 +331,111 @@ class ThreeD(unittest.TestCase):
             r = run([NODE, os.path.join(HERE, 'stubtest3d.js'), 'bad.html'], d)
             self.assertIn('broken frame', r.stdout)
             self.assertNotEqual(r.returncode, 0)
+
+
+FFMPEG = shutil.which('ffmpeg')
+TONE = ['-f', 'lavfi', '-i', 'sine=frequency=300:duration=2:sample_rate=48000']
+
+
+class Render(unittest.TestCase):
+    def encode(self, d, code, frames=(b'x',)):
+        tmp, out = os.path.join(d, 's01.tmp.mp4'), os.path.join(d, 's01.mp4')
+        cmd = [sys.executable, '-c', f"import sys; open({tmp!r}, 'wb').write(sys.stdin.buffer.read()); sys.exit({code})"]
+        return render.encode(cmd, frames, tmp, out), sorted(os.listdir(d))
+
+    def test_a_good_scene_gets_its_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.encode(d, 0), (True, ['s01.mp4']))
+
+    def test_a_failed_scene_leaves_nothing_for_the_join(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.encode(d, 1), (False, []))
+
+    def test_a_failed_scene_drops_the_clip_of_an_earlier_render(self):
+        with tempfile.TemporaryDirectory() as d:
+            put(d, 's01.mp4', 'old')
+            self.assertEqual(self.encode(d, 1), (False, []))
+
+    def test_the_join_list_holds_this_film_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in (1, 2, 3):
+                put(d, f'scenes/s0{n}.mp4', 'x')
+            self.assertEqual(render.write_list(d, 2), [])
+            self.assertEqual(read(os.path.join(d, 'list.txt')), "file 'scenes/s01.mp4'\nfile 'scenes/s02.mp4'\n")
+            self.assertEqual(render.write_list(d, 4), ['scenes/s04.mp4'])
+            self.assertFalse(os.path.exists(os.path.join(d, 'list.txt')), 'no list while a clip is missing')
+
+    def test_a_folder_name_with_a_hash_still_opens(self):
+        with tempfile.TemporaryDirectory() as d:
+            url = render.page_url(os.path.join(d, 'film #2 x'), True)
+            self.assertRegex(url, r'^file:///.*/film%20%232%20x/index\.html#exportdark$')
+
+    def test_a_crash_while_drawing_leaves_nothing_either(self):
+        def frames():
+            yield b'x'
+            raise RuntimeError('the page died')
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(RuntimeError):
+                self.encode(d, 0, frames())
+            self.assertEqual(os.listdir(d), [])
+
+
+def shell_lines(start):
+    """The commands of engine.md that begin with `start`, as argument lists."""
+    return [shlex.split(ln) for ln in read(os.path.join(HERE, '..', 'references', 'engine.md')).splitlines() if ln.startswith(start)]
+
+
+@unittest.skipUnless(FFMPEG, 'ffmpeg is not installed')
+class Finish(unittest.TestCase):
+    def test_the_written_commands_make_the_files_the_page_and_the_video_need(self):
+        """Runs the ffmpeg lines of engine.md as they stand: soundtrack, join, final film."""
+        with tempfile.TemporaryDirectory() as d:
+            for sub in ('voice', 'scenes', 'site'):
+                os.makedirs(os.path.join(d, sub))
+            run([FFMPEG, '-y', *TONE, '-ac', '2', 'voice/soundtrack.wav'], d)
+            for n in (1, 2):
+                run([FFMPEG, '-y', '-f', 'lavfi', '-i', 'color=black:size=64x36:rate=30:duration=1', '-pix_fmt', 'yuv420p', f'scenes/s0{n}.mp4'], d)
+            put(d, 'scenes/s03.tmp.mp4', 'half a scene')
+            self.assertEqual(render.write_list(d, 2), [])
+            for name in ('voice/voice_only.wav', 'track.mp3'):
+                run([FFMPEG, '-y', *TONE, '-ac', '1', name], d)
+            lines = shell_lines('ffmpeg')
+            self.assertEqual(len(lines), 5)
+            for cmd in lines:
+                r = run([FFMPEG, '-y', *cmd[1:]], d)
+                self.assertEqual(r.returncode, 0, r.stderr)
+            for f in ('voice/soundtrack.m4a', 'site/soundtrack.mp3', 'final.mp4'):
+                self.assertGreater(os.path.getsize(os.path.join(d, f)), 0, f)
+            info = run([FFMPEG, '-i', 'final.mp4'], d).stderr
+            self.assertIn('Audio: aac', info)
+            self.assertIn('stereo', info)
+
+
+class CommandLine(unittest.TestCase):
+    SCRIPTS = [os.path.join(p, f) for p in (HERE, os.path.join(ASSETS, 'three')) for f in sorted(os.listdir(p))
+               if f.endswith(('.py', '.js')) and not f.startswith('test_') and f != 'film.js']
+
+    def test_help_and_a_missing_input(self):
+        self.assertEqual(len(self.SCRIPTS), 12)
+        for path in self.SCRIPTS:
+            tool = NODE if path.endswith('.js') else sys.executable
+            if not tool:
+                continue
+            with self.subTest(os.path.basename(path)), tempfile.TemporaryDirectory() as d:
+                shutil.copy(path, d)
+                name = os.path.basename(path)
+                r = run([tool, name, '--help'], d)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertRegex(r.stdout, r'(python|node) ' + re.escape(name))
+                r = run([tool, name] + (['info'] if name == 'render.py' else []), d)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
+
+    def test_render_names_a_wrong_call(self):
+        for args in (['film'], ['stills'], ['scenes', 'one']):
+            r = run([sys.executable, 'render.py', *args], HERE)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
 
 
 if __name__ == '__main__':

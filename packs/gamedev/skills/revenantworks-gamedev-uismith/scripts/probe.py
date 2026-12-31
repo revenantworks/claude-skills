@@ -50,7 +50,7 @@ INSTALL_MESSAGE = (
     "uismith probe: NOT-RUN - Playwright for Python or its Chromium build is missing.\n"
     "Install them yourself (this script never installs anything):\n"
     "    pip install playwright\n"
-    "    playwright install\n"
+    "    playwright install chromium\n"
     "Then run the same probe command again. Every row is NOT-RUN until then."
 )
 
@@ -68,14 +68,19 @@ JS_COLLECT_CSS = """() => {
 }"""
 
 # Theme toggles beyond the colour scheme: an attribute or class on the element the page's CSS
-# reads (<html> or <body>, found by detect_mechanisms), VS Code body classes.
-JS_APPLY_THEME = """([theme, attr, cls, vscode, on]) => {
+# reads (<html> or <body>, found by detect_mechanisms), VS Code body classes. The editor sets the
+# --vscode-* variables, so those the page leaves without a value get a stand-in colour per theme.
+JS_APPLY_THEME = """([theme, attr, cls, vscode, on, vars]) => {
   const root = (on === 'body' && document.body) ? document.body : document.documentElement;
   if (attr) root.setAttribute(attr, theme);
   if (cls) root.classList.toggle(cls, theme !== 'light');
   if (vscode && document.body) {
     document.body.classList.remove('vscode-light', 'vscode-dark', 'vscode-high-contrast');
     document.body.classList.add('vscode-' + theme);
+    const root = document.documentElement;
+    for (const [name, value] of Object.entries(vars || {})) {
+      if (!getComputedStyle(root).getPropertyValue(name).trim()) root.style.setProperty(name, value);
+    }
   }
   return true;
 }"""
@@ -338,9 +343,10 @@ JS_OPEN_FOLDS = """() => {
 }"""
 
 
-# Each font family a visible text element names first, with the status of every face the page
-# declared for it (document.fonts), and, for a family with no declared face, whether the machine
-# draws it at all (a canvas width test against three generic families). Raw data; judged in Python.
+# The font families each visible text element names, up to the first generic one: `family` is the
+# first, `later` holds the rest. Each has the status of every face the page declared for it
+# (document.fonts), and, with no declared face, whether the machine draws it at all (a canvas width
+# test against three generic families). Raw data; judged in Python.
 JS_FONTS = """() => {
   const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif',
     'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong', '-apple-system',
@@ -365,9 +371,11 @@ JS_FONTS = """() => {
     if (cs.display === 'none' || cs.visibility !== 'visible') continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
-    const first = bare(String(cs.fontFamily || '').split(',')[0]);
-    if (!first || GENERIC.has(first.toLowerCase()) || seen.has(first)) continue;
-    seen.set(first, el);
+    const names = String(cs.fontFamily || '').split(',').map(bare);
+    const end = names.findIndex(n => !n || GENERIC.has(n.toLowerCase()));
+    const stack = end < 0 ? names : names.slice(0, end);
+    const key = stack.join(',');
+    if (stack.length && !seen.has(key)) seen.set(key, {stack, el});
   }
   const faces = new Map();
   if (document.fonts) for (const f of document.fonts) {
@@ -387,9 +395,17 @@ JS_FONTS = """() => {
       return ctx.measureText(text).width !== plain;
     });
   };
-  for (const [fam, el] of seen) {
-    const st = faces.get(fam.toLowerCase()) || [];
-    out.families.push({family: fam, sel: sel(el), faces: st, installed: st.length ? null : drawn(fam)});
+  const known = new Map();
+  const look = fam => {
+    if (!known.has(fam)) {
+      const st = faces.get(fam.toLowerCase()) || [];
+      known.set(fam, {family: fam, faces: st, installed: st.length ? null : drawn(fam)});
+    }
+    return known.get(fam);
+  };
+  for (const {stack, el} of seen.values()) {
+    const [first, ...later] = stack.map(look);
+    out.families.push({...first, sel: sel(el), later});
   }
   return out;
 }"""
@@ -407,7 +423,13 @@ class _Parser(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = _Parser(prog="probe.py", description="Rendered fit at every width and theme (uismith).")
+    p = _Parser(prog="probe.py", description="Rendered fit at every width and theme (uismith).",
+                formatter_class=argparse.RawDescriptionHelpFormatter,
+                epilog="examples:\n"
+                       "  python scripts/probe.py page.html\n"
+                       "  python scripts/probe.py http://localhost:8000 --widths 320,1440 --themes light,dark\n"
+                       "  python scripts/probe.py app.html --view hash:/settings --out shots\n"
+                       "exit codes: 0 pass, 1 finding or a row not run, 2 Playwright missing, 3 usage error")
     p.add_argument("target", help="a local HTML file or an http(s) URL you started")
     p.add_argument("--widths", default=",".join(map(str, DEFAULT_WIDTHS)),
                    help="comma list of CSS px widths (default 320,375,768,1024,1440)")
@@ -426,7 +448,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--view", action="append", default=[], metavar="SPEC",
                    help="another view of an app to load fresh and probe at every width and theme; "
                         "repeat it. hash:ROUTE visits the page at #ROUTE, click:SELECTOR clicks that "
-                        "element after load; a bare value starting #/ or #! is a hash route, any other "
+                        "element after load, once per width and theme, so never name a control that sends, "
+                        "saves or deletes; a bare value starting #/ or #! is a hash route, any other "
                         "bare value a selector to click")
     p.add_argument("--out", default=None, help="screenshot folder (default: a fresh temp folder, printed)")
     p.add_argument("--height", type=int, default=900, help="viewport height in CSS px (default 900)")
@@ -525,9 +548,9 @@ SKELETON_NAME = "_host-skeleton.html"
 def host_skeleton(html: str, folder_uri: str) -> str | None:
     """The page with the host's skeleton in front, or None when it already has a doctype.
 
-    claude.ai serves an artifact inside its own skeleton (doctype, charset, viewport). A saved
-    page without one renders in quirks mode at desktop width with mojibake (observation 0657,
-    three hits), so the probe measures what the host would serve. <base> keeps relative links.
+    Many hosts serve a page inside their own skeleton (doctype, charset, viewport). A saved
+    page without one renders in quirks mode at desktop width with broken
+    characters, so the probe measures what the host would serve. <base> keeps relative links.
     """
     if has_doctype(html.lstrip("﻿")):
         return None
@@ -559,7 +582,8 @@ def detect_mechanisms(css_text: str) -> dict:
     """What theme mechanisms the page source shows (probe.md section 2)."""
     mech = {"media": bool(re.search(r"prefers-color-scheme\s*:\s*(dark|light)", css_text, re.I)),
             "attr": None, "class": None, "bare": False, "on": "html",
-            "vscode": bool(re.search(r"vscode-(dark|light|high-contrast)|--vscode-", css_text))}
+            "vscode": bool(re.search(r"vscode-(dark|light|high-contrast)|--vscode-", css_text)),
+            "vars": sorted(set(re.findall(r"--vscode-[\w-]+", css_text)))}
     m = re.search(r"(html|:root|body)?\[\s*(data-[\w-]+)\s*=\s*['\"]?(?:dark|light)\b", css_text, re.I)
     if m:
         mech["attr"] = m.group(2)
@@ -571,6 +595,22 @@ def detect_mechanisms(css_text: str) -> dict:
     elif re.search(r"(?:^|[\s,{}(])\.dark(?=[\s,{:.)\[])", css_text, re.M):
         mech["class"], mech["bare"] = "dark", True  # a plain .dark rule: a theme only if colours change
     return mech
+
+
+STAND_INS = {"light": ("#ffffff", "#1f1f1f", "#c8c8c8"), "dark": ("#1f1f1f", "#d4d4d4", "#4a4a4a"),
+             "high-contrast": ("#000000", "#ffffff", "#6fc3df")}  # ground, text, border
+
+
+def stand_in_vars(names: list[str], theme: str) -> dict[str, str]:
+    """A plain colour per --vscode-* colour variable; font and size variables are left alone."""
+    ground, text, border = STAND_INS[theme]
+    return {n: ground if n.lower().endswith("background") else border if n.lower().endswith("border") else text
+            for n in names if not re.search(r"-font-|-size$|-weight$", n)}
+
+
+def theme_args(theme: str, opts: dict) -> list:
+    """The arguments of JS_APPLY_THEME."""
+    return [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"], stand_in_vars(opts["vars"], theme)]
 
 
 def themes_for(mech: dict, requested: list[str] | None) -> tuple[list[str], str]:
@@ -611,22 +651,26 @@ def reference(m: dict) -> tuple[float, float, str | None]:
 def missing_fonts(fonts) -> list[str]:
     """Font families used on visible text with no loaded face (probe.md section 3).
 
-    A family with declared faces is missing when none loaded and one failed; one with no declared
-    face is missing when the machine does not draw it either. Still loading, or not known: not named.
+    Each list of families is read from the front, as the browser does. A family with declared faces
+    is missing when none loaded and one failed. One with no declared face is passed over when the
+    machine does not draw it, and named only when nothing later in the list is there. Still loading,
+    or not known: not named.
     """
-    out = []
+    out = {}
     for f in (fonts or {}).get("families", []) if isinstance(fonts, dict) else []:
-        faces = list(f.get("faces") or [])
-        if faces:
-            if "loaded" in faces or "error" not in faces:
-                continue
-            why = "its @font-face failed to load"
-        elif f.get("installed") is False:
-            why = "no @font-face and not installed here"
-        else:
-            continue
-        out.append(f"{f.get('family')} ({why}; first on {f.get('sel')})")
-    return out
+        absent = None
+        for c in [f, *(f.get("later") or [])]:
+            faces = list(c.get("faces") or [])
+            if faces and "loaded" not in faces and "error" in faces:
+                absent = (c.get("family"), "its @font-face failed to load")
+                break
+            if faces or c.get("installed") is not False:
+                absent = None
+                break
+            absent = absent or (c.get("family"), "no @font-face and not installed here")
+        if absent:
+            out.setdefault(absent[0], f"{absent[0]} ({absent[1]}; first on {f.get('sel')})")
+    return list(out.values())
 
 
 def judge(m: dict, tol: int = TOLERANCE_PX) -> dict:
@@ -761,7 +805,8 @@ def file_copy_note(url: str, rows: list[dict]) -> str | None:
             if res and any(FETCH_ERROR.search(e) for e in res.get("console_errors", [])):
                 return ("this is a file:// copy, and the browser blocks a page's own requests from file:// "
                         "(fetch, XHR, module scripts). Serve the page's folder over local http "
-                        "(python3 -m http.server, run in that folder) and probe the http://localhost URL; "
+                        "(python -m http.server 8000 --bind 127.0.0.1, run in that folder) and probe "
+                        "http://127.0.0.1:8000/; "
                         "these console errors stay findings until then.")
     return None
 
@@ -884,7 +929,7 @@ def _probe_row(browser, url: str, width: int, height: int, theme: str, opts: dic
         seen = _watch_errors(page)
         resp = _load(page, url)
         if opts["attr"] or opts["class"] or opts["vscode"]:
-            page.evaluate(JS_APPLY_THEME, [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"]])
+            page.evaluate(JS_APPLY_THEME, theme_args(theme, opts))
         m = _measure(page, opts)
         look = page.evaluate(JS_LOOK)
         page.screenshot(path=str(shot), full_page=True)
@@ -925,7 +970,7 @@ def _load(page, url: str):
     return resp
 
 
-def _view_once(ctx, url, view, width, theme, opts, vshot) -> dict:
+def _view_once(ctx, url, view, width, theme, opts, shot, vshot) -> dict:
     """One view on a fresh page in the row's context: load, theme, the view's own step, measure."""
     page = ctx.new_page()
     try:
@@ -933,14 +978,17 @@ def _view_once(ctx, url, view, width, theme, opts, vshot) -> dict:
         kind, value = view
         resp = _load(page, view_url(url, value) if kind == "hash" else url)
         if opts["attr"] or opts["class"] or opts["vscode"]:
-            page.evaluate(JS_APPLY_THEME, [theme, opts["attr"], opts["class"], opts["vscode"], opts["on"]])
+            page.evaluate(JS_APPLY_THEME, theme_args(theme, opts))
         if kind == "click":
             page.click(value, timeout=5000)
         m = _measure(page, opts)
         page.screenshot(path=str(vshot), full_page=True)
         status = resp.status if resp is not None else None
         m["console_errors"], m["page_errors"] = list(seen["console"]), list(seen["page"])
-        return {"m": m, "problem": evidence_problem(m, width, status, page.url, vshot)}
+        problem = evidence_problem(m, width, status, page.url, vshot)
+        if problem is None and shot.is_file() and vshot.read_bytes() == shot.read_bytes():
+            problem = "the view looks exactly like the page as loaded, so it did not open"
+        return {"m": m, "problem": problem}
     finally:
         page.close()
 
@@ -951,12 +999,28 @@ def _view(ctx, url, index, view, width, theme, opts, shot) -> dict:
     got = {"problem": None}
     for _ in range(2):
         try:
-            got = _view_once(ctx, url, view, width, theme, opts, vshot)
+            got = _view_once(ctx, url, view, width, theme, opts, shot, vshot)
         except Exception as err:
             got = {"problem": f"the view did not load or its step failed: {_first_line(err)}"}
         if got["problem"] is None:
             break
     return {"view": view_label(view), "screenshot": str(vshot), **got}
+
+
+def _light_look(browser, url: str, width: int, height: int, opts: dict) -> str | None:
+    """The page's light colours at this width, for a run without a light row; None when it did not load."""
+    ctx = browser.new_context(viewport={"width": width, "height": height}, color_scheme="light")
+    try:
+        page = ctx.new_page()
+        _load(page, url)
+        if opts["attr"] or opts["class"] or opts["vscode"]:
+            page.evaluate(JS_APPLY_THEME, theme_args("light", opts))
+        page.evaluate(JS_SETTLE)
+        return page.evaluate(JS_LOOK)
+    except Exception:
+        return None
+    finally:
+        ctx.close()
 
 
 def _attempt(browser, url, width, height, theme, opts, shot, ref_look) -> dict:
@@ -979,22 +1043,24 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
         except Exception as err:
             return EXIT_MISSING, _start_message(err)
         try:
-            base_look = None  # the page as loaded in a light context: the reference when no light row ran
             ctx = browser.new_context(viewport={"width": widths[0], "height": args.height}, color_scheme="light")
             try:
                 page = ctx.new_page()
                 page.goto(url, wait_until="load", timeout=30000)
                 mech = detect_mechanisms(page.evaluate(JS_COLLECT_CSS))
-                base_look = page.evaluate(JS_LOOK)
             except Exception:  # the rows below report the load failure per width
                 mech = detect_mechanisms("")
             finally:
                 ctx.close()
             opts = {"attr": args.theme_attr or mech["attr"], "class": args.theme_class or mech["class"],
-                    "vscode": args.vscode or mech["vscode"], "on": mech["on"], "sections": args.section,
+                    "vscode": args.vscode or mech["vscode"], "on": mech["on"], "vars": mech["vars"],
+                    "sections": args.section,
                     "views": [parse_view(v) for v in getattr(args, "view", [])]}
             themes, note = themes_for({**mech, "attr": opts["attr"], "class": opts["class"],
                                        "vscode": opts["vscode"]}, requested)
+            if opts["vscode"] and stand_in_vars(opts["vars"], "light"):
+                note += ("; any --vscode-* variable the page does not define got stand-in colours: this proves the fit, "
+                         "not the editor's real colours")
             guessed = mech["bare"] and requested is None and not (
                 mech["media"] or opts["attr"] or args.theme_class or opts["vscode"])
             rows, light_look = [], {}
@@ -1002,7 +1068,9 @@ def run(args, sync_api, url: str, out_dir: Path) -> tuple[int, str]:
                 for width in widths:
                     shot = out_dir / f"{width}-{theme}.png"
                     row = {"width": width, "theme": theme, "screenshot": str(shot)}
-                    ref = light_look.get(width, base_look)
+                    if theme != "light" and light_look.get(width) is None:  # colours can differ per width
+                        light_look[width] = _light_look(browser, url, width, args.height, opts)
+                    ref = light_look.get(width)
                     got = _attempt(browser, url, width, args.height, theme, opts, shot, ref)
                     if got["problem"]:  # one retry, then NOT-RUN (probe.md section 4)
                         got = _attempt(browser, url, width, args.height, theme, opts, shot, ref)
@@ -1066,7 +1134,11 @@ def main(argv: list[str] | None = None) -> int:
         print(INSTALL_MESSAGE, file=sys.stderr)
         return EXIT_MISSING
     out_dir = Path(args.out) if args.out else default_out_dir()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        print(f"uismith probe: usage error - cannot use --out {out_dir}: {err.strerror}", file=sys.stderr)
+        return EXIT_USAGE
     url, skeleton_note = prepare_target(url, path, out_dir, args.bare)
     if skeleton_note:
         print(f"uismith probe: {skeleton_note}", file=sys.stderr)

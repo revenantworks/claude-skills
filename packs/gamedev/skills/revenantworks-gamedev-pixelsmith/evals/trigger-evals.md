@@ -2,7 +2,7 @@
 
 Counts: 26 queries (12 should, 14 should-not, 5 pairs)
 
-Read each cold against name + description only. Provenance: **Re-anchored to v1.0.4, 2026-12-23**. derived from v1.0.0 (2026-08-29); re-anchored at v1.0.1, v1.0.2 and v1.1.0 (history in CHANGELOG.md; query 19 became the godotsmith near-miss at 1.1.0). **2026-10-01, pack-split unit PX, version unchanged at v1.1.0:** the description was rewritten for the `3d` mode and its brand pointer renamed to brandscribe, so every row was re-judged against the new text; rows 21-24 were added as two should / should-not pairs for the mode (count 24, 12 / 12). Run record in `evals/RESULTS.md`. **2026-10-01, pack-split unit FX5 (audit A5, PX-P2-2), version unchanged:** rows 25-26 added as should-not boundaries for comfyrunner and soundsmith, the two named siblings with no row (count 26, 12 / 14); judged cold against the current description, both route away. **Re-anchored to v1.0.2, 2026-12-08:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.0.7, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
+Provenance: re-anchored to v2.0.0, 2026-12-31. **Not run against the current description.** Give a fresh model only the names and descriptions of the pack's skills, ask which one starts for each query, and compare with the Expected column.
 
 | # | Query | Expected |
 |---|---|---|
@@ -35,12 +35,8 @@ Read each cold against name + description only. Provenance: **Re-anchored to v1.
 
 ## Edge notes
 
-Sharpest pair: 1 vs 14. Both are "my sprite looks wrong"; 1 names a second zoom level and terrain, 14 names one scale and no terrain. The description keys on *several zoom scales*, *vanishes against terrain*, and *zoomed out*; a single-scale polish ask carries none of those and stays off.
-
-Sibling pair: 1 vs 19 (added at v1.1.0, replacing a skillwright query so the count stays 10 / 10). Both say units vanish at mid; 1 is a complaint by eye and fires here, 19 asks for a clamp checked against arithmetic and belongs to godotsmith, per the pixelsmith ↔ godotsmith seam in `references/pack.md`.
-
-Second pair: 3 vs 18. An art bible to *build* fires; an art bible to *summarize* does not — the description claims building a style guide, not reading one.
-
-3D pairs: 21 vs 24 (both name a 3D render at pixel scale; 21 asks for art rules and fires, 24 asks for viewport setup and belongs to the engine side, per the pixelsmith ↔ godotsmith seam) and 22 vs 23 (both ask for a 3D style guide; 23 has no pixel grid, so it is general 3D art and stays off). Query 17 (LOD code swapping units to billboards) must still not fire after the description gained "billboard sprites": it asks for code.
-
-Tuning rule: misses on 1–10 → make the band and terrain triggers pushier; fires on 11–20 → tighten the boundary sentence (drawing, engine, brand).
+- **1 and 14:** both say "my sprite looks wrong". Query 1 names a second zoom level and a terrain. Query 14 names one scale and no terrain, and stays off.
+- **1 and 19:** both say units vanish at mid. Query 1 is a complaint by eye. Query 19 asks for a number checked against a bar, which is godotsmith's.
+- **3 and 18:** building a style guide starts the skill. Summing one up does not.
+- **21 and 24, 22 and 23:** art rules for pixel art in 3D start it. Viewport setup is the engine's, and a 3D style with no pixel grid is general 3D art.
+- **17** asks for code and must stay off although the description says "billboards".

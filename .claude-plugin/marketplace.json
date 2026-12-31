@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "revenantworks",
-  "description": "The Revenantworks skills marketplace — every Revenantworks Agent Skill pack. Each pack installs as one plugin; every skill inside stands alone.",
+  "description": "All Revenantworks Agent Skills: five packs, 21 skills. Each pack installs as one plugin, and every skill in it works alone.",
   "owner": {
     "name": "Revenantworks"
   },
@@ -10,8 +10,8 @@
       "name": "foundation",
       "displayName": "Revenantworks Foundation",
       "source": "./packs/foundation",
-      "description": "Ten standalone wrights: skillwright (skills & packs, their eval suites, slims and trigger diagnosis), promptwright (prompts & model tiers), grillwright (the interview before any build), agentwright (agent systems), rigwright (standing Claude config), dispatchwright (fan-out dispatch), handoffwright (committed session handoffs), landwright (landing on main), pacewright (usage pacing), scoutwright (Claude platform change watch). Each works alone.",
-      "version": "1.6.0",
+      "description": "Six skills for working well with an AI tool: promptwright (prompts, and the model for a task), skillwright (skills and their tests), rigwright (standing rules, and agents that run alone), dispatchwright (splitting a big job over agents, and plan usage), handoffwright (questions before a build, and handing work to a new session), landwright (getting work onto main, and why a check is red). Each works alone.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -22,14 +22,14 @@
         "token-optimization",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "gamedev",
       "displayName": "Revenantworks Gamedev",
       "source": "./packs/gamedev",
-      "description": "Game-development skills on the -smith motif. Five members: pixelsmith (pixel art that reads at several zoom scales), godotsmith (Godot 4.x conventions and proof a build is green), soundsmith (game audio judged by numbers), slicesmith (the test-first coding loop), uismith (menus, HUD and dashboards with a fit probe at every width and theme). Standard-library scripts allowed when declared; Playwright is uismith's one optional package.",
-      "version": "1.6.0",
+      "description": "Five skills for making games: godotsmith (proof that a Godot 4 build really works, and release checks for addons), slicesmith (small steps, test first), pixelsmith (pixel art that still reads when the player zooms out), soundsmith (game sound judged by numbers), uismith (menus, HUD and web pages that fit every width). Playwright is the one optional package, for uismith. Each works alone.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -42,14 +42,14 @@
         "godot",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "localops",
       "displayName": "Revenantworks Localops",
       "source": "./packs/localops",
-      "description": "Skills for running work on this machine, one program per runner. Seven members: lmstudiorunner (local LM Studio models, verified), comfyrunner (ComfyUI renders behind GPU guards), dockerrunner (Docker Desktop and WSL), duckrunner (DuckDB over a repo's data files), whisperrunner (local transcripts with whisper.cpp), hypervrunner (Hyper-V VMs and Windows Sandbox), obsrunner (OBS Studio, read-only by default, and FFmpeg post-processing). Each routes on its own description and works alone.",
-      "version": "1.1.0",
+      "description": "Two skills for programs on your own computer: comfyrunner (pictures, video and sound with ComfyUI, each job checked first so a heavy one does not take the PC down) and whisperrunner (speech to text with whisper.cpp, and clips from recordings with FFmpeg). You install those programs yourself. Each works alone.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -67,14 +67,14 @@
         "privacy",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "scribe",
       "displayName": "Revenantworks Scribe",
       "source": "./packs/scribe",
-      "description": "Skills on the -scribe motif for words and knowledge. Six members: researchscribe (graded research verdicts, playbooks and reports), brandscribe (brand definitions, design systems and voice files), commscribe (messages and docs shaped to their channel, with a fact check), lorescribe (a fiction project's story bible and canon checks), vaultscribe (an LLM-maintained knowledge vault with lint checks), filmscribe (narrated map and 3D film pages). Each routes on its own description and works alone.",
-      "version": "1.8.0",
+      "description": "Five skills for words and knowledge: researchscribe (answers with graded sources), brandscribe (a brand's names, colours and voice in plain files), commscribe (messages and documents that fit their channel, facts checked), vaultscribe (a knowledge vault your AI tool keeps up to date), filmscribe (narrated map and 3D films). Each works alone.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -87,14 +87,14 @@
         "knowledge-base",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "warden",
       "displayName": "Revenantworks Warden",
       "source": "./packs/warden",
-      "description": "Skills that guard what Claude writes or manages. Four members: shieldwarden (leak and injection scans, naming and identity policy, names that advertise secrets, gated history rewrites that never push), trustwarden (pre-install vets of third-party code), keywarden (credential lifecycle, fingerprints only), gatewarden (runtime permission policy, owner-installed hooks, a settings map, and disk space and Claude's reach from evidence). Each routes on its own description and works alone.",
-      "version": "1.6.0",
+      "description": "Three skills that guard what your AI tool writes and touches: shieldwarden (secrets and personal data before you publish), trustwarden (checks other people's code before you install it), gatewarden (permission rules that hold, and four optional hooks). They come as files you install yourself; no skill installs anything. Each works alone.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -105,28 +105,13 @@
         "permissions",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
-    },
-    {
-      "name": "pacewright",
-      "source": "./featured/pacewright",
-      "description": "Paces a Claude subscription's usage — how fast to spend this week, what can still run at N% weekly, whether planned work fits before a reset. Reads the 5-hour, weekly, per-model and CI-minutes meters, sets a spend mode (normal, pace, turbo, overnight, work-day, owner-away, reset-eve) and re-cuts waves that don't fit. Use when something ate usage overnight, CI minutes run low, context runs high (compact or clear?), a new model needs a measured baseline, or which skill or subagent used tokens; or say /rw-pacewright (check, mode, fit, context, uba, baseline, spend, refresh). The plan table is dispatchwright's; the handoff, handoffwright's; the meter statusline, rigwright's; cutting CI time, landwright's.",
-      "version": "1.1.13",
-      "license": "Apache-2.0",
-      "category": "productivity",
-      "keywords": [
-        "agent-skills",
-        "skills",
-        "featured"
-      ],
-      "repository": "https://github.com/revenantworks/claude-skills",
-      "displayName": "Revenantworks Pacewright"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "whisperrunner",
       "source": "./featured/whisperrunner",
-      "description": "Transcribes local audio and video to txt, srt, vtt and json with timestamps using whisper.cpp, and proves which backend ran. Trigger to transcribe, caption or subtitle a recording, meeting, podcast or video locally; to pick a Whisper model for this GPU or estimate a batch; when a transcript is empty, cut short or repeating; when Whisper ran on the CPU or a pasted log must prove the GPU ran; when it shares the GPU with LM Studio or ComfyUI; or say /rw-whisperrunner (audit, check, plan, run, status, refresh). Never a cloud API or a download. Voice-overs are comfyrunner's; clips and burned-in captions obsrunner's; game audio soundsmith's; summarising transcripts lmstudiorunner's.",
-      "version": "1.0.7",
+      "description": "Turns local audio and video into text and subtitles with whisper.cpp, and cuts recordings into clips with FFmpeg. Shows whether the graphics card did the work, and checks each transcript for gaps and loops. Use it to transcribe, caption or subtitle a recording, meeting or podcast on this machine; to pick a Whisper model; when a transcript is empty, short or repeating; to cut a clip, make it vertical, burn in captions, set the loudness, find moments or write chapters; or to line up a recorded playtest with the game's log. Or say whisperrunner. Nothing is uploaded or downloaded. Voice-overs are comfyrunner's; titles commscribe's; game audio soundsmith's; narrated films filmscribe's.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -134,14 +119,14 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Whisperrunner"
     },
     {
       "name": "trustwarden",
       "source": "./featured/trustwarden",
-      "description": "Vets third-party skills, plugins, MCP servers, GitHub Actions and model weights before install, with a verdict (PASS, CONDITIONAL, HOLD, FAIL) and install terms. Trigger on any should-I-install question, even with its files or hooks pasted in or a scan already clean; is this skill safe, vet this MCP server, check this GitHub Action, is this checkpoint safe or commercially usable, what does this installer write, a licence check before a fold-in, what changed in a plugin update; or say /rw-trustwarden (vet, revet, terms, refresh). Uses skillspector, zizmor, pinact and Scorecard when present; lists files no scanner read. Runtime permissions are gatewarden's; secrets shieldwarden's; your own skills skillwright's; sandboxing a download hypervrunner's.",
-      "version": "1.0.21",
+      "description": "Checks someone else's skill, plugin, MCP server, GitHub Action or AI model file before you install it, and answers yes, yes with conditions, not yet, or no. Trigger on should I install this, is this skill safe, vet this MCP server, check this GitHub Action, what does this installer write, can I sell what this model makes, a licence check before copying code in, what changed in a plugin update, where can I open an unknown download; or say trustwarden (vet, revet, licence, sandbox). Lists every file, says which ones nobody could read, names the exact commit to pin. Never installs or runs the thing. Permission rules are gatewarden's; leaked secrets shieldwarden's; your own skills skillwright's.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -149,14 +134,14 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Trustwarden"
     },
     {
       "name": "brandscribe",
       "source": "./featured/brandscribe",
-      "description": "Keeps several brand definitions and turns one into a Claude Design System, DESIGN.md, VOICE.md or guide. Trigger to define a brand, palette, type or voice; turn a style guide or site into tokens; make, connect or sync a design system; audit brand drift (off-palette colours, old names); pass or fail a page against a brand, or apply one to a README or generated output; or say /rw-brandscribe (setup, build, export, sync, audit, gate). Microcopy and messages are commscribe's; React libraries design-sync's; charts dataviz's; canon lorescribe's; UI critique and fit uismith's; brand music soundsmith's; no logos.",
-      "version": "1.1.23",
+      "description": "Keeps a brand's written definition (names, colours, type, marks, voice) in plain files, turns it into what other work reads, and checks that work against it. Use to define a brand from a style guide, PDF or website; write a repo's DESIGN.md, VOICE.md or a one-page brand guide; build or re-sync a Claude Design System; audit a repo or site for off-palette colours and old names; pass or fail a page against the brand; apply a stored brand to a README or generated output; or say brandscribe (build, export, sync, audit, gate). Not for wording a message (commscribe), a screen's layout or fit (uismith), brand music (soundsmith), drawing a logo, or putting a React component library into Claude Design.",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -164,14 +149,14 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Brandscribe"
     },
     {
       "name": "pixelsmith",
       "source": "./featured/pixelsmith",
-      "description": "Directs pixel art that must read at several zoom scales at once — per-scale palette and silhouette rules, terrain-versus-unit contrast, a one-scene look test, and briefs for an artist or image generator. Trigger when a game renders one world through zoom bands or levels of detail, a pixelated 3D or 2.5D band with billboards included; when a sprite, unit or icon vanishes against terrain zoomed out; for a cross-band look test or pixel-art style guide; or say /rw-pixelsmith (test, brief, audit, 3d). Works from a described scene. Drawing is an art tool's job; rendering and LOD code the game's engineering; a brand palette brandscribe's; game audio soundsmith's.",
-      "version": "1.0.7",
+      "description": "Checks that small game art can still be read when the player zooms out. Use it to set brightness and size rules for a pixel-art game, test sprites on one scene at every zoom level, write a brief for an artist or an image generator, or find out why units vanish against the ground. It measures the brightness gap between a sprite and what is behind it and says what to fix first. Also for \"my huts disappear when I zoom out\", map icons, a pixel-art style guide, and pixel sprites on billboards that blur in a 3D or 2.5D view. Not for drawing the sprite, running an image model (comfyrunner), menus and HUD (uismith), brand colours (brandscribe), game audio (soundsmith) or engine code (godotsmith).",
+      "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
       "keywords": [
@@ -179,44 +164,8 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Pixelsmith"
-    },
-    {
-      "name": "shroud",
-      "source": "./mods/shroud",
-      "description": "Revenantworks shroud mod for Claude Code 2.1.287+: masks secrets (its own shapes plus the gitleaks rule set), stream keys and, if you turn them on, personal data and your own word list before Claude reads them (restoring a value only into the gitignored file it came from), flags a credential keywarden marked for rotation, and marks web, MCP and mail results and messages from routines or other sessions as data. Kept apart from the vigil plugin, so safety never depends on the dashboard. Refuses a save or shell write that would replace a real secret with a placeholder, and any tool call that would change the mods switch file; keeps no record beyond a health file of counts and times; contacts no service. A safety net, not a guarantee.",
-      "version": "1.1.4",
-      "license": "Apache-2.0",
-      "category": "productivity",
-      "keywords": [
-        "mods",
-        "hooks",
-        "claude-code",
-        "optional"
-      ],
-      "repository": "https://github.com/revenantworks/claude-skills",
-      "displayName": "Revenantworks Shroud"
-    },
-    {
-      "name": "vigil",
-      "source": "./mods/vigil",
-      "description": "Revenantworks dashboard mod for Claude Code 2.1.287+: which skills are enabled and how each fires (slash or automatic), failures, likely misroutes, tokens and cost by skill; the 5-hour, weekly, context and cache meters on the status line; health (mods loaded, hook drift, gatewarden's event counts); background tasks; and a suggestion queue that proposes, never builds. /rw-vigil opens it; Claude reads it only through vigil_read. Counts only, never text, except vigil_read's tasks view, which shows each task's name and last output line; counts stay in this session until /rw-vigil records on.",
-      "version": "1.0.15",
-      "license": "Apache-2.0",
-      "category": "productivity",
-      "keywords": [
-        "mods",
-        "hooks",
-        "claude-code",
-        "optional"
-      ],
-      "repository": "https://github.com/revenantworks/claude-skills",
-      "displayName": "Revenantworks Vigil"
     }
-  ],
-  "renames": {
-    "dash": "vigil",
-    "privacy": "shroud"
-  }
+  ]
 }

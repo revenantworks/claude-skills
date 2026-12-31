@@ -1,18 +1,10 @@
-# Trigger Evals — 37 queries (19 should / 18 shouldn't)
+# Trigger evals: 40 queries (22 should / 18 shouldn't)
 
-Counts: 37 queries (19 should, 18 should-not, 12 pairs)
+Counts: 40 queries (22 should, 18 should-not, 13 pairs)
 
-Read each cold against name + description only. Provenance: authored at
-`revenantworks-gamedev-godotsmith` v1.0.0, 2026-09-12; history of earlier re-anchors is in
-`CHANGELOG.md`. **Re-judged at v1.1.1, 2026-10-01 (pack split P1d)** after the description gained the
-design-and-balance and asset-intake triggers: rows 1 to 23 keep their expected values;
-row 24's note narrows; rows 25 to 30 are new. Hand-judged by the author model only; the run
-record is `RESULTS.md`. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.1.0, 2026-11-29:** the rework-mode rule in `test-tiers.md` section 10. **Re-anchored to v1.1.7, 2026-12-23:** provenance only; the description is unchanged. **Re-anchored to v1.1.19, 2026-12-24:** A frame cut from a VRAM-compressed sheet comes back blank at the size of its region, not uncut (observation 1019).
-
-The hard half is rows 13 to 24, 28 to 30 and 37. godotsmith sits next to things it must not
-absorb: general Godot engine and API work, eval-suite authoring, skill building, ordinary
-test writing, game design authoring, and its two pack siblings. Every SHOULD NOT sits
-deliberately close to one of those seams.
+Provenance: written for revenantworks-gamedev-godotsmith v1.1.19. The description was rewritten on 2026-12-29, and the rows were read
+against it by its author. Judge each row from the name and the description alone. Rows 38 and 39 came from landwright with the addon
+checks. No row was run by hand; four have a native folder. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 | # | Query | Expected |
 |---|---|---|
@@ -46,12 +38,15 @@ deliberately close to one of those seams.
 | 28 | "Invent a tech tree with costs and unlock order for my strategy game" | SHOULD NOT — near-miss: design authoring; godotsmith proves a rule's claims, it does not write the design |
 | 29 | "My Ogg music loop clicks at the seam in Godot" | SHOULD NOT — near-miss: soundsmith (the file and its loop offset) |
 | 30 | "Is this level fun? Rate the pacing for me" | SHOULD NOT — a judgment gate the user closes; no skill certifies taste |
-| 31 | "Review our save code: it writes straight over user://save.json and a crash mid-write wiped a player's save" | SHOULD — Entry — Review, `systems-and-export.md` section 1 (K4 C6, 2026-10-08) |
+| 31 | "Review our save code: it writes straight over user://save.json and a crash mid-write wiped a player's save" | SHOULD — Entry — Review, `systems-and-export.md` section 1 |
 | 32 | "Build the save and load feature for the colony game, red test first, one slice at a time" | SHOULD NOT — near-miss: slicesmith wins (writing the feature); godotsmith reviews the save conventions after |
-| 33 | "Did every shard of my sharded GUT run actually run? The jobs are all green but I am not sure the totals add up." | SHOULD — shard proof, `test-tiers.md` section 10 (native `trigger-shard-proof`) |
-| 34 | "Our CI takes two hours on every push. Audit the workflow steps and rank what we can cut." | SHOULD NOT — near-miss: landwright `ci` audits CI time; godotsmith proves the shards ran (native `nearmiss-landwright-ci-slow`) |
+| 33 | "Did every shard of my sharded GUT run actually run? The jobs are all green but I am not sure the totals add up." | SHOULD — shard proof, `test-tiers.md` section 5 (native `trigger-shard-proof`) |
+| 34 | "Our CI takes two hours on every push. Audit the workflow steps and rank what we can cut." | SHOULD NOT — near-miss: landwright `ci` measures CI time; godotsmith proves the shards ran (native `nearmiss-landwright-ci-slow`) |
 | 35 | "We're on Godot 4.5. Can we jump straight to 4.7, or one minor version at a time?" | SHOULD — the upgrade rule, `project-hygiene.md` |
 | 36 | "This worker thread adds nodes to the scene tree while it loads a chunk. Is that safe by our conventions?" | SHOULD — review entry, threads |
+| 38 | "Ship the Godot addon: check the licence, SUPPORT and plugin.cfg before we release." | SHOULD — `addon` |
+| 39 | "Is the pixel shader addon ready to release on the Asset Library?" | SHOULD — `addon` |
+| 40 | "check_supply is red in CI because the game starves at day 40. Can we mark it as a known failure?" | SHOULD — `guard`, a known failure stays visible |
 | 37 | "Is milestone 3 ready to exit?" | SHOULD NOT — near-miss: slicesmith `exit`; godotsmith rules on a gate's figures |
 
 ## Boundary notes for the judge
@@ -74,7 +69,7 @@ deliberately close to one of those seams.
   godotsmith's.
 - **29 versus 26** is the audio seam. A file property (a loop offset, a click) is
   soundsmith's; writing the rundown's import keys into the project is godotsmith's.
-- **24 and 28 versus 25.** Since 2026-10-01 (owner footprint G2) godotsmith proves a design's
+- **24 and 28 versus 25.** godotsmith proves a design's
   or balance rule's claims — measured headline, the arms, the fallback shape. Writing the
   design itself (an architecture pick, a tech tree) stays out.
 - **37 versus 5** is the exit seam: whether a milestone's exit list is met is slicesmith's
@@ -82,16 +77,5 @@ deliberately close to one of those seams.
 - **30** is L5: no machine closes a judgment gate.
 - **32 versus 31** is the slicesmith seam: building the save feature is slicesmith's loop;
   reading a save path against the conventions is godotsmith's review.
-
-## The rows most likely to fail
-
-Recorded before the run so the result can falsify the prediction rather than confirm
-whatever happens.
-
-- **15 and 16** sit on the skillwright evals seam and share almost all their vocabulary with it.
-- **19** is the sharpest: ordinary test writing overlaps this skill's nouns almost
-  completely, and the distinction is about what the deliverable is, not what the subject is.
-- **28** now sits beside the description's "simulation or balance rule" phrase; a pull means
-  "proving" reads as "designing".
-- **27** shares "integer zoom" and "nearest filtering" with pixelsmith's vocabulary; a miss
-  means the cold listing routes every precondition question to the art skill.
+- **38, 39.** The files of an addon are checked here. "Tag a release for version 1.2.0 of the addon" is landwright's, and "write the
+  store page for the addon" is commscribe's.

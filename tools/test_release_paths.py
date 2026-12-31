@@ -24,7 +24,8 @@ def _bare_env():
     return env
 
 
-RETIRED = ("brandwright", "commwright", "lorewright", "evalwright", "tokenwright")
+RETIRED = ("brandwright", "commwright", "lorewright", "evalwright", "tokenwright",
+           "agentwright", "grillwright", "pacewright")
 
 
 class TestUnsetPathVars(unittest.TestCase):

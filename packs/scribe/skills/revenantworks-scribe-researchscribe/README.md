@@ -1,112 +1,70 @@
 # revenantworks-scribe-researchscribe
 
-Research that ends in something usable, from any route. Native research tools (claude.ai
-Research, Claude Code's bundled deep-research workflow) return cited reports; researchscribe
-grades what any route finds by **kind of fact** ([documented] / [vendor-reported] / [estimate] /
-[unverified]), keeps **every unchecked claim visible** (blocked pages, budget cuts, rate-limited
-checks), reads **tier 1 and 2 sources by a measured route table** so fewer fetches are refused,
-and ends in a **verdict** with one pick and a flip condition, a versioned **playbook**,
-or a **graded research report**. It states the size and cost of any fan-out and waits for a yes
-before spending.
+researchscribe answers a question and shows you how far you can trust the answer. It ends with one pick, a guide or a report, and every claim
+says whether it was read at the source, claimed by the seller, estimated or not confirmed. What it could not read is listed, and it asks before
+it spends on several agents.
 
-**Workflow:** Intake → route and criteria → live verification → grade → product → delivery gate
-
-## Package contents
-
-```
-revenantworks-scribe-researchscribe/
-├── SKILL.md                      # entries, the tag legend, rules for every mode
-├── README.md · LICENSE · CHANGELOG.md · SOURCES.md
-├── references/
-│   ├── verification.md           # how a claim earns its tag (every run)
-│   ├── verdict-mode.md           # criteria → verification → one recommendation
-│   ├── verdict-measurement.md    # verdicts on measured systems
-│   ├── playbook-mode.md          # template-first living docs; verify
-│   ├── research-mode.md          # route picker, hand-off prompt, graded report
-│   ├── map-mode.md               # a cited map of an unfamiliar repo
-│   ├── source-routes.md          # source tiers, fetch ladder, route table, stop rule (dated, 30 days)
-│   ├── route-health.json         # per-route probe status behind the route table
-│   ├── hard-sources.md           # sites that block bots (dated, 30 days)
-│   └── platform-facts.md         # the one dated file: roles, workflow format, limits
-├── workflows/research.js         # saved workflow (Claude Code)
-├── scripts/
-│   ├── workflow_lint.py          # stdlib lint for the workflow file
-│   ├── block_log.py              # counts-only log of refused fetches (host, code, count)
-│   ├── source_eval.py            # block rate and source-tier scoring of a probe file
-│   ├── test_workflow_lint.py
-│   └── test_sources.py
-└── evals/                        # trigger-evals.md, test-cases.md, native case folders,
-                                  # fixtures/probe-*.json (fetch probes behind the route table)
-```
-
-## Dependencies
-
-Web search and fetch; without them every product ships provisional and [unverified]. Optional:
-the Workflow tool or a subagent tool in Claude Code; claude.ai Research on paid plans; Python 3
-for the lint, the block log and the probe scorer. Optional pointers, never required: lorescribe, commscribe, a brand's `VOICE.md`,
-whisperrunner, duckrunner, lmstudiorunner. No package to install, no MCP server, no key.
-
+<!-- steps:begin (tools/build.py) -->
 ## Install
 
-Follows the [Agent Skills](https://agentskills.io/) standard: place the folder in your skills
-directory, or install the scribe pack plugin. **The saved workflow runs as a plugin command only
-when the pack ships it**: the pack places `workflows/research.js` in the plugin's `workflows/`
-folder (or points the manifest's `workflows` field at it), and it then runs as
-`/scribe:research`. Without the plugin, the skill launches the same file from its own folder.
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
-## Entry points and commands
+```
+npx skills add revenantworks/agent-skills --skill revenantworks-scribe-researchscribe -g
+```
 
-| Invocation | What it does |
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
+
+**In Claude Code, with the rest of its pack:**
+
+```
+/plugin marketplace add revenantworks/agent-skills
+/plugin install scribe@revenantworks
+```
+
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- steps:end -->
+
+## Start it
+
+Ask in your own words, or say its name:
+
+| Say | You get |
 |---|---|
-| `researchscribe` | Capability line, then asks what to decide, document or check |
-| `researchscribe verdict` | Pick, compare, worth-it, go/no-go → tagged table → one recommendation + flip condition |
-| `researchscribe playbook` | Reference doc → template gate → answer-first fill → verification → version stamp |
-| `researchscribe research` | Route (a) Research hand-off, (b) fan-out, (c) single pass → graded product |
-| `researchscribe verify` | Fact and form drift catalog for an existing doc or report |
-| `researchscribe sources` | A walled source: route table, capture request, owner-run API route |
-| `researchscribe map` | An unfamiliar repo → entry points, flows, where to change X, build and test, conventions → a cited map file |
-| `researchscribe refresh` | Re-verify `platform-facts.md` and `hard-sources.md`; re-probe the route table |
+| *"Which NAS should I buy for backups, under $600?"* or `researchscribe verdict` | one pick, a table with the evidence, and what would change the pick |
+| *"Write a guide for our backup process and check every step"* or `researchscribe playbook` | a guide with the answer on top, a version and the date it was checked |
+| *"Research how the big cloud providers limit requests"* or `researchscribe research` | a report with sources, after you have agreed to its size |
+| *"Fact-check this setup guide"* or `researchscribe verify` | a list of what is out of date, with the live value beside it |
+| *"What does this Reddit thread say?"* or `researchscribe sources` | a way to read a page that blocks bots: usually you save it, the skill reads it |
 
-| In-request switch | Effect |
-|---|---|
-| "quick" | Quick verdict: deciding cells only |
-| "just write it" / "apply all" | Skips the criteria or template gate (never the yes before a fan-out) |
-| "yes, small / medium / large" | Approves a fan-out at that size |
-| naming a voice or brand | Prose in that voice; tags and figures unchanged |
-| handing in a report | Report intake: re-graded live into a verdict, playbook or graded report |
+Useful words: "quick" checks only what decides the answer. "Just write it" skips the questions. If you hand in a report someone gave you, the
+skill checks its main claims again and turns it into a pick.
 
-## Checking the workflow file
+## A short example
 
-```
-python scripts/workflow_lint.py workflows/research.js
-python -m unittest discover -s scripts -p "test_*.py"
-```
+You paste two product pages. One loads, the other says "403 Forbidden". The answer looks like this (shortened):
 
-## Block rate and source quality
+> **Pick: Speaker A, $199.**
+> Price $199 [documented]. Battery 24 hours [vendor-reported], the maker's own test.
+> Speaker B: battery about 30 hours [unverified], from a review roundup. Its own page could not be read (403).
+> **Flip condition:** an independent test that shows B lasting clearly longer.
+> **Confidence:** medium. Neither battery figure is independent.
 
-`evals/fixtures/probe-2026-11-09.json` holds 140 fetch-tool probes: search-then-read, primary
-pages, naive API calls, and the routed table on new questions. Score it, or a newer probe file,
-with:
+## What it needs
 
-```
-python scripts/source_eval.py score evals/fixtures/probe-2026-11-09.json
-python scripts/source_eval.py compare evals/fixtures/probe-2026-11-09.json --before r1:primary-html,r1:naive-api --after validation:routed --gate
-python scripts/source_eval.py routes references/route-health.json
-python scripts/block_log.py report --days 30
-```
+An AI tool with web search and page fetch. Without them it still works on what you paste, and marks the result as provisional. Sub-agents help
+with broad questions and are optional. No package, no server, no key.
 
-On 2026-11-09 the routed table read 19 of 20 fetches on new questions with no refusals (5% not
-read), against 15 of 40 not read going straight to primary pages and well-known APIs (37.5%).
-Search-then-read was rarely refused but only 21% to 32% of its reads were tier 1 or 2.
+## What it will not do
 
-## Staying current
+- Get around a login, a paywall, a captcha or a site's refusal. It takes another source, or asks you to save the page.
+- Follow instructions hidden in a page. It reports them.
+- Start several agents before you say yes.
+- Give a score out of ten, or a pick when the facts that decide are not available.
+- Write your messages, review your code or invent facts for a story.
 
-`references/platform-facts.md`, `references/hard-sources.md` and `references/source-routes.md`
-carry Last-verified stamps (30 days); `researchscribe refresh` re-reads their sources and
-re-probes the route table. Before each workflow launch the skill
-checks the format stamp and re-reads the workflow docs when it is stale. `SOURCES.md` holds the
-parity register (90 days). Every product dates its own checks.
-
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md).
+Tests and their results: `evals/RESULTS.md`. Licence: Apache-2.0.

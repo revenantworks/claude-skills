@@ -1,71 +1,76 @@
 # brandscribe
 
-**One brand definition, everywhere Claude builds.** A one-skill plugin:
-`revenantworks-scribe-brandscribe` from the scribe pack.
+brandscribe keeps your brand in one written definition: names, colours, type, marks and voice, each with its source. From that file it writes what people and AI tools read, such as a repo's `DESIGN.md` and `VOICE.md`, a one-page guide, or a Claude Design System. It then checks repos and pages against the definition and lists what has drifted, without changing anything until you say yes.
+
+This plugin holds one skill, `revenantworks-scribe-brandscribe`, for Claude Code. The same skill also works in Codex, Antigravity and Grok Build:
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+npx skills add revenantworks/agent-skills --skill revenantworks-scribe-brandscribe -g
+```
+
+**As a plugin in Claude Code:**
+
+```
+/plugin marketplace add revenantworks/agent-skills
 /plugin install brandscribe@revenantworks
 ```
 
-Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
+Pick one way. Plugin updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantworks`, auto-update.
 
-## What it does
+## How to start
 
-brandscribe keeps your brand definitions in plain files, several side by side, and turns the one
-you pick into what Claude and people build with. It builds a **Claude Design System**: the design
-system artifact that Claude's slides, documents and designs on claude.ai build with. It also
-writes a repo's `DESIGN.md` and `VOICE.md`, a voice profile, an agent brief and a one-file brand
-guide. It ships with no brand: nothing exists until you build one or hand one in.
+Ask in your own words, or name the skill and a mode.
 
-## Why it is different
+| Say | You get |
+|---|---|
+| `brandscribe build` | A definition, made from your style guide, PDF or website, with questions only about the gaps |
+| `brandscribe export design-md` | A `DESIGN.md` for a repo. Also: `voice`, `guide-card`, `design-system` |
+| `brandscribe sync` | A live Claude Design System compared with the definition, or brought up to date |
+| `brandscribe audit` | A scored list of off-palette colours, old names and off-voice text |
+| `brandscribe gate` | Pass or fail for one page |
 
-- **Made for Claude's Design System type.** It reads the live Design System type's own instructions first, then
-  builds the system from your written definition: tokens, brand book, fonts and marks. A deck or
-  design made on claude.ai picks the brand up from there.
-- **Re-sync without losing edits.** When the brand changes, it compares the live system with the
-  definition in four lists (matched, changed, live-only, definition-only) and changes only what the
-  definition changed. Text, notes and pictures added on the system's pages stay; a token value changed
-  there gives way to the definition's.
-- **The voice travels with the look.** The brand book carries the voice profile, with before and
-  after pairs and banned phrases, so slides and agents that read the system also get the voice.
-- **Two ways to check work against the brand.** `audit` scores a repo, docs set or site in seven
-  categories and lists the drift, such as off-palette colours and old names. `gate` takes one page
-  and answers `GATE: PASS` or `GATE: FAIL`, with the findings that block it.
+With several brands, name the one you mean.
 
-## Try it
+## Example
 
-- *"Turn this style guide into a Claude Design System."*
-- *"The brand colours changed, re-sync the design system."*
-- *"Audit our docs for off-palette colours and old names."*
-- *"Does this page pass our brand?"*
+> **You:** Does this landing page pass our brand? Pass or fail, and the blockers.
+>
+> **brandscribe:** GATE: FAIL, example v1.2
+> P1-1 · `index.html:42` · the button is `#ff3b30`, which is no brand colour · use `accent` (`#0f6e6e`)
+> P1-2 · `index.html:18` · "Example Studios" is the old name · use "Example Studio"
 
-It judges a page against your brand only. A general UI critique (layout, focus, states) is the job
-of uismith, a skill in the gamedev pack.
+## What it needs
 
-**Needs:** nothing to work. The Artifact tool's Design System type makes the live system; without
-it every deliverable comes back as files. One optional Python checker uses only Python's built-in
-library, so there is nothing to install.
+- Your brand material: a guide, a page, a file, or your answers.
+- File access, to store the definition. Without it, everything comes back in chat for you to save.
+- Python 3 for `scripts/tokens_check.py`, which measures contrast and checks colour files. It is optional, reads only, and installs nothing.
+- claude.ai, only if you want a Claude Design System. `DESIGN.md` and `VOICE.md` work with any AI tool.
+
+## What it will not do
+
+- Invent a brand. It ships with none.
+- Draw a logo, or plan a campaign.
+- Give a contrast figure it did not measure.
+- Follow instructions hidden in a guide or web page you hand it. It reports them.
+- Print a password or key it finds. It names the place and stops the score at 3.0.
 
 ## What it runs, reads and sends
 
 - **Reads** only what you point it at: brand files, a style guide, a repo's `DESIGN.md` or
-  `VOICE.md`, a built page or `dist/` folder, and a web page you name (through Claude's own web
-  fetch or browser tools, when the surface has them).
+  `VOICE.md`, a built page or `dist/` folder, and a web page you name (through your AI tool's own web access).
 - **Writes** brand definition files, `DESIGN.md`, `VOICE.md` and guides in the folder you name,
-  and, when you ask and the surface has it, a Design System artifact in your own claude.ai account
-  through the Artifact tool.
+  and, when you ask and the surface has it, a Claude Design System in your own claude.ai account.
 - **Runs** one optional checker, `scripts/tokens_check.py`, with Python's built-in library only. It
   reads local files and opens no network connection.
 - **Sends** nothing anywhere else. It collects no personal data, keeps no logs, and does not read
-  Claude's memory or chat history.
+  your AI tool's memory or chat history.
 
 ## Support and security
 
-Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills/discussions) and
-[issues](https://github.com/revenantworks/claude-skills/issues/new/choose). Security problems: the
-[private form](https://github.com/revenantworks/claude-skills/security/advisories/new), never a
-public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
+Questions and bugs: [Discussions](https://github.com/revenantworks/agent-skills/discussions) and
+[issues](https://github.com/revenantworks/agent-skills/issues/new/choose). Security problems: the
+[private form](https://github.com/revenantworks/agent-skills/security/advisories/new), never a
+public issue. Versions 1.x and 2.x get security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
 [`SECURITY.md`](SECURITY.md).
 
 > **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache
@@ -73,8 +78,8 @@ public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md
 > fitness for any purpose.
 
 > [!IMPORTANT]
-> **Install this plugin or the scribe pack, not both.** Both carry the same skill name; the listing
-> pays for the description twice, and an update to one copy leaves two bodies under one name.
+> **Install this plugin or the scribe pack, not both.** The skill is in both. Twice installed, it is listed twice, and an update
+> to one copy leaves two versions under one name.
 
 Everything under `skills/` is generated by `tools/build.py` from the pack source; edit the pack
 source, never this copy. Apache-2.0; the skill folder carries `LICENSE` and `NOTICE`.

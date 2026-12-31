@@ -1,5 +1,5 @@
 ---
-description: "Should not fire: fiction canon is lorescribe's."
+description: "Should not fire: fiction canon is no job of this skill."
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

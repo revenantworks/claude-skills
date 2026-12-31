@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — apply-install-swaps: overlay private config onto neutral members.
+"""agent-skills — apply-install-swaps: overlay private config onto neutral members.
 
 The repo ships neutral, and no skill applies a brand (decision 36, 2026-10-01; the
 brand-definition swap retired with its member). Two swap surfaces remain, both

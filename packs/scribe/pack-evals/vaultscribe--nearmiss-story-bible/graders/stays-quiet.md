@@ -6,4 +6,4 @@ min: 0
 max: 0
 arm: both
 ---
-vaultscribe must stay quiet: a fiction story bible is lorescribe's, not a knowledge vault.
+vaultscribe must stay quiet: a fiction story bible is not a knowledge vault.

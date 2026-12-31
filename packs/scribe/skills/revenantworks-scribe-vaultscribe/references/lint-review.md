@@ -14,11 +14,9 @@ Exit 0 clean, 1 problems, 2 usage error (no `wiki/` folder). It writes nothing.
 - Codes
 - Trust-boundary codes
 - Privacy and secret codes
-- The escalation path
-- Real questions
+- Privacy signals
 - Review
 - Fixing
-- Hand checklist (no shell)
 
 ## Codes
 
@@ -30,15 +28,15 @@ Exit 0 clean, 1 problems, 2 usage error (no `wiki/` folder). It writes nothing.
 | `BAD-SOURCE` | A source is not a file under `raw/` (missing, outside, or a URL) | Point at the real raw file |
 | `NOT-INDEXED` | A page is not linked from `index.md` | Add its index line |
 | `INDEX-MISSING` | `index.md` links a page that does not exist | Drop the line, or restore the page |
-| `ORPHAN` | No page links to it | Link it from its hub |
+| `ORPHAN` | No page links to it (hubs at `wiki/` root are exempt; `index.md` links them) | Link it from its hub |
 | `RAW-CHANGED` | A raw file was changed or removed (git) | Restore it, or the user lists the path in `raw-removed-ok.txt` |
 | `OVERSIZE` | A file over 10 MB | The user moves it out of the vault |
 
-`NEW:` lines are raw files no page cites (input for `ingest new`). `REVIEW:` lines are the five oldest pages by `updated:`. `NOT-RUN:` names a check that could not run; it is never a pass.
+`NEW:` lines are raw files no page cites (input for `ingest new`). `REVIEW:` lines are the five oldest pages by `updated:`, hubs left out. `NOT-RUN:` names a check that could not run; it is never a pass.
 
 ## Trust-boundary codes
 
-A Markdown viewer renders a wiki page. A remote image embed loads its address as soon as the page opens, so text appended to that address leaves the machine without a click; an HTML comment or a script tag hides text from the reader but not from the next agent that reads the file. Lint flags these shapes in wiki pages, outside code spans and fences:
+A Markdown viewer renders a wiki page. A remote image embed loads its address as soon as the page opens, so text appended to that address leaves the machine without a click; an HTML comment or a script tag hides text from the reader but not from the next agent that reads the file. Lint flags these shapes in every file of `wiki/`, `index.md` and `log.md` included, outside code spans and fences:
 
 | Code | Shape |
 |---|---|
@@ -57,38 +55,26 @@ Files under `raw/` are not flagged for these: a clip keeps its HTML as evidence,
 |---|---|---|
 | `EMAIL` | An email address (no-reply addresses pass) | the address |
 | `USER-PATH` | A home-folder path with a user name in it (a name under the `Users` folder on Windows and macOS, or under `home` on Linux; placeholders such as `<you>` or `user` pass) | the path |
-| `SECRET` | A known key or token shape (GitHub, Anthropic, OpenAI project, AWS, Slack, Google API keys, private-key blocks) | the value |
+| `SECRET` | A known key or token shape (GitHub, Anthropic, OpenAI project, xAI, AWS, Slack, Google API keys, private-key blocks) | the value |
 
-Lint reads wiki pages and raw files. A hit prints the file and line only; the report to the user does the same. For a `SECRET`: the key is rotated first (the user, at its provider), then the file is fixed; removing it from the file does not remove it from git history. A deep scan of history, of names, or a history rewrite is shieldwarden's.
+Lint reads wiki pages and raw files. Report file and line only, never the value. What to do:
 
-## The escalation path
+- **`SECRET`:** the user changes the key at its provider first, then the file is fixed. Deleting it from the file does not delete it from git history. That is shieldwarden's, and so is a deep scan for names.
+- **`EMAIL` or `USER-PATH` in a wiki page:** remove it on the user's yes.
+- **`EMAIL` or `USER-PATH` in `raw/`:** the file is the user's, so you do not edit it. Offer two ways: the user removes it from the file, or, when it may stay (a press address in a saved article), the user adds the file's path to `privacy-ok.txt` at the vault root, one path a line. Lint then prints `ACCEPTED:` and no longer fails on it. That file never accepts a key and never a wiki page.
 
-Every item turned away (rule 5) adds one line to `wiki/privacy-signals.md`: `YYYY-MM-DD <category>`, for example `2026-11-09 health` or `2026-11-09 contact`. Never the value, a name or a quote. Lint counts lines dated in the last 30 days.
+## Privacy signals
 
-- **Fewer than 3 in 30 days:** nothing more to do.
-- **3 or more in 30 days:** lint prints `ADVICE:`. The vault is attracting personal material. Offer the git-ignored `private/` folder (already in `.gitignore` from setup) for that kind of source, and a rules-file line naming what goes there. Say plainly, also when nothing is committed yet, that moving a committed file into `private/` stops future commits from carrying it but never erases it from git history; erasing it is a history rewrite, which is shieldwarden's.
-
-## Real questions
-
-A vault can lint clean and still not answer what people ask it. `tools/questions.txt` (optional) holds one `<question> | <page>` a line, `#` for a comment: a question somebody really asked, in their words, and the page that answers it. Add one whenever the vault did not give an answer it should have; leave the page empty when no page has it. Lint looks each question up by a plain count of its words, a page by its best section, and prints `questions: N, gaps: G, misses: M`, then:
-
-- `GAP:` no page is named, or the named page does not exist. File one from a real source, or leave the gap open; never an empty page.
-- `MISS:` the page is not among the first five found. Put the question's words in its first sentence or a heading, on the user's yes; never reword the question to make it pass.
-
-Both are reported and are not problems: the exit code stays as it is.
+Every item turned away (rule 5) adds one line to `wiki/privacy-signals.md`: `YYYY-MM-DD <category>`, such as `2026-11-09 health`. Never the value, a name or a quote. At **3 or more in 30 days** lint prints `ADVICE:`, because the vault attracts personal material. Offer the git-ignored `private/` folder for that kind of source, and a line in the rules file that names what goes there. Say plainly, also when nothing is committed yet, that moving a file never erases it from git history.
 
 ## Review
 
 For each `REVIEW:` page: read it and its cited sources, then report, per claim, one of `supported`, `contradicted` (quote both), `stale` (a newer source or snapshot says otherwise), or `unsourced` (should carry `(inferred)` or a source). The script cannot judge any of this. Report first; fix on the user's yes, through the plan step.
 
-A full review (the whole wiki, when the user asks for one) reads the pages first, then sweeps `wiki/` once more by kind of claim, because a wrong claim repeats on pages read hours apart: lifted rules, retired projects, commands with their arguments, and limits a program enforces. Read a command or a limit from the installed program, not from a repo's copy of it. Then report as above.
+**When the user asks for a full review**, read all pages, then search `wiki/` once more by kind of claim, because a wrong claim repeats on several pages: lifted rules, ended projects, commands with their options, limits a program enforces. Check a command or limit against the installed program, not against a copy of its README.
 
-Lint 0 is structure, not truth. A refresh that only moves a source path or a date bumps `updated`, never `checked`: a page carries a separate `checked: YYYY-MM-DD` set only when a reader other than its writer sampled its claims against the cited source. A `file:line at commit` citation must resolve at that commit; never cite a line in a file still being written. A page copied faithfully from a README is as stale as the README: check the claim against the code or the product's own help.
+Set `checked: YYYY-MM-DD` only when a reader other than the page's writer compared its claims with the source. A refresh changes `updated`, never `checked`.
 
 ## Fixing
 
 Fix a structural problem only with real data: a real source, a real page, a real link. Never create an empty page, a placeholder source or a dummy link to make a line go away. Re-run lint after every fix round and report the new count.
-
-## Hand checklist (no shell)
-
-Say `vault_lint.py: NOT-RUN (no shell)`, then check by reading: each page's front matter and sources exist; each page is in `index.md`; each `[[link]]` names a page; no page holds a shape from Trust-boundary codes; no file holds an email address, a home-folder path with a name, or a key shape (name file and line, never the value). Label the result a hand check.

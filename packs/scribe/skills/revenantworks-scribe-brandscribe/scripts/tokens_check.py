@@ -3,7 +3,8 @@
 
 Four jobs, all offline, all read-only on their inputs:
 
-  contrast FG BG        WCAG 2.x contrast ratio of two hex colours
+  contrast FG BG        WCAG 2.x contrast ratio of two hex colours; a see-through colour is refused,
+                        because its ratio depends on what lies under it: mix it first
   check tokens.json     list-shape, name, duplicate, value, alias, usage, theme, text
                         style and family checks for a Claude Design System tokens
                         file; exit 1 on findings, a NOTE line alone exits 0
@@ -13,10 +14,16 @@ Four jobs, all offline, all read-only on their inputs:
   convert dtcg.json     turn a W3C DTCG (name-to-value map) file into the list shape,
                         printed to stdout; nothing is written
 
-The skill never requires this script. Without Python, Claude computes the same
-figures with its own code tool, or reports them as unmeasured on this surface.
+Example
+  python scripts/tokens_check.py contrast "#1a1a1a" "#ffffff"
+  python scripts/tokens_check.py check project/tokens.json
+
+Exit codes: 0 fine, 1 findings, 2 a call this script cannot answer (one line on stderr says why).
+The skill never requires this script. Without Python, the AI tool's own code runner computes the
+same figures, or they are reported as unmeasured on this surface.
 """
 import json
+import math
 import os
 import re
 import sys
@@ -38,7 +45,9 @@ def _hex_to_rgb(value):
         raise ValueError("not a hex colour: %r" % (value,))
     h = value[1:]
     if len(h) in (3, 4):
-        h = "".join(c * 2 for c in h[:3])
+        h = "".join(c * 2 for c in h)
+    if h[6:].lower() not in ("", "ff"):
+        raise ValueError("see-through colour %s has no ratio of its own; mix it with its ground first" % value)
     return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
@@ -275,6 +284,19 @@ def _load(path):
         return json.load(fh)
 
 
+def _load_object(path):
+    """The JSON object in a file named on the command line; ValueError, one line, for anything else."""
+    try:
+        doc = _load(path)
+    except OSError as err:
+        raise ValueError("cannot read %s: %s" % (path, err.strerror or type(err).__name__))
+    except (ValueError, RecursionError):
+        raise ValueError("%s is not valid JSON" % path)
+    if not isinstance(doc, dict):
+        raise ValueError("%s holds no JSON object" % path)
+    return doc
+
+
 def _picture_files(*places):
     """[(path below its place, full path)] of every picture file, slashes forward."""
     out = []
@@ -380,14 +402,16 @@ def check_folder(folder):
     return findings + more, notes + said, looked
 
 
-def main(argv):
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if len(argv) >= 3 and argv[0] == "contrast":
-        print("%.2f:1" % contrast_ratio(argv[1], argv[2]))
+def run(argv):
+    if argv and argv[0] in ("--help", "-h"):
+        print(__doc__.strip())
+        return 0
+    if len(argv) == 3 and argv[0] == "contrast":
+        # Cut, not rounded: 4.499 must never print as 4.50 and seem to clear a floor.
+        print("%.2f:1" % (math.floor(contrast_ratio(argv[1], argv[2]) * 100 + 1e-9) / 100))
         return 0
     if len(argv) == 2 and argv[0] == "check":
-        doc = _load(argv[1])
+        doc = _load_object(argv[1])
         findings = check_tokens(doc)
         for f in findings:
             print(f)
@@ -397,18 +421,27 @@ def main(argv):
         return 1 if findings else 0
     if len(argv) == 2 and argv[0] == "folder":
         if not os.path.isdir(argv[1]):
-            sys.stderr.write("not a folder: %s\n" % argv[1])
-            return 2
+            raise ValueError("not a folder: %s" % argv[1])
         findings, notes, looked = check_folder(argv[1])
         for line in findings + notes:
             print(line)
         print("%d finding(s). Looked at: %s; nothing else" % (len(findings), "; ".join(looked)))
         return 1 if findings else 0
     if len(argv) == 2 and argv[0] == "convert":
-        print(json.dumps(dtcg_to_list(_load(argv[1])), indent=2))
+        print(json.dumps(dtcg_to_list(_load_object(argv[1])), indent=2))
         return 0
-    sys.stderr.write(__doc__)
-    return 2
+    raise ValueError("use contrast FG BG, check FILE, folder DIR or convert FILE; --help shows an example")
+
+
+def main(argv):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        return run(argv)
+    except ValueError as err:
+        sys.stderr.write("tokens_check: %s\n" % err)
+        return 2
 
 
 if __name__ == "__main__":

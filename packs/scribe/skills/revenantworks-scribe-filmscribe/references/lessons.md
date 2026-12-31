@@ -1,110 +1,92 @@
-# Film rules
+# Rules for map films
 
-Current rules only, by topic. Read the topics your step needs.
+**Read this page when** you plan, check or change a map film; only the topics your step needs.
 
-Contents: Clock and sound · Controls · Cards and stops · Touch and focus · Screen readers ·
-Speed · Labels and look · Writing for engagement · Build and data · Render · Stills checklist
+The shipped page (`film.html`) follows most of these rules already: keep them when you change it. A rule marked **[add]** is not in the shipped page. It
+comes from later films. Build it only when the user wants that part.
+
+## Contents
+
+- Writing
+- Clock and sound
+- Controls
+- Cards and stops
+- Touch and focus
+- Screen readers
+- Speed
+- Labels and look
+- Build and render
+- Stills checklist
+
+## Writing
+
+- Open each chapter on a hook. Give two or three explorers one chapter when they share a story, and each chapter one little-known fact.
+- A choice has two or three options, each true to the record, and sits just before the narration answers it. Hedge what is debated.
+- Describe a people or place plainly instead of using a period label.
+- Always show a date that moves (`yr`), and keep the small locator map when zoomed in, so the viewer knows when and where they are.
+- When you merge chapters, fade the first half's items with `e`.
+- When a reworded line changes a scene's number of voiced units (a colon ends one too), set its map times and stops again.
+- Update the series everywhere at once: `SERIES`, the cover, the next card and the episode numbers.
 
 ## Clock and sound
 
-- Ship with sound: narration plus a score. The template plays one mixed `soundtrack.mp3`. A page that
-  cuts or re-times the voice plays one narration file per scene over `music_only.wav`, which holds no
-  voice. Begin starts the audio.
-- The film clock follows the narration by playback rate (0.9 to 1.1). It snaps forward only when the
-  voice is more than 0.35 s ahead, and never steps back.
-- Seek the audio only on a real jump (a seek, a new scene, a gap over 2 s), through one `resync` flag.
-- A pause the page did not make (a call, headphones, the system) pauses the film. Mark the page's own
-  pauses, and ignore the pause that comes with `ended`. A hidden tab pauses the film.
-- Score: base gain 0.22, ducked 70% (about 13 dB) under the voice. Five-note chords on a 7.5 s cycle,
-  a drone, timpani, a noise-tail reverb. Effects take their times from `timeline.json`.
-- Keep each scene's count of voiced units when you reword a line (a colon ends a unit too): map times
-  and stops were set by it. When the count changes, set them again.
+- The page plays one mixed `soundtrack.mp3`. Begin starts it.
+- The film clock follows the sound by rate (0.9 to 1.1). It snaps forward only when the sound is more than 0.35 s ahead, and never steps back.
+- A pause the page did not make (a call, headphones, the system) pauses the film. So does a hidden tab.
+- **[add]** A page that cuts or re-times the voice plays one voice file per scene over `music_only.wav`, which holds no voice, and moves the sound
+  only on a real jump.
 
 ## Controls
 
-- Icon buttons are round, 44 px and drawn in SVG; an off button dims and gets a slash.
-- The progress line seeks, moves by `transform`, and has one tick per chapter. One sheet holds the
-  chapters, the script and every question.
-- The date and title rise once per chapter, by class. Write to the page only when a value changes
-  (progress in 0.04% steps).
-- Remember the theme only after the viewer picks one.
-- Under 520 px of height, drop the legend and lift the clock. On a phone, hide the caption buttons
-  while a card is open, and keep side pills 12 px above the measured caption top.
+- Targets are at least 44 px. The progress line has one tick per chapter, and a click on it seeks.
+- Remember the theme only after the viewer picks one. The end returns to the cover with "Watch again".
 - Check for overlaps at a small and a large phone in both orientations, a tablet and a desktop.
-- The end returns to the cover with "Watch again". Shelf cards each carry their own drawn emblem.
+- **[add]** Round icon buttons in SVG; an off button dims and gets a slash. One sheet for chapters, script and all questions.
+- **[add]** Write to the page only when a value changes. The date and title rise once per chapter.
+- **[add]** Under 520 px of height, drop the key and lift the clock. On a phone, hide the caption buttons while a card is open.
+- **[add]** A shelf of episodes on the cover, each with its own drawn emblem.
 
 ## Cards and stops
 
-- Cards open at fixed edges, never at the pointer: a question on the left, a place story on the right,
-  a bottom sheet on a phone. They sit above the captions and hide while a sheet is up.
-- One filled button per card for the main action; the second action is plain text.
-- Three kinds of stop: quiz, choice and open. The score comes at the end, and a second viewing does
-  not ask again.
-- A question holds its side card for 10 s while the film plays. Opening it goes back to its moment and
-  pauses. "Questions stop the film" is a toggle, off by default. A seek past a stop does not open it.
-- Place a stop's dot from its own scene's tick, measured on the page, and again on resize.
-- Fade cards with `transition: opacity .9s, visibility .9s`.
+- A question holds its side card for 10 s while the film plays. Opening it goes back to its moment and pauses. "Stops" is a switch, off by default.
+  Seeking past a stop does not open it.
+- A stop's dot is placed from its own scene's tick, measured on the page, and again on resize.
+- **[add]** Info cards at fixed edges, not at the pointer: questions left, places right, a bottom sheet on a phone.
+- **[add]** One filled button per card for the main action. A quiz with a score at the end; a second viewing does not ask again.
 
 ## Touch and focus
 
-- One tap shows the controls or opens a marker; a double tap (400 ms, 48 px) plays or pauses.
-- A press that moves over 6 px is a drag. Lifting one finger after a pinch goes on as a drag. Ignore
-  the right and middle buttons, and set `touch-action: none` on the map.
-- Hit test 48 virtual px around a marker first, then the polygon.
-- Ctrl, Cmd and Alt shortcuts pass through. Escape skips. Focus goes back to what opened the card, and
-  to Continue after an answer.
+- A double tap (400 ms, 48 px) plays or pauses. A tap on a paused map opens a marker: 48 virtual px around it first, then the territory.
+- A press that moves over 6 px is a drag. Keep `touch-action: none` on the map. Ctrl, Cmd and Alt shortcuts pass through.
+- **[add]** Pinch to zoom; lifting one finger goes on as a drag. Ignore the right and middle buttons.
+- **[add]** Focus goes back to what opened the card, and to Continue after an answer.
 
 ## Screen readers
 
-- The canvas has `role="img"` and a label. The current tick has `aria-current="step"`.
-- Captions are `aria-live` only while the voice is off. A quiz result is a polite live line.
-- The shelf is a list, and a locked card says "coming soon".
-- Reduced motion freezes the cover and the compass rose.
+- The canvas has a label. Reduced motion freezes the cover and the compass rose.
+- **[add]** `role="img"` on the canvas, `aria-current="step"` on the current tick, a polite live line for a quiz result.
+- **[add]** Captions are `aria-live` only while the voice is off.
 
 ## Speed
 
-- Keep land at five detail levels (0, 0.02, 0.05, 0.12 and 0.3 degrees). Draw only polygons in view,
-  at the coarsest level under a pixel: 1 px for the fill, 3 px for the ripples.
-- Draw straight into a `Path2D` through a second projection with `precision(0)`, box edges cut every
-  0.25 degrees; the graticule uses `precision(1)`. Cache the paths while the camera holds, the inset's
-  too.
-- Keep the pixel ratio at 1.5 and never resize the canvas. When the median frame passes 14 ms, raise
-  the detail tolerance: 1, 1.6, 2.5.
-- While paused, redraw at most 30 times a second, and not at all with reduced motion.
+- Land has five detail levels (0, 0.02, 0.05, 0.12 and 0.3 degrees). Draw only what is in view, at the coarsest level under a pixel.
+- Draw into a `Path2D` and keep it while the camera holds, the inset's too.
+- Keep the pixel ratio at 1.5 and never resize the canvas while it plays.
+- **[add]** When the median frame passes 14 ms, make the detail coarser in steps: 1, 1.6, 2.5.
+- **[add]** While paused, redraw at most 30 times a second.
 
 ## Labels and look
 
-- Queue labels by priority (battle and big sites, sites, text, zones, claims), each with candidate
-  spots. Reserve the HUD's measured boxes first, skip controls under 0.05 opacity, and drop a
-  low-priority label that does not fit.
-- Below zoom 3.6 show claim labels, native nations first.
-- Fit canvas titles to 90% of the view's width. Take the vignette from the view's shorter and longer
-  sides. Scale type by `(w/h)/(16/9)`, held between 0.42 and 1.15, on a height of 1080.
-- 3D: a near-black void, bloom threshold about 0.85 and strength 0.8, bright pass clamped at 5, points
-  over 12 px lose alpha, exposure set per scene, a dark backdrop on world labels.
-- A thin chart bar gets an outline in the secondary ink.
+- Labels queue by priority (big sites, sites, text, zones, claims), each with candidate places. A low one that does not fit is dropped.
+- Claim labels show below zoom 3.6. At high zoom the claim fills fade and the borders stay.
+- Fit canvas titles and the vignette to the view, not to 1920x1080, or a phone cuts them.
 
-## Writing for engagement
+## Build and render
 
-- Open each chapter on a hook. Give two or three explorers one chapter when they share a story, and
-  give each chapter one little-known fact.
-- A choice has two or three options, each true to the record, and sits just before the narration
-  answers it. Hedge what is debated.
-- Describe a people or place plainly instead of using a period label.
-- When you merge chapters, fade the first half's items with `e`.
-- Update the series everywhere at once: `SERIES`, the end screen, the next card and the episode numbers.
-
-## Build and data
-
-- Open every file with `encoding='utf-8'`. Escape every `<` as `\u003c` in inlined data.
-- Name voice files by scene position and scene id, and stop the build when a scene has moved.
-- The page and the MP4 take their sound events from the same list.
+- Open every file with `encoding='utf-8'`.
 - `npm i` in a folder with no `package.json` removes the packages already there.
-
-## Render
-
-- Settle theme, mark, voice and timing first. A 1080p frame takes about 190 ms per worker: two workers
-  on two cores, and nothing heavy beside them. Voice takes about 0.8 of real time, the score 1.5 min.
+- A 1080p frame takes about 190 ms per worker. Run two workers on two cores, and nothing heavy beside them. The voice takes about 0.8 of real time,
+  the score about 1.5 minutes.
 
 ## Stills checklist
 

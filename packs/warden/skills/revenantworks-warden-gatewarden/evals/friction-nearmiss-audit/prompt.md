@@ -1,5 +1,5 @@
 ---
-description: Near-miss inside the skill. A question about whether deny rules stop anything is `audit`, not `friction`; it asks nothing about prompts or transcripts (test case 18, trigger pair 60-1). New 2026-12-17 with the friction entry.
+description: Near miss inside the skill. Whether deny rules stop anything is `audit`, not `friction` (test case 8).
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

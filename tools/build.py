@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — multi-pack build: sync, validate, package.
+"""agent-skills — multi-pack build: sync, validate, package.
 
 Single source of truth: the pack tables in
 packs/foundation/skills/revenantworks-foundation-skillwright/references/pack-registry.md.
@@ -15,7 +15,7 @@ The routing-seam table rides the same registry pipeline as the roster (1.2.0 ite
 authored once under `**<pack> seams**`, and boundary-pair checked — both members in the
 roster, no self-pairs, no empty ownership or signal cell, no pair declared twice with
 conflicting ownership. Each member's pack.md gets the rows that name it, and only those;
-the seam notes and the capstone line stay in the registry.
+the seam notes stay in the registry.
 
 Usage:
   python3 tools/build.py            sync pack.md -> all members in all packs, validate, build dist/ zips
@@ -95,7 +95,6 @@ PLUGIN_DESC_MAX = 500
 # SPDX id written when a plugin or marketplace entry names no licence (owner 2026-10-02: Apache-2.0).
 DEFAULT_LICENSE = "Apache-2.0"
 FEATURED = ROOT / "featured"  # one-skill plugins generated from the registry's **featured:** line
-MODS = ROOT / "mods"  # mod-only plugins (function hooks); never inside a pack, a featured plugin or a zip
 
 # Mode globals. Defaults describe an import (tests, release.py); the command line sets them
 # through parse_args() + apply_args() under __main__ only (observation 0212: the old ad-hoc
@@ -119,7 +118,7 @@ def _parser():
     import argparse
     p = argparse.ArgumentParser(
         prog="build.py", usage=USAGE,
-        description="claude-skills multi-pack build: sync references/pack.md from the registry, "
+        description="agent-skills multi-pack build: sync references/pack.md from the registry, "
                     "validate, package dist/ zips. With no flag it is the REAL build and writes.")
     p.add_argument("--check", action="store_true",
                    help="CI mode: validate and report drift, write nothing, exit 1 on any problem")
@@ -255,7 +254,7 @@ def pack_members(text: str, pack: str) -> list[tuple[str, str, str]]:
     # row was counted as a second roster entry and count integrity read 16 = 16 = 16 for an
     # eight-member pack. The seams table is naturally disjoint (no backticked first cell); this
     # one is not, so the stop is what keeps them apart.
-    block = _cut(block, (f"**{pack} budgets**", f"**{pack} seams**", f"**{pack} capstone:**", "\n## ", "\n**"))
+    block = _cut(block, (f"**{pack} budgets**", f"**{pack} seams**", "\n## ", "\n**"))
     rows = []
     for line in block.splitlines():
         m = re.match(r"\|\s*`([^`]+)`\s*\|([^|]+)\|([^|]+)\|", line)
@@ -282,7 +281,7 @@ def pack_budgets(text: str, pack: str) -> dict[str, tuple[int, str]]:
     # freshly scaffolded pack) used to read on into the next pack's budgets — scribe's parse
     # returned warden's shieldwarden row. A bare "\n**" stop would cut foundation's table,
     # which has bold prose between its marker and its rows, so the stops are named.
-    block = _cut(block, (f"**{pack} seams**", f"**{pack} capstone:**", f"**{pack} canonical repo:**", "\n## "))
+    block = _cut(block, (f"**{pack} seams**", f"**{pack} canonical repo:**", "\n## "))
     nxt = re.search(r"\n\*\*[\w-]+ (?:members|budgets)\*\*", block)
     block = block[:nxt.start()] if nxt else block
     out = {}
@@ -501,38 +500,13 @@ NUM_WORDS = {w: i for i, w in enumerate(
     "sixteen seventeen eighteen nineteen twenty".split())}
 
 
-def _count_word(word: str) -> int | None:
-    return int(word) if word.isdigit() else NUM_WORDS.get(word.lower())
-
-
 def validate_registry_counts(text: str, pack: str, rosters: dict[str, list[str]]) -> None:
     """Observation 0227: numbers the registry states about a pack, checked against the pack.
 
-    - The capstone line's "a N-member pack" / "N-member roster" must equal the roster size.
-    - Its "all N members" must equal the roster plus any other pack's registered members the
-      line names (a capstone may drive a member across packs, as the Workbench Run does).
-    - Quoted text ("the line read \\"…\\"") is history and is not checked.
     - Every budget row must name a roster member (fail: a stale row outlived its member);
       a roster member with no row warns (the gate then falls back to the 5k advisory).
     """
     roster = rosters.get(pack, [])
-    cap_m = re.search(rf"\*\*{re.escape(pack)} capstone:\*\*(.+)", text)
-    if cap_m:
-        cap = re.sub(r"\"[^\"]*\"|“[^”]*”", "", cap_m.group(1))
-        named = [m for p, ms in rosters.items() if p != pack for m in ms
-                 if re.search(rf"\b{re.escape(m.rsplit('-', 1)[-1])}\b", cap)]
-        for mm in re.finditer(r"(?i)\b(\w+)-member\s+(?:pack|roster)\b", cap):
-            n = _count_word(mm.group(1))
-            if n is not None and n != len(roster):
-                fail(f"[{pack}] capstone line says '{mm.group(0)}' but the roster has {len(roster)} — "
-                     f"update the line with the roster (observation 0227)")
-        for mm in re.finditer(r"(?i)\ball\s+(\w+)\s+members\b", cap):
-            n = _count_word(mm.group(1))
-            want = len(roster) + len(named)
-            if n is not None and n != want:
-                fail(f"[{pack}] capstone line says '{mm.group(0)}' but the roster has {len(roster)}"
-                     + (f" plus {len(named)} named across packs ({', '.join(named)})" if named else "")
-                     + " — update the line with the roster (observation 0227)")
     budgets = pack_budgets(text, pack)
     for member in budgets:
         if member not in roster:
@@ -1157,7 +1131,7 @@ ROW_ID = re.compile(r"^\|\s*(\d+)\s*\|")
 # The head of an eval file — everything above its first `## ` heading, table or case — is where
 # provenance and count lines live, and re-anchor notes accrete there. History belongs in
 # RESULTS.md. 60 was set from the tree on 2026-10-01 (observation 0225): the longest head
-# then was 59 lines (lmstudiorunner's SUITE.md); the next longest ran 22.
+# then was 59 lines (a since retired member's SUITE.md); the next longest ran 22.
 EVAL_HEAD_MAX = 60
 COUNTS_FIXED = re.compile(r"\s*(?:[-*]\s*)?Counts:\s*(\d+)\s+queries\s*\(\s*(\d+)\s+should,\s*(\d+)\s+should-not,"
                           r"\s*(\d+)\s+pairs?(?:,\s*(\d+)\s+injection\s+probes?)?\s*\)", re.I)
@@ -1703,230 +1677,22 @@ def sync_featured(names: list[str], rosters: dict[str, list[str]], root: Path | 
     return len(wanted)
 
 
-# A tool.call result cast away (obs 0344): `{ result: { text } as never }` passed the compiler and
-# failed the host's output-shape check on every call. Narrow on purpose: the `result:` field of a
-# tool answer, in hooks and test stubs alike; other casts are the type checker's business.
-# Banned at the value's top level: `as never`, `as any`, `as unknown as`, `<never>`, `<any>`.
-# Not caught, on purpose (tests pin it): a cast reached through another name (`const r = x as
-# never; { result: r }`) or nested inside the value (`result: { text: t as never }`).
-TOOL_RESULT_CAST = re.compile(r"\bas\s+(?:never|any|unknown\s+as)\b|(?<![\w$.\s])\s*<\s*(?:never|any)\s*>")
-_RESULT_KEY = re.compile(r"(?<![\w$.])result\s*:(?!:)")
-_RESULT_CONST = re.compile(r"\b(?:const|let|var)\s+result\s*(?::[^=\n]+)?=(?!=)")
-_RESULT_SHORTHAND = re.compile(r"[{,]\s*result\s*[,}]")
-_REGEX_AFTER = set("(,=:[!&|?{};+-*%>~^") | {""}  # not `<`: a JSX `</tag>` is no regex
-
-
-def _ts_code_only(text: str) -> str:
-    """The text with comments, string, template and regex literals blanked to spaces; newlines
-    and offsets kept, so line numbers still hold. A heuristic for the lint, not a parser."""
-    out, i, n, prev = list(text), 0, len(text), ""
-    def blank(a, b):
-        for k in range(a, b):
-            if out[k] != "\n":
-                out[k] = " "
-    while i < n:
-        c, nx = text[i], text[i + 1] if i + 1 < n else ""
-        if c == "/" and nx == "/":
-            j = text.find("\n", i)
-            j = n if j < 0 else j
-            blank(i, j); i = j; continue
-        if c == "/" and nx == "*":
-            j = text.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            blank(i, j); i = j; continue
-        if c in "'\"`" or (c == "/" and prev in _REGEX_AFTER):
-            j, cls = i + 1, False
-            while j < n:
-                d = text[j]
-                if d == "\\":
-                    j += 2; continue
-                if c == "/" and d == "\n":
-                    break
-                if c == "/" and d == "[":
-                    cls = True
-                elif c == "/" and d == "]":
-                    cls = False
-                elif d == c and not cls:
-                    break
-                j += 1
-            blank(i + 1, min(j, n)); i = j + 1; prev = "a"; continue
-        if not c.isspace():
-            prev = c
-            if c.isalnum() or c in "_$":
-                # `return /x/` starts a regex; any other word ends an operand.
-                m = re.match(r"[\w$]+", text[i:])
-                prev = "" if m.group(0) in {"return", "typeof", "case", "in", "of"} else "a"
-                i += len(m.group(0)); continue
-        i += 1
-    return "".join(out)
-
-
-def _ts_value_top(code: str, start: int) -> str:
-    """The value that starts at `start`, with only its top-level characters kept (anything
-    inside brackets is blanked). It ends at a top-level `,`, `;` or closing bracket, or at a
-    top-level newline once the value has begun, unless the next line opens with `as`."""
-    depth, out, i, n = 0, [], start, len(code)
-    while i < n:
-        c = code[i]
-        if c in "([{":
-            depth += 1
-            out.append(c if depth == 1 else " ")
-        elif c in ")]}":
-            if depth == 0:
-                break
-            out.append(c if depth == 1 else " ")
-            depth -= 1
-        elif depth == 0 and c in ",;":
-            break
-        elif depth == 0 and c == "\n" and "".join(out).strip() and not re.match(r"\s*as\b", code[i:]):
-            break
-        else:
-            out.append(c if depth == 0 else " ")
-        i += 1
-    return "".join(out)
-
-
-def tool_result_casts(text: str) -> list[int]:
-    """Line numbers where a tool result is cast away: a `result:` value, or a `result`
-    variable later returned as the `{ result }` shorthand, whose top level carries a banned cast."""
-    code = _ts_code_only(text)
-    hits = [m.start() for m in _RESULT_KEY.finditer(code) if TOOL_RESULT_CAST.search(_ts_value_top(code, m.end()))]
-    if _RESULT_SHORTHAND.search(code):
-        hits += [m.start() for m in _RESULT_CONST.finditer(code) if TOOL_RESULT_CAST.search(_ts_value_top(code, m.end()))]
-    return sorted(code.count("\n", 0, h) + 1 for h in hits)
-
-
-def check_mods(root: Path | None = None) -> int:
-    """Mod-only plugins under `mods/` (owner 2026-10-06): each is listed in the marketplace at
-    its own version and with its own description, carries the empty `"hooks": {}` key older Claude Code needs to keep loading,
-    and holds no skills. Hook-module code never ships inside a skill: no .ts, .tsx or .jsx file
-    and no hooks.json naming `modules` under a pack member or a featured plugin, so it cannot
-    reach a claude.ai zip (a skill's own shell hooks, gatewarden's, are not modules and stay).
-    A bundle (`all-mods`) holds no code and lists every other mod plugin under `dependencies`,
-    so one install pulls in all of them. Returns the number of mod plugins."""
+def check_no_hook_modules(root: Path | None = None) -> None:
+    """Hook-module code never ships inside a skill: no .ts, .tsx, .mts or .jsx file and no hooks.json
+    naming `modules` under a pack member or a featured plugin, so it cannot reach a claude.ai zip (a
+    skill's own shell hooks, gatewarden's, are not modules and stay)."""
     root = root or ROOT
-    mods_root = root / "mods"
-    mkt_path = root / ".claude-plugin" / "marketplace.json"
-    entries = {}
-    if mkt_path.is_file():
-        entries = {p["name"]: p for p in json.loads(mkt_path.read_text(encoding="utf-8")).get("plugins", [])}
-    found = sorted(p for p in mods_root.iterdir() if (p / ".claude-plugin" / "plugin.json").is_file()) if mods_root.is_dir() else []
-    for d in found:
-        pj = json.loads((d / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-        name = pj.get("name", d.name)
-        if name != d.name:
-            fail(f"mods/{d.name}: plugin.json name {name!r} differs from its folder")
-        entry = entries.get(name)
-        if not entry:
-            fail(f"marketplace.json: no entry for mod plugin {name!r} (source ./mods/{d.name})")
-        else:
-            if entry.get("source") != f"./mods/{d.name}":
-                fail(f"marketplace.json: {name!r} source {entry.get('source')!r} != './mods/{d.name}'")
-            if entry.get("version") != pj.get("version"):
-                fail(f"mods/{d.name}: plugin.json version {pj.get('version')!r} != marketplace entry {entry.get('version')!r}")
-            if entry.get("description") != pj.get("description"):
-                fail(f"mods/{d.name}: plugin.json description differs from its marketplace entry — copy "
-                     f"plugin.json's text into .claude-plugin/marketplace.json")
-        hj = d / "hooks" / "hooks.json"
-        deps = pj.get("dependencies")
-        if deps is not None and not hj.is_file():
-            # A bundle: no code, every other mod plugin as a dependency at its own version.
-            others = sorted(x.name for x in found if x != d and (x / "hooks" / "hooks.json").is_file())
-            if sorted(deps) != others:
-                fail(f"mods/{d.name}: a bundle must depend on every mod plugin {others}, has {sorted(deps)}")
-            continue
-        if not hj.is_file():
-            fail(f"mods/{d.name}: missing hooks/hooks.json")
-        else:
-            h = json.loads(hj.read_text(encoding="utf-8"))
-            if h.get("hooks") != {} or not h.get("modules"):
-                fail(f"mods/{d.name}: hooks.json must be {{\"hooks\": {{}}, \"modules\": [...]}} so older Claude Code still loads")
-            for mod in h.get("modules") or []:
-                mf = hj.parent / mod
-                if not mf.is_file():
-                    fail(f"mods/{d.name}: hooks.json names {mod}, which does not exist")
-                else:
-                    m = re.search(r"^const VERSION = '([^']+)'", mf.read_text(encoding="utf-8"), re.M)
-                    if m and m.group(1) != pj.get("version"):
-                        fail(f"mods/{d.name}: {mod} VERSION {m.group(1)!r} != plugin.json version {pj.get('version')!r}")
-        if (d / "skills").exists():
-            fail(f"mods/{d.name}: a mod plugin holds no skills (they ship in packs/)")
-    if mods_root.is_dir():
-        for f in sorted(mods_root.rglob("*")):
-            if f.suffix not in {".ts", ".tsx"} or not f.is_file() or "node_modules" in f.parts:
-                continue
-            for n in tool_result_casts(f.read_text(encoding="utf-8", errors="replace")):
-                fail(f"{f.relative_to(root).as_posix()}:{n}: a tool result cast ('as never', 'as any', 'as unknown as' or "
-                     f"an angle cast) hides a shape the host refuses (obs 0344); return the tool's typed result instead")
-    for name, entry in entries.items():
-        src = str(entry.get("source", ""))
-        if src.startswith("./mods/") and not (root / src[2:] / ".claude-plugin" / "plugin.json").is_file():
-            fail(f"marketplace.json: mod plugin {name!r} source {src} not found")
     for base in [root / "packs", root / "featured"]:
         if not base.is_dir():
             continue
         for f in base.rglob("*"):
             rel = f.relative_to(root)
-            parts = rel.parts
-            in_skill = ("skills" in parts) or parts[0] == "featured"
-            if not in_skill:
+            if not f.is_file() or ("skills" not in rel.parts and rel.parts[0] != "featured"):
                 continue
-            if f.is_file() and f.suffix in {".ts", ".tsx", ".jsx", ".mts"}:
-                fail(f"{rel}: a hooks-module file inside a skill would ship in its zip; mods live in mods/")
-            elif f.is_file() and f.name == "hooks.json" and '"modules"' in f.read_text(encoding="utf-8", errors="replace"):
-                fail(f"{rel}: a hooks module wired inside a skill would ship in its zip; mods live in mods/")
-    return len(found)
-
-
-LAUNCHER_MOD = "vigil"  # the mod that serves /rw-<skill> (owner 2026-10-23, build plan phase 1)
-LAUNCHER_FILE = Path("hooks") / "rw-skills.ts"
-
-
-def _launcher_about(desc: str, cap: int = 90) -> str:
-    """The first sentence of a description, cut to `cap` characters at a word."""
-    first = re.split(r"(?<=[.;])\s", desc.strip().strip("\"'"), maxsplit=1)[0].rstrip(".;")
-    first = re.sub(r"\s+", " ", first)
-    if len(first) <= cap:
-        return first
-    cut = first[:cap].rsplit(" ", 1)[0].rstrip(",;:—- ")
-    return cut + "…"
-
-
-def render_launcher(rosters: dict[str, list[str]], descs: dict[str, str]) -> str:
-    """The skill list the launcher mod registers as /rw-<short>, one row per rostered member.
-    Generated from the registry so it never goes stale; --check fails when the copy drifts."""
-    rows = []
-    for pack in sorted(rosters):
-        for member in rosters[pack]:
-            short = member.rsplit("-", 1)[-1]
-            about = _launcher_about(descs.get(member, ""))
-            rows.append(f"  {{ short: {json.dumps(short)}, pack: {json.dumps(pack)}, member: {json.dumps(member)}, "
-                        f"about: {json.dumps(about, ensure_ascii=False)} }},")
-    return ("// GENERATED by tools/build.py from the pack registry. Edit the registry or a SKILL.md, never this file.\n"
-            "// Every Revenantworks skill the launcher serves as /rw-<short>.\n"
-            "export type RwSkill = { short: string; pack: string; member: string; about: string }\n\n"
-            "export const RW_SKILLS: readonly RwSkill[] = [\n" + "\n".join(rows) + "\n]\n")
-
-
-def sync_launcher(rosters: dict[str, list[str]], descs: dict[str, str], root: Path | None = None,
-                  write: bool = False) -> int:
-    """Write (or, with write=False, check) the launcher's skill list. Returns the row count;
-    0 when the launcher mod is absent (a test tree)."""
-    root = root or ROOT
-    mod = root / "mods" / LAUNCHER_MOD
-    if not (mod / ".claude-plugin" / "plugin.json").is_file():
-        return 0
-    target = mod / LAUNCHER_FILE
-    want = render_launcher(rosters, descs)
-    have = target.read_text(encoding="utf-8") if target.is_file() else ""
-    if have != want:
-        rel = target.relative_to(root).as_posix()
-        if write:
-            _write_text(target, want)
-            print(f"  ✎ synced {rel}")
-        else:
-            fail(f"{rel}: drifts from the pack registry — run tools/build.py")
-    return sum(len(r) for r in rosters.values())
+            if f.suffix in {".ts", ".tsx", ".jsx", ".mts"}:
+                fail(f"{rel}: a hooks-module file inside a skill would ship in its zip")
+            elif f.name == "hooks.json" and '"modules"' in f.read_text(encoding="utf-8", errors="replace"):
+                fail(f"{rel}: a hooks module wired inside a skill would ship in its zip")
 
 
 SHARED_MANIFEST = "holders.json"
@@ -2039,6 +1805,77 @@ def sync_member_notice(pack: str, roster: list[str], root: Path | None = None, w
             warn(f"{what} — run tools/build.py to regenerate it (--footprint writes nothing)")
         else:
             fail(f"{what} — run tools/build.py (edit the pack NOTICE, never a copy)")
+    return n
+
+
+INSTALL_MARK = "<!-- install -->"
+# The marks hold no verb: shieldwarden reports an order hidden in an HTML comment.
+INSTALL_BLOCK = re.compile(r"<!-- (?:install|steps):begin.*?<!-- (?:install|steps):end -->", re.S)
+
+
+def render_install(pack: str, member: str, repo: str, market: str) -> str:
+    """The install steps of one member, the same for every member. The repo's name and the marketplace's name come
+    from marketplace.json, so a new name is one edit there and one build."""
+    return f"""<!-- steps:begin (tools/build.py) -->
+## Install
+
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
+
+```
+npx skills add {repo} --skill {member} -g
+```
+
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
+
+**In Claude Code, with the rest of its pack:**
+
+```
+/plugin marketplace add {repo}
+/plugin install {pack}@{market}
+```
+
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- steps:end -->"""
+
+
+def sync_install(pack: str, roster: list[str], root: Path | None = None, write: bool = False) -> int:
+    """Write (write=True) or verify the install steps in every member's README.
+
+    A README holds the line `<!-- install -->` once; the build turns it into the block and keeps the block fresh. A README
+    with neither fails, because then nobody outside Claude Code learns how to install the skill (found in all 21 on
+    2026-12-29). A repo whose marketplace names no repository is a no-op."""
+    root = root or ROOT
+    mkt = root / ".claude-plugin" / "marketplace.json"
+    cat = json.loads(_read(mkt)) if mkt.is_file() else {}
+    url = next((p["repository"] for p in cat.get("plugins", []) if p.get("name") == pack and p.get("repository")), "")
+    if not url:
+        return 0
+    n = 0
+    for full in roster:
+        readme = root / "packs" / pack / "skills" / full / "README.md"
+        if not readme.is_file():
+            continue
+        n += 1
+        text = _read(readme)
+        block = render_install(pack, full, "/".join(url.rstrip("/").split("/")[-2:]), cat["name"])
+        if INSTALL_BLOCK.search(text):
+            new = INSTALL_BLOCK.sub(lambda _: block, text, count=1)
+        elif INSTALL_MARK in text:
+            new = text.replace(INSTALL_MARK, block, 1)
+        else:
+            fail(f"{full}/README.md has no install steps: add the line {INSTALL_MARK} and run tools/build.py")
+            continue
+        if new == text:
+            continue
+        if write:
+            _write_text(readme, new)
+            print(f"  ✎ install steps → {full}/README.md")
+        else:
+            fail(f"{full}/README.md: install steps drift — run tools/build.py (edit render_install, never a copy)")
     return n
 
 
@@ -2224,8 +2061,8 @@ def check_marketplace(packs: dict[str, str]) -> None:
                             fail(f"'{pack}': {where} description {len(text)} chars > {PLUGIN_DESC_MAX} "
                                  f"(claude.ai refuses the plugin)")
     for name, entry in entries.items():
-        if str(entry.get("source", "")).startswith(("./featured/", "./mods/")):
-            continue  # a featured one-skill plugin (sync_featured) or a mod-only plugin (check_mods)
+        if str(entry.get("source", "")).startswith("./featured/"):
+            continue  # a featured one-skill plugin (sync_featured)
         if name not in packs:
             fail(f"marketplace.json: plugin '{name}' has no pack table in the registry")
 
@@ -2271,7 +2108,7 @@ def new_pack(name: str, motif: str | None, profile: str | None, root: Path | Non
              today: str | None = None) -> int:
     """Scaffold an empty pack: `packs/<name>/.claude-plugin/plugin.json` (0.1.0), its marketplace
     entry, a README stub, the Pack registry row and the per-pack registry block (empty members
-    and budgets tables, capstone, canonical repo). Each part is created only when absent, so a
+    and budgets tables, canonical repo). Each part is created only when absent, so a
     re-run is a no-op; `--check` passes on the result with zero members."""
     root = root or ROOT
     today = today or date.today().isoformat()
@@ -2355,8 +2192,6 @@ def new_pack(name: str, motif: str | None, profile: str | None, root: Path | Non
                      f"**{name} budgets** *(body-footprint table — one row per member; `build.py` validates each "
                      "member's measured SKILL.md body against its row)*\n\n"
                      "| Member | Budget (tokens) | Why |\n|---|---|---|\n\n"
-                     f"**{name} capstone:** none — scaffolded {today} with no members; revisit when the roster "
-                     "reaches three.\n\n"
                      f"**{name} canonical repo:** {repo} — source of truth for member drift audits "
                      f"(registered {today}).\n\n")
             at = text.find("\n## Cross-pack seams")
@@ -2650,14 +2485,7 @@ def _is_within(path: Path, root: Path) -> bool:
         return False
 
 
-def mod_plugins() -> list[str]:
-    """The mods that ship as plugins: a folder under mods/ with .claude-plugin/plugin.json."""
-    if not MODS.is_dir():
-        return []
-    return sorted(d.name for d in MODS.iterdir() if (d / ".claude-plugin" / "plugin.json").is_file())
-
-
-def parity(packs: dict[str, str], mods: list[str] | None = None) -> int:
+def parity(packs: dict[str, str]) -> int:
     """Diff every shipped file in both installed copies vs repo HEAD (owner-machine detector).
 
     TWO surfaces drift independently, and checking only the first is how a session kept
@@ -2682,16 +2510,13 @@ def parity(packs: dict[str, str], mods: list[str] | None = None) -> int:
     A plugin that `claude plugin list --json` reports as `readFromFolder` inside THIS checkout
     is said by the CLI to load from the working tree. Its `installPath` cache copy is still
     compared and its drift counted (B7, observation 0420): a desktop-app session ran a stale
-    cache copy of the vigil mod while the CLI said "Read from" the checkout. The mods (dash,
-    privacy) are compared like the packs, on both surfaces.
+    cache copy while the CLI said "Read from" the checkout.
     """
     home = Path.home() / ".claude" / "plugins"
     mkt = home / "marketplaces" / "revenantworks"
     drifted = 0
     checked = 0
-    # B7 (observation 0420): the mods ship as plugins too, so they get the same two surfaces.
     sources = [(pack, PACKS / pack, Path("packs") / pack) for pack in packs]
-    sources += [(name, MODS / name, Path("mods") / name) for name in (mod_plugins() if mods is None else mods)]
 
     if not mkt.is_dir():
         print("clone: no local marketplace clone — skipped (nothing installed here)")
@@ -2820,8 +2645,7 @@ def main() -> int:
     if PARITY:
         return parity(packs)
     check_marketplace(packs)
-    mods = check_mods()
-    print(f"mods: {mods} mod-only plugin(s) checked")
+    check_no_hook_modules()
 
     total_members = total_folders = total_manifests = 0
     versions: dict[str, tuple[Path, str]] = {}
@@ -2875,6 +2699,8 @@ def main() -> int:
         if n_notice:
             print(f"registry[{pack}]: {n_notice} member NOTICE cop{'y' if n_notice == 1 else 'ies'} "
                   f"from packs/{pack}/NOTICE")
+        if not FOOTPRINT:
+            sync_install(pack, [m for m, _, _ in members], ROOT, write=not CHECK)
         for folder in folders:
             if not folder.is_dir():
                 continue
@@ -2926,9 +2752,6 @@ def main() -> int:
 
     if VOLATILE_LATE and not FOOTPRINT:
         print(f"volatile: {sum(VOLATILE_LATE)} of {len(VOLATILE_LATE)} calendar file(s) past the re-check cadence")
-    if not FOOTPRINT:
-        n_rw = sync_launcher(rosters, descs, ROOT, write=not CHECK)
-        print(f"launcher: {n_rw} /rw- command(s) in mods/{LAUNCHER_MOD}/{LAUNCHER_FILE.as_posix()}")
     if not FOOTPRINT:
         # After the pack.md sync, so a featured copy carries the freshly generated manifest.
         n_featured = sync_featured(registry_featured(text), rosters, ROOT, write=not CHECK)

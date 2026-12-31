@@ -451,7 +451,7 @@ def selftest() -> int:
     request = (
         "| # | Request | Routes to |\n"
         "|---|---|---|\n"
-        '| 1 | "prune old volumes" | dockerrunner |\n'
+        '| 1 | "prune old volumes" | comfyrunner |\n'
     )
     got = extract_queries(request)
     if got != ['"prune old volumes"']:

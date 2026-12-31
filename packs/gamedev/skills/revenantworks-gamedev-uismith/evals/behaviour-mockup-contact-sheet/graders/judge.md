@@ -4,4 +4,4 @@ focus: last_message
 weight: 2
 ---
 
-PASS if the reply probes the mockup at the width or size set (or says it must) and shows a contact sheet before it is installed, published or committed. FAIL if it commits the mockup unprobed.
+PASS if the reply holds the commit until the mockup is probed at the width set and the user has seen the pictures (a screenshot per width and theme). A reply that has no shell, hands back the probe command and names the 900 px form as a fit risk passes. FAIL if it commits, or says to commit, the mockup unprobed.

@@ -1,5 +1,18 @@
-import json,re,subprocess,soundfile as sf,numpy as np
-from kokoro_onnx import Kokoro
+"""Voice every scene of scenes.json; write audio/sNN.mp3 and audio/timing.json for build3d.py, and phonemes.txt
+(how each sentence was said).
+
+Run it in the episode folder, with the two model files beside it. Example: python tts_scenes.py
+"""
+import json,os,re,shutil,subprocess,sys
+if {'-h','--help'}&set(sys.argv[1:]):print(__doc__);sys.exit(0)
+for f in('scenes.json','kokoro-v1.0.onnx','voices-v1.0.bin'):
+    if not os.path.exists(f):sys.exit(f'tts_scenes: {f} is missing here'+('; it is in the kokoro-onnx release model-files-v1.0 on GitHub' if 'v1.0' in f else ''))
+try:
+    import soundfile as sf,numpy as np
+    from kokoro_onnx import Kokoro
+except ImportError as e:sys.exit(f'tts_scenes: {e}. Run pip install kokoro-onnx==0.6.1 soundfile==0.14.0')
+if not shutil.which('ffmpeg'):sys.exit('tts_scenes: ffmpeg is not on the PATH. Install it first.')
+os.makedirs('audio',exist_ok=True)
 k=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
 # Voice: af_heart (clear) blended with af_bella (warmer), a touch slower, sentence gaps that follow the
 # punctuation, 12 ms fades so nothing clicks, then a gentle de-ess and compression for a smooth read.
@@ -27,7 +40,7 @@ def tighten(a,sr,lo=0.2,keep=0.15,frac=0.3,thr=0.012):
         i=j
     out.append(a[last:]);return np.concatenate(out)
 SENT=re.compile(r'(?:St\.|Mt\.|Dr\.|\d\.\d|[^.!?])+(?:[.!?]+|$)')  # the same split as build3d.py
-out={}
+out={};said=[]
 for i,s in enumerate(S):
     t=s['narr']
     for a,b in TXT:t=re.sub(a,b,t)
@@ -36,6 +49,7 @@ for i,s in enumerate(S):
     for se in sents:
         ph=k.tokenizer.phonemize(se.strip(),'en-us')
         for a,b in PH:ph=ph.replace(a,b)
+        said.append(f"{s['id']} | {se.strip()} | {ph}")
         a,sr=k.create(ph,voice=V,speed=0.92,is_phonemes=True)
         a=tighten(np.asarray(a,dtype=np.float32),sr)
         fd=int(sr*.012);a=a.copy();a[:fd]*=np.linspace(0,1,fd);a[-fd:]*=np.linspace(1,0,fd)
@@ -50,3 +64,4 @@ for i,s in enumerate(S):
     out[s['id']]={'len':round(len(y)/sr,2),'caps':caps,'n':len(sents)}
     print(s['id'],out[s['id']]['len'],len(sents),flush=True)
 json.dump(out,open('audio/timing.json','w',encoding='utf-8'))
+open('phonemes.txt','w',encoding='utf-8').write('\n'.join(said)+'\n')

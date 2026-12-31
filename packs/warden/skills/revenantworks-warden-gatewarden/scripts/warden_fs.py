@@ -1,6 +1,5 @@
-"""warden_fs.py: path helpers shared by gatewarden's map, footprint, drift and loads scripts and
-shieldwarden's signposts scan (pack-shared source: packs/warden/shared/). Stdlib only; imported,
-never run.
+"""warden_fs.py: path helpers shared by gatewarden's footprint and loads scripts (pack-shared
+source: packs/warden/shared/). Stdlib only; imported, never run.
 
 Every script that prints a path passes it through `redact()` first, so no output
 carries the home folder or the user name. Links (junctions, symlinks) are
@@ -124,7 +123,8 @@ def is_repo(path: str) -> bool:
 def write_json(obj: dict, out: str | None) -> None:
     text = json.dumps(obj, indent=2, ensure_ascii=False)
     if out and out != "-":
-        Path(out).write_text(text + "\n", encoding="utf-8", newline="\n")
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:    # Path.write_text has no newline before 3.10
+            fh.write(text + "\n")
     else:
         sys.stdout.write(text + "\n")
 

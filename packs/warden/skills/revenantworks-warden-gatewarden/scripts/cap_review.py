@@ -224,7 +224,7 @@ def build_duckdb(state: str, target: str) -> str:
     try:
         import duckdb  # optional; never installed by this script
     except ImportError:
-        return "duckdb not installed; skipped (duckrunner or DuckDB can read the JSONL directly)"
+        return "duckdb not installed; skipped (DuckDB can read the JSONL directly)"
     con = duckdb.connect(target)
     try:
         con.execute("CREATE OR REPLACE TABLE events AS SELECT * FROM read_json_auto(?, format='newline_delimited')",
@@ -273,7 +273,8 @@ def render(result: dict, why: list[str], proposal: dict | None) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0],
+                                 epilog='example: python cap_review.py --since 2026-12-01')
     ap.add_argument("--since", help="ISO date; events before it are ignored")
     ap.add_argument("--transcripts", help="folder holding subagent transcripts (searched for agent-<id>.jsonl)")
     ap.add_argument("--state", help="gatewarden state folder (default GATEWARDEN_STATE or ~/.claude/gatewarden)")

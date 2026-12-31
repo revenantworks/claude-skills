@@ -4,6 +4,7 @@
 Run: python -m unittest discover -s scripts -p "test_*.py"
 Stdlib only. Every machine reading is patched: no server, registry, perf counter or GPU is touched.
 """
+import ast
 import json
 import shutil
 import sys
@@ -43,7 +44,7 @@ class Base(unittest.TestCase):
 
     def args(self, **kw):
         base = dict(model="some-model", context_length=8192, gpu=None, mode="interactive",
-                    holder="lmstudiorunner", comfy_port=8188)
+                    holder="lm-studio", comfy_port=8188)
         base.update(kw)
         return Namespace(**base)
 
@@ -75,7 +76,7 @@ class Verdicts(Base):
         self.assertIn("est_ram_bytes unknown", v["reasons"][0])
 
     def test_busy_comfyui_is_gpu_busy_once(self):
-        self.lease("obsrunner", 30, est_ram_bytes=GIB)
+        self.lease("whisperrunner", 30, est_ram_bytes=GIB)
         with mock.patch.object(gp, "comfyui", return_value={"reachable": True, "running": 1, "pending": 0,
                                                              "vram_total": 16 * GIB, "vram_free": 2 * GIB}):
             v = gp.verdict(self.args())
@@ -103,20 +104,20 @@ class Verdicts(Base):
 
     # The lease names a session, not only a skill.
     def test_the_same_holder_from_another_session_is_busy(self):
-        self.lease("lmstudiorunner", 30, instance_ids=["m1"])
+        self.lease("lm-studio", 30, instance_ids=["m1"])
         for given in (None, "2026-01-01T00:00:00Z"):
             v = gp.verdict(self.args(lease_started=given))
             self.assertEqual((v["verdict"], v["flags"]), ("refuse", ["GPU-BUSY"]), given)
 
     def test_the_session_that_took_the_lease_goes_and_owns_its_instances(self):
-        self.lease("lmstudiorunner", 30, instance_ids=["m1"], started="2026-10-01T10:00:00Z")
+        self.lease("lm-studio", 30, instance_ids=["m1"], started="2026-10-01T10:00:00Z")
         self.patch("lmstudio", {"reachable": True, "loaded": [{"instance_id": "m1"}]})
         self.assertEqual(gp.verdict(self.args(lease_started="2026-10-01T10:00:00Z"))["verdict"], "go")
         self.assertEqual(gp.verdict(self.args(holder="comfyrunner", lease_started="2026-10-01T10:00:00Z"))["verdict"],
                          "refuse")
 
     def test_a_lease_without_started_is_nobodys_own(self):
-        self.lease("lmstudiorunner", 30, started=None)
+        self.lease("lm-studio", 30, started=None)
         self.assertEqual(gp.verdict(self.args(lease_started=None))["verdict"], "refuse")
 
     # A nearly full card is never a go, model named or not.
@@ -183,6 +184,45 @@ class Verdicts(Base):
             self.assertEqual((v["verdict"], v["lease"]["state"]), ("ask", "stale"), text)
             self.assertEqual(v["lease"]["content"], {"unreadable": text})
             self.assertEqual(gp.verdict(self.args(mode="unattended"))["verdict"], "refuse", text)
+
+    # A render names no model: its RAM figure comes from the caller and meets the commit limit.
+    def test_a_render_without_a_ram_figure_is_never_a_go(self):
+        self.assertEqual(gp.verdict(self.busy(holder="comfyrunner"))["verdict"], "unmeasured")
+        self.assertEqual(gp.verdict(self.busy(holder="comfyrunner", mode="unattended"))["verdict"], "refuse")
+
+    def test_a_renders_ram_is_checked_against_the_commit_limit(self):
+        render = {"holder": "comfyrunner", "est_ram_gib": 20.0}
+        for mode in ("interactive", "unattended"):
+            self.assertEqual(gp.verdict(self.busy(mode=mode, **render))["verdict"], "go", mode)
+        self.patch("commit_charge", (45 * GIB, 64 * GIB))   # 45 + 20 + 4 > 64
+        v = gp.verdict(self.busy(**render))
+        self.assertEqual((v["verdict"], v["budget"]["commit_fits"]), ("reduce", False))
+
+    def test_memory_that_is_full_already_shows_without_any_figure(self):
+        self.patch("commit_charge", (62 * GIB, 64 * GIB))
+        self.assertEqual(gp.verdict(self.busy())["verdict"], "reduce")
+
+    def test_a_proposed_headroom_asks_and_refuses_unattended(self):
+        for owner, args in (({"commit_headroom_bytes": GIB}, self.args()), ({"headroom_bytes": GIB}, self.args()),
+                            ({}, self.busy(holder="comfyrunner", est_ram_gib=8.0))):
+            (self.state / "gpu-config.json").write_text(json.dumps(owner), encoding="utf-8")
+            for mode, want in (("interactive", "ask"), ("unattended", "refuse")):
+                args.mode = mode
+                self.assertEqual(gp.verdict(args)["verdict"], want, (owner, mode))
+
+    def test_the_lease_lock_lets_one_writer_in(self):
+        with gp.lease_lock(self.state), mock.patch.object(gp, "LEASE_WAIT_SECONDS", 0.1):
+            with self.assertRaises(TimeoutError), gp.lease_lock(self.state):
+                pass
+        with gp.lease_lock(self.state):   # free again
+            pass
+
+    def test_every_script_here_runs_on_an_older_python_3(self):
+        for f in Path(__file__).resolve().parent.glob("*.py"):
+            if not f.name.startswith("test_"):
+                tree = ast.parse(f.read_text(encoding="utf-8"), feature_version=(3, 8))
+                self.assertTrue(any(isinstance(n, ast.ImportFrom) and n.module == "__future__" for n in tree.body),
+                                f"{f.name}: `X | None` in a signature stops Python before 3.10")
 
     def test_selftest_passes(self):
         with mock.patch("builtins.print"):

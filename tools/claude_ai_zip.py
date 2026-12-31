@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — build one pack as a claude.ai plugin zip (observation #0690).
+"""agent-skills — build one pack as a claude.ai plugin zip (observation #0690).
 
 claude.ai takes a plugin as one zip holding exactly one plugin.json. A pack with sub-plugins
 (gamedev: godot-mcp, gdscript-lsp) carries one manifest per sub-plugin, so `git archive` of the
@@ -25,6 +25,9 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")   # the ✓ and ✗ marks on a Windows console
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = "${CLAUDE_PLUGIN_ROOT}/"
@@ -98,8 +101,6 @@ def top_level(zip_path: Path) -> set[str]:
 
 
 def main(argv=None) -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")   # the ✓ and ✗ marks on a Windows console
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("pack")
     ap.add_argument("--out", default=str(ROOT / "dist"))

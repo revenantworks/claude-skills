@@ -3,5 +3,10 @@
     "file": "SOURCES.md",
     "class": "calendar",
     "cadence_days": 90
+  },
+  {
+    "file": "references/harden.md",
+    "class": "calendar",
+    "cadence_days": 90
   }
 ]

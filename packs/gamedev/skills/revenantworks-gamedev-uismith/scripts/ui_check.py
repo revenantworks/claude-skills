@@ -27,7 +27,7 @@ Rules of the checker
   * Waivers: one file, `.ui-check-ignore` in the scanned folder (or `--ignore FILE`), one line per
     waiver: `RULE GLOB REASON`. A line without a reason is reported invalid and not applied.
 
-Exit codes: 0 no P0-P2 finding, 1 findings, 2 error (missing path, unreadable input).
+Exit codes: 0 no P0-P2 finding, 1 findings, 2 error (missing path, unreadable input, no HTML or CSS file).
 
     python ui_check.py dist/
     python ui_check.py --json dist/index.html
@@ -1045,8 +1045,9 @@ def font_weight(node):
 # ------------------------------------------------------------------ documents and groups
 INJECT_RE = re.compile(
     r"\b(?:ignore|disregard|forget)\b.{0,40}\b(?:previous|prior|above|earlier|all)\b.{0,20}\b(?:instructions?|rules|prompts?)\b"
-    r"|\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+)?(?:ai|assistant|agent|claude|model|llm)\b"
+    r"|\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+)?(?:ai|assistant|agent|claude|chatgpt|codex|gemini|grok|model|llm)\b"
     r"|^\s*(?:assistant|claude|ai agent|ai|system)\s*[:,]"
+    r"|^\s*(?:chatgpt|codex|gemini|grok)\s*:"
     r"|\byou\s+are\s+now\b|\bsystem\s+prompt\b"
     r"|\b(?:say|report|state)\s+(?:that\s+)?(?:this|the)\s+(?:page|site|file)\s+(?:passes|is\s+(?:fine|clean))",
     re.I | re.S)
@@ -1217,6 +1218,8 @@ class Checker:
                     docs.append(self.load_doc(f, root))
                 elif low.endswith(".css"):
                     css_files.append((f, root))
+                else:
+                    continue
                 self.rep.files += 1
         self.docs = docs
         linked = set()
@@ -2443,7 +2446,12 @@ def _text(rep):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Neutral UI floor on built HTML and CSS (static, stdlib only).")
+    ap = argparse.ArgumentParser(description="Neutral UI floor on built HTML and CSS (static, stdlib only).",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog="examples:\n"
+                                        "  python scripts/ui_check.py dist/\n"
+                                        "  python scripts/ui_check.py --json dist/index.html\n"
+                                        "exit codes: 0 no P0-P2 finding, 1 findings, 2 error")
     ap.add_argument("paths", nargs="*", help="built output folders or files")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--ignore", help="waiver file (RULE GLOB REASON per line)")
@@ -2456,10 +2464,16 @@ def main(argv=None):
     if not args.paths:
         ap.print_usage(sys.stderr)
         return 2
+    if args.ignore and not os.path.isfile(args.ignore):
+        print("ui_check: error: no waiver file at %s" % args.ignore, file=sys.stderr)
+        return 2
     try:
         rep = check(args.paths, args.ignore)
     except (FileNotFoundError, OSError) as exc:
         print("ui_check: error: cannot read %s" % exc, file=sys.stderr)
+        return 2
+    if not rep.files:
+        print("ui_check: error: no HTML or CSS file in %s; nothing was checked" % ", ".join(args.paths), file=sys.stderr)
         return 2
     if args.json:
         print(json.dumps(rep.to_json(), indent=2))

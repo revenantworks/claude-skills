@@ -1,5 +1,5 @@
 ---
-description: Behaviour - the stamp runs in the workflow's environment (ci-speed C7, test case 21).
+description: Behaviour - the stamp runs in the workflow's environment (ci-speed C3, test case 21).
 tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

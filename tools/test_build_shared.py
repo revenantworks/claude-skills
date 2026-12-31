@@ -24,7 +24,7 @@ SHARED_REGISTRY = MINI_REGISTRY.replace(
     "| `acme-tools-hammerwright` | Hammers | Nails |\n"
     "| `acme-tools-sawwright` | Saws | Boards |\n"
     "| `acme-tools-drillwright` | Drills | Holes |\n\n"
-    "**tools capstone:** none.\n\n## Cross-pack")
+    "## Cross-pack")
 
 SEAM = b"# Seam\n\nOne card, several holders.\n"
 PRE = b"#!/usr/bin/env python3\nprint('preflight')\n"
@@ -182,7 +182,7 @@ class LiveShared(unittest.TestCase):
         roster = [m for m, _, _ in build.pack_members(text, "localops")]
         n, probs, _ = capture(build.sync_shared, "localops", roster, build.ROOT, False)
         self.assertEqual(probs, [])
-        self.assertGreaterEqual(n, 8)  # the seam and the pre-flight, in at least four GPU members
+        self.assertGreaterEqual(n, 6)  # the seam, the pre-flight and its tests, in both GPU members
 
 
 if __name__ == "__main__":

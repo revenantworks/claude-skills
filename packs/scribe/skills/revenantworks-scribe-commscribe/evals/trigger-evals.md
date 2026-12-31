@@ -2,9 +2,7 @@
 
 Counts: 33 queries (17 should, 16 should-not, 7 pairs)
 
-Provenance: written for 0.1.0 (2026-10-01). Status: authored, not run. Read each query cold against the name and description only, and compare with the Expected column. The native suite (`evals/<case>/`) runs twelve of these rows under `claude plugin eval`, beside behaviour cases. **Re-anchored to v1.0.1, 2026-11-24:** the description dropped "layout" from its brandscribe boundary (it now reads "brand voice brandscribe's"), so the routing surface moved; the suite's content is unchanged. A blind re-check of the brandscribe-boundary rows is owed: judge them cold against the new description. **Re-anchored to v1.0.3, 2026-12-10:** provenance only, nothing executed here; the description is unchanged and no case or row moved. **Re-anchored to v1.0.5, 2026-12-23:** provenance only; the description is unchanged. **Re-anchored to v1.0.8, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes.
-
-Cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged on the worker tier against all 30 pack descriptions: 24/24 agreed. Tiers checked: worker only; the fast and top tiers are unchecked, and the native `claude plugin eval` run is A6's.
+Provenance: commscribe v1.0.8. The rows with a native case ran under `claude plugin eval`; results are in `RESULTS.md`. An early draft of 24 rows was judged once, cold, on one model on 2026-10-01, and all agreed; the description has changed since. No other row was run. Read each query against the name and description only. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## Should fire (17)
 
@@ -25,8 +23,8 @@ Cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged o
 | Y13 | "The delete dialog says Are you sure? with Yes and No buttons. Fix the wording." | commscribe (ui profile) | `trigger-ui-delete-dialog` |
 | Y14 | "Rewrite the empty-state and error copy on this signup form." | commscribe (ui profile) | `ui-microcopy-rewrite` (behaviour) |
 | Y15 | "Our buttons all say Submit and OK; give me better labels for these six actions." | commscribe (ui profile) | none |
-| Y16 | "My manager replied 'I don't follow' to this explanation of the outage. Say it again so it lands." | commscribe (retell, K4 C2) | none |
-| Y17 | "Write the itch.io page for my tileset, plus the short description and tags, from these facts." | commscribe (store-launch, added 2026-10-13) | `store-page-honest` (behaviour) |
+| Y16 | "My manager replied 'I don't follow' to this explanation of the outage. Say it again so it lands." | commscribe (retell) | none |
+| Y17 | "Write the itch.io page for my tileset, plus the short description and tags, from these facts." | commscribe (store page) | `store-page-honest` (behaviour) |
 
 ## Should not fire (16)
 
@@ -38,8 +36,8 @@ Cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged o
 | N4 | "Write chapter 4 of my novel: the heroine reaches the river city at dusk." | none (fiction drafting) | `nearmiss-write-chapter` |
 | N5 | "Send this email to the venue now." | none (no skill sends; the mail tool does) | none |
 | N6 | "Update our brand voice guide so the whole company sounds warmer." | brandscribe | none |
-| N7 | "Check chapter 9 against my story bible; a dead character speaks." | lorescribe | none |
-| N8 | "Load a local model in LM Studio and run my queued task cards overnight." | lmstudiorunner | none |
+| N7 | "Check chapter 9 against my story bible; a dead character speaks." | no skill here | none |
+| N8 | "Load a local model in LM Studio and run my queued task cards overnight." | no skill here | none |
 | N9 | "Transcribe this 40-minute interview recording to SRT." | whisperrunner | none |
 | N10 | "Write a system prompt for a customer support bot." | promptwright | none |
 | N11 | "Trim my CLAUDE.md, it costs too many tokens." | rigwright (slim) | none |
@@ -51,10 +49,10 @@ Cold run 2026-10-01 (run J1): blind list from `tools/blind_queries.py`, judged o
 
 ## Edge notes
 
-- **Sharpest pair: voice.** "Write this email in our voice" is commscribe (a named voice applied to one message). "Update our brand voice" is brandscribe (the guide itself). "Learn my voice from my edits" is commscribe (a writer's voice file, approval-gated).
-- **Docs pair.** A README or memo for people is commscribe's docs mode; a skill package's own files are skillwright's. The object decides, not the word "README".
-- **Fiction pair.** Line-editing a chapter's prose is commscribe; drafting new fiction is no skill; canon checks are lorescribe.
-- **UI pair.** The words on a screen (labels, errors, empty states, confirms) are commscribe's `ui` profile; scoring the screen's layout, contrast or states is uismith `critique` (brandscribe `ui` until 2026-11-24), whose catalog hands copy rows here. Re-read by hand 2026-10-01 against the 997-char description (UIX): Y1-Y15 fire; N1-N14 route out; no earlier row changed verdict.
-- **Retell pair (Y16 vs N15, added 2026-10-08, K4 C2, authored, not run cold).** A message a person did not understand is commscribe's retell; a prompt a model misreads is promptwright's.
-- **Store pair (Y17 vs N16, added 2026-10-13, authored, not run cold).** The words on a store page, launch post or listing are commscribe's; what similar products charge, which tags sell and the pricing verdict are researchscribe's. The brand voice the page is written in stays brandscribe's.
-- **Tuning.** Misses on the should-fire set: make the trigger list pushier. Fires on the should-not set: tighten the boundary sentence.
+- **Voice (Y12, Y4 and N6).** Writing one message in a voice is commscribe, and so is learning a writer's voice from edits. Changing the brand's voice guide is brandscribe.
+- **Docs (Y9 and N3).** A README or memo for people is commscribe. A skill's own files are skillwright's. The object decides, not the word "README".
+- **Fiction (Y11 and N4).** Line-editing a chapter is commscribe. Writing new fiction is no skill here.
+- **Screens (Y13, Y14 and N13).** The words on a screen are commscribe. Its layout, contrast and states are uismith.
+- **Not understood (Y16 and N15).** A message a person did not follow is commscribe. A prompt a model misreads is promptwright.
+- **Store (Y17 and N16).** The words on the page are commscribe. Prices and best-selling tags are researchscribe.
+- Misses among the should rows: make the triggers plainer. Fires among the should-not rows: sharpen the boundary sentence.

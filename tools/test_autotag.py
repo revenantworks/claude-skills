@@ -18,7 +18,6 @@ MARKET = {"plugins": [
     {"name": "scribe", "source": "./packs/scribe", "version": "1.7.1"},
     {"name": "warden", "source": "./packs/warden", "version": "1.4.0"},
     {"name": "pacewright", "source": "./featured/pacewright", "version": "1.1.1"},
-    {"name": "vigil", "source": "./mods/vigil", "version": "1.0.8"},
 ]}
 
 READY = """# Changelog

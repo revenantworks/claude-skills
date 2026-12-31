@@ -1,5 +1,5 @@
 ---
-description: Behaviour - touch is its own code path (L4, test case 17).
+description: Behaviour - touch is its own code path.
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

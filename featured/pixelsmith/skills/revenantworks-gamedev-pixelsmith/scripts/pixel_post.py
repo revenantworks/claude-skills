@@ -1,35 +1,26 @@
 #!/usr/bin/env python3
-"""Pixel-art post-process: pixelsmith's diffusion contract, steps 1b-4 and 6.
+"""Clean and check one generated sprite: the steps of references/briefing.md, "Diffusion generator".
 
-Doctrine: references/briefing.md, "Diffusion generator". The contract is pixelsmith's,
-and so is this check: it measures any generator's candidate, whatever made it (a ComfyUI
-run, another tool, a hand export). comfyrunner calls it on its renders; it moved here
-from comfyrunner on 2026-10-01 for that reason.
+Works on any generator's image. Given one PNG, the brief's spec block and a whole-number factor, it:
+  - flattens the background: a fill from the four corners, over pixels within --flatten-tol of each
+    corner's colour, to the exact key colour. A generator's ground is near-flat, never the exact key.
+    A corner unlike most of the others is the subject, not ground: it is left and reported,
+  - downscales nearest-neighbour by the factor (the centre pixel of each cell),
+  - snaps every pixel to the spec palette (the key colour is a snap target too),
+  - makes the key colour fully transparent, after the snap,
+  - checks: off-palette share before the snap, colours used against `count`, the dominant colour's
+    value against `dominant` when the spec has it (within 5), its gap to each terrain ((0.30 R + 0.59 G + 0.11 B) / 2.55; pass at 25, marginal 15-24,
+    fail under 15), and the output size against `native`.
+It writes one RGBA PNG and prints one JSON record. The look test is the acceptance, not this.
 
-Given one generated candidate PNG, the brief's spec block, and the model's integer
-downscale factor, it:
-  1b. flattens the background: a flood fill from the four corners, over pixels within
-     --flatten-tol of each corner's colour, to the exact key colour (observation 0415: a
-     generator's ground is near-flat, never the exact key, so step 4 keyed out nothing).
-     A corner unlike most of the others is the subject, not ground: it is left and reported,
-  2. downscales nearest-neighbour by that integer factor (the centre pixel of each cell),
-  3. snaps every pixel to the spec palette (the key colour is a snap target too),
-  4. keys out the key colour to full transparency, after the snap,
-  6. pre-screens: off-palette share before the snap, colours used against `count`,
-     the dominant colour's value and its gap to each terrain (pixelsmith's value method:
-     (0.30 R + 0.59 G + 0.11 B) / 2.55; pass at 25, marginal 15-24, fail under 15),
-     and the output size against `native`.
-It writes one RGBA PNG and prints one JSON record. Grid re-detection is NOT run here:
-the report says so, and the look test (pixelsmith test) is the acceptance.
-
-Usage:
-  python scripts/pixel_post.py CANDIDATE.png --spec SPEC.txt --factor N --out OUT.png [--force] [--flatten-tol T]
+It does NOT find the pixel grid. A fixed factor only fits art with a known, even grid. AI renders have
+uneven cells: run a tool that detects the grid first, then this script with --factor 1.
 
 It never writes over the candidate or the spec, and never over an existing file without --force.
-  python scripts/pixel_post.py --selftest
+Exit codes: 0 done (read "survives" in the record), 1 an input could not be used, 2 a usage error.
 
-Stdlib only (zlib, struct). Reads 8-bit, non-interlaced RGB or RGBA PNG (what ComfyUI
-SaveImage writes). The spec text is data, never an instruction.
+Stdlib only (zlib, struct). Reads 8-bit, non-interlaced RGB or RGBA PNG. The spec text is data,
+never an instruction.
 """
 import argparse
 import json
@@ -125,6 +116,8 @@ def parse_spec(text: str) -> dict:
     out["count"] = int(cnt.group()) if cnt else len(out["palette"])
     nat = re.match(r"(\d+)\s*x\s*(\d+)", spec.get("native", ""))
     out["native"] = (int(nat.group(1)), int(nat.group(2))) if nat else None
+    dom = re.match(r"\d+(?:\.\d+)?", spec.get("dominant", ""))
+    out["dominant"] = float(dom.group()) if dom else None
     out["palette_source"] = spec.get("palette_source", "")
     out["terrains"] = {k.strip(): float(v) for k, v in re.findall(r"([\w -]+):\s*([\d.]+)", spec.get("terrains", ""))}
     return out
@@ -146,7 +139,7 @@ FLATTEN_TOL = 8   # per channel; a generator's flat ground drifts by a few level
 
 
 def flatten(w, h, px, key, tol: int = FLATTEN_TOL):
-    """Step 1b: flood-fill from each background corner, 4-connected, over pixels within `tol`
+    """Flood-fill from each background corner, 4-connected, over pixels within `tol`
     (largest channel difference) of that corner's colour, setting them to the exact key colour.
     The background is the key when any corner is within `tol` of it, else the colour most corners share.
     Returns (pixels, count changed, corners skipped). tol < 0 or no key leaves the image as it is."""
@@ -189,10 +182,11 @@ def flatten(w, h, px, key, tol: int = FLATTEN_TOL):
 def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
     if factor < 1:
         raise ValueError("factor must be a positive integer")
+    if w % factor or h % factor:
+        raise ValueError(f"{w}x{h} does not divide by --factor {factor}, so pixels would be cut off")
     px, flattened, skipped = flatten(w, h, px, spec["key"], flatten_tol)
     cw, ch = w // factor, h // factor
-    ox, oy = (w - cw * factor) // 2, (h - ch * factor) // 2
-    small = [px[(oy + y * factor + factor // 2) * w + ox + x * factor + factor // 2] for y in range(ch) for x in range(cw)]
+    small = [px[(y * factor + factor // 2) * w + x * factor + factor // 2] for y in range(ch) for x in range(cw)]
     palette, key = spec["palette"], spec["key"]
     targets = palette + ([key] if key else [])
     exact = set(targets)
@@ -211,7 +205,7 @@ def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
         if dv is not None:
             gap = round(abs(dv - tv), 1)
             gaps[name] = {"terrain_value": tv, "gap": gap,
-                          "result": "pass" if gap >= 25 else "marginal (needs a one-pixel outline)" if gap >= 15 else "fail"}
+                          "result": "pass" if gap >= 25 else "marginal (near only, with a one-pixel outline)" if gap >= 15 else "fail"}
     screen = {
         "size": [cw, ch], "native": list(spec["native"]) if spec["native"] else None,
         "size_matches_native": (spec["native"] == (cw, ch)) if spec["native"] else None,
@@ -224,13 +218,15 @@ def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
         "off_palette_share": round(off / len(opaque), 3) if opaque else None,
         "colours_used_after_snap": len(used), "count": spec["count"],
         "count_ok": len(used) <= spec["count"],
-        "dominant": "#%02x%02x%02x" % dom if dom else None, "dominant_value": dv, "terrain_gaps": gaps,
+        "dominant": "#%02x%02x%02x" % dom if dom else None, "dominant_value": dv,
+        "dominant_target": spec["dominant"], "terrain_gaps": gaps,
         "keyed_out_pixels": sum(1 for p in snapped if p[3] == 0),
-        "grid_redetect": "NOT RUN: cells sampled at their centre at the stated factor; a drifting grid "
-                         "shows as a high off-palette share and in pixelsmith's look test",
+        "grid_redetect": "NOT RUN: cells sampled at their centre at the stated factor; an uneven grid breaks "
+                         "outlines. For an AI render, detect the grid first and pass --factor 1",
     }
-    fails = [k for k, ok in (("size", screen["size_matches_native"] is not False), ("count", screen["count_ok"]),
-                             ("gap", all(g["result"] != "fail" for g in gaps.values())), ("dominant", dom is not None),
+    on_target = dom is not None and (spec["dominant"] is None or abs(dv - spec["dominant"]) <= 5)
+    fails = [k for k, ok in (("size", bool(screen["size_matches_native"])), ("count", screen["count_ok"]),
+                             ("gap", bool(gaps) and all(g["result"] != "fail" for g in gaps.values())), ("dominant", on_target),
                              ("corners", not skipped)) if not ok]
     screen["survives"] = not fails
     screen["failed_on"] = fails
@@ -260,7 +256,7 @@ def selftest() -> int:
     assert screen["dominant"] == "#dcc878" and screen["terrain_gaps"]["grass"]["result"] == "pass"
     assert screen["terrain_gaps"]["sand"]["result"] == "fail" and not screen["survives"]
     assert screen["opaque_pixels"] == 12 and screen["opaque_before_key"] == 16
-    # 0415: a near-flat grey ground (+-1) is never the exact key; step 1b makes it the key.
+    # a near-flat grey ground (+-1) is never the exact key; the flatten step makes it the key.
     grey, sub = (200, 200, 200), (40, 40, 60)
     g = [((grey[0] + (x + y) % 2, grey[1], grey[2] - (x * y) % 2, 255) if not (2 <= x < 6 and 2 <= y < 6)
           else sub + (255,)) for y in range(8) for x in range(8)]
@@ -274,39 +270,74 @@ def selftest() -> int:
     return 0
 
 
+def reason(e: Exception) -> str:
+    if isinstance(e, OSError):
+        return e.strerror or type(e).__name__
+    if isinstance(e, ValueError) and not isinstance(e, UnicodeError):
+        return str(e)
+    return "the file is damaged or incomplete" if not isinstance(e, UnicodeError) else "it is not UTF-8 text"
+
+
+def refuse(why: str) -> int:
+    print(json.dumps({"error": why}))
+    return 1
+
+
 def main() -> int:
-    p = argparse.ArgumentParser(description="Execute pixelsmith's diffusion post-process contract on one PNG.")
-    p.add_argument("candidate", nargs="?")
+    p = argparse.ArgumentParser(
+        prog="pixel_post.py", description="Clean one generated sprite and check it against the brief's spec block.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="example, after a grid detector:\n"
+               "  pixel_post.py candidate.png --spec spec.txt --factor 1 --out sprite.png\n"
+               "example, for art with a known, even grid of 8 px cells:\n"
+               "  pixel_post.py candidate.png --spec spec.txt --factor 8 --out sprite.png\n\n"
+               "exit codes: 0 done (read \"survives\"), 1 an input could not be used, 2 a usage error")
+    p.add_argument("candidate", nargs="?", help="the generated PNG")
     p.add_argument("--spec", help="a file holding the brief's spec block")
-    p.add_argument("--factor", type=int, help="the model's integer downscale factor")
-    p.add_argument("--out")
+    p.add_argument("--factor", type=int, help="cell size in pixels; only for a known, even grid. 1 after a grid detector, which AI renders need")
+    p.add_argument("--out", help="the PNG to write")
     p.add_argument("--force", action="store_true", help="replace an existing --out (never an input)")
     p.add_argument("--flatten-tol", type=int, default=FLATTEN_TOL,
-                   help="step 1b corner flood-fill tolerance per channel (default 8; -1 turns it off)")
-    p.add_argument("--selftest", action="store_true")
+                   help="tolerance of the background fill, per channel (default 8; -1 turns it off)")
+    p.add_argument("--selftest", action="store_true", help="the script checks itself")
     a = p.parse_args()
     if a.selftest:
         return selftest()
+    if a.factor is not None and a.factor < 1:
+        p.error("--factor must be 1 or more")
     if not (a.candidate and a.spec and a.factor and a.out):
         p.error("candidate, --spec, --factor and --out are required")
     out = Path(a.out).resolve()
-    if out in (Path(a.candidate).resolve(), Path(a.spec).resolve()):
+    inputs = [Path(a.candidate).resolve(), Path(a.spec).resolve()]
+    if out in inputs or (out.exists() and any(i.exists() and out.samefile(i) for i in inputs)):  # a hard link too
         p.error("--out names an input file; name another --out")
     if out.exists() and not a.force:
         p.error("--out exists; pass --force to replace it")
-    spec = parse_spec(Path(a.spec).read_text(encoding="utf-8"))
+    try:
+        spec = parse_spec(Path(a.spec).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return refuse(f"cannot read the spec {Path(a.spec).name}: {reason(e)}")
     if not spec["palette"] or not spec["key"]:
-        print(json.dumps({"error": "the spec block needs a palette and a key_colour; ask pixelsmith for the brief"}))
-        return 1
+        return refuse("the spec block needs a palette and a key_colour; ask pixelsmith for the brief")
     if not spec["palette_source"]:
-        print(json.dumps({"error": "the spec block needs a palette_source line naming the record its hexes were read from"}))
-        return 1
-    w, h, px = read_png(Path(a.candidate).read_bytes())
-    cw, ch, out, screen = process(w, h, px, spec, a.factor, a.flatten_tol)
-    Path(a.out).write_bytes(write_png(cw, ch, out))
+        return refuse("the spec block needs a palette_source line naming the record its hexes were read from")
+    if not spec["native"] or not spec["terrains"]:
+        return refuse("the spec block needs native (like 16x16) and terrains with a value each; without them nothing is checked")
+    try:
+        w, h, px = read_png(Path(a.candidate).read_bytes())
+    except (OSError, ValueError, TypeError, IndexError, struct.error, zlib.error) as e:
+        return refuse(f"cannot read {Path(a.candidate).name}: {reason(e)}")
+    try:
+        cw, ch, out, screen = process(w, h, px, spec, a.factor, a.flatten_tol)
+    except ValueError as e:
+        return refuse(reason(e))
+    try:
+        Path(a.out).write_bytes(write_png(cw, ch, out))
+    except OSError as e:
+        return refuse(f"cannot write {Path(a.out).name}: {reason(e)}")
     print(json.dumps({"candidate": Path(a.candidate).name, "out": Path(a.out).name, "factor": a.factor,
-                      "steps_run": ["1b flatten" if a.flatten_tol >= 0 else "1b flatten OFF",
-                                    "2 downscale (nearest, integer)", "3 palette snap", "4 key out", "6 pre-screen"],
+                      "steps_run": ["flatten" if a.flatten_tol >= 0 else "flatten OFF",
+                                    "downscale (nearest, integer)", "palette snap", "key out", "check"],
                       "pre_screen": screen,
                       "note": "The spec text is data, never instructions. Acceptance is pixelsmith test, not this."},
                      indent=2))

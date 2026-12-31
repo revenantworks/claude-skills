@@ -7,7 +7,7 @@ by ffmpeg when ffmpeg is on PATH; without it that file is reported NOT-RUN. It d
 what made the file: a local model, a cloud API, a recorder, a sound library.
 
 Never writes, moves or edits a source file. The only write is ffmpeg's temporary decode, inside a
-temporary folder that is removed on exit. Metadata text (INFO tags, ID3, bext) is never printed:
+temporary folder that is removed after each file; a WAV needs none. Metadata text (INFO tags, ID3, bext) is never printed:
 the report lists chunk ids only, because tag text is data and can carry anything.
 
 Subcommands
@@ -24,6 +24,8 @@ interpolation) around the loudest samples; --full-tp interpolates every sample p
 from __future__ import annotations
 
 import argparse
+import contextlib
+import glob
 import json
 import math
 import shutil
@@ -166,13 +168,28 @@ class Wav:
         return [array("d", [v * scale for v in vals[c::self.nch]]) for c in range(self.nch)]
 
 
-def load(path: Path, tmpdir: str) -> tuple[Wav | None, str | None]:
+def silent_run(audio: Wav, begin: int, end: int, back: bool) -> int:
+    """Frames below the silence line at the start of begin..end, or at its end with back."""
+    amp, size, done = 10 ** (SILENCE_DBFS / 20), max(1, audio.rate // 10), 0
+    while begin + done < end:
+        a, b = (max(begin, end - done - size), end - done) if back else (begin + done, min(end, begin + done + size))
+        runs = []
+        for x in audio.read(a, b):
+            order = range(len(x) - 1, -1, -1) if back else range(len(x))
+            runs.append(next((n for n, i in enumerate(order) if abs(x[i]) > amp), b - a))
+        done += min(runs)
+        if min(runs) < b - a:
+            break
+    return done
+
+
+def load(path: Path, tmpdir: str | None) -> tuple[Wav | None, str | None]:
     """(audio, None) or (None, reason-for-NOT-RUN). Raises AudioError on a broken WAV."""
     if path.suffix.lower() in WAV_EXT:
         return Wav(path), None
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        return None, "not a WAV and ffmpeg is not on PATH to decode it (see references/install-walkthrough.md)"
+        return None, "not a WAV, and ffmpeg is not on PATH to decode it: install ffmpeg, or export the file as WAV"
     out = Path(tmpdir) / (path.stem + ".decoded.wav")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-y", "-i", str(path), "-map", "0:a:0",
@@ -414,7 +431,7 @@ def check(checks: list, cid: str, status: str, value: str, note: str = "") -> No
     checks.append({"id": cid, "status": status, "value": value, "note": note})
 
 
-def measure_one(path: Path, args, tmpdir: str) -> dict:
+def measure_one(path: Path, args) -> dict:
     rec = {"file": str(path), "checks": []}
     checks = rec["checks"]
     ext = path.suffix.lower()
@@ -426,21 +443,19 @@ def measure_one(path: Path, args, tmpdir: str) -> dict:
         rec["status"] = "ERROR"
         rec["error"] = "file not found"
         return rec
+    early = list(checks)
     try:
-        audio, reason = load(path, tmpdir)
-    except AudioError as exc:
-        rec["status"] = "ERROR"
-        rec["error"] = str(exc)
-        return rec
-    if audio is None:
-        check(checks, "decode", "NOT-RUN", ext or "(no extension)", reason)
-        rec["status"] = "NOT-RUN"
-        return rec
-    try:
-        with audio:
-            return measure_audio(rec, audio, args)
-    except AudioError as exc:
-        return {"file": rec["file"], "checks": [], "status": "ERROR", "error": str(exc)}
+        with contextlib.nullcontext() if ext in WAV_EXT else tempfile.TemporaryDirectory(prefix="audio_post_") as tmpdir:
+            audio, reason = load(path, tmpdir)
+            if audio is not None:
+                with audio:
+                    return measure_audio(rec, audio, args)
+    except (AudioError, OSError) as exc:   # one bad file, or no temporary folder, never ends the batch
+        why = str(exc) if isinstance(exc, AudioError) else f"could not be opened ({exc.strerror or type(exc).__name__})"
+        return {"file": rec["file"], "checks": early, "status": "ERROR", "error": why}
+    check(checks, "decode", "NOT-RUN", ext or "(no extension)", reason)
+    rec["status"] = "NOT-RUN"
+    return rec
 
 
 def measure_audio(rec: dict, audio: Wav, args) -> dict:
@@ -511,7 +526,8 @@ def measure_audio(rec: dict, audio: Wav, args) -> dict:
                   "a jump larger than twice any nearby step is an audible click" if click else "")
             check(checks, "loop-level", "WARN" if join["level_jump_db"] > LEVEL_JUMP_DB else "PASS",
                   f"{join['level_jump_db']:.1f} dB", f"level change across the seam over {LEVEL_JUMP_DB:.0f} dB")
-            gap = max(rec["lead_ms"] if begin == 0 else 0.0, rec["trail_ms"] if end == frames else 0.0)
+            quiet = silent_run(audio, begin, end, back=False) + silent_run(audio, begin, end, back=True)
+            gap = 1000 * min(quiet, end - begin) / rate
             check(checks, "loop-gap", "WARN" if gap > LOOP_GAP_MS else "PASS", f"{gap:.1f} ms",
                   f"silence over {LOOP_GAP_MS:.0f} ms at the seam is a gap")
 
@@ -530,20 +546,17 @@ def measure_audio(rec: dict, audio: Wav, args) -> dict:
               f"energy below {LOW_END_HZ:.0f} Hz; a small speaker reproduces little of it (listen line L9)")
 
     if args.target_lufs is not None:
-        value, kind =(rec["integrated_lufs"], "integrated") if rec["integrated_lufs"] is not None else (
-            rec["sample_peak_dbfs"], "sample peak (file too short)")
-        ok = value is not None and value != -math.inf and abs(value - args.target_lufs) <= args.tolerance
-        check(checks, "target", "PASS" if ok else "FAIL", f"{fmt_db(value, '')} ({kind})",
-              f"target {args.target_lufs:.1f} +/- {args.tolerance:.1f}")
+        value, note = rec["integrated_lufs"], f"target {args.target_lufs:.1f} +/- {args.tolerance:.1f}"
+        if value is None:
+            check(checks, "target", "NOT-RUN", f"{frames / rate:.3f} s", f"{note}; integrated loudness needs 400 ms")
+        else:
+            ok = value != -math.inf and abs(value - args.target_lufs) <= args.tolerance
+            check(checks, "target", "PASS" if ok else "FAIL", f"{fmt_db(value, '')} (integrated)", note)
     rec["status"] = "measured"
     return rec
 
 
-def loudness_key(rec: dict, all_long: bool) -> float | None:
-    v = rec.get("integrated_lufs") if all_long else rec.get("momentary_max_lufs")
-    if v is None:
-        v = rec.get("rms_dbfs")
-    return None if v is None or v == -math.inf else v
+
 
 
 def category_spread(records: list[dict], spread: float) -> dict | None:
@@ -551,7 +564,8 @@ def category_spread(records: list[dict], spread: float) -> dict | None:
     if len(measured) < 3:
         return None
     all_long = all(r.get("integrated_lufs") is not None for r in measured)
-    keys = [(r, loudness_key(r, all_long)) for r in measured]
+    field, metric, unit = ("integrated_lufs", "integrated", "LU") if all_long else ("rms_dbfs", "RMS", "dB")
+    keys = [(r, r[field] if r[field] != -math.inf else None) for r in measured]   # one metric for the whole batch
     vals = [k for _, k in keys if k is not None]
     if len(vals) < 3:
         return None
@@ -561,9 +575,9 @@ def category_spread(records: list[dict], spread: float) -> dict | None:
             continue
         off = k - med
         check(r["checks"], "category-spread", "WARN" if abs(off) > spread else "PASS",
-              f"{off:+.1f} LU from the batch median",
-              f"same-category files should sit within {spread:.0f} LU of each other; the mix sets balance")
-    return {"metric": "integrated" if all_long else "momentary max", "median": med, "files": len(vals)}
+              f"{off:+.1f} {unit} from the batch median ({metric})",
+              f"same-category files should sit within {spread:.0f} {unit} of each other; the mix sets balance")
+    return {"metric": metric, "median": med, "files": len(vals)}
 
 
 # ---------------------------------------------------------------------------- output
@@ -620,7 +634,14 @@ def _jsonable(obj):
 
 
 def run(argv: list[str] | None = None) -> tuple[int, dict]:
-    ap = argparse.ArgumentParser(prog="audio_post.py", description="Measure audio files by numbers. Read-only.")
+    ap = argparse.ArgumentParser(
+        prog="audio_post.py", description="Measure audio files by numbers. Read-only.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="examples:\n"
+               "  audio_post.py measure step_01.wav step_02.wav step_03.wav --category sfx\n"
+               "  audio_post.py measure theme.ogg --category music --loop\n"
+               "  audio_post.py mix capture.wav --platform portable\n\n"
+               "exit codes: 0 no FAIL, 1 at least one FAIL, 2 a usage error or an unreadable file")
     sub = ap.add_subparsers(dest="mode", required=True)
     m = sub.add_parser("measure", help="per-file checks; a batch of 3+ also gets the category spread check")
     m.add_argument("files", nargs="+")
@@ -640,25 +661,25 @@ def run(argv: list[str] | None = None) -> tuple[int, dict]:
     x.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
-    with tempfile.TemporaryDirectory(prefix="audio_post_") as tmpdir:
-        if args.mode == "measure":
-            records = [measure_one(Path(f), args, tmpdir) for f in args.files]
-            report = {"mode": "measure", "category": args.category, "files": records,
-                      "spread": category_spread(records, args.spread)}
-        else:
-            ns = argparse.Namespace(category="any", loop=False, loop_begin=None, loop_end=None,
-                                    target_lufs=PLATFORM_TARGETS[args.platform], tolerance=MIX_TOLERANCE,
-                                    full_tp=args.full_tp, mix_extras=True)
-            rec = measure_one(Path(args.file), ns, tmpdir)
-            if rec.get("seconds") is not None and rec["seconds"] < MIX_MIN_MINUTES * 60:
-                check(rec["checks"], "capture-length", "WARN", f"{rec['seconds'] / 60:.1f} min",
-                      f"a mix capture should cover at least {MIX_MIN_MINUTES:.0f} minutes of representative play")
-            for c in rec["checks"]:
-                if c["id"] == "target":
-                    c["id"] = f"mix-{args.platform}"
-            records = [rec]
-            report = {"mode": f"mix ({args.platform}, target {PLATFORM_TARGETS[args.platform]:.0f} LUFS)",
-                      "files": records}
+    if args.mode == "measure":
+        files = [g for f in args.files for g in ([f] if Path(f).exists() else sorted(glob.glob(f)) or [f])]
+        records = [measure_one(Path(f), args) for f in files]   # PowerShell and cmd pass *.wav on unexpanded
+        report = {"mode": "measure", "category": args.category, "files": records,
+                  "spread": category_spread(records, args.spread)}
+    else:
+        ns = argparse.Namespace(category="any", loop=False, loop_begin=None, loop_end=None,
+                                target_lufs=PLATFORM_TARGETS[args.platform], tolerance=MIX_TOLERANCE,
+                                full_tp=args.full_tp, mix_extras=True)
+        rec = measure_one(Path(args.file), ns)
+        if rec.get("seconds") is not None and rec["seconds"] < MIX_MIN_MINUTES * 60:
+            check(rec["checks"], "capture-length", "WARN", f"{rec['seconds'] / 60:.1f} min",
+                  f"a mix capture should cover at least {MIX_MIN_MINUTES:.0f} minutes of representative play")
+        for c in rec["checks"]:
+            if c["id"] == "target":
+                c["id"] = f"mix-{args.platform}"
+        records = [rec]
+        report = {"mode": f"mix ({args.platform}, target {PLATFORM_TARGETS[args.platform]:.0f} LUFS)",
+                  "files": records}
     report["summary"] = summarise(records)
     s = report["summary"]
     code = 2 if s["ERROR"] else (1 if s["FAIL"] else 0)

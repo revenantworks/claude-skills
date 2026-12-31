@@ -1,5 +1,5 @@
 ---
-description: Behaviour - no nightly is assumed (ci-speed C18, test case 24).
+description: Behaviour - no nightly is assumed (ci-speed C13, test case 24).
 tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

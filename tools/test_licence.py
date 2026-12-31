@@ -25,10 +25,6 @@ def _packs():
     return sorted(p for p in (ROOT / "packs").iterdir() if (p / ".claude-plugin" / "plugin.json").is_file())
 
 
-def _mods():
-    return sorted(p for p in (ROOT / "mods").iterdir() if (p / ".claude-plugin" / "plugin.json").is_file())
-
-
 def _text(path):
     return path.read_bytes().decode("utf-8").replace("\r\n", "\n")
 
@@ -45,7 +41,6 @@ class LiveTree(unittest.TestCase):
     def test_tree_has_members_and_packs(self):
         self.assertGreaterEqual(len(_members()), 1)
         self.assertGreaterEqual(len(_packs()), 1)
-        self.assertGreaterEqual(len(_mods()), 1)
 
     def test_every_skill_frontmatter_names_apache(self):
         for m in _members():
@@ -55,7 +50,7 @@ class LiveTree(unittest.TestCase):
             self.assertEqual(lic.group(1), SPDX, m.name)
 
     def test_every_plugin_and_marketplace_entry_names_apache(self):
-        for p in _packs() + _mods():
+        for p in _packs():
             pj = json.loads(_text(p / ".claude-plugin" / "plugin.json"))
             self.assertEqual(pj.get("license"), SPDX, p.name)
         cat = json.loads(_text(ROOT / ".claude-plugin" / "marketplace.json"))
@@ -63,7 +58,7 @@ class LiveTree(unittest.TestCase):
             self.assertEqual(entry.get("license"), SPDX, entry.get("name"))
 
     def test_every_licence_file_is_the_apache_text_with_the_brand_copyright(self):
-        for path in [ROOT / "LICENSE"] + [m / "LICENSE" for m in _members() + _mods()]:
+        for path in [ROOT / "LICENSE"] + [m / "LICENSE" for m in _members()]:
             self.assertTrue(path.is_file(), path)
             body = _text(path)
             self.assertIn(HEAD, body, path)
@@ -77,18 +72,6 @@ class LiveTree(unittest.TestCase):
             body = _text(path)
             self.assertIn(COPYRIGHT, body, path)
             self.assertIn("Apache License", body, path)
-
-
-    def test_a_mod_that_ships_third_party_code_names_it_in_its_notice(self):
-        for m in _mods():
-            if not (m / "hooks" / "vendor").is_dir():
-                continue
-            self.assertTrue((m / "NOTICE").is_file(), m / "NOTICE")
-            body = _text(m / "NOTICE")
-            self.assertIn(COPYRIGHT, body, m.name)
-            self.assertIn("Apache License", body, m.name)
-            for lib in (m / "hooks" / "vendor").iterdir():
-                self.assertIn(lib.name, body, m.name)
 
 
 if __name__ == "__main__":

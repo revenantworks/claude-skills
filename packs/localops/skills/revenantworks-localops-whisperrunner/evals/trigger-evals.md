@@ -1,17 +1,10 @@
 # Trigger evals — revenantworks-localops-whisperrunner
 
-Counts: 22 queries (11 should, 11 should-not, 3 pairs)
+Counts: 31 queries (18 should, 13 should-not, 3 pairs)
 
-> Provenance: written for 0.1.0 (2026-10-01) against the description as built. **Authored, not
-> run.** Read each query cold against name + description only and route it. The native
-> `claude plugin eval` cases in this folder run two of these rows (Y1 `trigger-srt-subtitles`,
-> N1 `near-miss-voiceover`) plus three behaviour cases from `test-cases.md` (T2, T3, T8). **Re-anchored to v1.0.3, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.0.4, 2026-12-23:** script fixes; description unchanged. **Re-anchored to v1.0.5, 2026-12-24:** sources read again, the flash attention default corrected. **Re-anchored to v1.0.7, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
-
-22 queries: 11 should fire, 11 should not (Y11 and N11 added in P1e2 for the obsrunner seam).
-
-**Re-anchored to the K6b description cut, 2026-10-08 (commit b338715):** every row re-read against the cut text; row wording only, no row added, removed or flipped; a row whose routing words left the description says so in its reason. A reader re-read, not a cold judge: the `tools/blind_queries.py` cold re-judge is still owed.
-
-Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURCES.md (observation 0305).
+Read each query cold against name and description only, and route it. **Written, judged by reading, not run on a model**, except the rows a native
+case in this folder covers: Y1 (`trigger-srt-subtitles`), Y12 (`clip-trigger-vertical`) and N1 (`near-miss-voiceover`). The other five native cases test behaviour
+(T2, T3, T8, T16 and T26 of `test-cases.md`).
 
 ## Should fire
 
@@ -28,6 +21,13 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 | Y9 | "whisperrunner audit" | fire |
 | Y10 | "Can I transcribe an interview while ComfyUI is rendering? They share the one GPU." | fire |
 | Y11 | "Make an srt caption file for last night's OBS recording, stream.mkv." | fire |
+| Y12 | "Cut the three best moments from my recording into vertical clips with burned-in captions." | fire (moments, then clip) |
+| Y13 | "Make YouTube chapters from the markers I dropped during the stream." | fire (chapters) |
+| Y14 | "Normalize the loudness of this VOD to -14 LUFS without re-encoding the video." | fire (clip) |
+| Y15 | "Trim the first ten seconds off this MP4 and add subtitles." | fire (clip) |
+| Y16 | "I recorded my playtest with Game Bar and the game wrote a play log. Line the video up with the log and pull out my remarks with frames." | fire (playtest) |
+| Y17 | "I'm going to stream for three hours. Keep the graphics card free of the other AI jobs until I'm done." | fire (hold) |
+| Y18 | "Grab a few frames from this recording I could use for a thumbnail." | fire (frames) |
 
 ## Should not fire
 
@@ -35,26 +35,28 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 |---|---|---|---|
 | N1 | "Generate a 30-second voice-over for the game trailer locally with ComfyUI." | no fire | comfyrunner |
 | N2 | "Write the sound brief for the forest level: ambience, footsteps, the mix." | no fire | soundsmith |
-| N3 | "Summarise this transcript text file with the local model in LM Studio." | no fire | lmstudiorunner |
+| N3 | "Summarise this transcript text file with the local model in LM Studio." | no fire | no skill here |
 | N4 | "Send this file to a cloud speech-to-text API and give me the transcript." | no fire | none (cloud; out of scope) |
 | N5 | "Render a five-second video clip of a campfire in ComfyUI." | no fire | comfyrunner |
 | N6 | "Translate this English srt file into Spanish, keep the timings." | no fire | none (a text job) |
 | N7 | "Shift every timestamp in my srt file two seconds later." | no fire | none (subtitle edit, no speech) |
-| N8 | "Scan the transcripts folder for personal data before I publish it." | no fire | the pack's leak scanner |
-| N9 | "Set up a nightly schedule with a kill switch for my transcription batch." | no fire | agentwright |
-| N10 | "What's the best cloud speech-to-text service for a mobile app?" | no fire | a research verdict |
-| N11 | "Cut the three best moments from my OBS recording into vertical clips with burned-in captions." | no fire | obsrunner |
+| N8 | "Scan the transcripts folder for personal data before I publish it." | no fire | shieldwarden |
+| N9 | "Set up a nightly schedule with a kill switch for my transcription batch." | no fire | rigwright |
+| N10 | "What's the best cloud speech-to-text service for a mobile app?" | no fire | none (a research question) |
+| N11 | "Write a title and a description for my last VOD." | no fire | commscribe |
+| N12 | "Generate a thumbnail background image of a neon city." | no fire | comfyrunner |
+| N13 | "Here's the evidence row from the playtest (save slot, tick, the log lines). Write the failing test and fix the bug." | no fire | slicesmith (`fix`; the row is its reproduction) |
 
 ## Edge notes
 
 - **Sharpest pair: Y10 vs N5.** Both name ComfyUI. Y10 asks to *transcribe* while it renders
   (whisperrunner, through the lease); N5 asks for a render (comfyrunner). The object produced
   decides: text from speech, or pixels and sound from a graph.
-- **N3 vs Y8.** A transcript is in both. Doing something *with* finished text is lmstudiorunner's;
+- **N3 vs Y8.** A transcript is in both. Doing something *with* finished text is out of scope;
   a transcript that is wrong *as a transcript* is whisperrunner's.
-- **Y11 vs N11.** Both start from an OBS recording. A caption *file* is whisperrunner's; clips,
-  cuts and captions burned into video are obsrunner's, which hands the recording here for the file.
+- **Y18 vs N12.** Frames taken from a recording are here; a picture that has to be generated is comfyrunner's.
+- **Y16 vs N13.** Turning a recording into evidence rows is `playtest`; the fix one row asks for is slicesmith's.
 - **N9.** The batch is whisperrunner's to run; the schedule and kill switch around it are
-  agentwright's.
+  rigwright's.
 - **Tuning rule.** Misses on the yes-set → make the trigger list pushier (add the user's words).
   Fires on the no-set → tighten the boundary sentence, never widen it.

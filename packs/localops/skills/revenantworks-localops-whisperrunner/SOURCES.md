@@ -1,10 +1,8 @@
-# Sources — revenantworks-localops-whisperrunner
+# Sources: revenantworks-localops-whisperrunner
 
-> **Last verified: 2026-12-24** — the primary sources and the parity register below
-> (calendar surface, 90 days, declared in `volatile.json`). A row with an older date was not
-> read again.
+> **Last verified: 2026-12-24** — unless a row says another date. Good for 90 days.
 
-## Primary — the engine this skill drives
+## The engine
 
 - **whisper.cpp README** (raw, `ggml-org/whisper.cpp` master), read 2026-12-24: the Vulkan build
   (`cmake -B build -DGGML_VULKAN=1`), the FFmpeg conversion command, the 16-bit WAV limit of
@@ -21,68 +19,43 @@
   Vulkan), 3673 and 4063 (requests for Windows Vulkan release builds), 3973 and 3958 (Windows
   Vulkan build failures).
 
-## Claude platform
+## Other tools that were read
 
-- **Plugin evals** — code.claude.com/docs/en/plugin-evals, read 2026-12-24: the case layout
-  (`evals/<case>/prompt.md` + `graders/*.md`), `prompt.md` fields (`max_turns`, `allowed_tools`,
-  `description`, `expected_outcome`), grader types and keys (`tool_used` with `input_match`,
-  `min: 0`, `max: 0`, `arm: both`; `regex` with `match: not_contains`, `flags`; `llm` with the body
-  as criteria). Not run here: each run bills the plan.
+Read 2026-12-24 unless a row says otherwise. Nothing was copied from any of them; ideas taken over are named. "Not found" means their own pages do not
+mention it. None of these was run side by side with whisperrunner.
 
-## Sibling contracts
-
-- `references/gpu-seam.md` and `scripts/gpu_preflight.py` — pack-shared, copied byte-identical
-  from comfyrunner at the 0.1.0 build. whisperrunner's holder name, release verb and CPU rule
-  live in `references/checks.md`, section 6, because the shared copy is not edited per member.
-- lmstudiorunner (unload; work on a finished transcript), comfyrunner (audio generation),
-  soundsmith (game audio direction), researchscribe (transcripts as sources), trustwarden
-  (vetting a third-party binary) — named in the body, never required.
-
-## Parity register *(dated 2026-12-24; re-check every 90 days)*
-
-**Incumbents** (checked 2026-12-24 unless marked):
-
-| Incumbent | What it is |
+| Tool | What it is |
 |---|---|
-| github.com/eviscerations/whisper-windows-mcp | Node MCP server, Windows-native, whisper.cpp Vulkan; batch, subtitles, model download, a GPU check on request, time estimate. v2.5.2: `start_batch` validates each output, one whisper process at a time, no backend proof per run described. MIT for non-commercial use; business use needs a paid licence. The strongest. |
-| github.com/SmartLittleApps/local-stt-mcp | whisper.cpp MCP for Apple Silicon, MIT; diarization; last push 2025-06-03. |
-| faster-whisper MCPs (ZahiriNatZuke/whisper-transcribe-mcp, laurentlemercier/local-whisper-mcp) | MIT (with an OpenAI cloud backend) and AGPL-3.0; CUDA-oriented, CPU-only on AMD under Windows in practice. |
-| ~11 generic "run whisper on a file" skills (GitHub code search) | None handles AMD or Windows GPU choice (2026-09-28). |
-| claude-plugins-official; anthropics/skills (2026-09-28) | No speech-to-text skill or plugin of their own by name; the marketplace now lists AMD's `local-ai-use` (next row). |
-| github.com/amd/skills `local-ai-use` (official Claude marketplace, MIT) | Routes STT, TTS and image generation to a local Lemonade Server; whisper.cpp with an installable Vulkan backend; no backend proof per run, no GPU lease, no output check. The reach leader for local transcription on AMD. |
+| github.com/eviscerations/whisper-windows-mcp | MCP server for Windows, whisper.cpp with Vulkan: batches, subtitles, model download, a GPU check on request, a time estimate. v2.5.2 checks each output of a batch. MIT for non-commercial use; business use needs a paid licence. Proof of the backend on every run: not found |
+| github.com/amd/skills `local-ai-use` (MIT) | speech, voice and pictures through a local Lemonade Server, whisper.cpp with Vulkan. Proof per run, a shared lease, an output check: not found |
+| github.com/SmartLittleApps/local-stt-mcp (MIT) | whisper.cpp for Apple Silicon, tells speakers apart |
+| ZahiriNatZuke/whisper-transcribe-mcp (MIT), laurentlemercier/local-whisper-mcp (AGPL-3.0) | faster-whisper, made for NVIDIA cards; the first has an OpenAI cloud option |
+| github.com/kajisho5/ffmpeg-skill (MIT, 5.x, read 2026-12-29) | one program for any FFmpeg edit, with frames that follow a face, captions that light up word by word, pauses taken out and a browser editor. For general editing it does far more, and the reply may say so |
+| kinocut (Apache-2.0, read 2026-12-23) | checks before a render, gates and receipts with hashes |
+| openshorts (MIT core, read 2026-10-01) | long video to short clips; a cloud model picks the moments by default |
 
-**Parity table:**
+Ideas taken over: Windows paths, FFmpeg for other formats, a time estimate before a batch (whisper-windows-mcp); every change in one encode, the
+finished file measured again, a picture from inside a caption (ffmpeg-skill); receipts with hashes (kinocut).
 
-| Capability | Line | Reason | Eval case |
-|---|---|---|---|
-| Transcribe to txt, srt, vtt, json with timestamps | met | `whisper-cli` output flags | `scripts/test_whisper_run.py` (outputs written) |
-| GPU on AMD under Windows | met | same engine as the Windows MCP (Vulkan) | T2 |
-| Batch a folder | met | `run` takes a folder | T4, T7 |
-| Model choice; download as a named owner step | met | engine.md model table; walkthrough step 8 | T1 |
-| Proof the GPU actually ran | **beaten** | asserted from the log on every run, not on request | **T2**, native `backend-failed-gpu` |
-| Sharing the GPU with LM Studio and ComfyUI | **beaten** | the pack lease; no incumbent knows other GPU tenants exist | **T3**, native `lease-busy-refusal` |
-| Unattended batches | **beaten** | output check before a file counts as final; `_failed/` staging; known-hash rule | **T4**, **T7** |
-| Speaker diarization | out of scope | whisper.cpp tinydiarize is English-only and experimental | — |
-| Live dictation, streaming | out of scope | file-to-text only | — |
-| Cloud API fallback | out of scope | local-only pack rule | N4 |
+**What this skill has that was not found in any of them:** proof of the backend from the log of every run, one lease shared with LM Studio and ComfyUI, and a recorded
+playtest joined to a game's log. **It becomes pointless** when a tool both proves the backend on every run and honours a lease across programs.
 
-**Named margins:** M1 backend proof (T2) · M2 GPU lease (T3) · M3 repeat-loop check and `_failed/` staging (T4, T5).
+Out of scope: telling speakers apart (whisper.cpp's own way is English only and experimental), live dictation, any cloud service.
 
-**Iterate proposals:** VAD by default once the user has the Silero model; pin the known-good
-build hash in `audit` (done: the config's `sha256`); a CTranslate2-ROCm probe as an optional
-second engine once a Windows success report exists for consumer RDNA2 cards; a measured VRAM
-figure per model from the `total size` line, written into the audit record.
+## Clips and playtests
 
-**Retire condition:** an incumbent (most likely whisper-windows-mcp, or an official Windows
-Vulkan release plus a first-party skill) that both proves the backend on every run **and**
-honours a cross-tool GPU lease. Either alone does not erase the margin.
+- **YouTube help** on chapters and thumbnails, read 2026-12-24; the dated copy is section 6 of `references/clips.md`. Music muting: secondary sources. Never legal advice.
+- **OBS 30.2.0 release notes** (2024-07-12): Hybrid MP4 with chapter markers by hotkey.
+- **whisper.cpp README** (VAD section): with `--vad` only detected speech reaches Whisper. Koenecke et al., "Careless Whisper" (FAccT 2024, arXiv 2402.08021):
+  invented phrases go with longer stretches without speech.
+- **Godot docs** (Logger class 4.7, logging tutorial, `Time`); **jsonlines.org**.
+- Fields of a bug report (a game-developer trade article, 2018), timestamped playtest notes (a playtest service's help pages), think-aloud prompting (NN/g, 2012).
+- **Measured, 2026-10-21**, on one 21-minute Game Bar recording: birth time against name, `creation_time`, modified time and length; an uneven frame rate; one mixed sound
+  track; `check` without VAD repeating one line 88 times while `run` with VAD passed; cue words catching 4 of 25 remarks, 22 with the soft phrases.
+- **Measured, 2026-12-29**, with FFmpeg 9.1 on made-up clips: an MKV states a length that includes a tail of sound; `ebur128` prints nothing at the normal log level unless told
+  to; HEVC in MP4 gets the tag `hev1` by default.
 
-**Verdict: PARITY + MARGIN.** Name collision: CLEAR (exact-match `whisperrunner` on GitHub,
-npm, PyPI and the web, 2026-09-28).
+## Shared inside the pack
 
-## Licence notes
-
-Nothing is copied from the incumbents. The adopted patterns (Windows-native paths, FFmpeg for
-non-WAV input, turbo on GPU and q5_0 on CPU, a time estimate before a batch, "nothing leaves the
-machine") are ideas, re-implemented. whisper.cpp is MIT; this skill drives it as a tool and
-ships none of its code.
+`references/gpu-seam.md`, `scripts/gpu_preflight.py` and its test are the same files in comfyrunner. whisper.cpp is MIT; this skill drives it as a tool
+and ships none of its code. FFmpeg is the user's own install.
