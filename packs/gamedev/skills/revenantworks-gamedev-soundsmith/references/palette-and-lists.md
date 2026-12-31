@@ -1,6 +1,6 @@
 # Palette, SFX lists, rundown and briefs (Direct)
 
-Loaded by Entry — Direct. Templates are starting points: fill only the rows the game has.
+For Direct. Fill only the rows the game has.
 
 ## Contents
 
@@ -13,7 +13,7 @@ Loaded by Entry — Direct. Templates are starting points: fill only the rows th
 
 ## 1. The sound palette
 
-One page. It answers "what does this game sound like" before any file exists.
+One page, written before any file exists.
 
 | Field | What goes in it | Example (invented) |
 |---|---|---|
@@ -39,26 +39,26 @@ List the game systems first (movement, combat, building, economy, UI, weather...
 Rules:
 
 - **Priority** follows how often a sound plays, not how dramatic it is. A footstep heard ten thousand times outranks a boss roar heard once.
-- **Variations** for anything heard more than a few times in a row (steps, hits, UI clicks). See section 6.
+- **Variations**: several files for anything heard more than a few times in a row (steps, hits, UI clicks). See section 6.
 - **Spatial**: `3D` sounds are positioned in the world (mono files); `2D` sounds play flat (UI, music, ambience beds).
-- A system with no sound is listed with "none (by choice)" so the gap is a decision, not an omission.
+- A system with no sound is listed with "none (by choice)".
 
 ## 3. The rundown line
 
 One line per file. The rundown is the gate before any brief: shown complete, approved once.
 
 ```
-id | category | length | loop (begin..end, samples or bars) | channels | rate | format | Godot import line | source + licence
+id | category | length | loop (begin..end, samples or bars) | channels | rate | format | Godot import keys | source + licence
 ```
 
 Example (invented):
 
 ```
-sfx_step_grass_03 | SFX | 0.25 s | no | mono | 44100 | WAV | Force Mono on, Trim on, Loop Disabled, QOA | local model (allowed: see brief)
-mus_day_theme | Music | 16 bars @ 90 BPM in 4/4 = 42.667 s | 0..end | stereo | 44100 | Ogg Vorbis | Loop on, offset 0, BPM 90, Beat Count 64, Bar Beats 4 | local model (allowed)
+sfx_step_grass_03 | SFX | 0.25 s | no | mono | 44100 | WAV | force/mono=true edit/trim=true edit/loop_mode=1 compress/mode=2 | local model (allowed: see brief)
+mus_day_theme | Music | 16 bars @ 90 BPM in 4/4 = 42.667 s | 0..end | stereo | 44100 | Ogg Vorbis | loop=true loop_offset=0 bpm=90 beat_count=64 bar_beats=4 | local model (allowed)
 ```
 
-The import line comes from `godot-import.md`; the licence column from `model-briefs.md`. A line with an empty licence column is not approved.
+The import line uses the importer's own key names, from `godot-import.md`; the licence column from `model-briefs.md`. A line with an empty licence column is not approved.
 
 ## 4. Music brief fields
 
@@ -80,6 +80,6 @@ Line text, speaker, emotion, pace, the pronunciation of every name (from the sto
 
 ## 6. Variation and repetition
 
-- A sound heard repeatedly gets several recorded or generated variations, not one file. Small random pitch and volume offsets at playback are an engine setting (godotsmith writes the code); the rundown records the intended range.
-- Variations of one event belong to one category and sit within the category spread (`loudness.md`), or the randomizer makes some of them jump out.
+- Small random pitch and volume offsets at playback are an engine setting (godotsmith writes the code). The rundown records the range.
+- Variations of one event belong to one category and sit within the category spread (`loudness.md`), or some of them jump out.
 - Generated variations come from separate generations with a varied seed, never from one file pitched up and down.

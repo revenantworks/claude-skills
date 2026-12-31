@@ -1,5 +1,5 @@
 ---
-description: Should fire - a scored ship verdict on a built page is uismith critique (trigger row 13).
+description: Should fire - a scored ship verdict on a built page is uismith critique.
 tags: [trigger, should-fire]
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]

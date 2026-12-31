@@ -10,7 +10,9 @@ import io
 import json
 import math
 import os
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import tracemalloc
@@ -351,6 +353,21 @@ class AudioPostTests(unittest.TestCase):
         code, rep = run_json("measure", str(bad))
         self.assertEqual(rep["files"][0]["status"], "ERROR")
         self.assertEqual(code, 2)
+
+    def test_help_shows_an_example(self):
+        code, out = run("--help")
+        self.assertEqual(code, 0)
+        self.assertIn("audio_post.py measure theme.ogg --category music --loop", out)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not on PATH")
+    def test_flac_decodes_to_the_same_numbers_as_its_wav(self):
+        wav, flac = write_wav(self.dir / "t.wav", [tone(997, 48000, 1.0, 0.5)]), self.dir / "t.flac"
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(wav), str(flac)], check=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        code, rep = run_json("measure", str(wav), str(flac))
+        self.assertEqual(code, 0)
+        a, b = rep["files"]
+        self.assertAlmostEqual(a["integrated_lufs"], b["integrated_lufs"], places=3)
 
     def test_usage_error_exit_2(self):
         with contextlib.redirect_stderr(io.StringIO()):

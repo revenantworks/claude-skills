@@ -2,28 +2,24 @@
 
 Counts: 32 queries (19 should, 13 should-not, 3 pairs)
 
-Provenance: **Re-anchored to v1.3.12, 2026-12-23**. derived from SKILL.md v1.0.0 (2026-10-13); re-anchored to v1.2.0, 2026-11-24, which adds the Critique mode moved from brandscribe `ui`; re-anchored to v1.3.0, 2026-11-29, which adds the whole-game audit, interaction checks and the lessons loop (new cases authored, not run); re-anchored to v1.3.6, 2026-12-14 (provenance only; the description is unchanged). Status: **authored, not run** — a cold judge
-reading only name + description has not scored this table yet. Read each query against the name and
-description alone and compare with the Expected column. **Re-anchored to v1.3.28, 2026-12-24:** the custom property check judges the elements of the page, so a page that paints correctly gets no finding.
+Provenance: re-anchored to v1.3.28, 2026-12-29.
 
-Pairs (same surface, different owner): rows 5 and 15 (a game menu: what it should do versus a scene
-review, godotsmith), rows 6 and 16 (a HUD: its layout versus the icons inside it, pixelsmith). Since
-1.2.0 (2026-11-24) the UI floor is uismith's, so rows 3 and 13 (a built page: fit at widths, Probe,
-versus a scored ship verdict, Critique) and rows 7 and 21 (a review: a mockup before the build,
-Direct, versus a critique of the built page, Critique; F3) both fire uismith in different modes.
+Status: the table has not been scored as a whole. To score it, read each query against the name and description alone and compare with the Expected column. The rows that name a native case are run by that case; see `RESULTS.md`.
+
+Pairs (same subject, different owner or entry): rows 5 and 15 (a game menu: what it should do, or a scene review for godotsmith), rows 6 and 16 (a HUD: its layout, or the icons in it for pixelsmith), rows 7 and 21 (a review: a mockup before the build, or the built page).
 
 | # | Query | Expected | Nearest sibling / note |
 |---|---|---|---|
 | 1 | Design the settings screen for my desktop app: what goes where, and every state it can be in. | fire | Direct |
 | 2 | uismith probe — check index.html at every width in light and dark. | fire | quoted keyword, Probe |
-| 3 | My dashboard scrolls sideways on my phone and a column of text gets cut off in dark mode. | fire | Audit (probe first) |
-| 4 | Lay out the side panel for my VS Code extension so it works in the high-contrast theme too. | fire | Direct, surfaces.md (plugin pane) |
+| 3 | My dashboard scrolls sideways on my phone and a column of text gets cut off in dark mode. | fire | Probe |
+| 4 | Lay out the side panel for my VS Code extension so it works in the high-contrast theme too. | fire | Direct, surfaces.md (editor panel) |
 | 5 | Design the pause menu for my Godot game so it works with a gamepad. | fire | Direct, surfaces.md (focus path) |
 | 6 | Lay out the HUD for my top-down shooter: health, ammo, minimap, objective. | fire | Direct, game UI |
 | 7 | Review this mockup of our analytics page before we build it — hierarchy, spacing, empty and error states. | fire | Direct, review of a design |
 | 8 | Does this single-page report fit from 320 to 1440 pixels wide? | fire | Probe |
-| 9 | Our generated status page looks generic. Give me a design direction before I rebuild it. | fire | Direct, taste checklist |
-| 10 | uismith audit the inventory screen in my game; here are screenshots at 1280x720 and 1920x1080. | fire | Audit, game UI from screenshots |
+| 9 | Our generated status page looks generic. Give me a design direction before I rebuild it. | fire | Direct, taste questions |
+| 10 | uismith audit the inventory screen in my game; here are screenshots at 1280x720 and 1920x1080. | fire | Whole game or app, from screenshots |
 | 11 | Pick a colour palette and a font pairing for our brand. | not fire | brandscribe (tokens are an input to uismith) |
 | 12 | Rewrite the error messages and button labels on our signup form. | not fire | commscribe (words on the screen) |
 | 13 | Critique this built landing page against the UI floor and tell me if it ships. | fire | Critique (scored verdict; native `trigger-critique-verdict`) |
@@ -41,7 +37,7 @@ Direct, versus a critique of the built page, Critique; F3) both fire uismith in 
 | 25 | Score the settings page's hierarchy and spacing. | fire | Critique |
 | 26 | uismith critique on the built site | fire | Critique, named (native `ui-taste-p3`) |
 | 27 | Pass or fail this page against our brand. | not fire | brandscribe `gate` (a brand pass, not a critique) |
-| 28 | My game takes too many taps to do anything on a phone. Count the taps for the common actions and cut them. | fire | Audit, action budget (native `trigger-tap-budget`) |
+| 28 | My game takes too many taps to do anything on a phone. Count the taps for the common actions and cut them. | fire | Whole game or app, action budget (native `trigger-tap-budget`) |
 | 29 | Build the new radial build menu test-first, one slice at a time. | not fire | slicesmith (native `nearmiss-slicesmith-build`) |
 | 30 | My GUT suite passes locally but one test flakes in CI. Prove which run is real. | not fire | godotsmith (native `nearmiss-godotsmith-flake-proof`) |
 | 31 | Rewrite the tutorial hint lines so they read friendlier. | not fire | commscribe (native `nearmiss-commscribe-hint-text`) |

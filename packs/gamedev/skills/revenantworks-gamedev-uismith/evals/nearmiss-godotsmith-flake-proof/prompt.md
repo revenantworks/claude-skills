@@ -1,5 +1,5 @@
 ---
-description: Should not trigger - godotsmith's job beside the new audit rules (trigger row 30).
+description: Should not trigger - godotsmith's job.
 tags: [trigger, should-not-fire, near-miss]
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]

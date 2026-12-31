@@ -136,6 +136,47 @@ class PixelPost(unittest.TestCase):
         (d / "cand.png").write_bytes(pp.write_png(w, h, px))
         (d / "spec.txt").write_text(SPEC, encoding="utf-8")
 
+    def test_a_bad_input_ends_in_one_line_and_no_traceback(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._inputs(d)
+            good = (d / "cand.png").read_bytes()
+            for name, body in (("empty", b""), ("text", b"hello"), ("cut short", good[:40]), ("signature only", good[:8]),
+                               ("damaged data", good[:60] + b"xxxx" + good[64:]), ("missing", None)):
+                with self.subTest(name):
+                    (d / "cand.png").unlink(missing_ok=True)
+                    if body is not None:
+                        (d / "cand.png").write_bytes(body)
+                    r = self._cli(d, d / "out.png")
+                    self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                    self.assertNotIn("Traceback", r.stderr)
+                    self.assertIn("cand.png", json.loads(r.stdout)["error"])
+                    self.assertFalse((d / "out.png").exists())
+            (d / "spec.txt").unlink()
+            r = self._cli(d, d / "out.png")
+            self.assertEqual((r.returncode, "Traceback" in r.stderr), (1, False), r.stderr)
+            self.assertIn("spec.txt", json.loads(r.stdout)["error"])
+
+    def test_a_factor_below_one_is_a_usage_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._inputs(d)
+            for n in ("0", "-2"):
+                r = self._cli(d, d / "out.png", "--factor", n)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("--factor must be 1 or more", r.stderr)
+
+    def test_factor_one_takes_the_output_of_a_grid_detector(self):
+        w, h, px = candidate(1)
+        cw, ch, _, screen = pp.process(w, h, px, pp.parse_spec(SPEC), 1)
+        self.assertEqual((cw, ch, screen["survives"]), (4, 4, True), screen)
+
+    def test_help_shows_an_example_and_warns_about_a_fixed_factor(self):
+        r = subprocess.run([sys.executable, str(HERE / "pixel_post.py"), "--help"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("pixel_post.py candidate.png --spec spec.txt --factor 1 --out sprite.png", r.stdout)
+        self.assertIn("even grid", r.stdout)
+
     def test_cli_refuses_to_write_over_an_input_even_with_force(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

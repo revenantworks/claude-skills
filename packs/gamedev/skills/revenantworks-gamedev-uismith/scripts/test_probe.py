@@ -264,6 +264,18 @@ class MissingDependency(unittest.TestCase):
         f.write_text("<p>hi</p>", encoding="utf-8")
         return f
 
+    def test_help_shows_an_example(self):
+        text = probe.build_parser().format_help()
+        self.assertIn("python scripts/probe.py page.html", text)
+        self.assertIn("--view", text)
+
+    def test_out_that_is_a_file_is_a_usage_error(self):
+        f = self._page()
+        err = io.StringIO()
+        with unittest.mock.patch.object(probe, "load_playwright", return_value=object()), redirect_stderr(err):
+            self.assertEqual(probe.main([str(f), "--out", str(f)]), 3)
+        self.assertIn("--out", err.getvalue())
+
     def test_no_playwright_exits_2_with_install_lines(self):
         f = self._page()
         err = io.StringIO()
@@ -271,7 +283,7 @@ class MissingDependency(unittest.TestCase):
                 redirect_stderr(err):
             self.assertEqual(probe.main([str(f)]), 2)
         self.assertIn("pip install playwright", err.getvalue())
-        self.assertIn("playwright install", err.getvalue())
+        self.assertIn("playwright install chromium", err.getvalue())
         self.assertIn("NOT-RUN", err.getvalue())
 
     def test_no_browser_build_exits_2(self):

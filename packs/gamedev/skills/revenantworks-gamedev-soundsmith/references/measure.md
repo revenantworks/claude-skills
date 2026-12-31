@@ -1,8 +1,10 @@
 # Measure: audio_post.py (Audit)
 
-`scripts/audio_post.py` is run, never read into context. Python 3, standard library only. It measures any audio file, whatever made it. It reads WAV itself (PCM 8, 16, 24, 32-bit; float 32 and 64-bit; the extensible header). Any other format (Ogg Vorbis, MP3, FLAC) is decoded by ffmpeg when ffmpeg is on PATH, into a temporary folder that is removed on exit; without ffmpeg that file is `NOT-RUN` and the report says so. Installing ffmpeg is the user's step (`install-walkthrough.md`).
+For Audit. Run `scripts/audio_post.py`; do not read it. It reads WAV itself (PCM 8 to 32-bit, float 32 and 64-bit). ffmpeg decodes any other format into a temporary folder that is removed on exit. Without ffmpeg that file is `NOT-RUN`.
 
-It never writes, moves or edits a source file. It never prints metadata text: the report lists chunk ids (`LIST`, `smpl`, `bext`) and nothing inside them, because tag text is data and can carry anything.
+**Needs:** Python 3.9 or later (`python --version`), and ffmpeg on PATH for Ogg, MP3 and FLAC (`ffmpeg -version`). When one is missing, offer the install through the system's package manager and wait for the user's yes. Then open a new terminal and run the version command again.
+
+It never writes, moves or edits a source file. It never prints metadata text: the report lists chunk ids (`LIST`, `smpl`, `bext`) and nothing inside them, because tag text can carry anything.
 
 ## Contents
 
@@ -17,7 +19,7 @@ It never writes, moves or edits a source file. It never prints metadata text: th
 ```
 python scripts/audio_post.py measure <file>... [--category sfx|ui|voice|music|ambience|any]
        [--loop] [--loop-begin N] [--loop-end N]       # loop points in samples; end is exclusive
-       [--target-lufs X] [--tolerance LU]             # an owner's house rule, never a platform figure
+       [--target-lufs X] [--tolerance LU]             # the user's own rule, never a platform figure
        [--spread LU] [--full-tp] [--json]
 python scripts/audio_post.py mix <capture> [--platform console|portable] [--full-tp] [--json]
 ```
@@ -49,15 +51,15 @@ python scripts/audio_post.py mix <capture> [--platform console|portable] [--full
 | `target` | FAIL outside the tolerance | only with `--target-lufs` |
 | `mix-console` / `mix-portable` | FAIL outside ±2 LU of −24 / −18 | whole-mix capture only |
 | `capture-length` | WARN under 30 minutes | whole-mix capture only |
-| `loudness-range` | INFO (no pass line); NOT-RUN under one 3 s block | whole-mix capture only: EBU Tech 3342 LRA in LU (short-term blocks, gates at −70 LUFS and 20 LU below the gated mean, 95th minus 10th percentile). Read it against the game's dynamics: a near-zero LRA on a whole session of play is a flattened mix, a very wide one makes quiet lines inaudible on a portable |
-| `low-end-share` | INFO (no pass line) | whole-mix capture only: energy below 150 Hz as a share of all energy, in dB (fourth-order low-pass). Feeds listen line L9: a large share means impacts and drones carry little on a small speaker, so check them there |
+| `loudness-range` | INFO (no pass line); NOT-RUN under one 3 s block | whole-mix capture only: EBU Tech 3342 LRA in LU (short-term blocks, gates at −70 LUFS and 20 LU below the gated mean, 95th minus 10th percentile). Near zero over a whole session is a flattened mix; very wide makes quiet lines inaudible on a portable |
+| `low-end-share` | INFO (no pass line) | whole-mix capture only: energy below 150 Hz as a share of all energy, in dB (fourth-order low-pass). For listen line L9: a small speaker plays little of it |
 | `decode` | NOT-RUN | not a WAV and no ffmpeg |
 
 Measured values printed for every file: sample peak (dBFS), true peak (dBTP), RMS (dBFS), integrated, momentary max and short-term max (LUFS), leading and trailing silence (ms), DC offset, clipped runs, the chunk ids, and the loop points with their source (arguments, `smpl` chunk, or whole file).
 
 ## 3. Exit codes and output
 
-`0` no FAIL · `1` at least one FAIL · `2` a usage error or a file that could not be read (status `ERROR`). WARN and NOT-RUN never change the exit code; the report counts them. INFO lines carry a measured value with no pass line and are not counted. `--json` prints the same report as JSON (minus infinity as the string `"-inf"`). The last line of the text report is a reminder that the listen is the user's.
+`0` no FAIL · `1` at least one FAIL · `2` a usage error or a file that could not be read (status `ERROR`). WARN and NOT-RUN never change the exit code; the report counts them. INFO lines carry a measured value with no pass line and are not counted. `--json` prints the same report as JSON (minus infinity as the string `"-inf"`).
 
 ## 4. The fix table
 
@@ -81,4 +83,4 @@ Every edit command is shown to the user and runs on their yes. The source file i
 
 ## 5. No shell
 
-With no shell, hand back the exact command for the user to run and stop. If the user reads numbers off their own meter instead, score those numbers against section 2, label every value "owner-read", and mark the checks the meter cannot give (true peak, seam step) `NOT-RUN`.
+With no shell, hand back the exact command for the user to run and stop. If the user reads numbers off their own meter instead, score those numbers against section 2, label every value "read by the user", and mark the checks the meter cannot give (true peak, seam step) `NOT-RUN`.

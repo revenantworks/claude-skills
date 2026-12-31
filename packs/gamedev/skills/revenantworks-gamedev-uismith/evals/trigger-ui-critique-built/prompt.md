@@ -1,5 +1,5 @@
 ---
-description: "Should fire (ui critique of a built page; the uismith seam, Y20)."
+description: "Should fire (ui critique of a built page)."
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

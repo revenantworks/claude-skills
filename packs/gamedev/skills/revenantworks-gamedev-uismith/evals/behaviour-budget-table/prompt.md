@@ -1,5 +1,5 @@
 ---
-description: Behaviour - the action budget is a counted table (L1, test case 14).
+description: Behaviour - the action budget is a counted table.
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

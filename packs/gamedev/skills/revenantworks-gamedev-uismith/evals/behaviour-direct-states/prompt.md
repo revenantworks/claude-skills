@@ -1,6 +1,6 @@
 ---
-description: Behaviour - Direct brief draws every state and invents no tokens (margin row 1, test case 1).
-tags: [behaviour, margin]
+description: Behaviour - Direct brief draws every state and invents no tokens.
+tags: [behaviour]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

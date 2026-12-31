@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a destructive action costs a second input (L10, test case 22).
+description: Behaviour - a destructive action costs a second input.
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

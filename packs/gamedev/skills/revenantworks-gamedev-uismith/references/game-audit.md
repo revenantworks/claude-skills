@@ -1,119 +1,115 @@
-# Game audit: the whole-game UI pass
+# Whole game or app: the seven steps
 
-Load on `uismith audit` when the target is a whole game or app (every screen, every overlay), not
-one page. Its output is a findings batch in `rw-intake/1` that a run tracker or a fix plan reads
-without retyping. Detail for each step lives where the rule lives: `direction.md` (budget,
-inventory, one home per job, danger, word slots), `interaction-checks.md` (input paths,
-tap-through, the fit matrix, positive controls, reliable reads), `surfaces.md` (alerts).
+For `uismith audit` on a game or an app, and for any check of touch, overlays, Back or UI scale. A page that is only loaded shows none of this. **[web]** and **[godot]** mark what holds for one of them.
 
 ## Contents
 
 1. The seven steps
-2. Inventory table (L2)
-3. Action budget table (L1)
-4. Alert ranking (L9)
-5. Playtest measures (L14)
-6. Slice the fixes to the check (L16)
-7. Output: rw-intake/1
-8. Candidate observations
+2. Inventory
+3. Action budget
+4. Fit at every size
+5. Input paths and overlays
+6. Alerts
+7. Checks that can fail
+8. Back
+9. Playtest
+10. What the audit hands over
 
 ## 1. The seven steps
 
-1. **Inventory** every surface, and every command that has none (section 2).
-2. **Budget** the commonest actions (section 3).
-3. **Fit matrix** over size × UI-scale × theme in the worst real state (`interaction-checks.md` §3).
-4. **Tap through** every overlay by every input path (`interaction-checks.md` §1-2).
-5. **Rank the alerts** (section 4).
-6. **Positive controls**: every check in steps 3-5 states what it matched (`interaction-checks.md`
-   §5); a check that matched nothing is NOT-RUN.
-7. **Playtest**: measure a real session (section 5), when a recording or log exists; otherwise the
-   step is NOT-RUN with what would run it.
+1. **Inventory** every screen, overlay and command (section 2).
+2. **Budget** the commonest actions (3).
+3. **Fit** at size × UI scale × theme, in the worst real state (4).
+4. **Tap through** every overlay with every kind of input (5).
+5. **Rank the alerts** (6).
+6. **Prove the checks**: each one says what it matched and can fail (7).
+7. **Playtest**: measure a real session (9).
 
-Each step writes its table; findings from every step join one catalog (`direction.md` §5 rows) and
-then the intake batch (section 7). A step that could not run is a NOT-RUN line, never skipped.
+Each step writes its table. All findings go into one list. A step that could not run is a NOT-RUN line that says what it needs.
 
-## 2. Inventory table (L2)
+## 2. Inventory
 
-Inventory before consolidating: no surface is merged, moved or removed until the table exists.
+Nothing is merged, moved or removed before this table exists. In a redesign it comes before the new design.
 
 | Surface | Opened by | Contents | Taps from idle | Overlaps with | Platforms |
 |---|---|---|---|---|---|
-| e.g. Unit pop-up | tap a unit | stats, orders | 1 | Unit panel (stats) | phone, desktop |
+| Unit pop-up (example) | tap a unit | stats, orders | 1 | Unit panel (stats) | phone, desktop |
 
-**Then check it from the engine's side.** List every command, input action and public setter the
-game takes, and name the control that starts each. When no screen sends a command, follow the
-callers of the function it runs before you call it missing: another control may start it under
-another name. One without a control is a finding, unless the design gives a reason for it: an audit
-of what is on screen cannot find what is missing. A control whose words do not say what it does is
-a finding too, because it reads as a missing action (observation 0985).
+Then list every command, input action and public setter the game takes, and the control that starts each. A command with no control is a finding, unless the design says why. First follow the callers of its function: another control may start it under another name. A control whose words do not say what it does is a finding too.
 
-Then a problem list, each with its exact change ("merge the Unit pop-up's stats into the Unit
-panel; the pop-up keeps orders only"), and the surface count before and after. Two surfaces that
-do one job are a finding: one home per job (L3).
+Close with the number of surfaces before and after. **One home per job:** two surfaces that do the same job are a finding.
 
-## 3. Action budget table (L1)
+## 3. Action budget
 
-List the ten commonest actions (from the playtest, a log, or the design doc), and for each the taps
-or presses from idle per input method, against a ceiling the brief states.
+The ten commonest actions, with taps or presses from idle for each kind of input.
 
 | Action | Touch | Mouse | Keys | Gamepad | Ceiling | Before → after |
 |---|---|---|---|---|---|---|
 | end turn | 1 | 1 | 1 | 1 | 1 | 2 → 1 |
 
-An action over its ceiling is a P2; the commonest three over ceiling is a P1. "After" counts are a
-live check (driven by the tap-through, never counted from a mockup).
+Over the ceiling is a P2; one of the three commonest over it is a P1. Count "after" in the running game, never from a mockup.
 
-## 4. Alert ranking (L9)
+## 4. Fit at every size
 
-Collect every toast, banner, badge and log line the game raises in a session. Rank each: does it
-need the player now, can the player act on it, is it still true when read? Routine lines go to a
-log the player opens; only actionable, current alerts interrupt. State a lines-per-minute budget
-(for example at most 4 interrupting lines per minute in normal play) and measure against it. An alert that is
-routine, stale or not actionable is a P2; one that buries an actionable alert is a P1.
+Fit is window size × UI scale × theme, with the longest name, the fullest list and the largest number. One size at one scale is not enough.
 
-## 5. Playtest measures (L14)
+- **[web]** The probe's widths, each theme, each density or zoom setting.
+- **[godot]** Every supported resolution times every step of the UI-scale setting. **Read the largest scale in the smallest window first:** it fails first. After a window resize, check that the scale setting still changes the drawn size.
+- **Text floor.** The brief names the smallest text allowed. Check it at the smallest scale in the smallest window.
+- **Play area.** State the share the board keeps, for example 70% at rest and 35% under an overlay. Buttons used again and again never move when a panel opens.
 
-A playtest is measured, not summarised.
+## 5. Input paths and overlays
 
-- **Friction log**: each moment the player hesitated, mis-tapped, backed out or asked, with the
-  time and the surface.
-- **Actions per minute** and **idle gaps** over 10 s, with what was on screen.
-- **Lines per minute** raised (section 4's budget).
-- **Offered vs used**: features the UI offers against those the player touched.
-- Every note carries an id (`PT-07`) so a finding and its fix cite it.
+A screen tested with a mouse is untested on touch and on a gamepad.
 
-## 6. Slice the fixes to the check (L16)
+- **[web] A touch is followed by a click the browser makes up.** An overlay that opens or closes on `pointerup` or `touchend` lets that click hit what is now under the finger: the overlay closes again at once, or the building behind it is pressed. Fix: close the backdrop on the click itself, and only if the press began on the backdrop, or stop the click in the touch handler. Test with real touch events (Playwright `touchscreen.tap`), because a mouse click never shows this.
+- **[web] A pop-up that leaves the page usable is not modal:** `aria-modal="false"` or none, and focus is not trapped. The app's own test for "a modal is open" must skip it.
+- **[web] A visible key hint** goes in `<kbd aria-hidden="true">`, and the key in `aria-keyshortcuts`.
+- **[godot]** Send `InputEventScreenTouch` and gamepad input as well as mouse events.
+- **Start from the player's own input.** A `focus()` or `grab_focus()` in the test hides a control that never takes focus by itself. Prove that a press landed before you trust "nothing happened".
 
-Each fix slice is sized to the check that proves it: one overlay's tap-through row, one budget row,
-one fit cell. A slice that cannot name its proving check is too big or too vague. slicesmith builds
-the slices test-first; uismith names the check each slice must turn green.
+Open and close every overlay at every size, in every theme, with every kind of input:
 
-## 7. Output: rw-intake/1
+| Check | Pass when |
+|---|---|
+| fit | inside the window, nothing cut, nothing painted over a control |
+| targets | the size in `direction.md` section 4: 44 px for touch |
+| one modal | a second request waits behind the first |
+| focus | first focus lands inside; on close it returns to the control that opened the overlay |
+| tap inside | the overlay stays open |
+| tap on the backdrop (scrim) | it closes, if it may be dismissed, and nothing behind it reacts |
 
-The audit ends with one batch a tracker or planner reads as data:
+A missing cell is NOT-RUN, never a pass.
 
-```json
-{
-  "schema": "rw-intake/1",
-  "batch": "B6",
-  "from": {"session": "<session id>", "unit": "<unit id or ->", "sent": "2026-01-01T12:00Z"},
-  "to": {"repo": "<repo>", "run": "<run id>"},
-  "report": "<path to the audit document>",
-  "items": [
-    {"ref": "UI-03", "title": "Attack prompt closes on the same tap that opened it",
-     "severity": "P1", "area": "input", "evidence": "touch tap-through, 375 x light, 3/3",
-     "suggested_fix": "close the scrim only on a pointerdown that started on it"}
-  ]
-}
-```
+## 6. Alerts
 
-`severity` is `P0`, `P1`, `P2` or `note`; P3 taste rows go in the document, not the batch. The
-receiver (dispatchwright's tracker intake, `references/tracker.md` there) validates, triages and
-replies; uismith never writes the receiver's ledger.
+List every message, banner, badge and log line of a session. Ask of each: does the player need it now, can they act on it, is it still true when read? Only an alert that passes all three interrupts. Routine lines go to a log the player opens. Set a budget in lines per minute (for example 4 that interrupt, in normal play) and measure it. A routine or stale alert is a P2. One that hides an alert the player needed is a P1.
 
-## 8. Candidate observations
+## 7. Checks that can fail
 
-Every UI unit's report ends with a **Candidate observations** block: a lesson the audit taught
-that no rule covers yet, one line each, tagged `rule`, `check`, `metric` or `eval`. The session's
-task observer writes them as `skill: uismith` observations; the weekly fold turns them into rules
-(`lessons.md`). uismith never writes the observation log itself.
+- **Positive control.** "Nothing overflows" also passes when the check found nothing to test. Each check states how many things it matched and fails on a known-bad case. No match is NOT-RUN.
+- **A redesign keeps every bar.** Search the tests for each removed screen (`grep -rn "<old selector or scene>" tests/`), never list them from memory. Each old check gets a named replacement, or the reason it is gone. A green suite proves nothing about checks that no longer run. Never lower a bar to pass: put a 24 px picture in a 44 px press area.
+- **Same answer twice.** Hold the clock, wait for fonts and a quiet layout (with a limit), then read. A layout check that flips on one commit is a P1: fix it, or mark it NOT-RUN. Never rerun it until it is green.
+
+## 8. Back
+
+A scripted `history.back()` can skip the page's own guard against lost input, so it proves nothing about the Back button.
+
+- Use the real Back: an extension that calls `chrome.tabs.goBack`, or the browser's debugging protocol with `userGesture: false`. Press it twice without touching the page.
+- Type, change another control, then go Back. Test each field after its own save.
+- Test in WebKit too, and test an address with a `#fragment` several times: that failure is a race.
+- On a site that changes pages without a reload, leave by a link, come back, and look at what kept running: media, timers, listeners.
+
+## 9. Playtest
+
+Measure, do not sum up impressions. Give every note an id (`PT-07`), so that a finding can name it.
+
+- **Friction log:** each moment the player hesitated, pressed the wrong thing, went back or asked, with time and screen.
+- **Actions per minute**, and **idle gaps** over 10 s with what was on screen.
+- **Alert lines per minute.** **Offered against used:** what the UI offers and what the player touched.
+
+Without a recording, a log or notes, the step is NOT-RUN: ask for one, and hand over the empty log to fill in.
+
+## 10. What the audit hands over
+
+One list of findings (`direction.md` section 6). Size each fix to the check that proves it: one overlay row, one budget row, one size. When the user's tracker takes batches, add the list as an `rw-intake/1` batch (`schema`, `batch`, `from`, `to`, `report`, and `items` with `ref`, `title`, `severity`, `area`, `evidence`, `suggested_fix`); dispatchwright reads it. P3 rows stay out of it.

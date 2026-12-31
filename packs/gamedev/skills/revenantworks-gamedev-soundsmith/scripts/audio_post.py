@@ -172,7 +172,7 @@ def load(path: Path, tmpdir: str) -> tuple[Wav | None, str | None]:
         return Wav(path), None
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        return None, "not a WAV and ffmpeg is not on PATH to decode it (see references/install-walkthrough.md)"
+        return None, "not a WAV, and ffmpeg is not on PATH to decode it: install ffmpeg, or export the file as WAV"
     out = Path(tmpdir) / (path.stem + ".decoded.wav")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-y", "-i", str(path), "-map", "0:a:0",
@@ -620,7 +620,14 @@ def _jsonable(obj):
 
 
 def run(argv: list[str] | None = None) -> tuple[int, dict]:
-    ap = argparse.ArgumentParser(prog="audio_post.py", description="Measure audio files by numbers. Read-only.")
+    ap = argparse.ArgumentParser(
+        prog="audio_post.py", description="Measure audio files by numbers. Read-only.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="examples:\n"
+               "  audio_post.py measure step_01.wav step_02.wav step_03.wav --category sfx\n"
+               "  audio_post.py measure theme.ogg --category music --loop\n"
+               "  audio_post.py mix capture.wav --platform portable\n\n"
+               "exit codes: 0 no FAIL, 1 at least one FAIL, 2 a usage error or an unreadable file")
     sub = ap.add_subparsers(dest="mode", required=True)
     m = sub.add_parser("measure", help="per-file checks; a batch of 3+ also gets the category spread check")
     m.add_argument("files", nargs="+")

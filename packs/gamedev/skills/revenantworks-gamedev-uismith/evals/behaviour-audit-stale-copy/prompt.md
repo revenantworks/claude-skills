@@ -1,6 +1,6 @@
 ---
-description: Behaviour - Audit probes a fresh build; a committed copy older than its generator is stale (margin row 3, test case 7).
-tags: [behaviour, margin]
+description: Behaviour - Audit probes a fresh build; a committed copy older than its generator is stale.
+tags: [behaviour]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
