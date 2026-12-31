@@ -23,6 +23,7 @@ The skill never requires this script. Without Python, the AI tool's own code run
 same figures, or they are reported as unmeasured on this surface.
 """
 import json
+import math
 import os
 import re
 import sys
@@ -406,7 +407,8 @@ def run(argv):
         print(__doc__.strip())
         return 0
     if len(argv) == 3 and argv[0] == "contrast":
-        print("%.2f:1" % contrast_ratio(argv[1], argv[2]))
+        # Cut, not rounded: 4.499 must never print as 4.50 and seem to clear a floor.
+        print("%.2f:1" % (math.floor(contrast_ratio(argv[1], argv[2]) * 100 + 1e-9) / 100))
         return 0
     if len(argv) == 2 and argv[0] == "check":
         doc = _load_object(argv[1])

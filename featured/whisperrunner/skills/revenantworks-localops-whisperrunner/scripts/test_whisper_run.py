@@ -168,7 +168,8 @@ class RunnerEndToEnd(unittest.TestCase):
         env = dict(os.environ, LOCALAPPDATA=str(self.state), XDG_STATE_HOME=str(self.state), FAKE_KIND=kind)
         p = subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, text=True, env=env)
         r = json.loads(p.stdout)
-        self.assertEqual(p.returncode, 2 if r.get("verdict") in ("refused", "unreadable") else 0, p.stderr)
+        want = {"refused": 2, "unreadable": 2, "fail": 1, "FAILED-GPU": 1}.get(r.get("verdict"), 0)
+        self.assertEqual(p.returncode, want, p.stderr)
         return r
 
     def test_a_plain_mistake_is_one_clear_answer(self):
@@ -241,6 +242,28 @@ class RunnerEndToEnd(unittest.TestCase):
         self.assertEqual(r["verdict"], "refused", r)
         self.assertIn("GPU busy", r["reasons"][0])
         self.assertEqual(self.lease.read_bytes(), before)
+
+    def test_a_failed_check_and_a_failed_backend_exit_1(self):
+        log, short = self.media / "run.log", self.media / "short.json"
+        log.write_text(CPU_ONLY_LOG, encoding="utf-8")
+        self.assertEqual(self.run_cli("backend", str(log))["verdict"], "FAILED-GPU")
+        short.write_text(json.dumps(doc([(0, 12, "hello")])), encoding="utf-8")
+        for seconds, want in (("60", 1), ("12", 0)):
+            p = subprocess.run([sys.executable, str(HERE / "transcript_check.py"), str(short), "--duration", seconds],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, want, p.stdout)
+
+    def test_no_run_while_another_session_writes_the_lease(self):
+        import gpu_preflight
+        from unittest import mock
+        self.in_state()
+        with gpu_preflight.lease_lock(self.lease.parent), mock.patch.object(gpu_preflight, "LEASE_WAIT_SECONDS", 0.1):
+            gate = whisper_run.acquire("interactive", False, "fixture", 30, 1)
+        self.assertFalse(gate["go"], gate)
+        self.assertFalse(self.lease.exists())
+        self.assertTrue(whisper_run.acquire("interactive", False, "fixture", 30, 1)["go"])
+        whisper_run.release_lease()
+        self.assertFalse(self.lease.exists())
 
     def test_a_damaged_lease_is_stale_in_a_run_and_in_status(self):
         self.lease.parent.mkdir(parents=True, exist_ok=True)

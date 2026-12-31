@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — ci_local: the repo's whole local CI as one plain Python process.
+"""agent-skills — ci_local: the repo's whole local CI as one plain Python process.
 
     python tools/ci_local.py [--only NAME ...] [--skip NAME ...] [--list] [--verbose] [--jobs N]
 

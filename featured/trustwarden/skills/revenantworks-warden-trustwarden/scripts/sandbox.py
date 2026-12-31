@@ -23,7 +23,8 @@ OFF_KEYS = ("vGPU", "Networking", "AudioInput", "VideoInput", "PrinterRedirectio
             "ClipboardRedirection")
 
 
-def _forbidden_output(p: Path) -> str | None:
+def _forbidden(p: Path) -> str | None:
+    """Why this folder is never mapped, as input or as output."""
     home = Path.home().resolve()
     if p == Path(p.anchor):
         return "a drive root"
@@ -32,6 +33,10 @@ def _forbidden_output(p: Path) -> str | None:
     if p.parent == home and p.name.lower() in {"desktop", "documents", "downloads", "pictures",
                                                 "music", "videos", "onedrive"}:
         return f"the {p.name} folder"
+    return None
+
+
+def _in_repo(p: Path) -> str | None:
     if any((q / ".git").exists() for q in [p, *p.parents]):
         return "inside a git repository"
     return None
@@ -47,7 +52,10 @@ def check_folders(input_dir: str, output_dir: str) -> tuple[Path, Path]:
         raise ValueError(f"output folder {o} is not empty: the sandbox may write only to an empty folder")
     if o == i or o in i.parents or i in o.parents:
         raise ValueError("input and output folders must not contain each other")
-    why = _forbidden_output(o)
+    why = _forbidden(i)
+    if why:
+        raise ValueError(f"input folder {i} is {why}: copy the download alone into a new folder")
+    why = _forbidden(o) or _in_repo(o)
     if why:
         raise ValueError(f"output folder {o} is {why}: use a dedicated empty folder")
     return i, o
@@ -107,8 +115,13 @@ def main(argv=None) -> int:
         print(json.dumps(out, indent=2))
         return 2
     if a.write:
+        target = Path(a.write).resolve()
+        if i in target.parents or o in target.parents:
+            print(json.dumps({"status": "refused", "reason": "--write must be outside the input and output folders"}))
+            return 2
         try:
-            Path(a.write).write_text(xml, encoding="utf-8")
+            with open(target, "x", encoding="utf-8") as fh:      # never over a file that is there
+                fh.write(xml)
         except OSError as e:
             print(json.dumps({"status": "refused", "reason": f"could not write {a.write}: {e.strerror}"}))
             return 2

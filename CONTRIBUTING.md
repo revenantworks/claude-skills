@@ -7,8 +7,8 @@ no machine or account name, no email address, no secret.
 ## Set up a clone (once)
 
 ```bash
-git clone https://github.com/revenantworks/claude-skills.git
-cd claude-skills
+git clone https://github.com/revenantworks/agent-skills.git
+cd agent-skills
 git config core.hooksPath .githooks      # arms the PII pre-commit hook
 python -m unittest discover -s tools -p "test_*.py"
 python tools/build.py --check

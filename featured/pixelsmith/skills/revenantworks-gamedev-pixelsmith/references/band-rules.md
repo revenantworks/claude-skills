@@ -58,7 +58,7 @@ Value = brightness with hue removed, 0–100: (0.30 R + 0.59 G + 0.11 B) / 2.55 
 
 ## Far band — one asset is an icon or a tint
 
-**Palette.** Terrain may be busy. Icons are two-value: fill ≥85 or ≤15, edge at the opposite end. A territory tint is the user colour at 30–40% over terrain with a 1 px full-strength border of the same hue.
+**Palette.** Terrain may be busy. Icons are two-value: fill ≥85, or ≤15 where the darkest terrain is 40 or more; edge at the opposite end. A territory tint is the user colour at 30–40% over terrain with a 1 px full-strength border of the same hue.
 
 **Icons** use a closed geometric vocabulary, fixed for the whole game and listed in the rule set: square settlement, triangle fortified place, circle resource, diamond army, bar fleet or convoy. Size tier = 1–4 ticks under the icon; role = at most one glyph inside. Nothing else is drawn at far: a surviving sprite is noise (F3).
 

@@ -10,7 +10,7 @@ Use it for meetings, interviews, podcasts, stream recordings and playtests that 
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
 ```
-npx skills add revenantworks/claude-skills --skill revenantworks-localops-whisperrunner -g
+npx skills add revenantworks/agent-skills --skill revenantworks-localops-whisperrunner -g
 ```
 
 Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
@@ -19,11 +19,12 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **In Claude Code, with the rest of its pack:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install localops@revenantworks
 ```
 
-**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
 
 Pick one way. A skill that is installed twice is listed twice.
 <!-- steps:end -->
@@ -67,5 +68,5 @@ In a chat without a command line you get the commands to run yourself.
 - Upload, download or install anything, or fetch sound from a video site.
 - Overwrite your recording or an earlier result.
 - Use the graphics card while another AI program holds it.
-- Promise that every word is right. It checks that the transcript is complete, not that Whisper heard well.
+- Promise that every word is right. It flags a transcript that is empty, stops early or loops. Speech can still be missing or misheard.
 - Follow a face, cut out pauses or add effects. That is a video editor's job.

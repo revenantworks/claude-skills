@@ -27,7 +27,7 @@ Report problems such as:
 ## How to report
 
 Do not open a public issue. Use the private form:
-<https://github.com/revenantworks/claude-skills/security/advisories/new>.
+<https://github.com/revenantworks/agent-skills/security/advisories/new>.
 
 This form is also the vulnerability-report channel for every plugin from this repository that is
 listed in Anthropic's plugin directory. Reports from Anthropic and from anyone else go to the same

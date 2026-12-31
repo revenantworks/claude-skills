@@ -31,13 +31,13 @@ def sync(root, write):
 
 
 class InstallSteps(unittest.TestCase):
-    def test_the_mark_becomes_steps_for_all_four_tools_and_a_second_build_changes_nothing(self):
+    def test_the_mark_becomes_steps_for_all_five_tools_and_a_second_build_changes_nothing(self):
         root = with_readmes(self)
         self.assertEqual(len(sync(root, False)[1]), 3)
         n, probs, _ = sync(root, True)
         self.assertEqual((n, probs), (3, []))
         text = (member(root, "hammerwright") / "README.md").read_text(encoding="utf-8")
-        for word in ("Claude Code", "Codex", "Antigravity", "Grok Build", "~/.claude/skills/", "~/.agents/skills/",
+        for word in ("Claude Code", "Codex", "Antigravity", "Grok Build", "LM Studio", "~/.lmstudio/skills/", "~/.claude/skills/", "~/.agents/skills/",
                      f"npx skills add {REPO} --skill acme-tools-hammerwright", "/plugin install tools@acme", "More."):
             self.assertIn(word, text)
         self.assertEqual(sync(root, False)[1], [])

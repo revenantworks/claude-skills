@@ -13,7 +13,7 @@ Only the latest release in a supported line gets fixes. The dates match [`SUPPOR
 ## How to report
 
 Do not open a public issue. Use the repository's private form:
-<https://github.com/revenantworks/claude-skills/security/advisories/new>.
+<https://github.com/revenantworks/agent-skills/security/advisories/new>.
 This is the vulnerability-report channel for this plugin's listing in Anthropic's plugin
 directory; reports from Anthropic and from anyone else go to the same place.
 
@@ -25,4 +25,4 @@ Use placeholders instead of real secrets or other people's data.
 We aim to reply within 7 days and to share a fix or a plan within 30 days. These are goals, not
 guarantees. Every report is investigated with a reasonable standard of care. Disclosure is
 coordinated, and reporters are credited unless they ask us not to be. The full policy is the
-repository's [`SECURITY.md`](https://github.com/revenantworks/claude-skills/blob/main/SECURITY.md).
+repository's [`SECURITY.md`](https://github.com/revenantworks/agent-skills/blob/main/SECURITY.md).

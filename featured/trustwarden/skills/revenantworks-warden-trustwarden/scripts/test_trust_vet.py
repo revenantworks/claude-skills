@@ -88,6 +88,16 @@ class CoverageLedger(Base):
                        scanners=[CLEAN])
         self.assertEqual(res["verdict"], "CONDITIONAL")
 
+    def test_what_the_clone_left_out_holds(self):
+        pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:" + "0" * 64 + "\nsize 9\n"
+        modules = '[submodule "x"]\n\tpath = vendor/x\n\turl = https://example.com/x\n'
+        for extra, name in (({"data/table.dat": pointer}, "data/table.dat"), ({".gitmodules": modules}, "vendor/x")):
+            with self.subTest(name):
+                res = self.vet({"SKILL.md": SKILL, "LICENSE": LICENSE_MIT, **extra}, scanners=[CLEAN])
+                self.assertEqual([c["file"] for c in res["coverage"] if c["status"] == "UNREAD"], [name])
+                self.assertEqual(res["verdict"], "HOLD")
+                shutil.rmtree(self.tmp / "cand")
+
     def test_scanner_marks_read_by(self):
         res = self.vet({"SKILL.md": SKILL, "LICENSE": LICENSE_MIT}, scanners=[CLEAN])
         row = next(c for c in res["coverage"] if c["file"] == "SKILL.md")
@@ -344,6 +354,12 @@ class ZizmorReach(Base):
         self.assertEqual((res["scanners"][0]["exit"], res["verdict"]), (3, "CONDITIONAL"))
         self.assertTrue(any("not known to be complete" in r for r in res["reasons"]))
         self.assertEqual([f for f, who in read_by.items() if "zizmor" in who], [])
+
+    def test_a_script_that_only_the_vet_read_is_no_pass(self):
+        res, _ = self.zizmor({self.HIDDEN: self.WORKFLOW, "LICENSE": LICENSE_MIT})
+        self.assertEqual(res["verdict"], "PASS", res["reasons"])
+        res, read_by = self.zizmor({self.HIDDEN: self.WORKFLOW, "LICENSE": LICENSE_MIT, "dist/index.js": "let a = 1\n"})
+        self.assertEqual((read_by["dist/index.js"], res["verdict"]), (["trust_vet"], "CONDITIONAL"))
 
     def test_only_the_files_zizmor_collects_are_marked(self):
         res, read_by = self.zizmor({self.HIDDEN: self.WORKFLOW, ".github/workflows/README.md": "Notes.\n",
@@ -1567,8 +1583,13 @@ class Licence(Base):
             res = tv.licence_check({"allowCommercialUse": value, "allowNoCredit": True}, None, [])
             self.assertEqual((res["verdict"], res["commercial"]), ("FAIL", "no"))
 
+    def test_a_right_to_rent_or_sell_the_model_is_no_right_to_sell_its_output(self):
+        for value in ("Rent", ["Rent", "RentCivit", "Sell"]):
+            res = tv.licence_check({"allowCommercialUse": value, "allowNoCredit": True}, None, [])
+            self.assertEqual((res["verdict"], res["commercial"]), ("HOLD", "unknown"))
+
     def test_credit_required_is_conditional_with_a_term(self):
-        res = tv.licence_check({"allowCommercialUse": "Sell", "allowNoCredit": False}, None, [])
+        res = tv.licence_check({"allowCommercialUse": "Image", "allowNoCredit": False}, None, [])
         self.assertEqual(res["verdict"], "CONDITIONAL")
         self.assertTrue(any(t.startswith("credit") for t in res["terms"]))
 
@@ -1631,7 +1652,7 @@ class Licence(Base):
 
         def fake_get(url):
             seen.append(url)
-            return {"allowCommercialUse": ["Sell"], "allowNoCredit": True} if "civitai" in url \
+            return {"allowCommercialUse": ["Image"], "allowNoCredit": True} if "civitai" in url \
                 else {"cardData": {"license": "mit"}}
         with mock.patch.object(tv, "fetch_json", side_effect=fake_get):
             with contextlib.redirect_stdout(io.StringIO()) as out:

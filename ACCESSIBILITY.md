@@ -26,6 +26,6 @@ use screen readers, a keyboard only, or high zoom.
 ## Report a barrier
 
 Open an issue and choose "Accessibility barrier":
-<https://github.com/revenantworks/claude-skills/issues/new/choose>.
+<https://github.com/revenantworks/agent-skills/issues/new/choose>.
 Tell us where you hit the barrier and what you use to read or run the project. If you would
 rather not use a public issue, use the private form in `SECURITY.md`.

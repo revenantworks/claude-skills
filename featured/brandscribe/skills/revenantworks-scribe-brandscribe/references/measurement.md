@@ -4,7 +4,7 @@ Read whenever a figure is published or checked. A figure without a computation b
 
 ## 1. How to measure, best first
 
-1. `python scripts/tokens_check.py contrast <fg> <bg>` gives the WCAG 2.x ratio of two hex colours. It refuses a see-through colour: mix that with its ground first, then measure the result.
+1. `python scripts/tokens_check.py contrast "#1a1a1a" "#ffffff"` gives the WCAG 2.x ratio of two hex colours. Keep the quotes: without them a shell reads `#` as a comment. Convert `rgb()`, `hsl()` or `oklch()` to hex first (step 2). It refuses a see-through colour: mix that with its ground first, then measure the result.
 2. The AI tool's own code runner with the same formula (relative luminance per WCAG 2.x, ratio `(L1 + 0.05) / (L2 + 0.05)`). Use it also for what the script does not cover: CIEDE2000 distance and OKLCH conversion.
 3. With neither, write **"unmeasured on this surface"** beside the value and name the command that would measure it.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — release notes: draft a pack's CHANGELOG entry from its commits, and lint it.
+"""agent-skills — release notes: draft a pack's CHANGELOG entry from its commits, and lint it.
 
 Used by release.py (steps 1 and 2); stdlib only. Ideas taken from the release-notes-drafter
 routine template, fitted to this repo's rule that the CHANGELOG moves only at release:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — build one pack as a claude.ai plugin zip (observation #0690).
+"""agent-skills — build one pack as a claude.ai plugin zip (observation #0690).
 
 claude.ai takes a plugin as one zip holding exactly one plugin.json. A pack with sub-plugins
 (gamedev: godot-mcp, gdscript-lsp) carries one manifest per sub-plugin, so `git archive` of the

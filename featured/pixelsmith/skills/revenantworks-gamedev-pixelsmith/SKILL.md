@@ -30,7 +30,7 @@ Two pages is a normal run. Never read the whole folder.
 - `references/briefing.md`: for Brief. The spec block, one template for an artist, two for image generators, the clean-up steps for a generated image.
 - `references/pixel-3d.md`: for 3D. Render rules, billboards, light, the seam test, the 3D scorecard.
 - `references/pack.md`: only when it is unclear which sibling skill has the job.
-- `scripts/pixel_post.py`: run it, do not read it. It snaps a generated image to the palette, removes the background and checks the result. With no shell, hand back the command and mark that step NOT-RUN.
+- `scripts/pixel_post.py`: run it, do not read it. It snaps a generated image to the palette, removes the background and checks the result. It lies in this skill's folder: call it by its full path. With no shell, no Python or a refused command, hand back the command, mark that step NOT-RUN and finish the rest.
 
 ## The bands
 
@@ -86,7 +86,7 @@ Never invent a result: a band you cannot see and were not told about is `not run
 `pixelsmith 3d`, or a band that renders in 3D or 2.5D. Only for 3D that must still look like pixel art. Decline general 3D art (materials, modelling, topology, rigging) in one line.
 
 1. Mark which bands render in 3D.
-2. State the render rules from `pixel-3d.md`. Hand any breach to godotsmith by name.
+2. State the render rules from `pixel-3d.md`. Hand any breach to godotsmith by name, or to the user when the game is not made in Godot.
 3. Rules for billboards and eight directions, light steps and palette for meshes, detail in art pixels.
 4. **Seam test:** the 2D band and the 3D band over the same view are the same picture.
 5. Add the 3D scorecard lines. Each is `NOT ASSESSED` without a capture or a measured number. Its pass lines stay PROVISIONAL until a prototype confirms them.
@@ -101,5 +101,5 @@ Never invent a result: a band you cannot see and were not told about is `not run
 ## How to answer
 
 - Show rules, scorecards and findings complete, once, with a recommendation each. End with `Approve: apply all · pick IDs · adjust`, or with tappable options if the tool has them. "Apply all" or "just write it" skips the approval.
-- Write the result to a file where file tools exist, in the chat where they do not. Never into a game's source, never committed.
+- Give the result in the chat. Write it to a file when the user wants one, outside the game's source, and ask before you replace a file. Never commit it.
 - Use no brand palette, voice or names. A game with two bands gets rules for two.

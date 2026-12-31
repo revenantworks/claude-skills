@@ -99,7 +99,7 @@ A diffusion model cannot hold an exact colour count, a hex palette, a pixel size
 ```
 <the model's own style words>, pixel art, <top-down | three-quarter> view, <asset class> <doing activity>,
 silhouette <shape word>, <pose word>, simple, flat colors, limited palette, <light | dark> high-contrast subject,
-plain light grey background
+plain flat background
 Negative: <the model's own negatives>, 3d render, realistic, gradient, soft shading, blurry,
 anti-aliased, text, background scene, drop shadow, cast shadow
 ```
@@ -113,7 +113,7 @@ Never in this prompt: "transparent background", "exactly <n> colors", a hex valu
 3. **Downscale**, nearest neighbour, whole factor only (1 after a grid detector). Any smooth resampling fails the asset.
 4. **Palette snap** to the spec block's exact palette. The value gap is measured after the snap.
 5. **Key out** the key colour. Transparency is made here, never asked for. Do not cut a dark subject from a dark ground by brightness: use a segmentation model, or render again on a flat ground.
-6. **Check** from the spec block: size, colour count, off-palette share, dominant value, gap per terrain. Only survivors go on to Test.
+6. **Check** from the spec block: size, colour count, off-palette share, dominant value (within 5 of the target), gap per terrain. Only survivors go on to Test.
 
 Keep a record per candidate: model, add-on weights, sampler, steps, guidance, seed, and the model's licence.
 

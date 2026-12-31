@@ -1,4 +1,4 @@
-# claude-skills - Runbook
+# agent-skills - Runbook
 
 *Pairs with `tools/build.py`, `tools/release.py`, and `.github/workflows/pack-ci.yml`. The loop:*
 **edit -> `python tools/build.py` -> commit -> tag `<pack>-vX.Y.Z` -> push -> CI attaches all member zips.**
@@ -180,7 +180,7 @@ Write down a finding you do not fix: what, where, the proof, and what would brin
 
 ## Install / update on claude.ai
 **A whole pack** updates itself: Plugins -> Add -> Add marketplace ->
-`revenantworks/claude-skills`, add the pack, and turn on **Sync automatically**
+`revenantworks/agent-skills`, add the pack, and turn on **Sync automatically**
 for the marketplace. Not yet tried with gamedev, which nests two more plugins.
 
 **One skill** is an optional copy that does not update itself: download its zip
@@ -223,7 +223,7 @@ python3 tools/apply-install-swaps.py <your-private-dir>
 > member; 2026-10-01 retired the definition swap with the brand member.
 
 ## Install / update in Claude Code
-Public consumers: `/plugin marketplace add revenantworks/claude-skills` once,
+Public consumers: `/plugin marketplace add revenantworks/agent-skills` once,
 then `/plugin install <pack>@revenantworks`. No zips, no swaps: installs from
 the repo; config lives in your local `~/.claude` copy. Updating: `claude plugin
 marketplace update revenantworks`, then `claude plugin update
@@ -253,7 +253,7 @@ pack `CLAUDE.md`).
 
 If a pack's members must also exist somewhere else — a repo whose runner clones
 only itself — the outside copy is a **declared downstream mirror**, never a
-second source of truth: keep it byte-identical, name this repo (`revenantworks/claude-skills`) as canonical in a
+second source of truth: keep it byte-identical, name this repo (`revenantworks/agent-skills`) as canonical in a
 header note at the mirror, and record it in that repo's file map.
 
 ## Name-leak check (before every push)

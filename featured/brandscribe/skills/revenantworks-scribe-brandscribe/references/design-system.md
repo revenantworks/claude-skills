@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-24 (the dated facts are in section 7)
 
-Read on `export design-system` and on `sync`. **This works only on claude.ai**, where the Artifact tool has a Design System type. For any other tool use `DESIGN.md` and `VOICE.md` (`repo-files.md`).
+Read on `export design-system` and on `sync`. **The upload works only on claude.ai**, where the Artifact tool has a Design System type. Anywhere else, make the files and hand them over (section 1, step 3). A tool other than Claude reads `DESIGN.md` and `VOICE.md` better (`repo-files.md`).
 
 ## Contents
 
@@ -71,7 +71,7 @@ All three read first, write nothing before the yes, and name the definition vers
 1. Create it from the Design System type, never from another system's link.
 2. Write the files, cover included. Run `python scripts/tokens_check.py folder <folder>` and fix until exit code 0.
 3. Upload. Write the index last, with the ids and sizes the store returned. Run the folder check again with that index in place. Where the store rewrote an SVG, save its copy as `assets/<id>.svg` beside `project/`; the check reads that one.
-4. Record the system and its version in the definition's Applications.
+4. Record the system and its version in the definition's Applications. Show that row with the rest, so the same yes covers it.
 5. Tell the user how to mark the system as their default in the design system settings. Decks and designs then use it without being asked. Never change that setting yourself.
 
 **Connect**, for a system with no definition behind it. Read the live index, `tokens.json` and README. Match each live token to a role by value and usage. Report four lists:
@@ -96,8 +96,8 @@ The user decides each difference. A live-only token worth keeping goes back to `
 
 **A change reaches everything that copies it.** A bump is done when all of this is done:
 
-- Every system in the Applications with an older `meta.definition` is re-synced, brand families included.
-- Every file outside the brand repo that copies the colours is updated.
+- Every system in the Applications with an older `meta.definition` is re-synced, brand families included, each on its own yes.
+- Every file outside the brand repo that copies the colours is named to the user with its change, and updated only on a yes for that file. One that is refused or out of reach is reported as open.
 - The brand's whole folder and the live system are searched for each old value, in every notation (hex in both cases, `rgb()`, `hsl()`). An old value that stays on purpose goes on a list with its reason, under the change's row in `## History`.
 - Every `var(--name)` with no fallback has a definition that the same page loads. A browser drops one without a word, and no colour check sees it. uismith's `ui_check.py` finds them where it is installed. Otherwise list the names used, take away the names defined, and fix the rest or say which script sets them.
 

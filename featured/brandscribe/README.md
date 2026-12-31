@@ -5,13 +5,13 @@ brandscribe keeps your brand in one written definition: names, colours, type, ma
 This plugin holds one skill, `revenantworks-scribe-brandscribe`, for Claude Code. The same skill also works in Codex, Antigravity and Grok Build:
 
 ```
-npx skills add revenantworks/claude-skills --skill revenantworks-scribe-brandscribe -g
+npx skills add revenantworks/agent-skills --skill revenantworks-scribe-brandscribe -g
 ```
 
 **As a plugin in Claude Code:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install brandscribe@revenantworks
 ```
 
@@ -67,9 +67,9 @@ With several brands, name the one you mean.
 
 ## Support and security
 
-Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills/discussions) and
-[issues](https://github.com/revenantworks/claude-skills/issues/new/choose). Security problems: the
-[private form](https://github.com/revenantworks/claude-skills/security/advisories/new), never a
+Questions and bugs: [Discussions](https://github.com/revenantworks/agent-skills/discussions) and
+[issues](https://github.com/revenantworks/agent-skills/issues/new/choose). Security problems: the
+[private form](https://github.com/revenantworks/agent-skills/security/advisories/new), never a
 public issue. Versions 1.x and 2.x get security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
 [`SECURITY.md`](SECURITY.md).
 

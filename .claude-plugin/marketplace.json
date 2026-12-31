@@ -22,7 +22,7 @@
         "token-optimization",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "gamedev",
@@ -42,7 +42,7 @@
         "godot",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "localops",
@@ -67,7 +67,7 @@
         "privacy",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "scribe",
@@ -87,7 +87,7 @@
         "knowledge-base",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "warden",
@@ -105,7 +105,7 @@
         "permissions",
         "pack"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills"
+      "repository": "https://github.com/revenantworks/agent-skills"
     },
     {
       "name": "whisperrunner",
@@ -119,13 +119,13 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Whisperrunner"
     },
     {
       "name": "trustwarden",
       "source": "./featured/trustwarden",
-      "description": "Checks someone else's skill, plugin, MCP server, GitHub Action or AI model file before you install it, and answers yes, yes with conditions, not yet, or no. Trigger on should I install this, is this skill safe, vet this MCP server, check this GitHub Action, what does this installer write, can I sell what this model makes, a licence check before copying code in, what changed in a plugin update, where can I open an unknown download; or say trustwarden (vet, revet, licence, sandbox). Reads every file, lists the ones nobody could read, names the exact commit to pin. Never installs or runs the thing. Permission rules are gatewarden's; leaked secrets shieldwarden's; your own skills skillwright's.",
+      "description": "Checks someone else's skill, plugin, MCP server, GitHub Action or AI model file before you install it, and answers yes, yes with conditions, not yet, or no. Trigger on should I install this, is this skill safe, vet this MCP server, check this GitHub Action, what does this installer write, can I sell what this model makes, a licence check before copying code in, what changed in a plugin update, where can I open an unknown download; or say trustwarden (vet, revet, licence, sandbox). Lists every file, says which ones nobody could read, names the exact commit to pin. Never installs or runs the thing. Permission rules are gatewarden's; leaked secrets shieldwarden's; your own skills skillwright's.",
       "version": "2.0.0",
       "license": "Apache-2.0",
       "category": "productivity",
@@ -134,7 +134,7 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Trustwarden"
     },
     {
@@ -149,7 +149,7 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Brandscribe"
     },
     {
@@ -164,7 +164,7 @@
         "skills",
         "featured"
       ],
-      "repository": "https://github.com/revenantworks/claude-skills",
+      "repository": "https://github.com/revenantworks/agent-skills",
       "displayName": "Revenantworks Pixelsmith"
     }
   ]

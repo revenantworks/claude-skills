@@ -25,7 +25,7 @@ brands/
     └── assets/          # optional: the real mark and font files, copied
 ```
 
-These files change only through `build`, after a yes. An export is a copy cut from one version and never writes back. An edit someone made on a design system page and wants to keep comes back through `build`.
+These files change only through `build`, after a yes. An export is a copy cut from one version and never writes a value back; it only adds its row under Applications, on the same yes. An edit someone made on a design system page and wants to keep comes back through `build`.
 
 With no file access, the user pastes the definition, and `build` returns the complete file in chat.
 

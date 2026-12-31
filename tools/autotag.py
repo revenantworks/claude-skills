@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — autotag: tag a pack release that reached main untagged.
+"""agent-skills — autotag: tag a pack release that reached main untagged.
 
     python tools/autotag.py            # dry run: print the plan, write nothing
     python tools/autotag.py --apply    # create and push each tag (CI only: .github/workflows/autotag.yml)

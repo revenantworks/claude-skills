@@ -1,21 +1,21 @@
-# claude-skills
+# agent-skills
 
-**21 Agent Skills that work in Claude Code, Codex, Antigravity and Grok Build. Each one does a single job, shows
-its evidence, and works on its own.**
+**21 Agent Skills that work in Claude Code, Codex, Antigravity, Grok Build and LM Studio. Each one does a single job,
+shows its evidence, and works on its own.**
 
 [![skills: 21](https://img.shields.io/badge/skills-21-2a78d6)](#the-packs)
 [![packs: 5](https://img.shields.io/badge/packs-5-2a78d6)](#the-packs)
-[![pack-ci](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/claude-skills/actions/workflows/pack-ci.yml)
+[![pack-ci](https://github.com/revenantworks/agent-skills/actions/workflows/pack-ci.yml/badge.svg?branch=main)](https://github.com/revenantworks/agent-skills/actions/workflows/pack-ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 [![Agent Skills: open standard](https://img.shields.io/badge/Agent%20Skills-open%20standard-lightgrey)](https://agentskills.io/)
 
 A skill is a folder of instructions that your AI tool loads when a request needs it. These follow the
-[Agent Skills open standard](https://agentskills.io/), so one set serves all four tools.
+[Agent Skills open standard](https://agentskills.io/), so one set serves all five tools.
 
 **Start here.** This lists the skills and asks which ones you want, and for which tool (needs Node.js):
 
 ```
-npx skills add revenantworks/claude-skills
+npx skills add revenantworks/agent-skills
 ```
 
 <picture>
@@ -35,10 +35,11 @@ Pick **one** way. A skill that is installed twice is listed twice, and the older
 
 | Your tool | Way in |
 |---|---|
-| Claude Code, Codex, Antigravity, Grok Build | `npx skills add revenantworks/claude-skills` and choose from the list |
+| Claude Code, Codex, Antigravity, Grok Build | `npx skills add revenantworks/agent-skills` and choose from the list |
+| LM Studio, in its agent app Bionic | copy a folder to `~/.lmstudio/skills/`, or to `.agents/skills/` in your project. It also reads `~/.agents/skills/` and `~/.claude/skills/` when **Settings → Skills → Use skills found in other apps** is on |
 | Claude Code, a whole pack that can update itself | the two plugin commands below |
-| claude.ai and Cowork | **Plugins → Add → Add marketplace**, enter `revenantworks/claude-skills`, then add a pack |
-| By hand | copy a folder from `packs/<pack>/skills/` to `~/.claude/skills/` (Claude Code) or `~/.agents/skills/` (the other three) |
+| claude.ai and Cowork | **Plugins → Add → Add marketplace**, enter `revenantworks/agent-skills`, then add a pack |
+| By hand | copy a folder from `packs/<pack>/skills/` to `~/.claude/skills/` (Claude Code) or `~/.agents/skills/` (Codex, Antigravity, Grok Build) |
 
 The full test set ran in Claude Code. In the other three, the skills were tried with five requests: Antigravity and Grok Build
 opened the right skill each time, Codex three times out of five. If a skill stays closed, name it in your request.
@@ -57,7 +58,7 @@ opened the right skill each time, Codex three times out of five. If a skill stay
 **As a plugin in Claude Code:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install warden@revenantworks
 ```
 

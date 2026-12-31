@@ -8,6 +8,7 @@ runs small made-up recordings through a real FFmpeg, and only where one is on PA
 through LOCALAPPDATA and XDG_STATE_HOME, so the user's real lease is never touched.
 """
 import argparse
+import io
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -467,6 +469,46 @@ class RenderTests(StateDirCase):
         self.assertEqual(r["loudness_lufs"], -14.2)
         self.assertIn("measured_I=-23.10", final)
         self.assertIn("I=-14", final)
+
+    def run_here(self, *args):
+        """clip.py in this process, so that a test can stand in for one of its parts."""
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.code = clip.main(["--ffmpeg", str(self.ffmpeg), "--ffprobe", str(self.ffprobe), *args])
+        return json.loads(buf.getvalue())
+
+    def test_nothing_is_taken_while_another_session_writes_the_lease(self):
+        gp = sys.modules["gpu_preflight"]
+        with gp.lease_lock(self.lease_path().parent), mock.patch.object(gp, "LEASE_WAIT_SECONDS", 0.1):
+            r = self.run_here("hold", "--hours", "1")
+            self.assertEqual((r["verdict"], self.code), ("REFUSED", 2), r)
+            r = self.run_here("clip", str(self.inp), "--start", "1", "--end", "4", "--out", str(self.root / "g"),
+                              "--encoder", "h264_amf", "--recorder", "idle")
+            self.assertEqual(r["verdict"], "REFUSED", r)
+        self.assertFalse(self.lease_path().exists())
+
+    def test_a_render_that_breaks_off_leaves_its_part_in_failed_and_a_receipt(self):
+        def fake(cmd, timeout=None):
+            if "-t" in cmd or "-map" not in cmd:  # the 5 s test, or a probe
+                return real(cmd, timeout)
+            Path(cmd[-1]).write_bytes(b"half a clip")
+            return 1, "", "disk error"
+        real, out = clip.run, self.root / "broken"
+        with mock.patch.object(clip, "run", side_effect=fake):
+            r = self.run_here("clip", str(self.inp), "--start", "1", "--end", "4", "--out", str(out))
+        self.assertEqual((r["verdict"], r["stage"], r["output"]), ("FAIL", "render", "_failed/rec.clip.mp4"), r)
+        self.assertEqual([p.name for p in out.glob("*.mp4")], [])
+        self.assertTrue((out / "_failed" / "rec.clip.mp4").is_file())
+        line = json.loads((out / "receipts.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual((line["verdict"], line["stage"], line["reasons"]), ("FAIL", "render", ["disk error"]))
+
+    def test_captions_nobody_can_look_at_are_not_a_pass(self):
+        srt = self.root / "c.srt"
+        srt.write_text("1\n00:00:01,000 --> 00:00:03,000\nhello\n", encoding="utf-8")
+        with mock.patch.object(clip, "grab", return_value="no picture written"):
+            r = self.run_here("clip", str(self.inp), "--out", str(self.root / "cap"), "--srt", str(srt))
+        self.assertEqual(r["verdict"], "FAIL", r)
+        self.assertIn("no picture of the captions", r["reasons"][0])
 
     def test_hold_and_release(self):
         h = self.run_post("hold", "--hours", "3")

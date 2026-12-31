@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — multi-pack build: sync, validate, package.
+"""agent-skills — multi-pack build: sync, validate, package.
 
 Single source of truth: the pack tables in
 packs/foundation/skills/revenantworks-foundation-skillwright/references/pack-registry.md.
@@ -118,7 +118,7 @@ def _parser():
     import argparse
     p = argparse.ArgumentParser(
         prog="build.py", usage=USAGE,
-        description="claude-skills multi-pack build: sync references/pack.md from the registry, "
+        description="agent-skills multi-pack build: sync references/pack.md from the registry, "
                     "validate, package dist/ zips. With no flag it is the REAL build and writes.")
     p.add_argument("--check", action="store_true",
                    help="CI mode: validate and report drift, write nothing, exit 1 on any problem")
@@ -1835,7 +1835,8 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 /plugin install {pack}@{market}
 ```
 
-**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
 
 Pick one way. A skill that is installed twice is listed twice.
 <!-- steps:end -->"""

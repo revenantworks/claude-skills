@@ -26,13 +26,16 @@ Usage:
   python scripts/gpu_preflight.py [--model KEY] [--context-length N] [--gpu X]
          [--mode interactive|unattended] [--holder NAME] [--comfy-port 8188]
          [--lease-started S]   (this session's own lease: the `started` value it wrote)
+         [--est-ram-gib R]     (system RAM the job takes, checked against the commit limit)
   python scripts/gpu_preflight.py --selftest
 
 Example:
-  python scripts/gpu_preflight.py --holder comfyrunner --mode interactive
+  python scripts/gpu_preflight.py --holder comfyrunner --mode interactive --est-ram-gib 20
 
-Stdlib only. Exit code 0 whatever the verdict; read the JSON.
+`lease_lock` is for the scripts that do write the lease: they import it. Stdlib only. Exit code 0 whatever the verdict; read the JSON.
 """
+from __future__ import annotations  # `int | None` in a signature runs on Python 3.8 and 3.9 too
+
 import argparse
 import json
 import os
@@ -40,7 +43,9 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -263,6 +268,41 @@ def read_lease(path: Path):
         return {"unreadable": type(e).__name__}
 
 
+LEASE_WAIT_SECONDS = 10.0  # a lease write takes milliseconds; longer than this and something is wrong
+
+
+@contextmanager
+def lease_lock(folder: Path):
+    """Held around one read-decide-write of the lease, so two sessions never both find the card free.
+    The system drops the lock when its process ends. Not re-entrant."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "gpu-lease.lock", "a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+
+            def turn(on):
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK if on else msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            def turn(on):
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB if on else fcntl.LOCK_UN)
+        deadline = time.monotonic() + LEASE_WAIT_SECONDS
+        while True:
+            try:
+                turn(True)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("another program is writing the GPU lease; nothing was changed, try again") from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            turn(False)
+
+
 def lease_fields(est: dict | None) -> dict | None:
     """The lease's estimate fields from an `lms --estimate-only` reading: VRAM is the
     GPU figure, RAM is total minus GPU. None when nothing was measured; a half reading keeps the
@@ -333,15 +373,24 @@ def verdict(a) -> dict:
         worse("refuse" if a.mode == "unattended" else "unmeasured")
         reasons.append(f"{what} unmeasured")
 
-    if a.model and not head_src.startswith("owner"):
-        worse("refuse" if a.mode == "unattended" else "ask")
-        reasons.append("headroom is a proposal, not an owner-set value: interactive runs confirm it "
-                       "with the user; unattended runs refuse until gpu-config.json sets it")
-
     # The holder names a skill; `started` names the session. Both must match for the lease to be ours.
     ls = lease_state(lease, now)
     started = getattr(a, "lease_started", None)
     ours_now = ls == "held" and lease.get("holder") == a.holder and bool(started) and lease.get("started") == started
+    # The system RAM this job takes: the estimate of a named model, or the caller's figure for a render.
+    given = getattr(a, "est_ram_gib", None)
+    job_ram = ((est or {}).get("total_bytes") or (est or {}).get("gpu_bytes")) if a.model else \
+        int(given * GIB) if given is not None else None
+    if not a.model and job_ram is None and a.holder == "comfyrunner" and not ours_now:  # a render's size differs by job
+        unmeasured("RAM estimate of this render (--est-ram-gib)")
+    proposed = [k for k, src, used_here in (("headroom_bytes", head_src, a.model),
+                                            ("commit_headroom_bytes", c_head_src, job_ram is not None))
+                if used_here and not src.startswith("owner")]
+    if proposed:
+        worse("refuse" if a.mode == "unattended" else "ask")
+        reasons.append(f"{' and '.join(proposed)}: a proposal, not an owner-set value: interactive runs confirm it "
+                       "with the user; unattended runs refuse until gpu-config.json sets it")
+
     if ls == "held" and not ours_now:
         worse("refuse")
         flags.append("GPU-BUSY")
@@ -364,8 +413,8 @@ def verdict(a) -> dict:
     elif cf.get("reachable") and cf.get("vram_total") and cf.get("vram_free") is not None:
         held = cf["vram_total"] - cf["vram_free"]
         if held > GIB // 2:
-            actions.append("ComfyUI idle but holds VRAM: POST /free "
-                           '{"unload_models": true, "free_memory": true} before loading')
+            actions.append("ComfyUI idle but holds VRAM: its models are freed only on the user's yes, or by the "
+                           "comfyrunner session that holds the lease (gpu-seam.md, section 4)")
 
     busy_above = config.get("busy_above_bytes")
     busy_src = "owner (gpu-config.json)"
@@ -397,7 +446,6 @@ def verdict(a) -> dict:
     budget = None
     if a.model:
         eg = (est or {}).get("gpu_bytes")
-        et = (est or {}).get("total_bytes") or eg
         if not total or used is None or eg is None or headroom is None:
             unmeasured("budget: " + ", ".join(
                 n for n, v in (("VRAM total", total), ("VRAM in use", used), ("estimate", eg)) if v is None or v == 0))
@@ -410,15 +458,15 @@ def verdict(a) -> dict:
                 reasons.append(f"VRAM: estimate {eg / GIB:.2f} GiB + in use {used / GIB:.2f} + headroom "
                                f"{headroom / GIB:.2f} > total {total / GIB:.2f}. Lower --gpu or the "
                                "context, or refuse; never load")
-        if commit and et is not None and c_head is not None:
-            cu, cl = commit
-            fits = cu + et + c_head <= cl
-            budget = budget or {}
-            budget.update({"commit_in_use": cu, "commit_limit": cl, "commit_fits": fits})
-            if not fits:
-                worse("reduce")
-                reasons.append(f"commit charge: {cu / GIB:.1f} + {et / GIB:.1f} + headroom "
-                               f"{c_head / GIB:.1f} GiB > limit {cl / GIB:.1f}")
+    if commit and c_head is not None:  # with no estimate at all, memory that is full already still shows
+        (cu, cl), need_ram = commit, job_ram or 0
+        fits = cu + need_ram + c_head <= cl
+        budget = budget or {}
+        budget.update({"commit_in_use": cu, "commit_limit": cl, "job_ram": job_ram, "commit_fits": fits})
+        if not fits:
+            worse("reduce")
+            reasons.append(f"commit charge: {cu / GIB:.1f} + {need_ram / GIB:.1f} + headroom "
+                           f"{c_head / GIB:.1f} GiB > limit {cl / GIB:.1f}")
 
     if not lm.get("reachable"):
         reasons.append("LM Studio server not reachable on 1234/1235 (lms server start)")
@@ -465,6 +513,8 @@ def main() -> int:
     p.add_argument("--mode", choices=("interactive", "unattended"), default="interactive")
     p.add_argument("--holder", default="lm-studio", help="the lease name of the calling skill or program")
     p.add_argument("--lease-started", help="the `started` value of the lease this session took")
+    p.add_argument("--est-ram-gib", type=float, help="without --model: the system RAM the job takes "
+                   "(comfyrunner: media-budgets.md, 'RAM in the lease')")
     p.add_argument("--comfy-port", type=int, default=8188)
     p.add_argument("--selftest", action="store_true")
     a = p.parse_args()

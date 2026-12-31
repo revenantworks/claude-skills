@@ -494,6 +494,14 @@ class Vet:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
             text = data.decode("latin-1")
+        if text.startswith("version https://git-lfs.github.com/spec/"):
+            self._row(rel, size, "lfs-pointer", True, [], "UNREAD")      # the real file is not here
+            return
+        if rel == ".gitmodules":
+            for sub in re.findall(r"(?m)^\s*path\s*=\s*(.+?)\s*$", text):
+                folder = self.root / sub
+                if not folder.is_dir() or not any(folder.iterdir()):
+                    self._row(sub, 0, "submodule", True, [], "UNREAD")   # the clone left it out
         executable = ext in SCRIPT_EXT or in_bin or text.startswith("#!")
         self.texts[rel] = text
         self._row(rel, size, "script" if executable else "text", executable, ["trust_vet"], "READ")
@@ -1696,7 +1704,7 @@ def decide(vet: Vet, kind: str, sha: str | None, scanners: list[dict], unpinned:
                     and c["class"] == "media"]
     if unread_exec:
         worst = max(worst, SEVERITY_RANK["hold"])
-        reasons.append(f"{len(unread_exec)} executable, bytecode, archive or oversized file(s) UNREAD")
+        reasons.append(f"{len(unread_exec)} executable, bytecode, archive, oversized or not-fetched file(s) UNREAD")
         untracked = [c["file"] for c in vet.coverage if c["status"] == "UNREAD" and c["executable"]
                      and c["tracked"] is False]
         if untracked:
@@ -1734,6 +1742,10 @@ def decide(vet: Vet, kind: str, sha: str | None, scanners: list[dict], unpinned:
         reasons.append("no second scanner ran clean for kind " + kind + " (second reader options: "
                        + ", ".join(sorted(EXPECTED_SECOND_READER.get(kind, set()))) + "; the user "
                        "installs any of them, a hand run is recorded with --reader)")
+    single = [c["file"] for c in vet.coverage if c["status"] == "READ" and c["executable"] and len(c["read_by"]) < 2]
+    if ran_clean and single:
+        worst = max(worst, SEVERITY_RANK["conditional"])
+        reasons.append(f"{len(single)} script(s) with one reader only: " + ", ".join(single[:5]) + "; see read_by")
     if not sha:
         worst = max(worst, SEVERITY_RANK["hold"])
         reasons.append("no commit SHA to pin: vet a git checkout or pass --sha")
@@ -1959,7 +1971,10 @@ def _civitai_source(data: dict) -> dict:
     else:
         src["note"] = "allowCommercialUse missing"
         return src
-    src.update(rights=rights, commercial="yes" if rights else "no")
+    # Image is the right to sell what the model makes. Rent, RentCivit and Sell are about the model itself.
+    src.update(rights=rights, commercial="yes" if "Image" in rights else "unknown" if rights else "no")
+    if src["commercial"] == "unknown":
+        src["note"] = f"it allows {', '.join(rights)} but does not name Image, the right to sell what the model makes"
     src["credit_required"] = data.get("allowNoCredit") is False
     if data.get("allowDerivatives") is False:
         src["restrictions"].append("no derivatives (merges or fine-tunes)")

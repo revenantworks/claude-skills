@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""claude-skills — warden_suites: run every warden member's script suite locally.
+"""agent-skills — warden_suites: run every warden member's script suite locally.
 
     python tools/warden_suites.py [--jobs N] [--shards N] [--split-over SECONDS]
 

@@ -9,7 +9,7 @@ Works on any generator's image. Given one PNG, the brief's spec block and a whol
   - snaps every pixel to the spec palette (the key colour is a snap target too),
   - makes the key colour fully transparent, after the snap,
   - checks: off-palette share before the snap, colours used against `count`, the dominant colour's
-    value and its gap to each terrain ((0.30 R + 0.59 G + 0.11 B) / 2.55; pass at 25, marginal 15-24,
+    value against `dominant` when the spec has it (within 5), its gap to each terrain ((0.30 R + 0.59 G + 0.11 B) / 2.55; pass at 25, marginal 15-24,
     fail under 15), and the output size against `native`.
 It writes one RGBA PNG and prints one JSON record. The look test is the acceptance, not this.
 
@@ -116,6 +116,8 @@ def parse_spec(text: str) -> dict:
     out["count"] = int(cnt.group()) if cnt else len(out["palette"])
     nat = re.match(r"(\d+)\s*x\s*(\d+)", spec.get("native", ""))
     out["native"] = (int(nat.group(1)), int(nat.group(2))) if nat else None
+    dom = re.match(r"\d+(?:\.\d+)?", spec.get("dominant", ""))
+    out["dominant"] = float(dom.group()) if dom else None
     out["palette_source"] = spec.get("palette_source", "")
     out["terrains"] = {k.strip(): float(v) for k, v in re.findall(r"([\w -]+):\s*([\d.]+)", spec.get("terrains", ""))}
     return out
@@ -180,10 +182,11 @@ def flatten(w, h, px, key, tol: int = FLATTEN_TOL):
 def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
     if factor < 1:
         raise ValueError("factor must be a positive integer")
+    if w % factor or h % factor:
+        raise ValueError(f"{w}x{h} does not divide by --factor {factor}, so pixels would be cut off")
     px, flattened, skipped = flatten(w, h, px, spec["key"], flatten_tol)
     cw, ch = w // factor, h // factor
-    ox, oy = (w - cw * factor) // 2, (h - ch * factor) // 2
-    small = [px[(oy + y * factor + factor // 2) * w + ox + x * factor + factor // 2] for y in range(ch) for x in range(cw)]
+    small = [px[(y * factor + factor // 2) * w + x * factor + factor // 2] for y in range(ch) for x in range(cw)]
     palette, key = spec["palette"], spec["key"]
     targets = palette + ([key] if key else [])
     exact = set(targets)
@@ -215,13 +218,15 @@ def process(w, h, px, spec: dict, factor: int, flatten_tol: int = FLATTEN_TOL):
         "off_palette_share": round(off / len(opaque), 3) if opaque else None,
         "colours_used_after_snap": len(used), "count": spec["count"],
         "count_ok": len(used) <= spec["count"],
-        "dominant": "#%02x%02x%02x" % dom if dom else None, "dominant_value": dv, "terrain_gaps": gaps,
+        "dominant": "#%02x%02x%02x" % dom if dom else None, "dominant_value": dv,
+        "dominant_target": spec["dominant"], "terrain_gaps": gaps,
         "keyed_out_pixels": sum(1 for p in snapped if p[3] == 0),
         "grid_redetect": "NOT RUN: cells sampled at their centre at the stated factor; an uneven grid breaks "
                          "outlines. For an AI render, detect the grid first and pass --factor 1",
     }
-    fails = [k for k, ok in (("size", screen["size_matches_native"] is not False), ("count", screen["count_ok"]),
-                             ("gap", all(g["result"] != "fail" for g in gaps.values())), ("dominant", dom is not None),
+    on_target = dom is not None and (spec["dominant"] is None or abs(dv - spec["dominant"]) <= 5)
+    fails = [k for k, ok in (("size", bool(screen["size_matches_native"])), ("count", screen["count_ok"]),
+                             ("gap", bool(gaps) and all(g["result"] != "fail" for g in gaps.values())), ("dominant", on_target),
                              ("corners", not skipped)) if not ok]
     screen["survives"] = not fails
     screen["failed_on"] = fails
@@ -303,7 +308,8 @@ def main() -> int:
     if not (a.candidate and a.spec and a.factor and a.out):
         p.error("candidate, --spec, --factor and --out are required")
     out = Path(a.out).resolve()
-    if out in (Path(a.candidate).resolve(), Path(a.spec).resolve()):
+    inputs = [Path(a.candidate).resolve(), Path(a.spec).resolve()]
+    if out in inputs or (out.exists() and any(i.exists() and out.samefile(i) for i in inputs)):  # a hard link too
         p.error("--out names an input file; name another --out")
     if out.exists() and not a.force:
         p.error("--out exists; pass --force to replace it")
@@ -315,11 +321,16 @@ def main() -> int:
         return refuse("the spec block needs a palette and a key_colour; ask pixelsmith for the brief")
     if not spec["palette_source"]:
         return refuse("the spec block needs a palette_source line naming the record its hexes were read from")
+    if not spec["native"] or not spec["terrains"]:
+        return refuse("the spec block needs native (like 16x16) and terrains with a value each; without them nothing is checked")
     try:
         w, h, px = read_png(Path(a.candidate).read_bytes())
     except (OSError, ValueError, TypeError, IndexError, struct.error, zlib.error) as e:
         return refuse(f"cannot read {Path(a.candidate).name}: {reason(e)}")
-    cw, ch, out, screen = process(w, h, px, spec, a.factor, a.flatten_tol)
+    try:
+        cw, ch, out, screen = process(w, h, px, spec, a.factor, a.flatten_tol)
+    except ValueError as e:
+        return refuse(reason(e))
     try:
         Path(a.out).write_bytes(write_png(cw, ch, out))
     except OSError as e:
