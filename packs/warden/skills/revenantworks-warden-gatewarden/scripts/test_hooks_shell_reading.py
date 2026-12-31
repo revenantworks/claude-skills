@@ -338,7 +338,7 @@ class PushGateReadsTheLine(PushShapeBase):
 class OtherHooksReadTheLine(unittest.TestCase):
     """The same lines, with a command of its own for each of the other hooks."""
 
-    WORDS = {"push_gate.py": f"{G} {U} --force origin main", 
+    WORDS = {"push_gate.py": f"{G} {U} --force origin main",
              "outbound_text_guard.py": f"gh pr comment 4 --body {ENTRY}",
              "work_guard.py": "gh pr checks 5; gh pr mer" + "ge 5 --merge"}
 

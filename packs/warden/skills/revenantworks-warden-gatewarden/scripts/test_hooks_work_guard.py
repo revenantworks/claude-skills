@@ -233,7 +233,7 @@ hooklib.tokens = broken
 sys.argv = [hook]
 runpy.run_path(hook, run_name="__main__")
 """
-    NAMED = ["git reset --hard", "git -C . reset --har", 
+    NAMED = ["git reset --hard", "git -C . reset --har",
              "git commit -nm x", "git push --no-verify", "git -c core.hooksPath=/x commit -m y", "git stash",
              "git checkout .", "git switch -f main", "git clean -fd", "git read-tree --reset -u HEAD",
              "gh pr checks 1; gh pr merge 1", "schtasks /create /tn x", "git re'set' --hard"]
