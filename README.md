@@ -44,6 +44,13 @@ The full test set ran in Claude Code. In the other three, the skills were tried 
 opened the right skill each time, Codex three times out of five. If a skill stays closed, name it in your request.
 [All results](docs/skills-test-gate.md).
 
+| | Claude Code | Codex | Antigravity | Grok Build |
+|---|---|---|---|---|
+| Opened the right skill by itself | 124 of 125 cases | 3 of 5 tries | 5 of 5 tries | 5 of 5 tries |
+| Installs as a pack that can update itself | yes | no | no | no |
+| gatewarden's hooks | yes | no | no | no |
+| gatewarden's audit of permission rules | a script reads them | read by hand | read by hand | read by hand |
+
 `npx skills` is an open-source tool by Vercel. It sends anonymous usage data unless the environment variable
 `DISABLE_TELEMETRY` is set to `1`.
 

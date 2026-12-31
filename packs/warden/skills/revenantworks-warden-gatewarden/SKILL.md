@@ -42,8 +42,9 @@ such rules, says which rule decides a call, and writes the repaired file for the
 
 | | Claude Code | Codex | Antigravity | Grok Build |
 |---|---|---|---|---|
-| Settings | `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` | in `~/.codex/`; ask for the file | a file passed with `--settings`; else ask | in `~/.grok/`; it also reads Claude Code's rules and hooks |
-| A deny | `Bash(git push *)` | not checked | `deny: command(*)`, `write_file(*)` | not checked |
+| Settings | `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` | `~/.codex/config.toml`, `~/.codex/rules/*.rules` | `~/.gemini/antigravity-cli/settings.json`, or a file passed with `--settings` | `~/.grok/config.toml`; it also reads Claude Code's rules and hooks unless told not to |
+| A deny | `Bash(git push *)` | a command rule with `forbidden`; a permission profile with `deny` for files | `command(regex:...)`, `read_file(<folder>)` | `Bash(git push --force*)`, `Read(~/.ssh/**)` |
+| Watch for (Windows, December 2026) | no sandbox there | a command rule matches the start only: `git push origin main --force` passes it | `read_file` ignores patterns, so `*.pem` stays open | its sandbox does nothing there; only the deny rules hold |
 | Hooks | yes | yes, each needs your trust | yes | yes |
 | Our scripts read it | yes | no | no | only its Claude Code files |
 
