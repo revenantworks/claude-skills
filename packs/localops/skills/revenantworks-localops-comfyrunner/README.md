@@ -10,7 +10,7 @@ Use it when you make images, video, sound or music on your own PC with ComfyUI, 
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
 ```
-npx skills add revenantworks/claude-skills --skill revenantworks-localops-comfyrunner -g
+npx skills add revenantworks/agent-skills --skill revenantworks-localops-comfyrunner -g
 ```
 
 Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
@@ -19,11 +19,12 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **In Claude Code, with the rest of its pack:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install localops@revenantworks
 ```
 
-**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
 
 Pick one way. A skill that is installed twice is listed twice.
 <!-- steps:end -->
@@ -44,7 +45,7 @@ Ask in your own words, or start the skill by its name and add one of these:
 
 > Check wan_shore.json before I leave it overnight. 1024 by 1024, 121 frames.
 
-The skill reads the workflow and finds a video decode without tiles, at the size that crashed the PC in the story above. It refuses to queue the job, writes a corrected copy if you say yes, and offers a smaller size. Then it runs 33 small frames, measures the time, and projects the full run as a range.
+The skill reads the workflow and finds a video decode without tiles, at the size that crashed the PC in the story above. It says so, offers a corrected copy and a smaller size, and runs nothing. After your yes, `test` runs 33 small frames of the corrected copy, measures the time, and projects the full run as a range. The night run starts only after a clean test, with your limits set.
 
 ## The four guards
 

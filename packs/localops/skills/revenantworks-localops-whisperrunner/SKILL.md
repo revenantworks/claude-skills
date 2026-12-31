@@ -2,7 +2,7 @@
 name: revenantworks-localops-whisperrunner
 description: Turns local audio and video into text and subtitles with whisper.cpp, and cuts recordings into clips with FFmpeg. Shows whether the graphics card did the work, and checks each transcript for gaps and loops. Use it to transcribe, caption or subtitle a recording, meeting or podcast on this machine; to pick a Whisper model; when a transcript is empty, short or repeating; to cut a clip, make it vertical, burn in captions, set the loudness, find moments or write chapters; or to line up a recorded playtest with the game's log. Or say whisperrunner. Nothing is uploaded or downloaded. Voice-overs are comfyrunner's; titles commscribe's; game audio soundsmith's; narrated films filmscribe's.
 license: Apache-2.0
-compatibility: Transcripts need whisper-cli from whisper.cpp (a Vulkan build for GPU work; references/install-walkthrough.md) and a GGML model. Clips, and any audio but 16 kHz mono 16-bit WAV, need FFmpeg and FFprobe. Python 3 runs scripts/whisper_run.py, transcript_check.py, clip.py and gpu_preflight.py (run, not read). Without a shell it hands back commands and marks checks NOT-RUN. No packages, no network. Siblings are named, never required.
+compatibility: Transcripts need whisper-cli from whisper.cpp (a Vulkan build for GPU work; references/install-walkthrough.md) and a GGML model. Clips, and any audio but 16 kHz mono 16-bit WAV, need FFmpeg and FFprobe. Python 3 runs scripts/whisper_run.py, transcript_check.py, clip.py and gpu_preflight.py (run, not read). Without a shell it hands back commands and marks checks NOT-RUN. No packages. Internet only to read sources (refresh, platform rules). Siblings are named, never required.
 metadata:
   version: "2.0.0"
   profile: standard
@@ -15,7 +15,7 @@ metadata:
 Turns speech in the user's own recordings into text and subtitles on this machine, and cuts the same recordings into clips. Local Whisper has a failure that hides itself: the run falls back to the processor, the transcript still arrives, and nobody notices. So a transcription counts as done only with three proofs:
 
 1. **The backend** is read from the run's own log.
-2. **The graphics card** is taken through a shared lease, so two AI programs never load it at once.
+2. **The graphics card**, when the run uses it, is taken through a shared lease, so two AI programs never load it at once.
 3. **The transcript** is checked for gaps and loops.
 
 A clip counts as done only when the finished file has been measured again.
@@ -28,7 +28,7 @@ Read a page only when its case comes up:
 
 | Page | When to read it |
 |---|---|
-| `references/gpu-seam.md`, sections 2 to 4 | before anything uses the graphics card; section 7 when the device is lost |
+| `references/gpu-seam.md` | sections 2 to 4 when a pre-flight verdict or the lease needs explaining; section 7 when the device is lost |
 | `references/checks.md` | a verdict to explain, a threshold to change, an unattended run, no shell |
 | `references/engine.md` | a model choice, a build question, `audit`, `refresh` |
 | `references/install-walkthrough.md` | something is not installed, or a GPU run read FAILED-GPU |
@@ -52,7 +52,7 @@ Run the scripts, do not read them; each prints JSON and has `--help`. `scripts/w
 Take them from `whisperrunner.json` (checks.md, section 5), from `--bin` and `--model`, or from PATH.
 
 - **A configured path that is gone is an old config, not a missing install.** Search for the program by name and offer `whisper_run.py configure --root <folder> --force`.
-- **Before you say "not found", search every drive for `whisper-cli`** (`.exe` on Windows) with no depth limit, and say where you looked. A search with a depth or path limit proves nothing.
+- **Before you say "not found", offer to search every drive for `whisper-cli`** (`.exe` on Windows) with no depth limit. A search that was limited, refused or cut short proves nothing: say where you looked and ask for the path.
 - Still missing: say what, point to the install walkthrough, and stop. **Never download, build or install anything**; those are the user's steps.
 - Input is a local file the user has the right to use. **Never fetch audio from YouTube or any other site**, and offer no tool for it: it breaks the site's terms. Ask for the file.
 
@@ -62,8 +62,9 @@ Take them from `whisperrunner.json` (checks.md, section 5), from `--bin` and `--
 
 - **A live lease, held by any other program or session**: no GPU run. Report the literal words `GPU busy`. Offer to wait or to run on the processor (`--cpu`), which takes no lease.
 - **A stale lease**: interactive, the user decides; unattended, refuse.
-- **LM Studio models loaded with no live lease**: name them, unload only on the user's yes, then check again.
+- **LM Studio models loaded with no live lease**: name them. The user unloads them, or the run goes to the processor. Never unload one yourself: it may be the model you run on.
 - **ComfyUI busy**: wait. Never interrupt its job.
+- **Anything else but `go`**: give the reason. Interactive, the user decides; unattended, refuse.
 
 ### 3. Plan
 
@@ -92,14 +93,14 @@ Read `results[].check`. It fails on an empty transcript, one that ends well befo
 
 ### 7. Hand back
 
-Say what ran, the mode and why, the binary (known build or not) and the model. For each file: the backend verdict and device, `realtime_x` with its conditions, the check's verdict and the paths. Say what nobody has checked: a passing check shows the transcript is complete, not that the words are right.
+Say what ran, the mode and why, the binary (known build or not) and the model. For each file: the backend verdict and device, `realtime_x` with its conditions, the check's verdict and the paths. Name every warning about a gap. Say what nobody has checked: a pass means no failure limit was crossed, and speech can still be missing or misheard.
 
 ## Clips
 
 `clip.py clip <recording> --out <new folder>` takes every change in **one call and one encode**: `--start`, `--end`, `--crop W:H:X:Y` (a fixed 9:16 box the user picks, scaled to 1080x1920), `--srt` (captions burned in; they move with the cut) and `--lufs` (a target the user names). Never chain renders.
 
 - **A render counts only when its verdict is PASS.** The script makes a 5 s test, then the full render, then measures the finished file. A failed file sits in `_failed/`.
-- **With captions, open the `caption_frame` picture.** An encode can succeed and draw no letters.
+- **With captions, open the `caption_frame` picture before you call the clip done.** An encode can succeed and draw no letters. If you cannot see pictures, ask the user to look.
 - **Read `audio_track` and `warnings`.** A clip keeps one sound track. When the recording has more, ask which one and pass `--audio-track N`; a microphone is often on its own.
 - **The processor encodes by default.** A GPU encoder such as `h264_amf` needs the lease and the user's word that nothing streams or records on the card (`--recorder idle`). Never guess that. Refused: offer `--encoder libx264` or waiting.
 - **Moments first, then clips.** `moments` ranks candidates from marks, loudness and transcript words. Show them; the user picks.

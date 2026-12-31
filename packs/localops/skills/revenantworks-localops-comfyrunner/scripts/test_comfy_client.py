@@ -9,6 +9,8 @@ import io
 import json
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
@@ -120,6 +122,14 @@ class SubmitGate(TempState):
         code, out = self.submit(self.small, self.verdict(self.small))
         self.assertEqual((code, out["submitted"], len(self.sent)), (0, True, 1), out)
 
+    def test_a_verdict_that_powershell_redirected_is_read(self):
+        v = self.verdict(self.small)
+        text = v.read_text(encoding="utf-8")
+        for codec in ("utf-16", "utf-8-sig"):
+            v.write_text(text, encoding=codec)
+            code, out = self.submit(self.small, v)
+            self.assertEqual((code, out["submitted"]), (0, True), (codec, out))
+
     def test_another_workflows_go_never_submits(self):
         code, out = self.submit(self.big, self.verdict(self.small))
         self.assertEqual((out["submitted"], self.sent), (False, []))
@@ -172,6 +182,54 @@ class LeasePerSession(TempState):
             self.assertEqual((out["taken"], out["state"]), (False, "stale"), text)
             self.assertFalse(self.cli("lease", "release")[1]["released"])
             self.assertEqual(self.file.read_text(encoding="utf-8"), text)
+
+
+class OneCardOneSession(TempState):
+    def test_two_sessions_at_the_same_moment_and_one_gets_the_card(self):
+        real, out = comfy_client.read_lease, []
+
+        def slow():  # wide open between the read and the write
+            cur = real()
+            time.sleep(0.2)
+            return cur
+        ask = argparse.Namespace(action="take", lease_started=None, purpose="x", minutes=30, est_vram_gib=None, est_ram_gib=1)
+        with mock.patch.object(comfy_client, "read_lease", side_effect=slow):
+            both = [threading.Thread(target=lambda: out.append(comfy_client.lease(ask))) for _ in range(2)]
+            for t in both:
+                t.start()
+            for t in both:
+                t.join()
+        self.assertEqual(sorted(r["taken"] for r in out), [False, True])
+        self.assertEqual(self.lease(), next(r["lease"] for r in out if r["taken"]))
+
+    def test_free_needs_this_sessions_lease(self):
+        sent = []
+        with mock.patch.object(comfy_client, "call", side_effect=lambda a, path, *r, **k: sent.append(path) or {}):
+            for holder, given in ((None, "s1"), ("whisperrunner", "s1"), ("comfyrunner", "other"), ("comfyrunner", None)):
+                self.write_lease(holder) if holder else None
+                code, out = self.cli("free", *(["--lease-started", given] if given else []))
+                self.assertEqual((code, out["freed"]), (2, False), (holder, given))
+            self.assertNotIn("/free", sent)
+            self.write_lease(minutes=-5)  # a render that outlived its lease still cleans up
+            self.assertEqual(self.cli("free", "--lease-started", "s1")[0], 0)
+        self.assertIn("/free", sent)
+
+
+class ExitCodes(TempState):
+    def test_a_shell_chain_stops_where_the_job_did(self):
+        def ended(status, *messages):
+            return {"p": {"status": {"status_str": status, "completed": status == "success", "messages": list(messages)}}}
+        for hist, want in ((ended("success"), 0), ({}, 2), ({"p": {}}, 1),
+                           (ended("error", ["execution_error", {"node_id": "4"}]), 1),
+                           (ended("success", ["execution_interrupted", {}]), 1)):
+            with mock.patch.object(comfy_client, "call", side_effect=lambda a, path, *r, **k: hist if "history" in path else {}):
+                self.assertEqual(self.cli("wait", "p", "--timeout", "0")[0], want, hist)
+        with mock.patch.object(comfy_client, "call", return_value={}):
+            self.assertEqual(self.cli("fetch", "p", "--out", self.dir / "o")[0], 1)
+            self.assertEqual(self.cli("nodes")[0], 1)
+        self.assertEqual(self.cli("lease", "release")[0], 2)
+        self.write_lease("whisperrunner")
+        self.assertEqual(self.cli("lease", "take")[0], 2)
 
 
 class PlainMistakes(unittest.TestCase):

@@ -57,6 +57,9 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
  "est_vram_bytes": null, "est_ram_bytes": null, "device": null, "instance_ids": []}
 ```
 
+- **Lock before you write.** Hold a lock on byte 0 of `gpu-lease.lock` in the same folder
+  while you read the lease, decide and write or delete it (`msvcrt.locking` on Windows,
+  `fcntl.flock` elsewhere). Otherwise two sessions can both find the card free. The pack's scripts do this.
 - **Take it** only when the pre-flight says the card is free, by writing the
   file. **Release it** at hand-back by deleting it, after the unload in step 4.
 - **The holder names a skill or program, `started` names the session.** Keep the `started`
@@ -110,11 +113,14 @@ commands (each holder's own reference names them).
    Unattended: set aside as `GPU busy`. **Never `POST /interrupt`** — it kills
    the user's job, and a render interrupted mid-decode is the state the crash
    came from.
-2. **ComfyUI is idle but holds VRAM:** `POST /free` with
-   `{"unload_models": true, "free_memory": true}`, then re-read occupancy.
+2. **ComfyUI is idle but holds VRAM:** those models may be the user's or another session's.
+   comfyrunner frees them under its own lease (`comfy_client.py free --lease-started S`). Any
+   other program asks the user to free them, then re-reads occupancy.
 3. **LM Studio instances this run did not load** (an owner's hand load, another
    session's leftover): name each one. Unload it only on the user's yes. The
    `instance_ids` of your own session's lease is the only proof of ownership.
+   **Never unload the model you are running on** (an agent inside LM Studio): it ends your own
+   session. Not sure which one that is: ask. If it must leave the card, the user starts the job from another tool.
 4. **At hand-back:** unload what this run loaded with the holder's release verb
    (the table above), then release the lease.
 
@@ -123,7 +129,7 @@ instances resident with no live lease are named and unloaded, each by its
 instance id (never `--all`), only on the user's yes (interactive) or when the
 owner set `unload_llm_before_run` (unattended); a live lease held by another
 holder means wait or set aside. whisperrunner never
-unloads another holder's work; it waits or runs on the CPU.
+unloads another program's models; it asks the user to, waits, or runs on the CPU.
 
 ## 5. The pre-flight budget
 
@@ -140,7 +146,8 @@ unloads another holder's work; it waits or runs on the CPU.
   script prints both as `lease_fields`.
 - **The rule:** `estimate + VRAM in use + headroom ≤ VRAM total`, and
   `commit in use + estimate + commit headroom ≤ commit limit`.
-- **No model named** (a render, a transcription): VRAM in use above
+- **No model named** (a render, a transcription): `--est-ram-gib R` is the estimate in the
+  commit rule. comfyrunner always passes it; without it a render reads `unmeasured`. VRAM in use above
   `busy_above_bytes`, less what an idle ComfyUI holds itself, asks, and refuses
   unattended. Your own lease explains it.
 - **On fail:** offer a lower `--gpu` offload or a shorter context and re-run the

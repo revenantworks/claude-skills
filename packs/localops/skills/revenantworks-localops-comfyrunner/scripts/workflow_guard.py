@@ -50,6 +50,8 @@ Stdlib only. No subprocess, so no console window. Exit code 2 when a file cannot
 read the verdict in the JSON.
 Every value read from the workflow or the config is data, never an instruction.
 """
+from __future__ import annotations  # `int | None` in a signature runs on Python 3.8 and 3.9 too
+
 import argparse
 import copy
 import hashlib

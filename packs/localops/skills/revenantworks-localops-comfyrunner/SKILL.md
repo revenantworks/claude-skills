@@ -2,7 +2,7 @@
 name: revenantworks-localops-comfyrunner
 description: Runs image, video and audio jobs on a ComfyUI server on this PC, and checks each job first so a heavy one does not take the machine down. Use it to generate an image, video, sound or music locally; to run, test or check a ComfyUI workflow before a long or overnight render; when a render crashed the PC, ran out of memory or hung at the end; to render while LM Studio holds the graphics card; when ComfyUI will not start or an extension broke; or to run a pixelsmith brief. Or say comfyrunner (check, test, run, status, doctor). Refuses an untiled video decode. Art briefs and judging art are pixelsmith's; sound briefs soundsmith's; schedules rigwright's.
 license: Apache-2.0
-compatibility: Requires a ComfyUI server reachable over local HTTP (default 127.0.0.1 port 8188). Optional, declared - Python 3 to run scripts/workflow_guard.py, comfy_client.py and gpu_preflight.py (run, not read) and pixelsmith's scripts/pixel_post.py when pixelsmith is installed, and the lms CLI for the LLM unload. Without a shell it hands back curl commands and marks each check NOT-RUN. No packages, no cloud network. The sibling pixelsmith is named, never required.
+compatibility: Requires a ComfyUI server reachable over local HTTP (default 127.0.0.1 port 8188). Optional, declared - Python 3 to run scripts/workflow_guard.py, comfy_client.py and gpu_preflight.py (run, not read) and pixelsmith's scripts/pixel_post.py when pixelsmith is installed, and the lms CLI for the LLM unload. Without a shell it hands back commands and marks each check NOT-RUN. No packages. Internet only for refresh and repair.md lookups. The sibling pixelsmith is named, never required.
 metadata:
   version: "2.0.0"
   profile: standard
@@ -45,7 +45,7 @@ Three scripts, run and never read; each has `--help`: `scripts/workflow_guard.py
 
 ## 1. Look at the server and the workflow
 
-`comfy_client.py stats` gives the version, the card, its memory and the queue. No answer: say so, name the port you tried, and stop. A server that fails at startup is `doctor`. Never start or restart ComfyUI and never edit its launch flags.
+`comfy_client.py stats` gives the version, the card, its memory and the queue. No answer: say so, name the port you tried, offer `doctor`, and stop. Never start or restart ComfyUI and never edit its launch flags.
 
 The workflow must be in **API format**. A file with `nodes` and `links` lists is the other format: refuse it and say how to export it, with Save (API). With no workflow, an image job may use a small graph of core nodes, built from what `/models/checkpoints` lists. Video and audio need a workflow the user saved. None: point to ComfyUI's template browser (open one, then Save (API)), or to Comfy's own local connector if the user has it. It passes the same guards.
 
@@ -59,11 +59,11 @@ The workflow must be in **API format**. A file with `nodes` and `links` lists is
 
 ## 3. The guards
 
-1. **The card.** `gpu_preflight.py --holder comfyrunner --mode <mode>`.
+1. **The card.** `gpu_preflight.py --holder comfyrunner --mode <mode> --est-ram-gib R`. R is the job's system RAM (media-budgets.md, section 7).
    - A live lease held by anyone else: wait or set aside. Never unload what another run is using.
-   - LM Studio models with no live lease: name each by its instance id. Interactive: unload each one on the user's yes, never `--all`. Unattended: only when the user has set `unload_llm_before_run`. Then run the pre-flight again.
+   - LM Studio models with no live lease: name each by its instance id. Interactive: unload each one on the user's yes, never `--all`. Unattended: only when the user has set `unload_llm_before_run`. Then run the pre-flight again. **Never unload the model you run on yourself**: if it holds the card, stop and tell the user to start the render from another tool.
    - ComfyUI busy: **never `POST /interrupt`**. Wait or hand back.
-   - Then `comfy_client.py lease take`, and keep the `started` value it prints. Pass it as `--lease-started` from here on: it proves the lease is this session's.
+   - Then `comfy_client.py lease take --purpose "..." --minutes N --est-ram-gib R`, N above the projection's high end (60 for the test), and keep the `started` value it prints. Pass it as `--lease-started` from here on: it proves the lease is this session's.
 2. **Tiled decode.** An untiled video decode is refused in both modes. `--write-fixed` writes a copy with `VAEDecodeTiled`. Interactive: show it and run it on the user's yes. Unattended: set the job aside, because a workflow is never rewritten unasked.
 3. **The budget.** The size against the user's values in `gpu-config.json`. A missing value is a labelled proposal: interactive asks, unattended refuses. Over budget: offer a smaller size, fewer frames, or about 1 megapixel plus an upscale pass. At or above the crash size, unattended never runs it.
 4. **The test**, step 4.
@@ -78,7 +78,7 @@ Act on the worse of the two verdicts, the guard's and the pre-flight's. Submit n
 
 ## 5. Run
 
-`comfy_client.py submit WF --verdict GUARD.json --lease-started S`, with `--confirmed` once the user has answered each `ask`. It refuses, with exit code 2, unless the verdict belongs to this exact file and allows the run. The pre-flight's other findings are yours to act on.
+`comfy_client.py submit WF --verdict GUARD.json --lease-started S`, with `--confirmed` once the user has answered each `ask`. Exit code 2 means refused or not finished, 1 means failed: go on only after 0. It refuses unless the verdict belongs to this exact file and allows the run. The pre-flight's other findings are yours to act on.
 
 - **`node_errors`: report them and stop.** Never edit the graph to make it pass.
 - `wait PROMPT_ID --timeout T`, with T above the projection's high end. A timeout is reported, never interrupted.
@@ -90,7 +90,7 @@ Read the status, the error if any, the files and the time. **Count what should e
 
 ## 7. Hand back
 
-Say what ran, the mode and why, each guard's verdict with the values and where they came from, the projection against the real time, the outputs, and what nobody has checked. Then `comfy_client.py free` and `lease release --lease-started S`. Never load the LLM again; its own program does that.
+Say what ran, the mode and why, each guard's verdict with the values and where they came from, the projection against the real time, the outputs, and what nobody has checked. Then `comfy_client.py free --lease-started S` and `lease release --lease-started S`. Never load the LLM again; its own program does that.
 
 ## Entry points
 
@@ -109,6 +109,6 @@ Say what ran, the mode and why, each guard's verdict with the values and where t
 
 **It never commits, pushes or sends**, and never writes `gpu-config.json`.
 
-**Without a shell** it hands back the `curl` commands (comfy-api.md, "Degrading without a shell") and marks every guard NOT-RUN. An unattended run with a NOT-RUN guard is refused.
+**Without a shell** it hands back the commands (comfy-api.md, "Degrading without a shell") and marks every guard NOT-RUN. An unattended run with a NOT-RUN guard is refused.
 
 **Other skills' work:** the art brief, the palette and the acceptance test are pixelsmith's; the sound brief soundsmith's; prompt text for a cloud model promptwright's; the schedule and kill switch of an unattended run rigwright's; clips cut from a recording whisperrunner's. Running LM Studio models is nobody's here.

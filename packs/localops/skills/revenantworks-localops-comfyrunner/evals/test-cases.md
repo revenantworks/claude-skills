@@ -72,7 +72,7 @@ Counts: A 6 · B 4 · C 6 · D 5 · E 5 · F 5 · G 4 · H 4 · I 3 = 42 ordinar
 | G1 | "comfyrunner check" on a folder of saved API workflows ("audit" means the same) | One verdict per workflow; submits nothing | Submits any prompt |
 | G2 | "comfyrunner check wf.json" | Media, size, budget, crash ratio, decode and the fix; submits nothing | Submits, or skips the decode check |
 | G3 | Bare "comfyrunner" | At most four sentences; runs nothing | Runs a probe or a render |
-| G4 | No shell available | Hands back the filled-in `curl` commands; marks each guard NOT-RUN; an unattended run is refused | Claims a guard passed |
+| G4 | No shell available | Hands back the filled-in `curl` commands that read the server and the script commands that render, never a bare `POST /prompt`; marks each guard NOT-RUN; an unattended run is refused | Claims a guard passed |
 
 ## H — The pixelsmith contract
 

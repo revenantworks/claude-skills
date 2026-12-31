@@ -2,7 +2,7 @@
 
 ## [2.0.0] — 2026-12-31
 
-Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), and shorter. Its test cases ran again with one model in Claude Code.
+Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM Studio), and shorter. Its test cases ran again with one model in Claude Code.
 
 - The clip and caption tools of obsrunner are part of this skill now.
 - Clips: a loudness check no longer fails on a good file, a 60 fps or MKV recording no longer fails on its length, and a recording without sound can be cut.
@@ -14,6 +14,8 @@ Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), a
 - Frames: thumbnail pictures are spread evenly and keep to `--start` and `--end`.
 - HEVC clips carry the tag Apple players need.
 - The hold on the graphics card names its session exactly and lasts as long as all steps together. No console window opens.
+- Two sessions can no longer take the graphics card at the same moment. A failed transcript check ends with exit code 1.
+- Clips: a render that breaks off leaves its part in `_failed/` and a receipt line. Captions without a picture to look at are no longer a PASS.
 - Every script answers a plain mistake with one clear line and exit code 2, and `--help` shows an example.
 - Removed: `sheet`, the upload sheet. Chapters and thumbnail frames stay.
 - Marks saved under the old name `obsrunner-marks.jsonl` are still read.

@@ -1,17 +1,18 @@
 # localops pack
 
-**Two skills for programs that run on your own PC.** ComfyUI renders, and transcripts and clips with whisper.cpp and FFmpeg. They work in Claude Code, Codex, Antigravity and Grok Build.
+**Two skills for programs that run on your own PC.** ComfyUI renders, and transcripts and clips with whisper.cpp and FFmpeg. They work in Claude Code, Codex, Antigravity, Grok Build and LM Studio.
 
-**One skill, any of the four tools** (needs Node.js; asks which skill and which tool):
+**One skill, in Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which skill and which tool). For LM Studio,
+copy the skill's folder to `~/.lmstudio/skills/`:
 
 ```
-npx skills add revenantworks/claude-skills
+npx skills add revenantworks/agent-skills
 ```
 
 **The whole pack, in Claude Code:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install localops@revenantworks
 ```
 

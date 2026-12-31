@@ -122,8 +122,11 @@ Hand the user the commands and mark every check NOT-RUN:
 
 ```
 ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <name>.wav
-<whisper-cli> -m <model> -f <name>.wav -of <name> -l auto -otxt -osrt -ovtt -oj > <name>.whisper.log 2>&1
+<whisper-cli> -m <model> -f <name>.wav -of <name> -l auto -ng -otxt -osrt -ovtt -oj > <name>.whisper.log 2>&1
 ```
+
+Run them in a new, empty folder: whisper-cli overwrites. `-ng` keeps the run on the processor, which needs no lease; leave it
+out only after the user ran `gpu_preflight.py` and it said `go`. A long file also takes `--vad -vm <vad model>`.
 
 Then ask for the log's lines containing `backend`, `total size` and `ggml_vulkan`, and judge
 them against section 1 by reading. An unattended run with a NOT-RUN check is refused.

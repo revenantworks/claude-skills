@@ -103,13 +103,12 @@ Hand the user these, filled in, instead of running them:
 ```
 curl -s http://127.0.0.1:8188/system_stats
 curl -s http://127.0.0.1:8188/queue
-curl -s -X POST http://127.0.0.1:8188/prompt -H "Content-Type: application/json" -d @prompt.json
 curl -s http://127.0.0.1:8188/history/<prompt_id>
-curl -s -X POST http://127.0.0.1:8188/free -H "Content-Type: application/json" -d "{\"unload_models\": true, \"free_memory\": true}"
 ```
 
-`prompt.json` is `{"prompt": <the API workflow>}`. The guard, the pre-flight and the
-post-process scripts then report `NOT RUN`, and the report says which checks did not run.
+These only read. To render, the user runs the scripts of this skill in the order of SKILL.md: guard,
+pre-flight, `lease take`, `submit`, `wait`, `free`, `lease release`. Never hand out a bare `POST /prompt`: it
+passes every guard and the lease. Until the user pastes a verdict back, that check is NOT-RUN.
 
 ## 7. Untrusted inputs
 

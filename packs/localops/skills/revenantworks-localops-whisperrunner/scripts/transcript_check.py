@@ -13,8 +13,10 @@ Usage:
 Example:
   python scripts/transcript_check.py meeting.json --duration 3120
 
-Stdlib only. Exit code 2 when the transcript cannot be read, else 0: read the verdict in the JSON.
+Stdlib only. Exit code 0 pass, 1 fail, 2 when the transcript cannot be read.
 """
+from __future__ import annotations  # `int | None` in a signature runs on Python 3.8 and 3.9 too
+
 import argparse
 import json
 import re
@@ -117,8 +119,9 @@ def main(argv=None) -> int:
         print(json.dumps({"verdict": "fail", "reasons": [f"unreadable transcript: {type(e).__name__}"],
                           "warnings": [], "findings": [], "stats": {}}))
         return 2
-    print(json.dumps(check(doc, a.duration, a.min_coverage, a.max_repeat, a.dominant_share), indent=2))
-    return 0
+    out = check(doc, a.duration, a.min_coverage, a.max_repeat, a.dominant_share)
+    print(json.dumps(out, indent=2))
+    return 0 if out["verdict"] == "pass" else 1
 
 
 if __name__ == "__main__":
