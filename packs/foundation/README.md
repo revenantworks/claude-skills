@@ -16,8 +16,8 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 |---|---|---|
 | `revenantworks-foundation-promptwright` | Writes, fixes, red-teams and slims prompts; picks the model for a task | *"Red-team this system prompt"* |
 | `revenantworks-foundation-skillwright` | Builds and audits skills with their tests, slims one, and finds why one did not fire | *"Audit this SKILL.md for best practice and security"*, *"Write trigger evals for this skill"* |
-| `revenantworks-foundation-rigwright` | Where a standing rule lives, the config an AI reads before work, and the controls around an agent that runs on its own | *"My CLAUDE.md rules get ignored"* · *"Add a kill switch and retries to this nightly routine"* |
-| `revenantworks-foundation-dispatchwright` | A session's fan-out: plan, tier, dispatch, reconcile; and usage pacing across the meters | *"Plan this change across six repos"* · *"I'm at 70% weekly, what can still run?"* |
+| `revenantworks-foundation-rigwright` | Where a standing rule belongs, the files an AI reads before work, and the controls around an agent that runs alone | *"My CLAUDE.md rules get ignored"* · *"Add a kill switch and retries to this nightly routine"* |
+| `revenantworks-foundation-dispatchwright` | Split a big job into units, run them, check the result in the repo; and what your usage allows | *"Plan this change across six repos"* · *"I'm at 70% weekly, what can still run?"* |
 | `revenantworks-foundation-handoffwright` | The interview before a build, committed session handoffs and forward task briefs | *"Grill me on this plan before we start"* · *"Write the handoff"* |
 | `revenantworks-foundation-landwright` | Lands committed work on main; checks a Godot addon before it ships | *"Land the parser branch"* |
 
@@ -51,9 +51,9 @@ blocker.
 | Design, harden or audit an autonomous or scheduled agent; render its spec into the surface that runs it | rigwright | "kill switch for my agent", "make this a weekly Cowork task", `rigwright emit` |
 | Set up or trim a Claude Project, `CLAUDE.md` or a repo's Claude config; which layer a rule belongs in; score a setup for bloat; cut what it costs, every rule kept | rigwright | "trim my CLAUDE.md", "rule, skill or hook?", `rigwright slim` |
 | Capture this session's lessons (a correction, a working command, a repeat gotcha) into the right config layer | rigwright | "save what we learned", `rigwright learn` |
-| A request that fans out into many agents or repos; the plan table before launch; resume a stalled run | dispatchwright | "rebuild all of this", "resume that run", `dispatchwright` |
+| A request that fans out into many agents or repos; the plan table before launch; resume a stalled run | dispatchwright | "rebuild all of this", "tier my plan", "resume that run", `dispatchwright` |
 | Check every unit against its brief, then for quality, before it lands; keep a decision map for a run longer than one session | dispatchwright | "review each unit before it lands", `dispatchwright` |
-| Pace subscription usage: the 5-hour, weekly, per-model and CI meters, spend modes, a leak check, a new model's baseline | dispatchwright | "I'm at 70% weekly, what can still run", `dispatchwright usage` |
+| Read subscription usage: what fits before a reset, how the pace compares, CI minutes | dispatchwright | "I'm at 70% weekly, what can still run", `dispatchwright usage` |
 | Where the tokens went: spend by skill, subagent and expensive prompt, read from local transcripts | dispatchwright | "which skill is eating my usage", `dispatchwright spend` |
 | A committed session handoff or a forward task brief, on demand or before a pause | handoffwright | "write the handoff", "pause here", `handoffwright` |
 | Hand the work to a fresh background agent now, its state verified against git | handoffwright | "hand this to a fresh agent", `handoffwright now` |
@@ -99,15 +99,12 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
 - **rigwright places; promptwright words.** Which layer a rule belongs in is rigwright's; the wording
   of the block once its home is settled is promptwright's. A named surface carrying a layer question
   is rigwright's, including a Project instruction block.
-- **dispatchwright tiers what it dispatches; promptwright tiers everything else.** A fan-out is
-  decomposed, tiered from dispatchwright's own `references/tier-routing.md`, dispatched with a
-  durability contract and reconciled against origin. A plan's target table with nothing to dispatch,
-  or a single tier pick, stays promptwright's. dispatchwright never places its own trigger hook
-  (rigwright) and never runs anything unattended (rigwright).
-- **A new model changes a fan-out tier only through `dispatchwright refresh`.**
-- **dispatchwright also paces the account.** The meters, spend modes, window fit, leak check and model
-  baselines sit on their own pages (`references/pace.md` names each), so a fan-out does not load them.
-  The meter informs; it holds no work unless the user set a stop.
+- **dispatchwright picks models for a plan; promptwright for one prompt or one task.** dispatchwright
+  uses its own `references/tier-routing.md`, also for a plan with nothing to launch. It never places
+  its own trigger hook and never runs anything unattended; both are rigwright's.
+- **A new model changes a plan's model table only through `dispatchwright refresh`.**
+- **dispatchwright also answers usage questions.** The pages stay closed during a run that does not
+  need them. Meters inform; only a stop you set holds work.
 - **dispatchwright's ledger owns an active fan-out's resume state; handoffwright owns everything
   else.** handoffwright covers the session-level handoff before a fan-out, between fan-outs, or in a
   session that never dispatches, and commits what it writes in the same call. Where the session has

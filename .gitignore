@@ -34,7 +34,7 @@ packs/*/evals/results/
 !.claude/hooks/
 .claude/settings.local.json
 
-# dispatchwright run ledgers are committed (ledger-schema.md, "Committed, not gitignored");
+# dispatchwright run ledgers are committed (ledger-schema.md, "Where it lives");
 # only the fetched-document cache beside them is working state (observation 0191)
 .dispatch/**/cache/
 .claude/hooks/fixtures/window-fit/.control-usage-windows.json

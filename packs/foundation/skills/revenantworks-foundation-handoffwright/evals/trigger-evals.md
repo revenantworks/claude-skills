@@ -36,7 +36,7 @@ Read each query cold against the current `description` only, decide whether it w
 | # | Query | Routes to | Why |
 |---|---|---|---|
 | 9 | "Which model should I run this task on?" | promptwright | A run-target tier pick, no handoff or pause in play. |
-| 10 | "Tier my plan — assign each subtask a model." | promptwright | A targets ask over a plan; nothing to write or commit. |
+| 10 | "Tier my plan — assign each subtask a model." | dispatchwright | A model per step of a plan; nothing to write or commit. |
 | 11 | "One of the dispatched units died on the usage limit — resume the fan-out from the ledger." | dispatchwright | An active fan-out's own resume state lives in its ledger, so it is `dispatchwright resume`'s job. |
 | 12 | "Set up a hook that writes a handoff automatically before every compaction." | rigwright | Placing the trigger, not writing the handoff — handoffwright never installs its own hook. |
 | 13 | "Just give me a quick recap of what we did today, nothing needs to be saved." | none | No pause, no commit need, no durability ask — ordinary conversation. |

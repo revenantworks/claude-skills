@@ -16,7 +16,7 @@ Two jobs, in order:
 
   1. When the payload carries at least one rate-limit window, write
      `~/.claude/usage-windows.json` ATOMICALLY (temp file in the same directory,
-     then os.replace) with the schema dispatchwright's references/window-fit.md states:
+     then os.replace) with the schema dispatchwright's references/pace.md states:
        {"written_at": <epoch seconds>,
         "model": {"id": ..., "display_name": ...},
         "five_hour": {"used_percentage": ..., "resets_at": ...} | null,
@@ -48,8 +48,7 @@ Overrides, for tests and for a rig that keeps the file elsewhere:
   --out PATH             same, on argv; argv wins over the environment. A relative
                          PATH whose parent directory does not exist under the cwd
                          but does exist beside this script resolves there, so a
-                         controls file can say `fixtures/window-fit/<name>` (the
-                         same rule dispatch_gate.py's _argv_path applies) and the
+                         controls file can say `fixtures/window-fit/<name>` and the
                          controls never write the live file.
 
 Run `python usage_windows.py --selftest` to check the real main() against the
@@ -68,7 +67,7 @@ DEFAULT_PATH = Path.home() / ".claude" / "usage-windows.json"
 HOOKS_DIR = Path(__file__).resolve().parent
 WINDOW_KEYS = ("five_hour", "seven_day", "spend_limit")
 
-# dispatchwright's CI meter file (references/accounting.md - CI minutes). Read only; a status
+# dispatchwright's CI meter file (written by a reader of your own; optional). Read only; a status
 # refresh never calls GitHub. Override with CI_METER_FILE.
 CI_DEFAULT_PATH = Path.home() / ".dispatch" / "ci-meter.json"
 CI_STALE_S = 26 * 3600
