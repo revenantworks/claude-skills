@@ -48,6 +48,11 @@ class RepointTests(unittest.TestCase):
     def tearDown(self):
         force_rmtree(self.tmp)
 
+    def test_a_wrong_path_is_one_line_and_changes_nothing(self):
+        p = run("repoint", "--map", str(self.tmp / "none.txt"), str(self.runs), "--apply")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(len(p.stderr.strip().splitlines()), 1, p.stderr)
+
     def test_dry_run_counts_and_writes_nothing(self):
         before = (self.runs / "ledger.md").read_bytes()
         p = run("repoint", "--map", str(self.map), str(self.runs))
@@ -70,7 +75,7 @@ class RepointTests(unittest.TestCase):
                          f"dropped {OLD_C[:7]}; shared {OLD_D[:7]}\n".encode())
 
 
-class RestoreAndSizeTests(unittest.TestCase):
+class RestoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="rw-restore-"))
         self.repo = self.tmp / "repo"
@@ -88,7 +93,7 @@ class RestoreAndSizeTests(unittest.TestCase):
         force_rmtree(self.tmp)
 
     def test_restore_brings_back_stripped_files_and_counts(self):
-        # The rewrite's checkout removed the stripped files from disk (observation 0360).
+        # The rewrite's checkout removed the stripped files from disk.
         git(self.repo, "rm", "-r", "-q", "logs")
         git(self.repo, "commit", "-m", "strip logs")
         self.assertFalse((self.repo / "logs" / "run0.log").exists())
@@ -100,17 +105,81 @@ class RestoreAndSizeTests(unittest.TestCase):
         self.assertIn("expected 3 = present 3", p.stdout)
         self.assertEqual((self.repo / "logs" / "run2.log").read_text(), "log 2\n")
 
-    def test_push_size_stops_over_the_limit(self):
-        base = git(self.repo, "rev-parse", "HEAD")
-        (self.repo / "big.bin").write_bytes(os.urandom(4096))
-        git(self.repo, "add", "big.bin")
-        git(self.repo, "commit", "-m", "big")
-        p = run("push-size", "--repo", str(self.repo), "--range", f"{base}..HEAD", "--limit-mb", "0.001")
-        self.assertEqual(p.returncode, 1)
-        self.assertIn("big.bin", p.stdout)
-        p = run("push-size", "--repo", str(self.repo), "--range", f"{base}..HEAD", "--limit-mb", "1")
-        self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("1 new blob(s)", p.stdout)
+
+def has_filter_repo():
+    return subprocess.run(["git", "filter-repo", "--version"], capture_output=True, creationflags=NO_WINDOW).returncode == 0
+
+
+@unittest.skipUnless(has_filter_repo(), "git filter-repo is not installed")
+class WholeRewriteTests(unittest.TestCase):
+    """The commands of references/rewrite-recipes.md, from the backup to the repaired ids. Nothing is pushed."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="rw-whole-"))
+        self.home = self.tmp / "home"
+        self.home.mkdir()
+
+    def tearDown(self):
+        force_rmtree(self.tmp)
+
+    def shield(self, *args):
+        env = {k: v for k, v in os.environ.items() if k != "WARDEN_NAMES_FILE"}
+        env.update(HOME=str(self.home), USERPROFILE=str(self.home), SHIELD_SALT="s")
+        return subprocess.run([sys.executable, str(HERE / "shield_scan.py"), *args], capture_output=True, text=True,
+                              env=env, creationflags=NO_WINDOW)
+
+    LEAK = "jo.fixture" + "@" + "leak-fixture.zz"
+    SAFE = "octo" + "@" + "users.noreply.github.com"
+
+    def leaking_repo(self, *steps):
+        """One commit per (text, author address), and the tag v1 on the last. Returns the repo and its commit ids."""
+        repo, ids = self.tmp / "repo", []
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        git(repo, "config", "user.name", "Octo")
+        for n, (text, mail) in enumerate(steps):
+            (repo / "page.md").write_text(text)
+            git(repo, "add", "-A")
+            git(repo, "-c", "user.email=" + mail, "commit", "-q", "-m", f"step {n}")
+            ids.append(git(repo, "rev-parse", "HEAD"))
+        git(repo, "tag", "v1")
+        return repo, ids
+
+    def rewrite(self, repo, *ranges):
+        """Gates 1 to 3 of the recipe; returns the clone."""
+        clone, filters, bundle = self.tmp / "clone", self.tmp / "filters", self.tmp / "pre-rewrite.bundle"
+        git(repo, "bundle", "create", str(bundle), "--all")
+        self.assertEqual(self.shield("verify", str(repo)).returncode, 1)
+        out = self.shield("emit", str(repo), "--out", str(filters), "--mailmap-to", f"Octo <{self.SAFE}>")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        git(self.tmp, "clone", "-q", "--no-local", str(repo), str(clone))
+        git(clone, "filter-repo", "--refs", *ranges, "--replace-text", str(filters / "replace-text.txt"),
+            "--replace-message", str(filters / "replace-message.txt"), "--mailmap", str(filters / "mailmap.txt"))
+        git(clone, "remote", "remove", "origin")
+        out = self.shield("verify", str(clone), "--bundle", str(bundle), "--json")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertNotIn(self.LEAK, git(clone, "log", "--all", "-p", "--format=%ae %ce %B"))
+        return clone
+
+    def test_a_leak_leaves_history_and_cited_ids_follow(self):
+        repo, ids = self.leaking_repo((f"write to {self.LEAK}\n", self.SAFE), ("write to us\n", self.LEAK), ("all\n", self.SAFE))
+        clone = self.rewrite(repo, "main", "v1")
+        self.assertEqual(git(clone, "rev-list", "--count", "main"), "3")
+        self.assertEqual(git(clone, "rev-parse", "v1"), git(clone, "rev-parse", "main"))
+        notes = self.tmp / "notes"
+        notes.mkdir()
+        (notes / "log.md").write_text(f"done in {ids[0][:7]} and {ids[2]}\n")
+        p = run("repoint", "--map", str(clone / ".git" / "filter-repo" / "commit-map"), str(notes), "--apply")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("replaced: 2 of 2", p.stdout)
+        self.assertIn(git(clone, "rev-parse", "main"), (notes / "log.md").read_text())
+
+    def test_a_range_leaves_the_commits_before_it_alone(self):
+        repo, ids = self.leaking_repo(("one\n", self.SAFE), (f"write to {self.LEAK}\n", self.SAFE), ("two\n", self.SAFE))
+        clone = self.rewrite(repo, f"{ids[0]}..main", f"{ids[0]}..v1")
+        kept = git(clone, "rev-list", "main").split()
+        self.assertEqual((len(kept), kept[-1]), (3, ids[0]))
+        self.assertNotIn(ids[1], kept)
 
 
 if __name__ == "__main__":

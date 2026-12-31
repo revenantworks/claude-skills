@@ -75,7 +75,8 @@ def any_depth(rule: str | None) -> str:
 
 
 def main(argv) -> int:
-    ap = argparse.ArgumentParser(prog="perm_explain.py")
+    ap = argparse.ArgumentParser(prog="perm_explain.py", description="Say which rule decides one call, and why.",
+                                 epilog='example: python perm_explain.py --tool Bash --input "git -C . push" --settings settings.json')
     ap.add_argument("--tool", required=True)
     ap.add_argument("--input", required=True, help="the command, path or URL the call carries")
     ap.add_argument("--settings", action="append")

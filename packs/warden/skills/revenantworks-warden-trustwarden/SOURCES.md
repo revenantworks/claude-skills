@@ -21,24 +21,20 @@
 | `deniedMcpServers`, `allowedMcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers`, `enabledPlugins` (any file); `strictKnownMarketplaces`, `blockedMarketplaces`, `disableCommandPluginSources`, `allowManagedHooksOnly` (managed only) | code.claude.com/docs/en/settings-reference.md `deniedMcpServers` "Block specific MCP servers by URL, command, or name"; `disableSkillShellExecution` "Stop skills and custom commands from running inline shell"; `permissions.disableBypassPermissionsMode` "Prevent anyone from entering bypassPermissions mode" |
 | Skill `allowed-tools`: tools allowed without a prompt once the skill is invoked; the grant clears at your next message. Skill `hooks` register on invoke and run for the session. ``!`<command>` `` "runs shell commands before the skill content is sent to Claude"; `"disableSkillShellExecution": true` replaces each with a placeholder (bundled and managed skills unaffected) | code.claude.com/docs/en/skills.md |
 
-## Windows Sandbox (moved from hypervrunner, 2026-12-29)
+## Windows Sandbox
 
-- **Windows Sandbox CLI** — learn.microsoft.com, "Windows Sandbox command line" (page updated
-  2025-01-24), read 2026-12-24: the CLI starts with Windows 11 24H2; `start --config` takes a
-  formatted settings string; `exec` returns only an exit code ("no support for process I/O");
-  `share --allow-write`, `connect`, `ip`, `stop`, `list`, `--raw` for JSON. Its own example
-  writes `Networking` as `Disabled`.
-- **Windows Sandbox configuration** — learn.microsoft.com, "Use and configure Windows Sandbox"
-  (updated 2026-03-31), read 2026-12-24: supported values `Enable` / `Disable` / `Default` for
-  vGPU, Networking, AudioInput, VideoInput, ProtectedClient, PrinterRedirection,
-  ClipboardRedirection; `ReadOnly` defaults to false; writable mapped-folder changes persist after
-  the sandbox is disposed; networking and clipboard are on by default; MemoryInMB minimum 2048.
+- learn.microsoft.com, "Use and configure Windows Sandbox" (updated 2026-03-31), read 2026-12-24: the values `Enable`, `Disable` and `Default` for
+  vGPU, Networking, AudioInput, VideoInput, ProtectedClient, PrinterRedirection and ClipboardRedirection; `ReadOnly` defaults to false; changes in a
+  writable mapped folder stay after the sandbox closes; network and clipboard are on by default; `MemoryInMB` is at least 2048.
+- Read for comparison on 2026-12-23: github.com/sandraschi/virtualization-mcp and github.com/shanselman/sandbox-mcp (MIT). sandbox-mcp starts the
+  sandbox and returns a program's output; this skill only writes the configuration.
+- **Not run:** the written file was never opened in a real Windows Sandbox by a test. The tests check its text.
 
-Competitors read there: virtualization-mcp (github.com/sandraschi/virtualization-mcp, read 2026-12-23): VirtualBox, Hyper-V and Windows Sandbox MCP server; sandbox network configurable, on in its examples; has a clean-PC install test in Windows Sandbox (`win_sandbox_naked_test`), and its page does not say what the test returns; sandbox-mcp (github.com/shanselman/sandbox-mcp, read 2026-12-23): Windows Sandbox MCP server, MIT, one person's repository: clipboard, printer, microphone and camera off, Protected Client on, read-only staging input; `sandbox_exec` returns stdout, stderr and the exit code; `detonate` runs with networking off and writes a findings report, its other commands default to networking on; its README names no network check after start.
+## Other AI tools
 
-**Standing against them:** behind on evidence (`wsb exec` gives an exit code only; sandbox-mcp returns
-the program's output). Ahead on the network check after the start and the always read-only input.
-**Never run live:** no real `wsb start` has been seen; the tests use a fake `wsb`.
+Formats the script reads outside Claude Code: `[mcp_servers]`, `[hooks]`, `sandbox_mode` and `approval_policy` in Codex's `config.toml`; `mcpServers` in
+`gemini-extension.json` and in any JSON config; the display keys of `agents/openai.yaml`. Everything else in an AI tool's own folder holds. The full
+formats of Codex, Antigravity and Grok Build were not checked against their docs.
 
 ## Tools driven
 
@@ -68,48 +64,25 @@ skills (UseAI-pro/openclaw-skills-security `skill-vetter`; the mcpmarket ones an
 last seen 2026-09-28) · the Claude Code plugin security page · Claude Enterprise skill and plugin
 scanning (Enterprise plan; no MCP servers).
 
-| Capability | skillspector | agent-scan | vetter skills | trustwarden | Eval case |
+| Ability | skillspector | agent-scan | checklist skills | trustwarden | Test |
 |---|---|---|---|---|---|
-| Static scan of skill files | yes | yes | checklist | **met** by driving skillspector | — |
-| MCP server scan | via its MCP mode | yes, but starts the servers | checklist | **beaten on safety**: reads `.mcp.json` and source statically, never starts a server | test-cases 7 |
-| GitHub Actions vetting | no | no | no | **met** by driving zizmor and pinact | test-cases 4 |
-| Provenance and maintainer signals | partial | no | prose | **met** by `gh api` facts and Scorecard | — |
-| Coverage report (what no scanner read) | its own gaps | no | no | **beaten**: margin 1 | test-cases 1, native `pyc-hold` |
-| Verdict as install terms tied to Claude Code controls | no | no | partial | **beaten**: margin 2 | test-cases 3, 6 |
-| Re-vet on update (diff since the pinned SHA) | no | descriptions only | no | **beaten**: `revet` diffs the whole tree and both tree hashes | test-cases 8 |
-| Load-time and installer writes (skill `!` shell, hooks, `CLAUDE.md` blocks, git hooks) | partial | no | partial | **beaten**: rules `skill-shell`, `installer-writes-config` | test-cases 5, 9 |
-| Runs offline, no account | yes | no | yes | **met** | — |
+| Scan of skill files | yes | yes | checklist | as good: runs skillspector | |
+| MCP servers | through its MCP mode | yes, but starts them | checklist | reads config and source, never starts one | test-cases 7, not run |
+| GitHub Actions | no | no | no | runs zizmor and pinact | test-cases 4, not run |
+| Says what nobody read | its own gaps | no | no | one list over every reader | native `pyc-hold`, passed 2026-12-24 |
+| Install terms | no | no | partly | commit, auto-update, a term per finding | script tests |
+| What changed since the pin | no | descriptions only | no | the whole tree (`revet`) | native `revet-command-hold`, passed 2026-12-24 |
+| Runs offline, no account | yes | no | yes | yes | |
 
-**Named margins.**
-1. **One ledger across every reader and every kind.** Each file has a row; bytecode, archives,
-   binaries and files over 1 MB are UNREAD; an UNREAD executable kind makes PASS impossible. Case: test-cases 1
-   and native `pyc-hold` (a skill with a `.pyc` and a 2 MB companion must
-   come back HOLD with both files UNREAD).
-2. **Install terms tied to Claude Code's own controls.** Every PASS or CONDITIONAL names the SHA,
-   auto-update off, and per-finding terms (`deniedMcpServers`, `disableSkillShellExecution`,
-   `defaultEnabled: false`, deny rules for `bin/`). Cases: test-cases 3 and 6; script test
-   `test_every_pass_or_conditional_carries_sha_and_autoupdate`.
-
-**Iterate proposals.**
-- Static scan: run cisco skill-scanner's static analyzers as the default second reader when
-  installed, so two scanners can agree without the network.
-- MCP scan: parse server source for the tool descriptions it would register, so tool poisoning is
-  read without starting the server.
-- Actions: feed pinact's resolved SHAs straight into the `pin-action` terms when a token is present.
-- Provenance: record a maintainer-signal snapshot beside the pin so `revet` can show what changed in
-  the maintainers as well as the code.
-- Coverage: read oversized text files in chunks with the red-flag rules, so "oversized" stops
-  meaning "unread by everyone" for text.
-- Terms: emit gatewarden's rule list as a machine-readable block gatewarden can take as input.
-- Re-vet: hash the tree of an installed plugin's cache copy and compare it with the pinned tree.
+No rival was run side by side on the same candidates, so none of this shows better results. What none of them claims on its page: one list of files
+nobody read, across every reader and every kind of candidate.
 
 **Retire condition.** Retire when one scanner covers skills, plugins, MCP servers and Actions with a
 coverage report and install terms, or when Claude Code ships an install-time vet that pins, scans and
 reports skipped files itself.
 
-**Verdict: PARITY + MARGIN**, as an orchestrator. Name collision SOFT (trustwarden.ai, an identity
-product for agents; trustwarden.ca, a security firm; an empty GitHub repository; none on npm, PyPI or
-crates.io; searched 2026-09-28).
+**To check again:** every 90 days read the tools' and Claude Code's pages again, set the versions in `scanner-matrix.md`, drop a setting the
+docs no longer carry, then change the date.
 
 ## Adapted ideas (no text or code copied)
 
@@ -117,7 +90,7 @@ The review order (marketplace source, details pane, hooks, `.mcp.json`, `bin/`) 
 Code plugin security page. SHA pinning with a version comment follows pinact's convention.
 Per-server consent before contact and link-local refusal follow snyk agent-scan's design. Reading a
 scanner's report by file role and matched string is this pack's own doctrine (skillwright rubrics).
-Added 2026-10-08 (K4 C4, ideas from a review of popular public skills, written in our own words):
+Ideas from a review of popular public skills, written in our own words (2026-10-08):
 Sentry's skill-scanner (`getsentry/skills`, Apache-2.0; its SKILL.md read for what it
 checks and runs) as an optional, vetted second reader; lockfile supply-chain checks, credited to
 Trail of Bits' supply-chain skills; the copied-name check, from the review's finding that five

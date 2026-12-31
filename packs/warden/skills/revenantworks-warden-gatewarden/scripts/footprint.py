@@ -393,7 +393,8 @@ def field_names(projects: Path, since_epoch: float) -> dict:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
+                                 epilog='example: python footprint.py --since 30 --json footprint.json')
     ap.add_argument("--json", dest="out", default="-")
     ap.add_argument("--since", type=float, default=30, help="days of transcripts to read")
     ap.add_argument("--depth", type=int, default=3, help="path segments in a reach root")

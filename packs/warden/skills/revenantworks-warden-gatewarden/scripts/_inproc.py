@@ -1,4 +1,4 @@
-"""Run a gatewarden hook script inside the test process (observation 0725).
+"""Run a gatewarden hook script inside the test process.
 
 A Python spawn per case made the hook suites the slowest part of local CI on Windows. This runs the hook
 file as `__main__` with runpy after dropping every module loaded from hooks/, so each case starts from

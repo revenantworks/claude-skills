@@ -273,7 +273,8 @@ def render(result: dict, why: list[str], proposal: dict | None) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0],
+                                 epilog='example: python cap_review.py --since 2026-12-01')
     ap.add_argument("--since", help="ISO date; events before it are ignored")
     ap.add_argument("--transcripts", help="folder holding subagent transcripts (searched for agent-<id>.jsonl)")
     ap.add_argument("--state", help="gatewarden state folder (default GATEWARDEN_STATE or ~/.claude/gatewarden)")

@@ -1,5 +1,5 @@
 ---
-description: Should fire. A friction review asked in plain words, with no entry named (trigger row 60, test case 17). New 2026-12-17 with the friction entry.
+description: Should fire. Approval prompts in plain words, with no entry named (trigger row 21, test case 17).
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

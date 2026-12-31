@@ -338,9 +338,9 @@ class PushGateReadsTheLine(PushShapeBase):
 class OtherHooksReadTheLine(unittest.TestCase):
     """The same lines, with a command of its own for each of the other hooks."""
 
-    WORDS = {"push_gate.py": f"{G} {U} --force origin main", "golive_block.py": f"obs-cli {'Start' + 'Stream'}",
-             "hyperv_lock.py": f"Remove-{'V' + 'M'} -Name lab", "outbound_text_guard.py": f"gh pr comment 4 --body {ENTRY}",
-             "work_guard.py": "gh pr checks 5; gh pr mer" + "ge 5 --merge", "heredoc_guard.py": PY + " -"}
+    WORDS = {"push_gate.py": f"{G} {U} --force origin main",
+             "outbound_text_guard.py": f"gh pr comment 4 --body {ENTRY}",
+             "work_guard.py": "gh pr checks 5; gh pr mer" + "ge 5 --merge"}
 
     def setUp(self):
         self.work = tempfile.mkdtemp(prefix="gw-reading-")
@@ -358,9 +358,8 @@ class OtherHooksReadTheLine(unittest.TestCase):
                 self.assertEqual(got, want, err.strip()[:300])
 
     def test_a_text_with_its_line_ends_written_as_escapes(self):
-        for hook in ("push_gate.py", "golive_block.py", "outbound_text_guard.py"):  # the work guard reads no handed text
+        for hook in ("push_gate.py", "outbound_text_guard.py"):  # the work guard reads no handed text
             self.rows(hook, self.WORDS[hook], DECODED, 2)
-        self.rows("hyperv_lock.py", f"pwsh -c \"{self.WORDS['hyperv_lock.py']}\"", DECODED[:5], 2)
         self.rows("outbound_text_guard.py", "gh pr comment 4 --body thanks", DECODED, 0)
 
     # One hook call on a text this long, with the word it guards behind it: seconds of this process.
@@ -376,8 +375,6 @@ class OtherHooksReadTheLine(unittest.TestCase):
     def test_no_hook_loses_its_time_on_a_long_text(self):
         for hook, word in self.WORDS.items():
             for name, text in self.LONG.items():
-                if (hook, name) == ("heredoc_guard.py", "heredoc marks"):
-                    continue  # its own pass over the marks still takes a square of them: the budget refuses it
                 with self.subTest(hook=hook, text=name):
                     start = time.process_time()
                     code, _, err = run_hook(hook, bash(text + word, self.work), self.env)
@@ -403,43 +400,11 @@ class OtherHooksReadTheLine(unittest.TestCase):
                         self.assertEqual(run_hook_process(hook, event, self.env)[0], 2, said[:300])
             with self.subTest(hook=hook, line="ls"):
                 self.assertEqual(run_hook_process(hook, bash(text + "ls", self.work), env)[0], 0)
-        follow = "tai" + "l"
-        for want, x in ((2, f"{follow} -f x.log"), (2, f"{follow} --follow=name x.log"), (0, f"{follow} -n 5 x.log"),
-                        (0, f"{follow} --pid=7 -f x.log")):
-            with self.subTest(hook="heredoc_guard.py", line=x):
-                self.assertEqual(run_hook_process("heredoc_guard.py", bash(text + x, self.work), env)[0], want)
-        with self.subTest(hook="heredoc_guard.py", line="Get-Content"):
-            line = "Get-Content x.log " + "-Wa" + "it"
-            self.assertEqual(run_hook_process("heredoc_guard.py", bash("# a\n" * 9_000 + line, self.work, tool=PS), env)[0], 2)
 
     # A block comment right before a program hides it from the rules that ask for the segment's first word.
     AT_THE_START = [row for row in ODD if row[1] != "<# don't #> "]
-    # Known limits: the heredoc guard's own pass knows no bare end word with `!` or `:`, and finds a program in a
-    # script block's text only by its follow; the work guard reads the top level of a line alone.
-    PLAIN_END = [row for row in ODD if "<<END!" not in row[1] and "E:F" not in row[1]]
+    # A known limit: the work guard reads the top level of a line alone.
     HANDED_ON = ("iex 'cd", "Invoke-Expression", "& ([scriptblock]", "$s = @'")
-
-    def test_heredoc_guard(self):
-        follow = "tai" + "l -f x.log"
-        self.rows("heredoc_guard.py", follow, self.PLAIN_END, 2)
-        self.rows("heredoc_guard.py", PY + " -", [row for row in self.PLAIN_END if row in self.AT_THE_START
-                                                  and not row[1].startswith(self.HANDED_ON[2:])], 2)
-        self.rows("heredoc_guard.py", follow, TEXT, 0)
-
-    def test_heredoc_guard_behind_an_escaped_quote(self):
-        for x in ("tai" + "l -f x.log", PY + " -"):
-            lines = [f'bash -c "echo \\"a\\"; {x}"', f'sh -lc "cd \\"x y\\" && {x}"', f"bash -c $'echo a\\n{x}'", f"bash -c $'echo it\\'s; {x}'"]
-            self.rows("heredoc_guard.py", "", [("Bash", line, "") for line in lines], 2)
-        self.rows("heredoc_guard.py", "", [("Bash", 'bash -c "echo \\"a\\"; ls"', "")], 0)
-
-    def test_golive_block(self):
-        self.rows("golive_block.py", f"obs-cli {'Start' + 'Stream'}", ODD, 2)
-        self.rows("golive_block.py", "", handed('import json as o; o.Client().sta' + 'rt_stream(); print("x")'), 2)
-
-    def test_hyperv_lock(self):
-        words = f"Remove-{'V' + 'M'} -Name lab"
-        self.rows("hyperv_lock.py", words, [row for row in ODD if row[0] == PS], 2)
-        self.rows("hyperv_lock.py", "", handed(f'import subprocess as s; s.run(["pwsh", "-c", "{words}"])'), 2)
 
     def test_work_guard(self):
         chain = "gh pr checks 5; gh pr mer" + "ge 5 --merge"

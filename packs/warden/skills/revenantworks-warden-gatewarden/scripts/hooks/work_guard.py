@@ -1,57 +1,49 @@
 #!/usr/bin/env python3
-"""work_guard.py: PreToolUse hook (matcher Bash|PowerShell) for eight command shapes that each broke a
-written rule twice or more. A rule broken twice gets a barrier, not a third sentence.
+"""work_guard.py: PreToolUse hook (matcher Bash|PowerShell) for command shapes that lose work or skip a check.
 
-Rules (every one hard: guard in every mode, since each was already a standing rule in prose):
+Rules (every one hard: guard in every mode):
 
   work_guard.stash         `git stash` (any subcommand but `list` and `show`) in a repo whose
-                           `git worktree list` shows more than one worktree. Units and controllers
-                           share that checkout; a stash hides their work (observations 0559, 0563).
-  work_guard.sed_inplace   `sed -i` / `sed --in-place` (also `-Ei`, `-i.bak`, after `xargs` or
-                           `find -exec`). The permission layer denies it with no reason, and the rest
-                           of a compound line is lost with it (observation 0632). Use the Edit tool.
+                           `git worktree list` shows more than one worktree: a stash there hides the
+                           work of every other session.
   work_guard.no_verify     `git commit --no-verify` / `-n`, `--no-verify` on push, merge, rebase or am,
-                           and `git -c core.hooksPath=...` on those: a skipped hook is a skipped check
-                           (observation 0711). Passes only while an owner word is recorded with
-                           `work_guard.py owner-ok` (the push-intent pattern).
+                           and `git -c core.hooksPath=...` on those: a skipped hook is a skipped check.
+                           Passes only while the user's own words are recorded with `owner-ok` (below).
   work_guard.branch_moved  `git commit`, `merge` or `cherry-pick` when the checkout's branch is not
                            the one this session saw at its last commit there, and this session ran no
-                           checkout or switch there since: another session switched it under you
-                           (observation 0671).
+                           checkout or switch there since: another session switched it.
   work_guard.merge_chain   `gh pr merge` on the same line as a checks read (`gh pr checks`,
                            `gh run view|watch|list`, a `statusCheckRollup` view, a check-runs API
-                           read). The merge runs whatever the read printed (observation 0691).
+                           read). The merge runs whatever the read printed.
   work_guard.reset_hard    `git reset --hard` (also `--har`) and `--merge`, in every spelling of git's global
                            options: `git -C <path>`, `-C<path>`, `--git-dir[=]`, `--work-tree[=]`,
-                           `-c k=v`, `--no-pager` and any mix. The text deny `Bash(git reset --hard:*)`
-                           only matches the bare spelling; `git -C . reset --hard` slipped it (run
-                           2026-11-23-weekly-loop IN1, 2026-11-24). A path after `--` is a path.
-                           The note lists the uncommitted files it would throw away.
+                           `-c k=v`, `--no-pager` and any mix. A text rule such as
+                           `Bash(git reset --hard:*)` matches only the bare spelling. A path after `--`
+                           is a path. The note lists the uncommitted files it would throw away.
   work_guard.discard       `git checkout [--] .`, `git restore .` (also `:/`, `*`; not `--staged`
                            alone), a forced `checkout` or `switch` that names no path and
                            `git read-tree --reset -u`, when the tree there has changes; and `git clean -f`
                            (any spelling, not `-n` or `-i`) when it would remove something. The note
                            names the files the command would destroy, measured first with
-                           `git diff --name-only` and `git clean -n` (tool bench 2026-11-30,
-                           idea from anthropics/claude-code-playground blast-radius). A one-file
+                           `git diff --name-only` and `git clean -n` (idea from
+                           anthropics/claude-code-playground blast-radius). A one-file
                            `git restore <file>` passes: it is the fix the other notes name.
   work_guard.live_task     `Register-ScheduledTask`, `Set-ScheduledTask`, `Unregister-ScheduledTask` or
                            `schtasks /create|/change|/delete` run from a linked git worktree or a folder
-                           under GATEWARDEN_SCRATCH: units and test runs work there, and a unit's test
-                           once re-registered three live tasks (observation 0808). Reads and
-                           `Start-ScheduledTask` pass; the main clone (the owner's setup) passes. A test
-                           child is not on the command line: ci_stamp sets GATEWARDEN_TEST_RUN=1 for its
-                           steps, and a register script refuses while it is set.
+                           under GATEWARDEN_SCRATCH, where sub-agents and tests work. Reads and
+                           `Start-ScheduledTask` pass, and so does the main clone. A command that a test
+                           starts is not on the command line: ci_stamp sets GATEWARDEN_TEST_RUN=1 for its
+                           steps, and a script that registers tasks can refuse while it is set.
 
 Only words in program position count, `$(...)` and backtick text included. Heredoc bodies are blanked
-unless a shell in the same pipeline reads them, and a quoted string is one word, so `git commit -m "never git stash"` or a brief that names `sed -i` is
-data (observation 0392). Limits: a command built at run time, a script file or `bash -c '...'` text is
-not read; push_gate and the permission layer stay the other layers.
+unless a shell in the same pipeline reads them, and a quoted string is one word, so
+`git commit -m "never git stash"` is data. Limits: a command built at run time, a script file or
+`bash -c '...'` text is not read; push_gate and the permission rules stay the other layers.
 
-Owner word for no_verify, recorded before the call (it expires, 900 s by default):
-  python work_guard.py owner-ok --repo <repo> --said "<the owner's words>" [--ttl 900]
+The user's word for no_verify, recorded before the call (it expires, 900 s by default):
+  python work_guard.py owner-ok --repo <repo> --said "<the user's words>" [--ttl 900]
 
-Fail mode: open on an unreadable event (the permission layer and the guard hooks stay). A crash or a check
+Fail mode: open on an unreadable event (the permission rules and the other hooks stay). A crash or a check
 past its time budget (hooklib.start_budget) refuses a command that names a guarded shape in plain words
 (names_guarded) and passes any other. `git commit`, `merge` and `cherry-pick` alone are not such a name:
 branch_moved needs the state, not the words.
@@ -59,7 +51,6 @@ branch_moved needs the state, not the words.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import sys
@@ -80,56 +71,49 @@ COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--template", 
                      "--pathspec-from-file"}
 COMMIT_SUBS = {"commit", "merge", "cherry-pick"}
 SWITCH_SUBS = {"checkout", "switch", "rebase", "bisect"}
-SED_VALUE_SHORT = set("efl")
-SED_SHORT_FLAGS = set("nErsuzi")
 EXEC_FLAGS = {"-exec", "-execdir", "-ok", "-okdir"}
 SEEN_FILE = "branch-seen.json"
 SEEN_TTL = 7 * 86400
 OWNER_FILE = "owner-ok.json"
 
-STASH_WHY = ("`git stash` in a checkout with {n} worktrees: other units or sessions write here, and a "
-             "stash hides their changes too (observations 0559, 0563).")
+STASH_WHY = ("`git stash` in a checkout with {n} worktrees: other sessions write here, and a "
+             "stash hides their changes too.")
 STASH_FIX = ("Park your work with a WIP commit on your own branch, or work in your own worktree: "
              "`git worktree add --detach <path>`. `git stash list` and `git stash show` pass.")
-SED_WHY = "`sed -i` edits a file in place; the permission layer denies it and drops the rest of the line (observation 0632)."
-SED_FIX = "Use the Edit tool for the change, or `sed ... src > new` and then the Edit or Write tool."
-NOVERIFY_WHY = ("`{what}` skips the repo's git hooks, and the standing rules say never skip them "
-                "(observation 0711). A WIP commit to park work never needs it.")
-NOVERIFY_FIX = ("Fix what the hook refuses and commit again. If the owner asked for the skip in words, "
+NOVERIFY_WHY = ("`{what}` skips the repo's git hooks, and a skipped hook is a skipped check. "
+                "A WIP commit to park work never needs it.")
+NOVERIFY_FIX = ("Fix what the hook refuses and commit again. If the user asked for the skip in words, "
                 "record them first: python work_guard.py owner-ok --repo <repo> --said \"<their words>\".")
 MOVED_WHY = ("this checkout is on `{now}`, but at this session's last commit here it was on `{was}`, and "
-             "this session ran no checkout or switch here since: another session switched it (observation 0671).")
+             "this session ran no checkout or switch here since: another session switched it.")
 MOVED_FIX = ("Commit from your own worktree (`git worktree add`). If you moved it yourself, run "
              "`git switch {now}` in its own call, then commit again.")
 CHAIN_WHY = ("`gh pr merge` runs on the same line as the checks read, so it merges whatever the read "
-             "printed, red included (observation 0691).")
+             "printed, red included.")
 CHAIN_FIX = "Read the checks in one call, row by row; merge in the next call."
 HARD_FLAG = re.compile(r"^--(?:ha(?:r|rd)?|me(?:r|rg|rge)?)$")
-RESET_WHY = ("`git reset --hard` (or `--merge`) throws away uncommitted work and moves the branch; the standing rules "
-             "deny it, and git's global options (`-C`, `--git-dir`, `--work-tree`) do not change that.")
+RESET_WHY = ("`git reset --hard` (or `--merge`) throws away uncommitted work and moves the branch; "
+             "git's global options (`-C`, `--git-dir`, `--work-tree`) do not change that.")
 RESET_FIX = ("Park the work with a WIP commit on your own branch, or use `git restore <file>` for one "
-             "file. If the owner asked for a hard reset, they run it themselves.")
+             "file. If the user wants the hard reset, they run it themselves.")
 WHOLE_TREE = {".", "./", ":/", ":/.", ":(top)", "*", ":(top)*", ":(top).", ":/*", "./*"}
 RESTORE_VALUE = {"-s", "--source", "--pathspec-from-file"}
-DISCARD_WHY = ("`{what}` throws away every uncommitted change under that path, and git keeps no copy; "
-               "the standing rules park work, they never discard it.")
+DISCARD_WHY = ("`{what}` throws away every uncommitted change under that path, and git keeps no copy.")
 DISCARD_FIX = ("Park the work with a WIP commit on your own branch, or name the one file: "
-               "`git restore <file>`. If the owner asked for the discard, they run it themselves.")
+               "`git restore <file>`. If the user asked for the discard, they run it themselves.")
 CLEAN_WHY = "`{what}` deletes untracked files for good; git keeps no copy and they are not in the recycle bin."
 CLEAN_FIX = ("List them with `git clean -n` (add your -d/-x), then delete the named paths you mean, "
-             "or ask the owner to run it.")
+             "or ask the user to run it.")
 TASK_CMDLETS = {"register-scheduledtask", "set-scheduledtask", "unregister-scheduledtask"}
 SCHTASKS_CHANGE = {"/create", "/change", "/delete", "-create", "-change", "-delete"}
-TASK_WHY = ("`{what}` changes a live Windows scheduled task from {where}, where tests and units run. A "
-            "unit's test once re-registered three live tasks, and the repair left the daily one killed at "
-            "20 minutes for three days with no red check (observation 0808).")
+TASK_WHY = ("`{what}` changes a live Windows scheduled task from {where}, where tests and sub-agents run. A test that "
+            "does this replaces the user's own task.")
 TASK_FIX = ("Test the register path as a dry run or against a fake registrar. A real task change is the "
-            "owner's step, run from the main clone after the land, with a read-back (Get-ScheduledTask "
-            "and its last result).")
+            "user's step, run from the main clone, with a read-back (Get-ScheduledTask and its last result).")
 CRASH_WHY = ("the check of this line did not finish, and the line names a command this hook guards. Refused to "
              "be safe.")
 CRASH_FIX = "Send the guarded command alone, in plain words, or split the line."
-BUDGET_WHY = "work guard: a hard reset, a hook skip, a stash, a discard, `sed -i` and the like are checked first."
+BUDGET_WHY = "work guard: a hard reset, a hook skip, a stash, a discard and the like are checked first."
 SHOW = 4
 
 
@@ -381,29 +365,6 @@ def check_stash(args: list[str], cwd: str) -> None:
         raise Hit("work_guard.stash", STASH_WHY.format(n=n), STASH_FIX, [("stash", action), ("repo", cwd)])
 
 
-def sed_in_place(args: list[str]) -> bool:
-    skip = False
-    for a in args:
-        if skip:
-            skip = False
-            continue
-        if a == "--":
-            return False
-        if a == "--in-place" or a.startswith("--in-place="):
-            return True
-        if a.startswith("--") or not a.startswith("-") or len(a) < 2:
-            continue
-        for n, ch in enumerate(a[1:], 1):
-            if ch == "i":
-                return True
-            if ch in SED_VALUE_SHORT:
-                skip = n == len(a) - 1
-                break
-            if ch not in SED_SHORT_FLAGS:
-                break
-    return False
-
-
 def verify_skip(sub: str, args: list[str], configs: list[str]) -> str:
     """The flag that skips the hooks, or ''."""
     for c in configs:
@@ -577,7 +538,7 @@ def check_discard(sub: str, args: list[str], where: str) -> None:
 
 
 def owner_ok(cwd: str) -> str:
-    """The owner's recorded words for a hook skip in this repo while live, else ''."""
+    """The user's recorded words for a hook skip in this repo while live, else ''."""
     gd = git_out(cwd, "rev-parse", "--absolute-git-dir")
     if not gd:
         return ""
@@ -636,7 +597,7 @@ def task_change(prog: str, args: list[str]) -> str:
 
 def test_run_place(cwd: str) -> str:
     """Where a test run lives ('' for elsewhere): a linked git worktree (units and test runs work
-    there; the main clone is the owner's), or a folder under GATEWARDEN_SCRATCH."""
+    there; the main clone is the user's), or a folder under GATEWARDEN_SCRATCH."""
     root = os.environ.get("GATEWARDEN_SCRATCH", "").strip()
     if root:
         r, c = os.path.normcase(os.path.abspath(root)), os.path.normcase(os.path.abspath(cwd))
@@ -666,7 +627,7 @@ def checks_read(prog: str, args: list[str]) -> bool:
 
 def check(ev: dict) -> Hit | None:
     """The first rule the event's command breaks, or None. Pure apart from git reads and the
-    branch-seen state, so the tests call it in-process (observation 0725: fewer process spawns)."""
+    branch-seen state, so the tests call it in-process."""
     if ev.get("tool_name") not in hl.SHELL_TOOLS:
         return None
     if hl._EVENT is not ev:  # in-process callers: hooklib reads the tool (PowerShell or not) from here
@@ -691,8 +652,6 @@ def check(ev: dict) -> Hit | None:
                 raise Hit("work_guard.merge_chain", CHAIN_WHY, CHAIN_FIX)
             if prog == "gh" and args[:2] == ["pr", "checkout"]:
                 switched.add(where)
-            if prog == "sed" and sed_in_place(args):
-                raise Hit("work_guard.sed_inplace", SED_WHY, SED_FIX)
             what = task_change(prog, args)
             if what:
                 place = test_run_place(where)
@@ -747,7 +706,7 @@ def check(ev: dict) -> Hit | None:
 
 # ---------------------------------------------------------------- when the check cannot finish
 
-SED_I = re.compile(r"-(?:[nErsuz]*i.*|-in-place.*)")
+
 NO_VERI = re.compile(r"--no-veri.*")
 SHORT_N = re.compile(r"-[a-zA-Z]*n[a-zA-Z]*")
 THROW_FLAG = re.compile(r"-[a-zA-Z]*f.*|--(?:f|di|r).*")
@@ -765,7 +724,7 @@ def names_guarded(text: str) -> bool:
     def flagged(pattern: re.Pattern) -> bool:
         return any(pattern.fullmatch(w) for w in words)
 
-    if runs("sed") and flagged(SED_I) or low & TASK_CMDLETS or runs("schtasks") and low & SCHTASKS_CHANGE:
+    if low & TASK_CMDLETS or runs("schtasks") and low & SCHTASKS_CHANGE:
         return True
     if runs("gh") and {"pr", "merge"} <= low and ({"checks", "run"} & low or CHECK_READ.search(text)):
         return True
@@ -799,11 +758,11 @@ def hook_main() -> None:
 def owner_ok_main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="work_guard.py owner-ok")
     ap.add_argument("--repo", default=".")
-    ap.add_argument("--said", required=True, help="the owner's own words asking for the hook skip")
+    ap.add_argument("--said", required=True, help="the user's own words asking for the hook skip")
     ap.add_argument("--ttl", type=int, default=900)
     a = ap.parse_args(argv)
     if not a.said.strip():
-        print("owner-ok: --said is empty; record the owner's own words", file=sys.stderr)
+        print("owner-ok: --said is empty; record the user's own words", file=sys.stderr)
         return 2
     gd = git_out(a.repo, "rev-parse", "--absolute-git-dir")
     if not gd:
@@ -824,6 +783,9 @@ def owner_ok_main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):  # typed by a person; a hook call has no argument
+        print(__doc__.strip() + "\n\nexample: python work_guard.py owner-ok --repo . --said 'skip the hook once'")
+        sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == "owner-ok":
         sys.exit(owner_ok_main(sys.argv[2:]))
     try:

@@ -97,20 +97,6 @@ class StashTests(Base):  # observations 0559, 0563
                      "cat > notes.md <<'EOF'\ngit stash\nEOF"])
 
 
-class SedTests(Base):  # observation 0632
-    def test_in_place_is_refused(self):
-        self.refused("work_guard.sed_inplace", [
-            "sed -i 's/a/b/' a.txt", "sed -Ei 's/a/b/' a.txt", "sed -i.bak 's/a/b/' a.txt",
-            "sed --in-place=.b 's/a/b/' a.txt", "sed -n -i 's/a/b/' a.txt",
-            "find . -name '*.md' -exec sed -i 's/a/b/' {} +", "git ls-files | xargs sed -i 's/a/b/'",
-            "python x.py && sed -i 's/a/b/' a.txt && python -m unittest"])
-
-    def test_other_sed_and_text_pass(self):
-        self.passes(["sed -n '1,5p' a.txt", "sed -e 's/i/x/' a.txt > b.txt", "sed -f fix.sed a.txt",
-                     "sed -ne 's/i/x/p' a.txt", "grep -n \"sed -i\" notes.md",
-                     'git commit -m "no sed -i here"', "cat > n.md <<'EOF'\nsed -i 's/a/b/' x\nEOF"])
-
-
 class NoVerifyTests(Base):  # observation 0711
     def test_hook_skips_are_refused(self):
         cmds = ["git commit --no-verify -m x", "git commit -n -m x", "git commit -anm x",
@@ -247,12 +233,12 @@ hooklib.tokens = broken
 sys.argv = [hook]
 runpy.run_path(hook, run_name="__main__")
 """
-    NAMED = ["git reset --hard", "git -C . reset --har", "sed -i s/a/b/ a.txt", "sed -nEi.bak p a.txt",
+    NAMED = ["git reset --hard", "git -C . reset --har",
              "git commit -nm x", "git push --no-verify", "git -c core.hooksPath=/x commit -m y", "git stash",
              "git checkout .", "git switch -f main", "git clean -fd", "git read-tree --reset -u HEAD",
              "gh pr checks 1; gh pr merge 1", "schtasks /create /tn x", "git re'set' --hard"]
     PLAIN = ["git status", "git commit -m x", "git checkout main", "git restore a.txt", "git reset HEAD a.txt",
-             "git clean -nd", "gh pr merge 1", "sed -n 1,5p a.txt", "schtasks /query", "ls -la", "npm run build",
+             "git clean -nd", "gh pr merge 1", "sed -n 1,5p a.txt", "schtasks /query", "ls -la", "npm run build", "sed -i s/a/b/ a.txt",
              "Get-ScheduledTask x"]
 
     def broken(self, how, cmd, tool="Bash"):
@@ -366,7 +352,6 @@ class GroupTests(Base):  # audit REV13-01
             "{ git reset --hard; }", "( git reset --hard )", "f() { git reset --hard; }; f", "time -p git reset --hard",
             "if true; then { git reset --hard; }; fi", "{ y=1 git reset --hard; }"])
         self.refused("work_guard.reset_hard", ["if ($a) { git reset --hard }"], tool="PowerShell")
-        self.refused("work_guard.sed_inplace", ["{ sed -i s/a/b/ a.txt; }"])
 
     def test_harmless_neighbours_pass(self):
         self.passes(["{ git status; }", "{ echo git reset --hard; }", "f() { git log; }; f", "echo { a; echo b"])

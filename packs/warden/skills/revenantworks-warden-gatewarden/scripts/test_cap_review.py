@@ -148,7 +148,7 @@ class EventLogTests(Base):
             ("Bash", {"command": "x"}, True, "boom"),
             ("Bash", {"command": "y"}, True, "boom"),
             ("Bash", {"command": "cat <<EOF"}, True,
-             'PreToolUse:Bash hook error: [python "h/heredoc_guard.py"]: heredoc guard: no'),
+             'PreToolUse:Bash hook error: [python "h/work_guard.py"]: work guard: no'),
             ("Bash", {"command": "git commit -m z"}, False, "ok")])
         for i in range(3):
             self.call("e1", "Read", {"file_path": f"r{i}"})
@@ -160,7 +160,7 @@ class EventLogTests(Base):
         e = ends[0]
         self.assertEqual((e["calls"], e["errors"], e["max_error_run"], e["writes"], e["unit"]),
                          (3, 3, 3, 2, "CCR-brief"))
-        self.assertEqual(e["hook_blocks"], {"heredoc_guard": 1})
+        self.assertEqual(e["hook_blocks"], {"work_guard": 1})
         self.assertEqual(e["skills"], ["demo-skill"])
         self.assertEqual(e["duration_s"], 65)
         self.assertEqual(len(e["prompt_hash"]), 12)

@@ -15,32 +15,32 @@ PYTHONUNBUFFERED=1), each step ends there with `-- ci_stamp: <step>: exit N in S
 and the log is echoed at the end; on failure the last 20 lines are printed again. Each `--excluded` item is recorded in the stamp and
 printed, so the gate shows what the local run did not cover, and the stamp is
 marked partial: the push gate then says loudly that the local verdict is not the CI
-verdict (observation 0354).
+verdict.
 
 Several CI steps: repeat `--step`, one command line each, split like a shell line
 (no shell runs). On Windows a step that holds a backslash is split without escapes,
-so a backslash drive path stays a path (observation 0688). They run in order and
+so a backslash drive path stays a path. They run in order and
 the first failure stops the run. Never wrap the steps in `bash -c`: on Windows a
 bare `bash` can resolve to the System32 WSL launcher instead of Git Bash, and `run`
-refuses it (observation 0346). A step Git Bash's path conversion rewrote (`<drive>:/x`
+refuses it. A step Git Bash's path conversion rewrote (`<drive>:/x`
 turned into `<drive>;<Git install folder>/x`, with backslashes) is refused with the fix,
-`MSYS_NO_PATHCONV=1` (observation 0693).
+`MSYS_NO_PATHCONV=1`.
 
 A dirty tree is refused. When every listed file still hashes to its committed
 content, the refusal says so and gives the no-op fix, `git add -- <paths>`: only
-git's stat cache was stale (observation 0677). Every verdict (passed, failed,
+git's stat cache was stale. Every verdict (passed, failed,
 refused) is also the last line of ci-last.log, so a later reader of the log sees
-it (observation 0695).
+it.
 
 A missing tool is not a pass. When a passing run's log says a check was skipped or
 not run because its tool is missing, or a command was not found, no stamp is
-written unless that check is named with `--excluded` (observation 0354). A count of
+written unless that check is named with `--excluded`. A count of
 zero is not a skip: "0 skipped" and "missing none" in a summary line pass
-(observation 0546).
+.
 
 A repo with no CI (no tracked `.github/workflows/*.yml` and no `ci-local` or
 `ci_local` script): `--no-ci` runs the gate's own baseline instead of improvised
-steps (observation 0455). The baseline reads the commits since the upstream (or
+steps. The baseline reads the commits since the upstream (or
 origin's default branch; the whole tree when there is neither): `git diff --check`
 (whitespace errors, conflict markers), every changed `.json` file parses, and no
 added line holds a token-shaped value. The stamp records `no_ci: true`. `--no-ci`
@@ -49,10 +49,10 @@ is refused in a repo that has CI: run that CI.
 A step's program path that is relative (`.venv/Scripts/python.exe`) is resolved
 against `--repo`, and on Windows a bare name gets PATHEXT (`godot` finds
 `godot.cmd`). A program that still cannot be started fails the run with exit 127
-and no stamp, not a traceback (observation 0454).
+and no stamp, not a traceback.
 
 A check known to flake: `--runs N` repeats the whole step list N times and stamps
-only when every run passes. One lucky pass is not a verdict (observation 0353).
+only when every run passes. One lucky pass is not a verdict.
 
 Every step has a deadline: `--step-timeout SECONDS` (default 2700, 45 minutes; 0
 turns it off). A step past it is killed with its whole process tree, the run fails
@@ -64,9 +64,9 @@ One stamp per worktree: `run` takes `<git dir>/gatewarden/stamp.lock` (the pid a
 time) and removes it when it ends. A second run while that pid lives is refused with
 exit 2 and touches neither the log nor the stamp; a lock left by a dead process is taken
 over. A controller once stamped a unit's tree while the unit's own stamp still ran; both
-wrote ci-last.log and the unit's run went red (observation 0816). The lock is also the
+wrote ci-last.log and the unit's run went red. The lock is also the
 liveness answer: a unit whose report says "stamp pending" is alive while its lock's pid is.
-The run's own record (observation 0780, 2026-12-14): a stamp that reads "CI passed" the same with and
+The run's own record: a stamp that reads "CI passed" the same with and
 without a skipped step hid partial runs. Each `--step` is a step that ran. A run's own step lines are read
 from its log too, in the shapes the estate's ci_local scripts print: `NAME: exit 0`, `NAME: SKIPPED (...)`,
 `NAME: NOT-RUN (...)`, `PASS  NAME`, `WARN  NAME`, `SKIP  NAME (...)`, `== NAME`, `ci_local: PASS - NAME`,
@@ -96,15 +96,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hooklib as hl  # noqa: E402
 
 TAIL_LINES = 20
-STEP_TIMEOUT = 2700  # seconds per step; --step-timeout 0 turns it off (observation 0560)
+STEP_TIMEOUT = 2700  # seconds per step; --step-timeout 0 turns it off
 # A log line that says a check did not run because its tool is missing.
 MISSING_TOOL = re.compile(r"(?im)^.*(?:command not found|is not recognized as an internal or external command"
                           r"|\b(?:skip\w*|not run)\b.*\b(?:not installed|not found|missing)\b).*$")
 # A count of zero names the thing it counts: "0 skipped", "0 tests skipped", "missing none",
-# "skipped: 0". Such a phrase is struck before a line is read as a skip (observation 0546).
+# "skipped: 0". Such a phrase is struck before a line is read as a skip.
 ZERO_COUNT = re.compile(r"(?i)\b0\s+(?:\w+\s+)?(?:skip\w*|not run|missing)\b"
                         r"|\b(?:skip\w*|not run|missing)\s*[:=]?\s*(?:none|0)\b(?![.\d])")
-# A repo's own CI: a tracked workflow or a ci-local script (observation 0455).
+# A repo's own CI: a tracked workflow or a ci-local script.
 HAS_CI = re.compile(r"(?i)^\.github/workflows/[^/]+\.ya?ml$|(?:^|/)ci[-_]local(?:\.[a-z0-9]+)?$")
 # A token-shaped value on an added line (the prefix shapes of hooklib's mask; no URL rule, which
 # would flag ssh://git@ in docs).
@@ -112,12 +112,12 @@ TOKEN_SHAPE = re.compile(r"(?<![A-Za-z0-9])(?:ghp_|gho_|ghs_|ghu_|ghr_|github_pa
                          r"[A-Za-z0-9_\-]{16,}")
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # Git Bash (MSYS) rewrites an argument that looks like a POSIX path list before Python sees it:
-# `<drive>:/x` became `<drive>;<Git install folder>\x` (observation 0693). Only a word that starts with the
+# `<drive>:/x` became `<drive>;<Git install folder>\x`. Only a word that starts with the
 # one-letter drive and `;` matches, so a PATH-style list (`<drive>:\a;<drive>:\b`) does not.
 MSYS_MANGLED = re.compile(r"(?<![^\s\"'=])[A-Za-z];[A-Za-z]:[\\/]")
 
 
-# The step lines a run prints about its own steps (observation 0780): a name, then ran or skipped. Only lines
+# The step lines a run prints about its own steps: a name, then ran or skipped. Only lines
 # at the start of a line count, so a step's indented tail (`    FAIL ...`) is never read as a step.
 STEP_LINES = (
     (re.compile(r"^(?P<name>\S.{0,80}?): exit 0(?:,|\s|$)"), "ran"),
@@ -156,7 +156,7 @@ def name_list(names: list[str]) -> str:
 
 
 def record_cover(workflow, own: list[str], ran: list[str], skipped: list[str]):
-    """The workflow tuple with its covered count computed from the run's record (observation 0780), and
+    """The workflow tuple with its covered count computed from the run's record, and
     where the count came from: "record" or "caller". `own` is the --step list when there are several."""
     if not workflow:
         return None, ""
@@ -171,14 +171,14 @@ def record_cover(workflow, own: list[str], ran: list[str], skipped: list[str]):
 
 
 def missing_tools(text: str) -> list[str]:
-    """Log lines that say a check did not run, zero counts struck first (observation 0546)."""
+    """Log lines that say a check did not run, zero counts struck first."""
     return [m.group(0).strip() for m in MISSING_TOOL.finditer(text)
             if MISSING_TOOL.search(ZERO_COUNT.sub("", m.group(0)))]
 
 
 def resolve_exe(argv0: str, repo: str) -> str:
     """The program to start: a relative path joined to --repo, a bare name given PATHEXT on Windows
-    (observation 0454). Anything not found is returned as given."""
+   . Anything not found is returned as given."""
     if os.path.isabs(argv0):
         return argv0
     if os.path.dirname(argv0):
@@ -191,7 +191,7 @@ def split_step(step: str, nt: bool = os.name == "nt") -> list[str]:
     """One --step line split like a shell line. On Windows a backslash is a path separator, not an
     escape, so a step that holds one is split without escapes and keeps its paths (observation 0688:
     `V:\\x\\check.py` reached python as `V:xcheck.py`). Quotes group and are removed, one that opens
-    inside a word too: `--msg='a b'` is one word, `--msg=a b` (observation 0823; shlex in non-POSIX mode
+    inside a word too: `--msg='a b'` is one word, `--msg=a b` (shlex in non-POSIX mode
     split it at the blank)."""
     if not (nt and "\\" in step):
         return shlex.split(step)
@@ -199,7 +199,7 @@ def split_step(step: str, nt: bool = os.name == "nt") -> list[str]:
 
 
 def msys_mangled(words: list[str]) -> str:
-    """The first word Git Bash's path conversion rewrote, or "" (observation 0693)."""
+    """The first word Git Bash's path conversion rewrote, or ""."""
     return next((w for w in words if MSYS_MANGLED.search(w)), "")
 
 
@@ -207,7 +207,7 @@ def stat_only(repo: str, porcelain: str) -> tuple[list[str], bool]:
     """(modified paths whose working file hashes to its index blob, whether any other change is listed).
 
     Such a path is dirty only in git's stat cache; `git add -- <path>` refreshes its entry and stages
-    nothing (observation 0677: a build tool rewrote 27 unchanged SVGs)."""
+    nothing."""
     cands, other = [], False
     for line in porcelain.splitlines():
         code, path = line[:2], line[3:]
@@ -231,7 +231,7 @@ def stat_only(repo: str, porcelain: str) -> tuple[list[str], bool]:
 
 def verdict(log: str, line: str) -> None:
     """Append the run's verdict to ci-last.log, so a later reader of the log sees why no stamp exists
-    (observation 0695: a refusal went to the caller's console only)."""
+    (a refusal went to the caller's console only)."""
     try:
         with open(log, "a", encoding="utf-8") as fh:
             fh.write(f"\nci_stamp verdict: {line}\n")
@@ -240,13 +240,13 @@ def verdict(log: str, line: str) -> None:
 
 
 def ci_files(repo: str) -> list[str]:
-    """Tracked files that make up the repo's own CI (observation 0455)."""
+    """Tracked files that make up the repo's own CI."""
     out = hl.run_git(repo, "ls-files")
     return [f for f in out.splitlines() if HAS_CI.search(f)]
 
 
 def baseline(repo: str) -> int:
-    """The --no-ci checks over the commits since the upstream (observation 0455). 0 pass, 1 fail."""
+    """The --no-ci checks over the commits since the upstream. 0 pass, 1 fail."""
     base = ""
     for ref in ("@{upstream}", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"):
         try:
@@ -324,7 +324,7 @@ def run_step(argv: list[str], repo: str, out, env: dict, timeout: float) -> int:
 
 
 def close_step(log: str, out, step: list[str], returncode: int, seconds: float) -> str:
-    """Write a step's closing line to the log and return it (observation 0967). A step whose output ends
+    """Write a step's closing line to the log and return it. A step whose output ends
     without a newline is closed first, so the line never joins the step's last one."""
     with open(log, "rb") as fh:
         size = fh.seek(0, os.SEEK_END)
@@ -371,7 +371,7 @@ def pid_alive(pid: int) -> bool:
 
 
 def take_lock(d: str) -> tuple[bool, str]:
-    """One stamp per worktree (observation 0816): `<git dir>/gatewarden/stamp.lock` holds the
+    """One stamp per worktree: `<git dir>/gatewarden/stamp.lock` holds the
     running stamp's pid. A live holder refuses the second run; a dead holder's lock is taken over."""
     lock = os.path.join(d, "stamp.lock")
     mine = json.dumps({"pid": os.getpid(), "started": time.time()})
@@ -401,7 +401,8 @@ def take_lock(d: str) -> tuple[bool, str]:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="ci_stamp.py")
+    ap = argparse.ArgumentParser(prog="ci_stamp.py", description="Run a repo's CI steps here and stamp the commit when they pass.",
+                                 epilog="example: python ci_stamp.py run --repo . -- python -m unittest")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--repo", default=".")
@@ -422,12 +423,13 @@ def main(argv: list[str]) -> int:
                    help="print the one-line verdict only; the full log stays in ci-last.log")
     r.add_argument("command", nargs=argparse.REMAINDER)
     r.add_argument("--no-ci", action="store_true",
-                   help="the repo has no CI: run the gate's baseline checks instead of steps (observation 0455)")
+                   help="the repo has no CI: run the gate's baseline checks instead of steps")
     s = sub.add_parser("show")
     s.add_argument("--repo", default=".")
     b = sub.add_parser("baseline", help="the --no-ci checks alone; writes no stamp")
     b.add_argument("--repo", default=".")
     a = ap.parse_args(argv)
+    hl.need_repo(a.repo, "ci_stamp")
     if a.cmd == "baseline":
         return baseline(a.repo)
     d = os.path.join(hl.run_git(a.repo, "rev-parse", "--absolute-git-dir"), "gatewarden")
@@ -510,7 +512,7 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
     # cp1252 default from failing a UTF-8 read that passes on a Linux runner. PYTHONUNBUFFERED=1 puts a
     # Python step's lines in the log as it prints them.
     # GATEWARDEN_TEST_RUN=1 tells a step's scripts they run under a stamp: a script that changes live
-    # OS state (a scheduled task) refuses while it is set (observation 0808).
+    # OS state (a scheduled task) refuses while it is set.
     env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1", GATEWARDEN_TEST_RUN="1")
     runs = max(1, a.runs)
     returncode, closing = 0, set()
@@ -564,7 +566,7 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
               "--excluded \"NAME: REASON\" so the stamp says partial. If a line is text a test printed (a "
               "fixture's own output), not a tool the run needed, report it as a gatewarden false match.\n")
         return 3
-    # The run's own record (observation 0780): the --step list when there are several, the step lines the
+    # The run's own record: the --step list when there are several, the step lines the
     # log prints, and the skipped or not-run steps among them.
     own = [" ".join(s) for s in steps] if len(steps) > 1 else []
     out_ran, skipped = step_record(text)
@@ -584,7 +586,7 @@ def _run(a, d: str, path: str, steps: list[list[str]], workflow) -> int:
                      covers_source=source)
         if stated and stated[2] != workflow[2]:
             stamp["steps_covered_stated"] = stated[2]
-    hl.write_json_atomic(path, hl.sign_stamp("ci-pass", stamp))  # signed: the gate refuses an unsigned one (R6)
+    hl.write_json_atomic(path, hl.sign_stamp("ci-pass", stamp))  # signed: the gate refuses an unsigned one
     record = ""
     if ran:
         record += f"; ran {len(ran)} step{'s' if len(ran) != 1 else ''}: {name_list(ran)}"
@@ -614,7 +616,7 @@ RUN_STEP = re.compile(r"^\s*(?:-\s+)?run\s*:", re.M)
 
 def workflow_cover(repo: str, wf: str | None, covers: str | None, n_steps: int) -> tuple | None:
     """(workflow path as given, its run: step count, steps this run covers), or None without
-    --workflow (B6, observation 0367). Raises ValueError for a workflow file that cannot be read."""
+    --workflow. Raises ValueError for a workflow file that cannot be read."""
     if not wf:
         return None
     full = wf if os.path.isabs(wf) else os.path.join(repo, wf)
@@ -631,7 +633,7 @@ def workflow_cover(repo: str, wf: str | None, covers: str | None, n_steps: int) 
 
 def _echo(stream, text: str) -> None:
     """Write text without failing on a console code page that cannot encode it. Token shapes and
-    URL credentials are masked: the echo reaches the transcript (K7-4-12); ci-last.log keeps the raw run."""
+    URL credentials are masked: the echo reaches the transcript; ci-last.log keeps the raw run."""
     text = hl.mask(text)
     buf = getattr(stream, "buffer", None)
     if buf is not None:

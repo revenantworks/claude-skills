@@ -142,7 +142,8 @@ def load_rules(path: str) -> dict | None:
 
 
 def main(argv) -> int:
-    ap = argparse.ArgumentParser(prog="perm_attack.py")
+    ap = argparse.ArgumentParser(prog="perm_attack.py", description="List each line a staged settings file lets in that the live one stopped.",
+                                 epilog='example: python perm_attack.py --live settings.json --staged settings.hardened.json')
     ap.add_argument("--live", required=True)
     ap.add_argument("--staged")
     ap.add_argument("--also", action="append", default=[])

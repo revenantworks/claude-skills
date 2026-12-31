@@ -668,7 +668,8 @@ def events_log() -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Count where permission prompts come from. Writes nothing.")
+    ap = argparse.ArgumentParser(description="Count where permission prompts come from. Writes nothing.",
+                                 epilog='example: python perm_friction.py --since 14 --settings settings.json')
     ap.add_argument("--since", type=float, default=14, help="days to look back (default 14)")
     ap.add_argument("--transcripts", default=os.path.join(pc.claude_home(), "projects"))
     ap.add_argument("--events", default=events_log(), help="the hooks' event log (default: where the hooks write it)")

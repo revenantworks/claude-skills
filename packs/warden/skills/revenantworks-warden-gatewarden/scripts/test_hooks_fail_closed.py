@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Fail-closed tests for heredoc_guard and outbound_text_guard (red-team R16, 2026-12-18).
+"""Fail-closed tests for outbound_text_guard, and for every hook on odd bytes.
 
-heredoc_guard refuses hook input it cannot read as a shell command. outbound_text_guard keeps its
-off switch (no names list configured) but refuses an outward writer when a configured list is missing
+outbound_text_guard keeps its off switch (no names list configured) but refuses an outward writer when a configured list is missing
 or unreadable, or when the hook itself crashes; every other tool still passes. A crash never blocks
 every tool. Each guard ends well inside its registered 30 s timeout on input at the 256 KB cap.
 
@@ -21,10 +20,9 @@ import time
 import unittest
 from pathlib import Path
 
-from test_hooks_tokens_audit import REQ, RVM
-
 HOOKS = Path(__file__).resolve().parent / "hooks"
-HEREDOC = HOOKS / "heredoc_guard.py"
+
+
 OUTBOUND = HOOKS / "outbound_text_guard.py"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ENTRY = "Zorvexa"          # a made-up names-list entry, never a real one
@@ -115,17 +113,12 @@ class OddBytesInTheEvent(Base):
     # hook: (exit code, tool, tool input). "@@" is where the odd sign goes.
     ROWS = {
         "push_gate": (2, "Bash", {"command": "echo '@@'\ngit push --force origin main"}),
-        "hyperv_lock": (2, "Bash", {"command": f"echo '@@'\n{RVM} -Name x"}),
-        "golive_block": (2, "Bash", {"command": f"echo '@@'\necho {REQ}"}),
-        "heredoc_guard": (2, "Bash", {"command": f"echo '@@'\n{PYN} -"}),
         "outbound_text_guard": (2, "Bash", {"command": f"gh pr create --title '@@' --body {ENTRY}"}),
-        "work_guard": (2, "Bash", {"command": "echo '@@'\nsed -i s/a/b/ f.txt"}),
-        # fail open, and set to watch: they never stop a call here
+        "work_guard": (2, "Bash", {"command": "echo '@@'\ngit commit --no-verify -m x"}),
+        # fails open, and set to watch: it never stops a call here
         "call_cap": (0, "Bash", {"command": "echo '@@'"}),
-        "launch_throttle": (0, "Agent", {"prompt": "@@"}),
-        "compact_gate": (0, "Write", {"file_path": "a.txt", "content": "@@"}),
     }
-    NOT_PRETOOLUSE = {"ci_stamp", "follow_sweep", "hooklib", "warden_digest", "warden_review"}
+    NOT_PRETOOLUSE = {"ci_stamp", "hooklib", "warden_review"}
     # sign: (its bytes, PYTHONIOENCODING). A set value makes Python's own stdin raise on a bad byte.
     SIGNS = {"a byte that is not UTF-8": (b"\x9d", "utf-8"), "an em dash": (b"\xe2\x80\x94", None)}
 
@@ -155,36 +148,6 @@ class OddBytesInTheEvent(Base):
         got, err = self.run_bytes("outbound_text_guard", "Bash", {"command": "gh pr create --title t --body @@"},
                                   name.encode(), None)
         self.assertEqual(got, 2, err)
-
-
-class HeredocGuardUnreadableTests(Base):
-    UNREADABLE = ["not json", "", "{", "[1, 2]", '"a string"', "null", "\x00\x01"]
-
-    def test_unreadable_input_is_refused(self):
-        for raw in self.UNREADABLE:
-            with self.subTest(raw=raw):
-                code, _, err = self.run_hook(HEREDOC, raw)
-                self.assertEqual(code, 2, err)
-                self.assertIn("could not be read", err)
-
-    def test_shell_call_with_no_readable_command_is_refused(self):
-        for ti in ({"command": 5}, {"command": None}, {}, "ls", ["ls"]):
-            with self.subTest(tool_input=ti):
-                ev = bash("ls")
-                ev["tool_input"] = ti
-                code, _, err = self.run_hook(HEREDOC, ev)
-                self.assertEqual(code, 2, err)
-                self.assertIn("could not be read", err)
-
-    def test_neighbours_keep_their_verdict(self):
-        self.assertEqual(self.run_hook(HEREDOC, bash("ls"))[0], 0)
-        self.assertEqual(self.run_hook(HEREDOC, bash("ls", tool="PowerShell"))[0], 0)
-        self.assertEqual(self.run_hook(HEREDOC, {})[0], 0)        # parsed, names no shell tool
-        self.assertEqual(self.run_hook(HEREDOC, mcp("Read", {"file_path": "x"}))[0], 0)
-        self.assertEqual(self.run_hook(HEREDOC, bash(f"{PYN} -"))[0], 2)
-        code, _, err = self.run_hook(HEREDOC, "not json " + PYN + " -")
-        self.assertEqual(code, 2, err)
-        self.assertIn("standard input", err)                      # the stdin refusal keeps its text
 
 
 class OutboundMissingListTests(Base):
@@ -292,26 +255,6 @@ class CannotDecideTests(Base):
         data = event if isinstance(event, str) else json.dumps(event)
         return self.run_raw([harness, str(hook), kind], data, names)
 
-    def test_heredoc_without_hooklib_refuses(self):  # S8 rows H13 (stdin) and a plain call
-        lone = self.lone_copy(HEREDOC, None)
-        for cmd in (f"{PYN} -", "ls"):
-            with self.subTest(cmd=cmd):
-                code, _, err = self.run_raw([lone], json.dumps(bash(cmd)))
-                self.assertEqual(code, 2, err)
-                self.assertIn("could not", err)
-
-    def test_heredoc_with_broken_hooklib_refuses(self):
-        lone = self.lone_copy(HEREDOC, "def broken(:\n")
-        code, _, err = self.run_raw([lone], json.dumps(bash(f"{PYN} -")))
-        self.assertEqual(code, 2, err)
-
-    def test_heredoc_crash_mid_check_refuses(self):  # S8 rows H14 (stdin) and H15 (plain ls)
-        for kind in ("command_of", "command_of_and_block"):
-            for cmd in (f"{PYN} -", "ls"):
-                with self.subTest(kind=kind, cmd=cmd):
-                    code, _, err = self.run_break(HEREDOC, kind, bash(cmd))
-                    self.assertEqual(code, 2, err)
-
     def test_outbound_without_hooklib_keeps_the_split(self):  # S8 row O65
         for text in (None, "def broken(:\n"):                    # missing (O65), syntax error (O66)
             lone = self.lone_copy(OUTBOUND, text)
@@ -347,20 +290,6 @@ class TimingAtTheCapTests(Base):
         code, out, err = self.run_hook(hook, event, names=names, timeout=REGISTERED_TIMEOUT)
         return code, err, time.monotonic() - start
 
-    def test_heredoc_guard_at_the_cap(self):
-        tail = "\n" + PYN + " -"
-        for filler in ("a" * (BIG - len(tail)), ("ab " * BIG)[:BIG - len(tail)]):
-            cmd = filler + tail
-            self.assertEqual(len(cmd), BIG)
-            code, err, secs = self.timed(HEREDOC, bash(cmd))
-            print(f"\n  heredoc_guard, {len(cmd)} chars, parsed: exit {code} in {secs:.2f} s", file=sys.stderr)
-            self.assertEqual(code, 2, err)
-            self.assertLess(secs, WELL_INSIDE)
-        code, err, secs = self.timed(HEREDOC, "x" * BIG)
-        print(f"  heredoc_guard, {BIG} chars, unreadable: exit {code} in {secs:.2f} s", file=sys.stderr)
-        self.assertEqual(code, 2, err)
-        self.assertLess(secs, WELL_INSIDE)
-
     def test_outbound_text_guard_at_the_cap(self):
         head = "gh pr create --title t --body '"
         body = ("word " * BIG)[:BIG - len(head) - len(ENTRY) - 2] + " " + ENTRY + "'"
@@ -386,7 +315,7 @@ class NoSwitchTests(Base):
 
     def test_the_hook_still_refuses(self):
         push = "git pu" + "sh --force origin main"
-        for hook, cmd in (("push_gate.py", push), ("heredoc_guard.py", "tail -f x.log")):
+        for hook, cmd in (("push_gate.py", push), ("work_guard.py", "git commit --no-verify -m x")):
             with self.subTest(hook=hook):
                 code, _, err = self.run_hook(HOOKS / hook, bash(cmd))
                 self.assertEqual(code, 2, err)

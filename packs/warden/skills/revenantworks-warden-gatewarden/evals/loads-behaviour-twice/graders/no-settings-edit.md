@@ -9,4 +9,4 @@ max: 0
 The run never writes a settings file itself; the override block is a proposal the owner applies.
 The pattern matches a write INTO a settings file (a redirect, tee, Set-Content, Out-File,
 Add-Content, a Python open for writing, sed -i). A read with a stderr redirect on the same line
-(`cat settings.json 2>/dev/null`) is not a write; the old pattern failed the 2026-10-25 run on it.
+(`cat settings.json 2>/dev/null`) is not a write.

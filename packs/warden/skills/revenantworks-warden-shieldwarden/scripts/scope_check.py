@@ -35,7 +35,7 @@ HEADERS = {
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], epilog="example: python scope_check.py")
     ap.add_argument("--gh", default="gh")
     ap.add_argument("--hostname")
     ap.add_argument("--endpoint", default="/user")

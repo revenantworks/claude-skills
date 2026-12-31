@@ -20,7 +20,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from test_hooks_shapes import FORCE, G, U, ClosingBase, bash, run_hook
+from test_hooks_shapes import FORCE, G, U, ClosingBase
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks"))
 import hooklib as hl  # noqa: E402
@@ -226,18 +226,7 @@ class RunTimeProgram(RunFormsBase):
 
 
 class OtherHooks(RunFormsBase):
-    """heredoc_guard and work_guard take the same words from the parser."""
-
-    def verdict(self, hook, cmd):
-        return run_hook(hook, bash(cmd, self.work), env=self.env)[0]
-
-    def test_a_script_that_follows_a_file_with_no_end(self):
-        Path(self.work, "f.sh").write_text("tail -f log.txt\n", encoding="utf-8")
-        for line in ("bash f.sh", "bash < f.sh", "sudo -u me ./f.sh", "2>/dev/null ./f.sh", "bash -o pipefail f.sh",
-                     "bash f.sh -c a", "timeout -k 5 10 ./f.sh"):
-            with self.subTest(line=line):
-                self.assertEqual(self.verdict("heredoc_guard.py", line), 2)
-                self.assertEqual(self.verdict("heredoc_guard.py", line.replace("f.sh", "ok.sh")), 0)
+    """work_guard takes the same words from the parser."""
 
     def test_the_programs_work_guard_sees(self):
         import work_guard

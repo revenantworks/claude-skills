@@ -302,6 +302,46 @@ class InventoryTests(CanaryMixin, unittest.TestCase):
         code, doc = self.only(".mcp.json", '{"mcpServers": {}}')
         self.assertEqual((doc["not_read"], code), ([], 0))
 
+    def tool(self, rel, text):
+        """One file of an AI tool in an otherwise empty folder; returns (exit code, targets, report)."""
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / rel
+            path.parent.mkdir(parents=True)
+            path.write_text(text, encoding="utf-8")
+            code, out, err = run([HERE / "cred_inventory.py", "--root", td, "--home", self.home, "--stores", "files"],
+                                 env=self.env)
+        self.assertNoCanary(out, err)
+        doc = json.loads(out)
+        return code, sorted(r["target"] for r in doc["rows"] if r["plaintext_risk"]), doc
+
+    def test_sign_in_and_config_files_of_other_ai_tools(self):
+        tokens = json.dumps({"auth_mode": "chatgpt", "tokens": {"access_token": GENERIC, "token_type": "Bearer"}})
+        toml = ('model = "x"\npreferred_auth_method = "apikey"\n[mcp_servers.tracker]\ncommand = "npx"\n'
+                'args = ["--api-key", "%s"]\nbearer_token_env_var = "TRACKER_TOKEN_NAME"\n' % GENERIC)
+        for rel, text, want in ((".codex/auth.json", tokens, ["access_token"]),
+                                (".codex/config.toml", toml, ["api-key"]),
+                                (".gemini/oauth_creds.json", json.dumps({"refresh_token": GENERIC}), ["refresh_token"]),
+                                (".gemini/settings.json", json.dumps({"mcpServers": {"t": {"env": {"T_TOKEN": GH}}}}),
+                                 ["T_TOKEN"]),
+                                (".grok/config.json", json.dumps({"apiKey": GENERIC}), ["apiKey"]),
+                                (".claude/.credentials.json", json.dumps({"o": {"accessToken": GENERIC}}), ["accessToken"])):
+            with self.subTest(file=rel):
+                code, targets, _ = self.tool(rel, text)
+                self.assertEqual((code, targets), (1, want))
+
+    def test_an_ai_tool_file_it_cannot_judge_is_never_clean(self):
+        for rel, text in ((".codex/auth.db", "x"), (".grok/credentials", GENERIC), (".codex/config.toml", "not = = toml"),
+                          (".gemini/oauth_creds.json", "{")):
+            with self.subTest(file=rel):
+                code, targets, doc = self.tool(rel, text)
+                self.assertEqual((code, targets, len(doc["not_read"])), (3, [], 1))
+
+    def test_an_ai_tool_folder_without_a_secret_is_clean(self):
+        for rel, text in ((".codex/config.toml", 'model = "x"\n[mcp_servers.a]\ncommand = "npx"\nargs = ["-y", "a"]\n'),
+                          (".agents/skills/a/SKILL.md", "text"), (".codex/skills/a/data.json", "{")):
+            with self.subTest(file=rel):
+                self.assertEqual(self.tool(rel, text)[:2], (0, []))
+
     def test_token_in_server_args(self):
         for args in (["--api-key", GENERIC], ["--api-key=" + GENERIC], ["-e", "GH_TOKEN=" + GENERIC],
                      ["--header", "Authorization: Bearer " + GENERIC], ["--header", "X-Api-Key: " + GENERIC],
@@ -641,6 +681,16 @@ class PreflightCheckTests(CanaryMixin, unittest.TestCase):
                 self.assertIn("read-secret-file", self.hits("cat " + name))
         self.assertEqual(self.hits("cat tsconfig.json"), set())
         self.assertEqual(self.hits("cat app/config.json"), set())
+
+    def test_sign_in_and_config_files_of_other_ai_tools(self):
+        for name in ("~/.codex/auth.json", ".codex\\config.toml", "~/.gemini/oauth_creds.json", ".gemini/settings.json",
+                     "~/.gemini/tool/mcp_config.json", "~/.grok/config.json", "oauth_creds.json",
+                     "~/.claude/.credentials.json"):
+            with self.subTest(name=name):
+                self.assertIn("read-secret-file", self.hits("cat " + name))
+                self.assertIn("read-secret-file", self.hits("jq . " + name))
+        self.assertEqual(self.hits("cat .codex/skills/a/SKILL.md"), set())
+        self.assertEqual(self.hits("cat .gemini/GEMINI.md"), set())
 
     def test_environment_reads_in_a_script(self):
         for command in (

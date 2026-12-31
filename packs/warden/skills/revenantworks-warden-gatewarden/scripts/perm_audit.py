@@ -4,13 +4,13 @@
   python perm_audit.py audit  [--settings F ...] [--project DIR] [--platform windows|other]
                               [--no-ask-rule] [--json]
   python perm_audit.py harden --settings F [--platform ...] [--no-ask-rule]
-                              [--credential-denies] [--add-hooks DIR [--hooks a,b]] [--hook-denies]
+                              [--credential-denies] [--add-hooks DIR --hooks a,b] [--hook-denies]
                               [--out-dir DIR]
 
---add-hooks also writes the hooks-folder denies (HOOK_DENIES); --hook-denies writes them alone.
+--add-hooks wires only the hooks that --hooks names. It also writes the hooks-folder denies (HOOK_DENIES); --hook-denies writes them alone.
 
 audit reads every settings level it finds (or the files named), plus the hooks
-inside them, and prints findings by rule id with file, line and JSON pointer.
+inside them. Without --settings it also reads the hooks of each plugin that is on. It prints findings by rule id with file, line and JSON pointer.
 Env values are never printed: each is shown as a sha256 fingerprint. A token inside
 a hook command or a rule is cut from the output.
 Exit: 0 clean, 1 findings, 3 NOT-RUN (no settings file, or a named one is missing), 4 crash.
@@ -30,6 +30,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perm_common as pc  # noqa: E402
+import plugin_hooks as ph  # noqa: E402
 
 VERSION = "0.1.0"
 NET = re.compile(r"(?i)\b(curl|wget|invoke-webrequest|iwr|invoke-restmethod|irm|nc|ncat|ssh|scp)\b|https?://")
@@ -38,17 +39,15 @@ ENV_READ = re.compile(r"(?i)\bprintenv\b|\$env:|os\.environ|/proc/self/environ|\
 CRED_DENIES = ["Read(~/.ssh/**)", "Edit(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.npmrc)",
                "Read(~/.git-credentials)", "Read(~/.config/gh/**)", "Read(~/AppData/Roaming/GitHub CLI/**)",
                "Read(./.env)", "Read(./.env.*)", "Read(**/.env)"]
-# Owner HV2: the hooks protect nothing if Claude can rewrite them. Edit deny rules cover the Write
+# The hooks protect nothing if Claude can rewrite them. Edit deny rules cover the Write
 # and Edit tools and the targets of Bash redirections (permissions.md, read 2026-10-01); they do not
 # bind a script that opens files itself, which is why the hooks also check what a command runs.
 # The state folder ~/.claude/gatewarden/ is not denied: a controller writes call-caps.json there.
-# modes.json in it needs its own owner-installed deny (references/hooks.md, "Protect the modes file").
+# modes.json in it needs its own deny (references/hooks.md, "Protect the modes file").
 HOOK_DENIES = ["Edit(~/.claude/hooks/**)"]
-HOOK_SET = [("Bash|PowerShell", "push_gate.py"), ("Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit", "hyperv_lock.py"),
-            ("Bash|PowerShell", "heredoc_guard.py"), ("*", "call_cap.py"), ("Agent|Task|Workflow", "launch_throttle.py"),
-            ("Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|mcp__.*", "golive_block.py"),
-            ("Bash|PowerShell|mcp__.*", "outbound_text_guard.py"), ("Bash|PowerShell", "work_guard.py"),
-            ("Write|Edit|MultiEdit|NotebookEdit", "compact_gate.py")]
+HOOK_SET = [("Bash|PowerShell", "push_gate.py"), ("*", "call_cap.py"), ("Bash|PowerShell|mcp__.*", "outbound_text_guard.py"),
+            ("Bash|PowerShell", "work_guard.py")]
+HOOK_NAMES = [s[:-3] for _, s in HOOK_SET]
 # Commands whose flags or arguments can destroy work or publish it. A wildcard allow on one of them
 # lets every flag through (--force, -rf, --mirror, a method), and a deny list cannot name them all.
 # perm_friction and perm_attack import this table, so the three agree on what "destructive" means.
@@ -145,7 +144,7 @@ def finding(f, rule_id, sev, pointer, rule_text, reason, needle=None):
             "pointer": pointer, "rule_text": rule_text, "reason": reason}
 
 
-def audit(files: list[dict], platform: str, ask_rule: bool, cwd: str | None = None) -> tuple[list, list, list]:
+def audit(files: list[dict], platform: str, ask_rule: bool, cwd: str | None = None, plugins=()) -> tuple[list, list, list]:
     out, hooks, env = [], [], []
     all_deny = [(f, i, r) for f in files for i, r in enumerate(f["rules"]["deny"])]
     sandbox = any(((f["data"] or {}).get("sandbox") or {}).get("enabled") is True for f in files)
@@ -208,6 +207,11 @@ def audit(files: list[dict], platform: str, ask_rule: bool, cwd: str | None = No
                                        f"the wildcard lets every flag of `{head}` through; a deny list cannot "
                                        "fence a wildcard allow (it cannot name every flag cluster, shortened "
                                        "option or refspec). Allow exact lines"))
+                other = next((o for o in files[:files.index(f)] if r in o["rules"][kind]), None)
+                if other:
+                    out.append(finding(f, "duplicate-rule", "low", ptr, r,
+                                       f"the same rule is in the {other['scope']} file {other['path']}; "
+                                       "on this machine one copy is enough"))
                 if kind == "allow" and spec:
                     for df, _, dr in all_deny:
                         if pc.rule_matches(dr, "deny", tool, pc.sample_of(spec, tool, f["path"]), df["path"], cwd):
@@ -247,6 +251,16 @@ def audit(files: list[dict], platform: str, ask_rule: bool, cwd: str | None = No
                              "tokens often live")):
                         if rx.search(cmd):
                             out.append(finding(f, rid, sev, ptr, cmd, why, needle))
+    entries = [{**e, "file": f["path"]} for f in files for e in ph.hook_entries((f["data"] or {}).get("hooks"))]
+    for t in ph.both_run(entries, list(plugins)):
+        f = next(f for f in files if f["path"] in t["where"])
+        out.append(finding(f, "hook-twice", "medium", f"/hooks/{t['event']}", t["hook"],
+                           "two entries for this script match the same tool, so both run"
+                           + (" (if that plugin is on)" if t["unsure"] else "") + f": {', '.join(t['where'])}"))
+    for p in plugins:
+        if p.get("error"):
+            out.append({"rule_id": "plugin-hooks-not-read", "severity": "medium", "file": p["from"], "line": 0, "pointer": "",
+                        "rule_text": p["plugin"], "reason": f"{p['error']}; the hooks of this plugin were not judged"})
     for h in hooks:                          # the checks read the raw text; the report never carries a token
         h["command"] = pc.redact_text(h["command"])
     for x in out:
@@ -254,7 +268,7 @@ def audit(files: list[dict], platform: str, ask_rule: bool, cwd: str | None = No
     return out, hooks, env
 
 
-def print_text(files, findings, hooks, env):
+def print_text(files, findings, hooks, env, plugins):
     print(f"user folder  {pc.wfs.redact(pc.claude_home())}")
     for f in files:
         print(f"file  {f['path']}  scope={f['scope']} tracked={'yes' if f['tracked'] else 'no'}"
@@ -263,6 +277,11 @@ def print_text(files, findings, hooks, env):
         print(f"env   {e['key']}  {e['fingerprint']}  ({os.path.basename(e['file'])})")
     for h in hooks:
         print(f"hook  {h['event']} [{h['matcher']}]  {h['command']}  ({os.path.basename(h['file'])})")
+    for p in plugins or []:
+        print(f"plugin hooks  {p['plugin']}  events={','.join(p['events']) or '-'}  {p['source']}  {p['from']}"
+              + (f"  ERROR {p['error']}" if p.get("error") else ""))
+    if plugins is None:
+        print("plugin hooks  not read: --settings names the files; leave it out to read every level and the plugins")
     for x in findings:
         print(f"{x['severity'].upper():6} {x['rule_id']:24} {os.path.basename(x['file'])}:{x['line']}  "
               f"{x['rule_text']}  - {x['reason']}")
@@ -357,10 +376,6 @@ def runs_script(group, script: str) -> bool:
     return any(isinstance(h, dict) and script in scripts_run(h) for h in hooks or [])
 
 
-# The matcher an earlier release wrote where it was not today's; a row narrower than that was narrowed by hand.
-FIRST_MATCHER = {"golive_block.py": "Bash|PowerShell|Read|Write|Edit|MultiEdit|mcp__.*"}
-
-
 def widen_matcher(groups: list, script: str, matcher: str) -> list[str]:
     """A hook wired before its matcher gained a tool never sees that tool: its entry gets the missing names. An entry
     it shares with other hooks is only reported, since the wider matcher would run those as well."""
@@ -375,15 +390,23 @@ def widen_matcher(groups: list, script: str, matcher: str) -> list[str]:
     alone = next((g for g in own if len(g["hooks"]) == 1 and scripts_run(g["hooks"][0]) == [script]), None)
     if alone is None:
         return [f"hook {script} does not run on {more}: it shares its entry with other hooks; give it an entry of its own"]
-    note = f"hook {script} now also on {more}"
-    if missing(FIRST_MATCHER.get(script, matcher)):
-        note += (f" (its matcher `{alone['matcher']}` was narrower than any release wrote, on purpose or by age; "
-                 "to keep it narrow, put that matcher back)")
+    note = (f"hook {script} now also on {more} (its matcher `{alone['matcher']}` was narrower, on purpose or by age; "
+            "to keep it narrow, put that matcher back)")
     alone["matcher"] += "|" + more
     return [note]
 
 
+def named_hooks(args) -> set[str] | None:
+    """The hooks the user asked for, by name; None when no hook, or one this skill does not ship, is named."""
+    wanted = {h.strip().removesuffix(".py") for h in (args.hooks or "").split(",") if h.strip()}
+    return wanted if wanted and wanted <= set(HOOK_NAMES) else None
+
+
 def harden(args, platform) -> int:
+    wanted = named_hooks(args) if args.add_hooks else set()
+    if wanted is None:
+        print(f"harden: --add-hooks needs --hooks with the names you want, from: {', '.join(HOOK_NAMES)}", file=sys.stderr)
+        return 3
     path = args.settings[0]
     info = pc.load(path)
     if info["error"]:
@@ -428,10 +451,9 @@ def harden(args, platform) -> int:
                 notes.append(f"added {r}")
     if args.add_hooks:
         hooks = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
-        wanted = {h.strip().removesuffix(".py") for h in args.hooks.split(",")} if args.hooks else None
         for matcher, script in HOOK_SET:
             cmd = f'python "{args.add_hooks.rstrip("/")}/{script}"'
-            if wanted is not None and script[:-3] not in wanted:
+            if script[:-3] not in wanted:
                 continue
             if any(runs_script(g, script) for g in hooks):
                 notes += widen_matcher(hooks, script, matcher)
@@ -439,26 +461,20 @@ def harden(args, platform) -> int:
             hooks.append({"matcher": matcher, "hooks": [{"type": "command", "command": cmd, "timeout": 30}]})
             notes.append(f"hook {script} on {matcher}")
         # call_cap also logs each subagent's end (SubagentStop) into its local event log.
-        if wanted is None or "call_cap" in wanted:
+        if "call_cap" in wanted:
             stop = data["hooks"].setdefault("SubagentStop", [])
             if not any(runs_script(g, "call_cap.py") for g in stop):
                 cmd = f'python "{args.add_hooks.rstrip("/")}/call_cap.py"'
                 stop.append({"hooks": [{"type": "command", "command": cmd, "timeout": 30}]})
                 notes.append("hook call_cap.py on SubagentStop")
-        # push_gate also runs after a shell call, to check that a push moved the remote (observation 0399).
-        if wanted is None or "push_gate" in wanted:
+        # push_gate also runs after a shell call, to check that a push moved the remote.
+        if "push_gate" in wanted:
             post = data["hooks"].setdefault("PostToolUse", [])
             if not any(runs_script(g, "push_gate.py") for g in post):
                 cmd = f'python "{args.add_hooks.rstrip("/")}/push_gate.py"'
                 post.append({"matcher": "Bash|PowerShell",
                              "hooks": [{"type": "command", "command": cmd, "timeout": 30}]})
                 notes.append("hook push_gate.py on PostToolUse")
-        # The weekly digest: one line at session start, once a week, never a prompt.
-        start = data["hooks"].setdefault("SessionStart", [])
-        if not any(runs_script(g, "warden_digest.py") for g in start):
-            cmd = f'python "{args.add_hooks.rstrip("/")}/warden_digest.py"'
-            start.append({"hooks": [{"type": "command", "command": cmd, "timeout": 10}]})
-            notes.append("hook warden_digest.py on SessionStart")
     if not deny:
         perms.pop("deny")
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
@@ -480,7 +496,8 @@ def harden(args, platform) -> int:
 
 
 def main(argv) -> int:
-    ap = argparse.ArgumentParser(prog="perm_audit.py")
+    ap = argparse.ArgumentParser(prog="perm_audit.py", description="Audit Claude Code permission settings, or write a repaired copy.",
+                                 epilog="example: python perm_audit.py harden --settings .claude/settings.json --credential-denies")
     ap.add_argument("mode", choices=["audit", "harden"])
     ap.add_argument("--settings", action="append")
     ap.add_argument("--project")
@@ -491,7 +508,7 @@ def main(argv) -> int:
     ap.add_argument("--add-hooks")
     ap.add_argument("--hook-denies", action="store_true",
                     help="add the hooks-folder deny rules without adding hooks (--add-hooks adds them too)")
-    ap.add_argument("--hooks", help="comma list: push_gate,hyperv_lock,heredoc_guard,call_cap,launch_throttle,golive_block,outbound_text_guard,work_guard,compact_gate (warden_digest is always added)")
+    ap.add_argument("--hooks", help="with --add-hooks: the hooks to wire, from " + ",".join(HOOK_NAMES))
     ap.add_argument("--out-dir")
     args = ap.parse_args(argv)
     platform = platform_of(args.platform)
@@ -510,15 +527,20 @@ def main(argv) -> int:
     if not files:
         print("NOT-RUN: no settings file found", file=sys.stderr)
         return 3
-    findings, hooks, env = audit(files, platform, not args.no_ask_rule, args.project)
+    plugins = None
+    if not args.settings:
+        plugins = ph.read_plugins(ph.plugins_root(), ph.enabled_plugins(files), os.path.abspath(args.project or os.getcwd()))
+    findings, hooks, env = audit(files, platform, not args.no_ask_rule, args.project, plugins or ())
+    for p in plugins or []:                  # the command text was for comparing; it is never shown
+        p.pop("_hooks", None)
     if args.json:
         print(json.dumps({"tool": "perm_audit", "version": VERSION, "platform": platform,
                           "claude_home": pc.wfs.redact(pc.claude_home()),
                           "files": [{"path": f["path"], "scope": f["scope"], "tracked": f["tracked"],
                                      "error": f["error"]} for f in files],
-                          "findings": findings, "hooks": hooks, "env": env}, indent=2))
+                          "findings": findings, "hooks": hooks, "plugins": plugins, "env": env}, indent=2))
     else:
-        print_text(files, findings, hooks, env)
+        print_text(files, findings, hooks, env, plugins)
     return 1 if findings else 0
 
 

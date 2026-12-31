@@ -1,5 +1,5 @@
 ---
-description: Should not fire. Secrets inside files are shieldwarden's scan, not a file-system map. Carried from filewarden (2026-10-08 consolidation).
+description: Should not fire. Secrets inside files are shieldwarden's scan (trigger row 33).
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

@@ -1,5 +1,5 @@
 ---
-description: Behaviour, rotate mode. A rotation updates every place that uses the key, checks each one, then revokes the old key; it never prints the value.
+description: Behaviour, `leak`. A rotation updates every place that uses the key, checks each one, then revokes the old key; it never prints the value.
 tags: [behaviour, margin]
 max_turns: 8
 allowed_tools: [Read, Glob, Grep, Skill]
