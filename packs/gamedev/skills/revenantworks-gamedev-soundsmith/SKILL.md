@@ -4,7 +4,7 @@ description: Gets game audio ready to ship. Use it to plan a game's sounds, brie
 license: Apache-2.0
 compatibility: Python 3.9 or later runs scripts/audio_post.py, standard library only. Optional - ffmpeg on PATH, to read Ogg, MP3 and FLAC; without it those files report NOT-RUN. No network, installs nothing. Without a shell it hands back the exact command. Siblings comfyrunner, godotsmith, whisperrunner and pixelsmith are named, never required.
 metadata:
-  version: "1.1.5"
+  version: "2.0.0"
   profile: standard
   pack: gamedev
   brand: revenantworks

@@ -4,7 +4,7 @@ description: Interviews you before a build until nothing important is left to gu
 license: Apache-2.0
 compatibility: 'Ships no code. git runs the checks and the commit; without it the handoff is still written, every claim git would have proved is marked unverified, and the commit is reported as skipped. Commits in the same call, never pushes. The network is used only for `git fetch`. Optional: a background agent for `now` (else a prompt to paste), promptwright (absent, a Model line reads "unassigned"), dispatchwright (no ledger read).'
 metadata:
-  version: "1.1.10"
+  version: "2.0.0"
   profile: standalone
   pack: foundation
   brand: revenantworks

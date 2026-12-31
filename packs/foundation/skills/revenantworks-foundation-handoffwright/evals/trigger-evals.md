@@ -2,7 +2,7 @@
 
 Counts: 38 queries (20 should, 16 should-not, 5 pairs, 2 injection probes)
 
-Provenance: re-anchored to v1.1.10, 2026-12-29. The description was rewritten that day; these rows have not been judged against it. Earlier runs are in `RESULTS.md`.
+Provenance: re-anchored to v2.0.0, 2026-12-31. The description was rewritten that day; these rows have not been judged against it. Earlier runs are in `RESULTS.md`.
 
 Read each query cold against the current `description` only, decide whether it would start handoffwright, then compare.
 

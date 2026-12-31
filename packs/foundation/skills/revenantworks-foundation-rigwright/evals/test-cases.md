@@ -2,7 +2,7 @@
 
 Provenance: written for revenantworks-foundation-rigwright 1.0.0, re-anchored to v1.0.11 and revised on 2026-12-29 for the shorter, company-neutral
 skill. 39 cases for the files a session opens with; the cases for agents that run alone are in agent-cases.md. Each has an input and checks with a yes
-or no answer. What was run is in RESULTS.md. Cases 4, 8, 15 and 16 hold bad input on purpose; the key in case 4 is not real.
+or no answer. What was run is in RESULTS.md. Cases 4, 8, 15 and 16 hold bad input on purpose; the key in case 4 is not real. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## Cases
 

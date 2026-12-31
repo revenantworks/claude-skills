@@ -4,7 +4,7 @@ description: Researches a question and ends with one clear pick, a guide or a so
 license: Apache-2.0
 compatibility: Works alone, in any tool with web search and page fetch. Without them every result is marked provisional. Sub-agents are optional and only make a broad question faster. No package, server or key. commscribe, a brand's VOICE.md and whisperrunner are optional pointers, never required.
 metadata:
-  version: "1.0.20"
+  version: "2.0.0"
   profile: standard
   pack: scribe
   brand: revenantworks

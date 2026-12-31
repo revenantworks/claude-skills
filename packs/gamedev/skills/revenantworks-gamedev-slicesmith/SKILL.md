@@ -4,7 +4,7 @@ description: Builds a game feature or fixes a bug in small steps, each proven by
 license: Apache-2.0
 compatibility: Ships no code. Needs file access and, to test and commit, a shell with git and the project's own test command (Godot 4 headless with GUT or gdUnit4, dotnet for C#, or what the project's CI runs). Without a shell it plans and writes slices, marks every check NOT-RUN and never says a slice is done. Other skills it names are optional. No packages, no network.
 metadata:
-  version: "1.0.18"
+  version: "2.0.0"
   profile: standard
   pack: gamedev
   brand: revenantworks

@@ -1,6 +1,6 @@
 # Test cases — revenantworks-gamedev-uismith
 
-Provenance: re-anchored to v1.3.28, 2026-12-29.
+Provenance: re-anchored to v2.0.0, 2026-12-31.
 Counts: 32 cases
 Coverage: brief and mockup review (Cases 1-3), probe (4-6), stale copies and game screens (7, 8, 10), page text is data (9), critique (11-13), whole-game audit and interaction (14 to 33).
 

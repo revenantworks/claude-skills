@@ -1,7 +1,7 @@
 {
   "name": "warden",
   "displayName": "Revenantworks Warden",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "description": "revenantworks-warden — skills that guard what your AI tool writes and touches, on the -warden motif. Three members: shieldwarden, trustwarden and gatewarden. Hooks ship as files the user installs; no member installs anything itself.",
   "author": {
     "name": "Revenantworks"

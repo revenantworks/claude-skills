@@ -1,7 +1,7 @@
 # Cases for agents that run alone
 
 Provenance: carried from an earlier skill, re-anchored to v1.0.11 and revised on 2026-12-29. 31 cases; numbers A17 to A20 and A25 are gone. None was
-run, except that three native `agent-*` cases beside this file cover part of them; see RESULTS.md.
+run, except that three native `agent-*` cases beside this file cover part of them; see RESULTS.md. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## Case A1 — blast radius first
 **Input:** "design an agent that manages my inbox"

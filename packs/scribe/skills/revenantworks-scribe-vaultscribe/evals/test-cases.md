@@ -1,6 +1,6 @@
 # Test cases: vaultscribe
 
-- Provenance: vaultscribe v1.0.15. Cases marked "native" ran under `claude plugin eval`; results are in `RESULTS.md`. The others were written and never run. The script halves of C4, C5 and C6 run as unit tests in `scripts/`.
+- Provenance: vaultscribe v1.0.15. Cases marked "native" ran under `claude plugin eval`; results are in `RESULTS.md`. The others were written and never run. The script halves of C4, C5 and C6 run as unit tests in `scripts/`. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 - Counts: 12 cases, assertion-only. They cover every entry, plus restraint (no push, no raw edit), conflict, no-shell and bare invocation. Every fixture is an invented vault; no real person, project or address appears. A case cannot grant the gated Write or Edit tools, so behaviour cases are graded on the reply and on Bash calls.
 
 ## C1: Setup on Windows, git-safe (native `windows-git-safe`)

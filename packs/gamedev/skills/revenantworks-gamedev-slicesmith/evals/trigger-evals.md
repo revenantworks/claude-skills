@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-gamedev-slicesmith
 
-- Provenance: written for revenantworks-gamedev-slicesmith v1.0.18; the description was rewritten on 2026-12-29 and the rows were read against it by its author.
+- Provenance: written for revenantworks-gamedev-slicesmith v1.0.18; the description was rewritten on 2026-12-29 and the rows were read against it by its author. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 - Counts: 32 queries (17 should, 15 should-not, 8 pairs)
 - Judge each row from the name and the description alone. No row was run by hand. Two should-fire and two should-not cases have a native folder.
 

@@ -1,6 +1,6 @@
 # Test cases: skillwright
 
-- Provenance: written for revenantworks-foundation-skillwright; last re-anchored to v1.0.25, 2026-12-24, and rewritten on 2026-12-29 when the skill was shortened. None of these cases has been run against the shortened text. Earlier runs: `RESULTS.md`.
+- Provenance: written for revenantworks-foundation-skillwright; last re-anchored to v2.0.0, 2026-12-31, and rewritten on 2026-12-29 when the skill was shortened. None of these cases has been run against the shortened text. Earlier runs: `RESULTS.md`.
 - Counts: 83 cases.
 - Numbers keep their old value, so gaps are cases whose feature is gone.
 

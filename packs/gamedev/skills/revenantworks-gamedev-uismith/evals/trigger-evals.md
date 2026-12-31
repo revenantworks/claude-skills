@@ -2,7 +2,7 @@
 
 Counts: 32 queries (19 should, 13 should-not, 3 pairs)
 
-Provenance: re-anchored to v1.3.28, 2026-12-29.
+Provenance: re-anchored to v2.0.0, 2026-12-31.
 
 Status: the table has not been scored as a whole. To score it, read each query against the name and description alone and compare with the Expected column. The rows that name a native case are run by that case; see `RESULTS.md`.
 

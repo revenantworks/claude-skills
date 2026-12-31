@@ -2,7 +2,7 @@
 
 Provenance: written for revenantworks-foundation-rigwright 1.0.0, re-anchored to v1.0.11 on 2026-12-29 with a new description. Read each query against the
 name and description only. Numbers are kept from earlier versions, so some are missing. No cold judge has read this list with the new description; see
-RESULTS.md.
+RESULTS.md. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 Counts: 73 queries (44 should, 29 should-not, 3 pairs).
 

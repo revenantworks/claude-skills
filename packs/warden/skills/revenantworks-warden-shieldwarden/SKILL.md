@@ -4,7 +4,7 @@ description: Finds secrets and personal data before you publish, and helps when 
 license: Apache-2.0
 compatibility: Needs git and Python 3.9 or later (3.11 to read TOML config). Private lists live in ~/.warden. Optional - gitleaks (second secret pass), git filter-repo (rewrite only), gh, op, bw or bws, cmdkey. Each one that is missing is reported as NOT-RUN. Without a shell the scripts cannot run and nothing is called clean. No script uses the network, except gh api for the scope check.
 metadata:
-  version: "1.0.23"
+  version: "2.0.0"
   profile: standard
   pack: warden
   brand: revenantworks

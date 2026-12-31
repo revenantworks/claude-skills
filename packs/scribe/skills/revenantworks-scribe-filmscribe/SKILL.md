@@ -4,7 +4,7 @@ description: Makes narrated films that play as a full-screen web page. Map films
 license: Apache-2.0
 compatibility: Works alone, in any tool that can run commands. Declared scripts in scripts/ and assets/three/ (Python 3 and Node). The voice needs kokoro-onnx and its model files, the score numpy and scipy, the render Playwright Chromium and ffmpeg, map films the npm map packages. Without them the plan, the script and the scene data are still made, and each missing step is reported as NOT-RUN.
 metadata:
-  version: "1.5.10"
+  version: "2.0.0"
   profile: standard
   pack: scribe
   brand: revenantworks

@@ -4,7 +4,7 @@ description: Writes, rewrites and checks messages and documents so they fit the 
 license: Apache-2.0
 compatibility: Works alone in any AI tool. No scripts, no packages, no network of its own. Reads voice files and handed-in text with the tool's own file access, and writes a voice or defaults file only after a yes. Writes into an online docs tool only through a connector that is already there. With no file access everything comes back in chat. Skills named here are pointers only, never required.
 metadata:
-  version: "1.0.8"
+  version: "2.0.0"
   profile: standard
   pack: scribe
   brand: revenantworks

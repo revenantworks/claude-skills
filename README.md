@@ -185,6 +185,20 @@ Installing the pack never starts either one; each README has its install steps.
 | [godot-mcp](packs/gamedev/plugins/godot-mcp/) | A Godot MCP server: run and stop scenes, read game and editor output and errors, list the open scene, add nodes and set properties (undoable), save the scene. Eight tools; an editor plugin plus a Python stdlib server | Loopback only, a token per editor session, a read-only switch on both sides, logs returned as untrusted data; nothing deletes, writes other files or runs code sent to it |
 | [gdscript-lsp](packs/gamedev/plugins/gdscript-lsp/) | Godot's own GDScript language server (diagnostics after each edit, go-to-definition, hover), plus a check-only format hook | Loopback only; the hook never edits a file |
 
+<details>
+<summary><b>Coming from version 1: where a skill went</b></summary>
+
+| You used | Now |
+|---|---|
+| agentwright | rigwright |
+| grillwright | handoffwright |
+| pacewright | dispatchwright |
+| keywarden | shieldwarden |
+| obsrunner | whisperrunner cuts and captions clips; running a live stream is gone |
+| scoutwright, lorescribe, dockerrunner, duckrunner, hypervrunner, lmstudiorunner | gone; the last 1.x release keeps them |
+
+</details>
+
 ## How skills are picked
 
 - **By description.** Your AI tool reads each installed skill's description and loads the one that matches your request.

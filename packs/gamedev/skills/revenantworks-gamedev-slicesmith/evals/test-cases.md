@@ -1,6 +1,6 @@
 # Test Cases — revenantworks-gamedev-slicesmith
 
-- Provenance: written for revenantworks-gamedev-slicesmith v1.0.18, checked against its shorter pages on 2026-12-29.
+- Provenance: written for revenantworks-gamedev-slicesmith v1.0.18, checked against its shorter pages on 2026-12-29. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 - Counts: 26 cases. Each is an input and what the answer must do. None was run by hand; those marked *native* have a folder that `claude plugin eval` runs.
 - Covers: spec (C1), plan (C2), slice (C3, C4, C6, C7, C9, C18, C19, C20, C21, C22, C23), fix (C5, C16, C24), exit (C10, C11, C14, C26), checks (C8), no shell (C12), plain mode (C13, C15), done gate (C17, C25).
 

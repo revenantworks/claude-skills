@@ -2,7 +2,7 @@
 
 Counts: 35 queries (19 should, 16 should-not, 5 pairs)
 
-- Provenance: revenantworks-scribe-researchscribe, re-anchored to v1.0.20, 2026-12-29. The description was rewritten that
+- Provenance: revenantworks-scribe-researchscribe, re-anchored to v2.0.0, 2026-12-31. The description was rewritten that
   day (repo maps left the skill, row 29 went with them). **Not judged again since.**
 - Method: read each query cold against name + description only; compare with the Expected column.
 - Last cold run: 2026-10-01, on an older description, 24 of 24 rows agreed. Rows 25 to 36 were never judged as a table.

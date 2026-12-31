@@ -5,12 +5,120 @@ Every pack, every member and every featured plugin launches at 1.0.0. Each membe
 `<pack>-vX.Y.Z`, member versions move on their own semver, and a featured plugin carries its
 member's version.
 
-## [mods: vigil, unreleased]
+## [warden-v2.0.0] - 2026-12-31
 
-### Changed
+### New
 
-- **vigil**: The opt-in `revenantworks` theme uses the brand's current colours on dark and light consoles,
-  and the VS Code status bar follows. The light border, `neutral`, `hc-light` and `off` are unchanged.
+- **trustwarden**: Reads or holds the config of other AI tools. An installer that asks for full access fails. It checks AI model files and licences.
+
+### Improved
+
+- Every skill works in Claude Code, Codex, Antigravity and Grok Build where the tool allows it. The page of each skill says what it can do in which tool.
+- **gatewarden**: The audit shows a rule that stands in two files and a hook that runs twice.
+
+### Fixed
+
+- **shieldwarden**: A file it cannot judge is reported as not judged, never as clean. The recipe for cleaning git history removes the old remote after the rewrite.
+- **gatewarden**: The repaired settings file wires only the hooks you name. Before, it wired all of them.
+
+### Breaking
+
+- keywarden is part of shieldwarden. Migrate: say `shieldwarden keys`, `scope` or `leak`.
+- **gatewarden**: Seven hooks are no longer supplied: virtual machines, going live, heredoc text, writing after a shortened context, agent launches, the weekly line and forgotten processes. Migrate: copies you installed keep running; to stop one, remove its settings entry and its file.
+- **gatewarden**: The disk map and the layout list are gone. Migrate: use `audit` for rules, and any disk tool for space.
+- **shieldwarden**: The naming policy is gone. Migrate: put the names in your private names list, which the scan reads.
+
+## [localops-v2.0.0] - 2026-12-31
+
+### New
+
+- **whisperrunner**: Cuts clips from a recording: upright, captioned, at the loudness you ask for, with chapters and thumbnail pictures.
+
+### Improved
+
+- Both skills work in Claude Code, Codex, Antigravity and Grok Build.
+- **comfyrunner**: The status also says who holds the graphics card.
+
+### Fixed
+
+- **comfyrunner**: A damaged workflow file gets one clear line. Before, it looked like a server that does not answer.
+- **whisperrunner**: A good clip no longer fails its loudness or length check.
+
+### Breaking
+
+- obsrunner is gone; its clip and caption tools are in whisperrunner. Migrate: say `whisperrunner clip`. Running a live stream has no replacement.
+- dockerrunner, duckrunner, hypervrunner and lmstudiorunner are gone. Migrate: there is no replacement; the last 1.x release keeps them.
+
+## [gamedev-v2.0.0] - 2026-12-31
+
+### New
+
+- **godotsmith**: `addon` checks a Godot addon before its release: licence, version, support text and zip.
+
+### Improved
+
+- Every skill works in Claude Code, Codex, Antigravity and Grok Build, and is about half as long to load.
+- **uismith**: One rule for tap targets: 24 px is the floor, 44 px is the size for touch. Lines addressed to any AI tool are found, not only to Claude.
+- **slicesmith**: A bug hunt stops after three fixes that did not hold, and writes up what is known.
+
+### Fixed
+
+- **godotsmith**: The check no longer hangs in a folder without a Godot project.
+- **uismith**: A folder with no web page in it is no longer called clean.
+
+### Breaking
+
+- **uismith**: The check of one company's page kit is gone. Migrate: use `critique`, which checks any page.
+
+## [scribe-v2.0.0] - 2026-12-31
+
+### New
+
+- **vaultscribe**: A list of raw files that may keep an address or a path, so the check stops failing on them. New vaults get an `AGENTS.md`.
+
+### Improved
+
+- Every skill works in Claude Code, Codex, Antigravity and Grok Build, and is much shorter to load.
+- **researchscribe**: A broad question first gets a plan with route, size and cost, and starts after your yes.
+- **commscribe**: It asks about dashes and emoji once, when you state a lasting wish, and no longer on ordinary drafts.
+
+### Fixed
+
+- **brandscribe**: The contrast check refuses a see-through colour instead of giving a wrong number.
+- **filmscribe**: The guide holds the two commands that make the finished soundtrack. Before, the video could not be joined.
+
+### Breaking
+
+- lorescribe is gone. Migrate: there is no replacement; the last 1.x release keeps it.
+- **brandscribe**: The agent brief, the token export, the Vale export and the imagery brief are gone. Migrate: ask for `DESIGN.md` and `VOICE.md`, which other tools read.
+- **researchscribe**: The repo map is gone. Migrate: ask your AI tool to describe the repo.
+- **commscribe**: The list of formats is gone. Migrate: name the channel in your request.
+
+## [foundation-v2.0.0] - 2026-12-31
+
+### New
+
+- **dispatchwright**: The model table covers Claude, OpenAI, Google and xAI. You can ask for a model per step of any plan.
+- **landwright**: `cause` finds why a check is red. It stops at the proved cause and fixes only when you ask.
+- **rigwright**: One table of file names, size limits and includes for four AI tools. It also designs an agent that runs alone.
+
+### Improved
+
+- Every skill works in Claude Code, Codex, Antigravity and Grok Build, and is much shorter to load.
+- **promptwright**: The prompt comes first, with two to five short lines under it. A score comes only when you ask.
+- **skillwright**: An audit gives one list with place, proof and change, and always looks at security.
+
+### Fixed
+
+- **handoffwright**: The handoff commit takes only the files it names. Before, a file you had staged earlier went in too.
+
+### Breaking
+
+- agentwright is part of rigwright. Migrate: ask rigwright, or say `rigwright agent`.
+- grillwright is part of handoffwright. Migrate: say "grill me", or `handoffwright grill`.
+- pacewright is part of dispatchwright. Migrate: say `dispatchwright usage`, `fit` or `spend`.
+- scoutwright is gone. Migrate: there is no replacement; the last 1.x release keeps it.
+- **landwright**: The check of a Godot addon moved. Migrate: install the gamedev pack and say `godotsmith addon`.
 
 ## [gamedev-v1.6.0] - 2026-12-27
 

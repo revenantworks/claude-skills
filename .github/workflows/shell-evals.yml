@@ -2,10 +2,9 @@ name: shell-evals
 
 # The native eval cases that grade a Bash call (U37 section 4, U38 class c). Windows grants no
 # confinable shell, so there a check that wants a call can never pass and a check that forbids one
-# can never fail; they need Linux with a shell sandbox and `--allow-tools Bash`. Two such cases are
-# left out. Keywarden's behaviour-docker-store would list the hosted runner's own Docker login, and
-# this repo's reports are public. Gatewarden's friction-behaviour-live-probe misses its judge check
-# in most local runs (2 of 12 passed), so it would keep main red here: add it once it passes.
+# can never fail; they need Linux with a shell sandbox and `--allow-tools Bash`. One such case is
+# left out: shieldwarden's keys-behaviour-docker-store would list the hosted runner's own Docker login, and
+# this repo's reports are public.
 # The job runs on GitHub's hosted Ubuntu only, never a self-hosted runner: this repo is public, and
 # a public repo's jobs must not reach the rig (Actions minutes plus model credits per run).
 # Needs the ANTHROPIC_API_KEY repository secret; without it the job fails as NOT-RUN.

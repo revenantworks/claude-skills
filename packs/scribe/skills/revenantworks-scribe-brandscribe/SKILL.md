@@ -4,7 +4,7 @@ description: Keeps a brand's written definition (names, colours, type, marks, vo
 license: Apache-2.0
 compatibility: Works alone, with the AI tool's own file and web access. Without them every result comes back in chat. The design-system export and sync need claude.ai's Artifact tool; without it the files are handed over. One optional script, scripts/tokens_check.py (Python 3 standard library, reads only), measures contrast and checks token files; without Python the tool's own code runner does it, or the figure is reported unmeasured. Skills named here are pointers, never required.
 metadata:
-  version: "1.1.23"
+  version: "2.0.0"
   profile: standard
   pack: scribe
   brand: revenantworks

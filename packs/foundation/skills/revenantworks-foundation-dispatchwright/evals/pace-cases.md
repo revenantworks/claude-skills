@@ -1,7 +1,7 @@
 # Usage cases
 
 Provenance: carried from an earlier skill, re-anchored to v1.2.57 and rewritten on 2026-12-29 for a skill whose meters only
-inform. 16 cases, P1 to P16. None of these was run; see RESULTS.md.
+inform. 16 cases, P1 to P16. None of these was run; see RESULTS.md. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## Reading and pace
 

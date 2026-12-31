@@ -4,7 +4,7 @@ Counts: 40 queries (22 should, 18 should-not, 13 pairs)
 
 Provenance: written for revenantworks-gamedev-godotsmith v1.1.19. The description was rewritten on 2026-12-29, and the rows were read
 against it by its author. Judge each row from the name and the description alone. Rows 38 and 39 came from landwright with the addon
-checks. No row was run by hand; four have a native folder.
+checks. No row was run by hand; four have a native folder. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 | # | Query | Expected |
 |---|---|---|

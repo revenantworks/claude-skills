@@ -1,6 +1,6 @@
 # Trigger Evals — revenantworks-scribe-filmscribe
 
-- Provenance: revenantworks-scribe-filmscribe, re-anchored to v1.5.10, 2026-12-29. The description was rewritten that day; the queries are unchanged.
+- Provenance: revenantworks-scribe-filmscribe, re-anchored to v2.0.0, 2026-12-31. The description was rewritten that day; the queries are unchanged.
 - State: as a table, **not run**. Rows 1, 4 and 7 also run as native cases (`evals/<case>/`), beside one behaviour case (`build-order-no-voice`);
   their runs are in `RESULTS.md`.
 - Counts: 14 queries (8 should, 6 should-not, 3 pairs), judged cold against name + description only.

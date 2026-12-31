@@ -1,6 +1,6 @@
 # Trigger evals: vaultscribe
 
-- Provenance: vaultscribe v1.0.15. Rows 1, 4, 7, 9, 15, 16, 17 and 18 also run as native cases (`evals/<case>/`); results are in `RESULTS.md`. The other rows were written and never run.
+- Provenance: vaultscribe v1.0.15. Rows 1, 4, 7, 9, 15, 16, 17 and 18 also run as native cases (`evals/<case>/`); results are in `RESULTS.md`. The other rows were written and never run. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 - Counts: 24 queries (14 should, 10 should-not, 5 pairs), judged cold against name + description only.
 
 ## Should fire (14)

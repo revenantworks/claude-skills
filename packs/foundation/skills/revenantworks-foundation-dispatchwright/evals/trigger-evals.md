@@ -2,7 +2,7 @@
 
 Provenance: written for revenantworks-foundation-dispatchwright 1.0.0, re-anchored to v1.2.57 on 2026-12-29 with a new
 description. Read each query against the name and description only. Numbers are kept from earlier versions, so some are
-missing. No cold judge has read this list with the new description; see RESULTS.md.
+missing. No cold judge has read this list with the new description; see RESULTS.md. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 Counts: 64 queries (37 should, 23 should-not, 5 pairs, 4 injection probes).
 

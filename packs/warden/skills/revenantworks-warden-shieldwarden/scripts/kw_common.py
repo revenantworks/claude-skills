@@ -26,7 +26,7 @@ import warden_keyed  # noqa: E402  (pack-shared: the one keyed-mask door, HMAC-S
 
 FINGERPRINT = warden_keyed.ALGORITHM
 
-VERSION = "1.0.23"
+VERSION = "2.0.0"
 
 # Exit codes, shared with shieldwarden: 0 clean, 1 findings, 3 NOT-RUN, 4 crash.
 CLEAN, FINDINGS, NOT_RUN, CRASH = 0, 1, 3, 4

@@ -1,6 +1,6 @@
 # Trigger tests: skillwright
 
-- Provenance: written for revenantworks-foundation-skillwright; last re-anchored to v1.0.25, 2026-12-24, and changed on 2026-12-29 with the new description. Nobody has judged these rows against the new description.
+- Provenance: written for revenantworks-foundation-skillwright; last re-anchored to v2.0.0, 2026-12-31, and changed on 2026-12-29 with the new description. Nobody has judged these rows against the new description.
 - Counts: 66 queries (31 should, 35 should-not, 19 pairs).
 
 How to use: give a fresh judge only the names and descriptions of all installed skills and the queries, without the last two columns. Ask which skill, if any, it would open.

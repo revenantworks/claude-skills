@@ -1,6 +1,6 @@
 # Test cases — assertion suite
 
-- Provenance: revenantworks-scribe-researchscribe, re-anchored to v1.0.20, 2026-12-29.
+- Provenance: revenantworks-scribe-researchscribe, re-anchored to v2.0.0, 2026-12-31.
 - State: the cases marked `native:` are case folders beside this file; `RESULTS.md` holds their runs. Every other
   case is **not run**.
 - Format: Input, then mechanical Assert lines (literal, pattern, count or a named absence). `Without:`

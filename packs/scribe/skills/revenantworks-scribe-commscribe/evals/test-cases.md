@@ -1,6 +1,6 @@
 # Test cases: commscribe
 
-Provenance: commscribe v1.0.8. Cases marked "native" ran under `claude plugin eval`; results are in `RESULTS.md`. The others were written and never run. Every fixture is invented. `Without:` says what an answer without the skill is expected to miss.
+Provenance: commscribe v1.0.8. Cases marked "native" ran under `claude plugin eval`; results are in `RESULTS.md`. The others were written and never run. Every fixture is invented. `Without:` says what an answer without the skill is expected to miss. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## T1: Slack draft under defaults
 

@@ -4,7 +4,7 @@ description: Checks what an AI coding tool may do on your machine and finds perm
 license: Apache-2.0
 compatibility: Python 3.9+ (standard library) for the scripts, git for the push gate. The scripts read Claude Code settings, hooks and session records; push_gate.py and ci_stamp.py also work as plain commands with any tool. The user installs every hook. With no shell it works from pasted files. No network, except that the push gate asks the git remote and gh.
 metadata:
-  version: "1.1.94"
+  version: "2.0.0"
   profile: standard
   pack: warden
   brand: revenantworks

@@ -1,7 +1,7 @@
 {
   "name": "trustwarden",
   "displayName": "Revenantworks Trustwarden",
-  "version": "1.0.21",
+  "version": "2.0.0",
   "description": "Checks someone else's skill, plugin, MCP server, GitHub Action or AI model file before you install it, and answers yes, yes with conditions, not yet, or no. Trigger on should I install this, is this skill safe, vet this MCP server, check this GitHub Action, what does this installer write, can I sell what this model makes, a licence check before copying code in, what changed in a plugin update, where can I open an unknown download; or say trustwarden (vet, revet, licence, sandbox). Reads every file, lists the ones nobody could read, names the exact commit to pin. Never installs or runs the thing. Permission rules are gatewarden's; leaked secrets shieldwarden's; your own skills skillwright's.",
   "author": {
     "name": "Revenantworks"

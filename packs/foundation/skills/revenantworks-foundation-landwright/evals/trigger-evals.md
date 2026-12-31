@@ -2,7 +2,7 @@
 
 Counts: 29 queries (13 should, 14 should-not, 9 pairs, 2 injection probes)
 
-Provenance: re-anchored to v1.1.33, 2026-12-29. The description was rewritten that day and the check of a Godot addon moved to godotsmith, so rows 9 and 10 changed sides; these rows have not been judged against it. Earlier runs are in `RESULTS.md`.
+Provenance: re-anchored to v2.0.0, 2026-12-31. The description was rewritten that day and the check of a Godot addon moved to godotsmith, so rows 9 and 10 changed sides; these rows have not been judged against it. Earlier runs are in `RESULTS.md`.
 
 Read each query cold against the current `description` only, decide whether it would start landwright, then compare. `python tools/blind_queries.py
 revenantworks-foundation-landwright` prints them without the answers.

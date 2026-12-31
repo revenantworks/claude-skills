@@ -70,7 +70,7 @@ With several brands, name the one you mean.
 Questions and bugs: [Discussions](https://github.com/revenantworks/claude-skills/discussions) and
 [issues](https://github.com/revenantworks/claude-skills/issues/new/choose). Security problems: the
 [private form](https://github.com/revenantworks/claude-skills/security/advisories/new), never a
-public issue. Version 1.x gets security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
+public issue. Versions 1.x and 2.x get security fixes until 2027-11-23; see [`SUPPORT.md`](SUPPORT.md) and
 [`SECURITY.md`](SECURITY.md).
 
 > **No warranty.** This software is provided "AS IS", without warranty of any kind, under the Apache

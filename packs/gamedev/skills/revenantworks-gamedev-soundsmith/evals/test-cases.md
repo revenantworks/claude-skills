@@ -1,6 +1,6 @@
 # Test cases — revenantworks-gamedev-soundsmith
 
-Provenance: re-anchored to v1.1.5, 2026-12-29. **Not run.** 14 cases, each an input and checks on the output. Every fixture is invented;
+Provenance: re-anchored to v2.0.0, 2026-12-31. **Not run.** 14 cases, each an input and checks on the output. Every fixture is invented;
 audio fixtures are generated at run time with the helpers in `scripts/test_audio_post.py` (`tone`, `write_wav`, `add_chunk`). The `Without:` line
 says what a model would likely do without the skill. It is a guess until a run shows it.
 

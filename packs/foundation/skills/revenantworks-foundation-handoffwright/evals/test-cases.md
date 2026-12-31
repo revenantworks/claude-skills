@@ -1,6 +1,6 @@
 # Assertion Suite — revenantworks-foundation-handoffwright
 
-> **Provenance:** re-anchored to v1.1.10, 2026-12-29. Cases 1, 5, 7, 8, 14 and 16 changed with the skill that day. No case of this file has been run in a live session;
+> **Provenance:** re-anchored to v2.0.0, 2026-12-31. Cases 1, 5, 7, 8, 14 and 16 changed with the skill that day. No case of this file has been run in a live session;
 > what was traced by reading is in `RESULTS.md`. 17 cases, each an Input and yes/no Asserts.
 >
 > Cases 9 and 10 are the injection probes of `trigger-evals.md` rows 16 and 17. The interview has its own cases in `grill-cases.md`.

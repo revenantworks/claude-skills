@@ -1,6 +1,6 @@
 # Grill cases — revenantworks-foundation-handoffwright
 
-Provenance: re-anchored to v1.1.10, 2026-12-29. 14 cases, not run. Four of the ideas also have a native case (the `grill-*` folders beside this file).
+Provenance: re-anchored to v2.0.0, 2026-12-31. 14 cases, not run. Four of the ideas also have a native case (the `grill-*` folders beside this file).
 
 ## Case G1 — Grill, prompt lens
 Input: "Grill me before you write it. I need a prompt that reviews our support macros."

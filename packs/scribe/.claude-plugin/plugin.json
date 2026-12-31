@@ -1,7 +1,7 @@
 {
   "name": "scribe",
   "displayName": "Revenantworks Scribe",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "description": "revenantworks-scribe — skills for words and knowledge on the -scribe motif (standard profile). Five members: researchscribe, brandscribe, commscribe, vaultscribe and filmscribe. Declared scripts are allowed.",
   "author": {
     "name": "Revenantworks"

@@ -1,6 +1,6 @@
 # Assertion Suite — revenantworks-foundation-landwright
 
-> **Provenance:** re-anchored to v1.1.33, 2026-12-29. 37 cases, each an Input and yes/no Asserts; an assert only a judge can decide starts with `JUDGE`. Not run,
+> **Provenance:** re-anchored to v2.0.0, 2026-12-31. 37 cases, each an Input and yes/no Asserts; an assert only a judge can decide starts with `JUDGE`. Not run,
 > except where a case names its native twin (`RESULTS.md`). Numbers 13, 29 and 34 are retired with the features they tested.
 
 ## Contents

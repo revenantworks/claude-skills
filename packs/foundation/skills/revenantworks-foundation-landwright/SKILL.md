@@ -4,7 +4,7 @@ description: Gets finished work onto main on GitHub and proves it arrived. Tests
 license: Apache-2.0
 compatibility: 'Ships no code. Needs git; the pull request, checks, merge and run-on-main steps need the GitHub CLI (gh). Without gh a land stops at the pushed branch and reports the rest as not done. Optional: gatewarden''s ci_stamp and push_gate scripts (absent, the exit code of the local run is the verdict, written in the report). Never force-pushes; never tags, releases or publishes without the owner''s go. No packages; no network beyond git and gh.'
 metadata:
-  version: "1.1.33"
+  version: "2.0.0"
   profile: standalone
   pack: foundation
   brand: revenantworks

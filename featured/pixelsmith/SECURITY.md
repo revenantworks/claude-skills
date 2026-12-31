@@ -4,6 +4,7 @@
 
 | Line | Security fixes until |
 |---|---|
+| 2.x | 2027-11-23 |
 | 1.x | 2027-11-23 |
 | older | none (end-of-life) |
 

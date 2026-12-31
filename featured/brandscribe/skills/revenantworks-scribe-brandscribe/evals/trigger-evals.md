@@ -1,6 +1,6 @@
 # Trigger evals — brandscribe
 
-Provenance: brandscribe v1.1.23. The rows with a native case ran under `claude plugin eval`; results are in `RESULTS.md`. An early draft of rows Y1 to Y9, Y11, Y12 and N1 to N12 was judged once, cold, on one model on 2026-10-01, and all agreed; the description has changed since. No other row was run. Read each query against the name and description only.
+Provenance: brandscribe v1.1.23. The rows with a native case ran under `claude plugin eval`; results are in `RESULTS.md`. An early draft of rows Y1 to Y9, Y11, Y12 and N1 to N12 was judged once, cold, on one model on 2026-10-01, and all agreed; the description has changed since. No other row was run. Read each query against the name and description only. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 Counts: 39 queries (14 should, 25 should-not, 5 pairs)
 

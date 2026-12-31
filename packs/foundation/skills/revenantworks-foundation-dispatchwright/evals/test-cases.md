@@ -2,7 +2,7 @@
 
 Provenance: written for revenantworks-foundation-dispatchwright 1.2.0, re-anchored to v1.2.57 and rewritten on 2026-12-29
 for the shorter skill. 42 cases. Each has an input and checks with a yes or no answer. T1, T2 and T3 are turns of one
-conversation. What was run and what was not is in RESULTS.md.
+conversation. What was run and what was not is in RESULTS.md. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## Contents
 

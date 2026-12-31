@@ -4,7 +4,7 @@ description: Finds what is wrong with a screen by measuring it, before your user
 license: Apache-2.0
 compatibility: Optional - Python 3.9 or later runs scripts/ui_check.py (standard library only) and scripts/probe.py (needs Playwright for Python and its Chromium, which the user installs). Without one, its step reports NOT-RUN and work goes on from source, screenshots or a description. The probe loads the page the user names plus what that page requests, and sends nothing. Named siblings are never required.
 metadata:
-  version: "1.3.28"
+  version: "2.0.0"
   profile: standard
   pack: gamedev
   brand: revenantworks

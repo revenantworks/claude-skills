@@ -1,7 +1,7 @@
 # Test cases: revenantworks-gamedev-godotsmith
 
 Provenance: written for revenantworks-gamedev-godotsmith v1.1.19, checked against its shorter pages on 2026-12-29. 61 cases in nine
-groups. None was run by hand. Those marked *native* have a folder that `claude plugin eval` runs.
+groups. None was run by hand. Those marked *native* have a folder that `claude plugin eval` runs. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 Each case names the behaviour asserted, the input, and what a pass looks like. A case fails
 if the run produces the right answer for the wrong reason, so every expectation names the

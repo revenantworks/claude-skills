@@ -1,7 +1,7 @@
 {
   "name": "whisperrunner",
   "displayName": "Revenantworks Whisperrunner",
-  "version": "1.0.7",
+  "version": "2.0.0",
   "description": "Turns local audio and video into text and subtitles with whisper.cpp, and cuts recordings into clips with FFmpeg. Shows whether the graphics card did the work, and checks each transcript for gaps and loops. Use it to transcribe, caption or subtitle a recording, meeting or podcast on this machine; to pick a Whisper model; when a transcript is empty, short or repeating; to cut a clip, make it vertical, burn in captions, set the loudness, find moments or write chapters; or to line up a recorded playtest with the game's log. Or say whisperrunner. Nothing is uploaded or downloaded. Voice-overs are comfyrunner's; titles commscribe's; game audio soundsmith's; narrated films filmscribe's.",
   "author": {
     "name": "Revenantworks"

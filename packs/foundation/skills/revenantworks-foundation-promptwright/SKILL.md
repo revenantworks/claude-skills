@@ -4,7 +4,7 @@ description: Writes, fixes and checks prompts (system prompts, templates, agent 
 license: Apache-2.0
 compatibility: Text only. Ships no code, installs nothing and writes no files. Uses web search only to check a model name that is past its date, or an outside fact the prompt needs.
 metadata:
-  version: "1.0.7"
+  version: "2.0.0"
   profile: standalone
   pack: foundation
   brand: revenantworks

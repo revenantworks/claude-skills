@@ -4,7 +4,7 @@ description: Splits a job that is too big for one conversation into small units,
 license: Apache-2.0
 compatibility: Works with any AI coding tool that can start sub-agents; without them a run ends at the plan. Git is needed to prove a unit is done. Optional Python scripts, standard library only - ledger_row.py, suite_slot.py, tracker_sync.py, worktree_remove.py. Writes a ledger and unit briefs in the repo's .dispatch folder. Units commit locally and pushes go to origin only. In Claude Code it can read ~/.claude/usage-windows.json; elsewhere it asks for the usage figure.
 metadata:
-  version: "1.2.57"
+  version: "2.0.0"
   profile: standalone
   pack: foundation
   brand: revenantworks

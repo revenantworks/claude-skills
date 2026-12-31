@@ -4,7 +4,7 @@ description: Decides where a standing rule for your AI belongs, writes the file,
 license: Apache-2.0
 compatibility: Works with any AI tool. Ships no code. Writes config files only on build, after your yes, and the definition of a scheduled task only on emit; it never schedules, turns on or runs one. Without file tools it gives you blocks to paste. Web search only for refresh.
 metadata:
-  version: "1.0.11"
+  version: "2.0.0"
   profile: standalone
   pack: foundation
   brand: revenantworks

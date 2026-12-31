@@ -2,7 +2,7 @@
 
 Counts: 33 queries (17 should, 16 should-not, 7 pairs)
 
-Provenance: commscribe v1.0.8. The rows with a native case ran under `claude plugin eval`; results are in `RESULTS.md`. An early draft of 24 rows was judged once, cold, on one model on 2026-10-01, and all agreed; the description has changed since. No other row was run. Read each query against the name and description only.
+Provenance: commscribe v1.0.8. The rows with a native case ran under `claude plugin eval`; results are in `RESULTS.md`. An early draft of 24 rows was judged once, cold, on one model on 2026-10-01, and all agreed; the description has changed since. No other row was run. Read each query against the name and description only. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## Should fire (17)
 

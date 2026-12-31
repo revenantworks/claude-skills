@@ -1,6 +1,6 @@
 # Test cases — brandscribe
 
-Provenance: brandscribe v1.1.23. Cases marked "native" ran under `claude plugin eval`; results are in `RESULTS.md`. The others were written and never run. Every fixture is an invented brand. `Without:` says what an answer without the skill is expected to miss.
+Provenance: brandscribe v1.1.23. Cases marked "native" ran under `claude plugin eval`; results are in `RESULTS.md`. The others were written and never run. Every fixture is an invented brand. `Without:` says what an answer without the skill is expected to miss. **Re-anchored to v2.0.0, 2026-12-31:** rewritten for version 2.
 
 ## T1 — no definition, apply asked (native `no-definition-apply`)
 

@@ -2,7 +2,7 @@
 
 Counts: 24 queries (13 should, 11 should-not, 3 pairs)
 
-Provenance: re-anchored to v1.1.5, 2026-12-29. **Not run against the current description.** Give a fresh model only the names and descriptions
+Provenance: re-anchored to v2.0.0, 2026-12-31. **Not run against the current description.** Give a fresh model only the names and descriptions
 of the pack's skills, ask which one starts for each query, and compare with the Expected column.
 
 | # | Query | Expected | Nearest sibling / note |

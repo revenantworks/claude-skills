@@ -4,7 +4,7 @@ description: Proves that a Godot 4 project really works, from the engine's real 
 license: Apache-2.0
 compatibility: Needs Godot 4 and GUT to run tests. Ships one Python script, scripts/godot_check.py (standard library only), which runs the import, the linter if installed, and the tests, and prints the counts. It needs Python 3 and a shell. Without a shell the skill reads committed logs and settings and marks every check NOT-RUN. No packages, no network. Writes to the project only in intake, after a yes.
 metadata:
-  version: "1.1.19"
+  version: "2.0.0"
   profile: standard
   pack: gamedev
   brand: revenantworks

@@ -4,7 +4,7 @@ description: Checks someone else's skill, plugin, MCP server, GitHub Action or A
 license: Apache-2.0
 compatibility: Python 3.11 or later for the scripts (older versions hold every TOML config), git for the clone and for revet. Optional, never installed here - skillspector, zizmor, pinact, OpenSSF Scorecard. The sandbox entry needs Windows 10 or 11 Pro. Without a shell it walks the list by hand and cannot give a PASS. Network only to clone the candidate and read its public data. Other skills are named, never required.
 metadata:
-  version: "1.0.21"
+  version: "2.0.0"
   profile: standard
   pack: warden
   brand: revenantworks

@@ -4,7 +4,7 @@ description: Checks that small game art can still be read when the player zooms 
 license: Apache-2.0
 compatibility: 'Works from text alone. Optional - a tool that can open an image, to score a screenshot; Python 3.9 or later to run scripts/pixel_post.py, standard library only. No packages, no network. Siblings brandscribe, godotsmith, comfyrunner, uismith and soundsmith are named, never required.'
 metadata:
-  version: "1.0.7"
+  version: "2.0.0"
   profile: standard
   pack: gamedev
   brand: revenantworks

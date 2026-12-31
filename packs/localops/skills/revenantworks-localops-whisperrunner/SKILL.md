@@ -4,7 +4,7 @@ description: Turns local audio and video into text and subtitles with whisper.cp
 license: Apache-2.0
 compatibility: Transcripts need whisper-cli from whisper.cpp (a Vulkan build for GPU work; references/install-walkthrough.md) and a GGML model. Clips, and any audio but 16 kHz mono 16-bit WAV, need FFmpeg and FFprobe. Python 3 runs scripts/whisper_run.py, transcript_check.py, clip.py and gpu_preflight.py (run, not read). Without a shell it hands back commands and marks checks NOT-RUN. No packages, no network. Siblings are named, never required.
 metadata:
-  version: "1.0.7"
+  version: "2.0.0"
   profile: standard
   pack: localops
   brand: revenantworks

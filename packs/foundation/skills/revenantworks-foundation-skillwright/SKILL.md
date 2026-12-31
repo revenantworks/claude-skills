@@ -4,7 +4,7 @@ description: Builds and checks skills for AI coding tools (the SKILL.md, its pag
 license: Apache-2.0
 compatibility: Text only, ships no scripts and needs no package. Uses web search to look at rivals and current rules, and file tools to write the skill; without them it works from its own dated rubric and gives the files in the chat. In an audit it may run the scripts of your own skill on made-up input. Writes only the skill you asked for, after your yes.
 metadata:
-  version: "1.0.25"
+  version: "2.0.0"
   profile: standalone
   pack: foundation
   brand: revenantworks

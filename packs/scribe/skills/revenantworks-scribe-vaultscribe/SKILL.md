@@ -4,7 +4,7 @@ description: Sets up and runs a knowledge vault that an AI keeps for you. You sa
 license: Apache-2.0
 compatibility: Works alone in any AI tool that can read and write files. Two scripts, scripts/vault_lint.py (reads only) and scripts/vault_snapshot.py (writes only new files under raw/snapshots/), need Python 3 and nothing else, and use no network; setup copies them into the vault's tools/. Without Python or a shell the same checks run by hand and the script is reported as NOT-RUN. Git is optional. Skills named here are pointers, never required.
 metadata:
-  version: "1.0.15"
+  version: "2.0.0"
   profile: standard
   pack: scribe
   brand: revenantworks

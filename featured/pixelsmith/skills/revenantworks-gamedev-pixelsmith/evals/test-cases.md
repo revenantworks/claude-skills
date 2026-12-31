@@ -2,7 +2,7 @@
 
 17 cases: every entry, the path without pictures, the contrast arithmetic, the refusals, planted instructions, and 3D (Cases 15-17).
 
-Provenance: re-anchored to v1.0.7, 2026-12-29. **Not run on this text.** What was traced by hand on older texts stands in `evals/RESULTS.md`.
+Provenance: re-anchored to v2.0.0, 2026-12-31. **Not run on this text.** What was traced by hand on older texts stands in `evals/RESULTS.md`.
 
 Each case has an **Input** and an **Assert**, mechanical checks on the output. `<no-draw>` means the run delivered no image and claimed none.
 
