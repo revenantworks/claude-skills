@@ -15,7 +15,7 @@ invent a palette or a spec. pixelsmith not installed: the user supplies the spec
 3. **Render** through the four guards. **One object per picture**: a whole scene goes back to be split into one brief per sprite. Make as many candidates as the brief says, else three, with seeds base, base + 1, base + 2.
    Keep one LoRA weight and one reference image across the set.
 4. **Record** each candidate from the submitted workflow: checkpoint, LoRA and weight, sampler, scheduler, steps, CFG, seed, VAE and the model's licence. A licence nobody has stated is `unknown`, never a guess.
-5. **Hand over.** Run pixelsmith's `scripts/pixel_post.py` on each candidate and pass the survivors to `pixelsmith test`. Its first screening is not the acceptance.
+5. **Hand over.** Run a grid detector on each candidate first (proper-pixel-art, MIT), then pixelsmith's `scripts/pixel_post.py` with `--factor 1`. Use a fixed `--factor` only when the grid is known to be even. No detector installed: say so and use the fixed factor. Pass the survivors to `pixelsmith test`. Its first screening is not the acceptance.
 
 ## What goes back
 

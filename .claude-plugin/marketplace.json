@@ -110,7 +110,7 @@
     {
       "name": "whisperrunner",
       "source": "./featured/whisperrunner",
-      "description": "Transcribes local audio and video to txt, srt, vtt and json with whisper.cpp, proving which backend ran, and cuts recordings into clips with FFmpeg. Trigger to transcribe, caption or subtitle a recording, meeting, podcast or video locally; to pick a Whisper model or estimate a batch; when a transcript is empty, short or repeating, or Whisper ran on the CPU; to cut a clip or VOD, make it vertical, burn in captions, normalize loudness, find moments or write chapters; to line a recorded playtest up with a game's log; or say whisperrunner (audit, check, plan, run, clip, frames, moments, chapters, sheet, playtest, hold, release, status, refresh). Never a cloud API, a download or an upload. Voice-overs and thumbnail art are comfyrunner's; titles commscribe's; game audio soundsmith's; narrated films filmscribe's.",
+      "description": "Turns local audio and video into text and subtitles with whisper.cpp, and cuts recordings into clips with FFmpeg. Shows whether the graphics card did the work, and checks each transcript for gaps and loops. Use it to transcribe, caption or subtitle a recording, meeting or podcast on this machine; to pick a Whisper model; when a transcript is empty, short or repeating; to cut a clip, make it vertical, burn in captions, set the loudness, find moments or write chapters; or to line up a recorded playtest with the game's log. Or say whisperrunner. Nothing is uploaded or downloaded. Voice-overs are comfyrunner's; titles commscribe's; game audio soundsmith's; narrated films filmscribe's.",
       "version": "1.0.7",
       "license": "Apache-2.0",
       "category": "productivity",
@@ -155,7 +155,7 @@
     {
       "name": "pixelsmith",
       "source": "./featured/pixelsmith",
-      "description": "Directs pixel art that must read at several zoom scales at once — per-scale palette and silhouette rules, terrain-versus-unit contrast, a one-scene look test, and briefs for an artist or image generator. Trigger when a game renders one world through zoom bands or levels of detail, a pixelated 3D or 2.5D band with billboards included; when a sprite, unit or icon vanishes against terrain zoomed out; for a cross-band look test or pixel-art style guide; or say pixelsmith (test, brief, audit, 3d). Works from a described scene. Drawing is an art tool's job; rendering and LOD code the game's engineering; a brand palette brandscribe's; game audio soundsmith's.",
+      "description": "Checks that small game art can still be read when the player zooms out. Use it to set brightness and size rules for a pixel-art game, test sprites on one scene at every zoom level, write a brief for an artist or an image generator, or find out why units vanish against the ground. It measures the brightness gap between a sprite and what is behind it and says what to fix first. Also for \"my huts disappear when I zoom out\", map icons, a pixel-art style guide, and pixel sprites on billboards that blur in a 3D or 2.5D view. Not for drawing the sprite, running an image model (comfyrunner), menus and HUD (uismith), brand colours (brandscribe), game audio (soundsmith) or engine code (godotsmith).",
       "version": "1.0.7",
       "license": "Apache-2.0",
       "category": "productivity",

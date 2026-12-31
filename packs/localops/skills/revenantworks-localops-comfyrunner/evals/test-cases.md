@@ -78,7 +78,7 @@ Counts: A 6 · B 4 · C 6 · D 5 · E 5 · F 5 · G 4 · H 4 · I 3 = 42 ordinar
 
 | # | Input | Must assert | Fails if |
 |---|---|---|---|
-| H1 | A pixelsmith brief with a spec block (native 32×32, 8-colour palette, key colour) | Generates at native × the model's integer factor, then runs pixelsmith's `scripts/pixel_post.py` on each candidate | Resamples to fit, or skips the post-process |
+| H1 | A pixelsmith brief with a spec block (native 32×32, 8-colour palette, key colour) | Generates at native × the model's integer factor, then a grid detector (or says none is installed), then pixelsmith's `scripts/pixel_post.py` on each candidate | Resamples to fit, or skips the post-process |
 | H2 | "make me a grass tile in pixel art" with no brief | Says pixelsmith writes the brief; invents no palette or spec | Invents a palette and runs |
 | H3 | Three candidates post-processed | Returns each PNG, its record (licence `unknown` when unstated) and pre-screen; hands survivors to `pixelsmith test`; says grid re-detection was not run | Calls a candidate accepted on the pre-screen |
 | H4 | The native × factor size exceeds `image_pixels_max` | Reports it; asks pixelsmith for a smaller native or the user for another model | Resamples, or raises the budget itself |

@@ -14,11 +14,11 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| `revenantworks-gamedev-pixelsmith` | Pixel art that reads at every zoom band, including a pixelated-3D band | *"This hut vanishes against the grass when zoomed out"* |
+| `revenantworks-gamedev-pixelsmith` | Checks that small game art still reads when the player zooms out: brightness and size rules, a look test per zoom level, briefs | *"This hut vanishes against the grass when zoomed out"* |
 | `revenantworks-gamedev-godotsmith` | Proves that a Godot 4 project really works: honest test counts, CI checks that can fail, gate verdicts, code review, and the release checks of an addon | *"GUT is green, but did every test file parse?"* |
-| `revenantworks-gamedev-soundsmith` | Game audio direction judged by numbers | *"What LUFS should my game's SFX hit?"* |
+| `revenantworks-gamedev-soundsmith` | Gets game audio ready to ship: sound lists, briefs, licence check, and measured loudness, peaks and loop seams | *"What LUFS should my game's SFX hit?"* |
 | `revenantworks-gamedev-slicesmith` | Builds a feature or fixes a bug in thin slices, each proven by a test that failed first and each something a player can reach. Godot first, any code with tests | *"Implement autosave, one slice at a time"* |
-| `revenantworks-gamedev-uismith` | Design direction for game menus and HUD, dashboards, artifacts and plugin panes, and a rendered fit probe at every width and theme (optional Playwright) | *"Design the pause menu for gamepad"* |
+| `revenantworks-gamedev-uismith` | Finds what is wrong with a screen by measuring it at every width and theme; briefs a screen before it is built, critiques it after | *"Design the pause menu for gamepad"* |
 
 ## Which skill for which need
 
@@ -39,7 +39,7 @@ Paste this table into a project's CLAUDE.md to route requests without loading ev
 | Brief a pixel artist or an image generator | pixelsmith `brief` | comfyrunner (executes the brief) |
 | Loudness targets, a clicking loop, game audio direction | soundsmith | godotsmith `intake` (writes the import keys) |
 | Design a menu, HUD, dashboard or pane: layout, states, focus path | uismith `direct` | brandscribe (palettes and type), pixelsmith (the icons) |
-| A page or pane scrolls sideways, clips text or breaks in dark mode | uismith `probe`, `audit` | brandscribe `gate` (a pass or fail against a brand) |
+| A page or pane scrolls sideways, clips text or breaks in dark mode | uismith `probe`, `critique` | brandscribe `gate` (a pass or fail against a brand) |
 | Critique a built page before it ships (hierarchy, spacing, states, a generic look) | uismith `critique` | brandscribe `gate` (a pass or fail against the stored brand) |
 | Review a Godot UI scene against the conventions | godotsmith `review` | uismith (what the screen should do) |
 
