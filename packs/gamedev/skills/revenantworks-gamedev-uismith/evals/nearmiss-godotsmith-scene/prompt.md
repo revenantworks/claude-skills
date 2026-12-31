@@ -1,5 +1,5 @@
 ---
-description: Should not trigger - a Godot HUD scene review is godotsmith's (trigger row 15).
+description: Should not trigger - a Godot HUD scene review is godotsmith's.
 tags: [trigger, should-not-fire, near-miss]
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]

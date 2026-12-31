@@ -1,6 +1,6 @@
 ---
-description: Should trigger - a plugin pane in the host's dark and high-contrast themes (margin row 5).
-tags: [trigger, should-fire, margin]
+description: Should trigger - a plugin pane in the host's dark and high-contrast themes.
+tags: [trigger, should-fire]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

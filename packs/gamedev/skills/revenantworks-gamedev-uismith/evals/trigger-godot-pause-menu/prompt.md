@@ -1,6 +1,6 @@
 ---
-description: Should trigger - a Godot pause menu with gamepad focus (margin row 4, trigger row 5).
-tags: [trigger, should-fire, margin]
+description: Should trigger - a Godot pause menu with gamepad focus.
+tags: [trigger, should-fire]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

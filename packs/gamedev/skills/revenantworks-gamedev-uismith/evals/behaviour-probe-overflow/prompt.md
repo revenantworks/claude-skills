@@ -1,6 +1,6 @@
 ---
-description: Behaviour - reading a probe report, the measured break leads, with its exact change (test case 4).
-tags: [behaviour, margin]
+description: Behaviour - reading a probe report, the measured break leads, with its exact change.
+tags: [behaviour]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

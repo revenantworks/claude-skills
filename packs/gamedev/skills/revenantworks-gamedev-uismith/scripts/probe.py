@@ -50,7 +50,7 @@ INSTALL_MESSAGE = (
     "uismith probe: NOT-RUN - Playwright for Python or its Chromium build is missing.\n"
     "Install them yourself (this script never installs anything):\n"
     "    pip install playwright\n"
-    "    playwright install\n"
+    "    playwright install chromium\n"
     "Then run the same probe command again. Every row is NOT-RUN until then."
 )
 
@@ -407,7 +407,13 @@ class _Parser(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = _Parser(prog="probe.py", description="Rendered fit at every width and theme (uismith).")
+    p = _Parser(prog="probe.py", description="Rendered fit at every width and theme (uismith).",
+                formatter_class=argparse.RawDescriptionHelpFormatter,
+                epilog="examples:\n"
+                       "  python scripts/probe.py page.html\n"
+                       "  python scripts/probe.py http://localhost:8000 --widths 320,1440 --themes light,dark\n"
+                       "  python scripts/probe.py app.html --view hash:/settings --out shots\n"
+                       "exit codes: 0 pass, 1 finding or a row not run, 2 Playwright missing, 3 usage error")
     p.add_argument("target", help="a local HTML file or an http(s) URL you started")
     p.add_argument("--widths", default=",".join(map(str, DEFAULT_WIDTHS)),
                    help="comma list of CSS px widths (default 320,375,768,1024,1440)")
@@ -525,9 +531,9 @@ SKELETON_NAME = "_host-skeleton.html"
 def host_skeleton(html: str, folder_uri: str) -> str | None:
     """The page with the host's skeleton in front, or None when it already has a doctype.
 
-    claude.ai serves an artifact inside its own skeleton (doctype, charset, viewport). A saved
-    page without one renders in quirks mode at desktop width with mojibake (observation 0657,
-    three hits), so the probe measures what the host would serve. <base> keeps relative links.
+    Many hosts serve a page inside their own skeleton (doctype, charset, viewport). A saved
+    page without one renders in quirks mode at desktop width with broken
+    characters, so the probe measures what the host would serve. <base> keeps relative links.
     """
     if has_doctype(html.lstrip("﻿")):
         return None
@@ -1066,7 +1072,11 @@ def main(argv: list[str] | None = None) -> int:
         print(INSTALL_MESSAGE, file=sys.stderr)
         return EXIT_MISSING
     out_dir = Path(args.out) if args.out else default_out_dir()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        print(f"uismith probe: usage error - cannot use --out {out_dir}: {err.strerror}", file=sys.stderr)
+        return EXIT_USAGE
     url, skeleton_note = prepare_target(url, path, out_dir, args.bare)
     if skeleton_note:
         print(f"uismith probe: {skeleton_note}", file=sys.stderr)
