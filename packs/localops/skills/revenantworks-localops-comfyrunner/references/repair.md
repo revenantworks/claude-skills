@@ -110,12 +110,13 @@ For work that will be sold, each model's licence is read before it is used, from
 **Downloads:** Civitai requires a signed-in account for file downloads (an anonymous request
 returns 401), so the user downloads through their manager and the skill verifies afterwards:
 SHA-256 against the API's published hash, and a safetensors header check (the first 8 bytes are
-the header length, then `{`). Hugging Face files can be fetched directly: pin the URL to the
+the header length, then `{`). Hugging Face files can be fetched directly, on
+the user's yes to the file, its source and its size: pin the URL to the
 repository's revision SHA, write to a `.part` file, hash while streaming, and move into place
 only on a match. A pickle-format file (`.pt`, `.pth`, `.ckpt`, `.pkl`) is opcode-scanned with
 `pickletools`, never loaded, before use: only tensor, numpy and collections globals pass.
 
-A duplicate download (`name (1).safetensors`) is byte-compared before removal; the manager's
+A duplicate download (`name (1).safetensors`) is byte-compared, and removed only on the user's yes; the manager's
 metadata sidecars may sit on the duplicate, so restore them with the manager's metadata scan.
 
 Launch settings (attention, a slow first run on AMD): `comfy-api.md`, "Launch flags are the user's".

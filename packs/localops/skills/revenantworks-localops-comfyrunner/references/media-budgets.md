@@ -107,9 +107,9 @@ lowers decode memory at a small speed cost.
 - sampler `steps` capped at 8, a two-stage split moved with them; `filename_prefix` moved under `comfyrunner-test/`;
 - every video decode tiled with the section 5 values.
 
-Run it, then `workflow_guard.py WF --baseline TEST.json --baseline-seconds S` with the
-test's wall time from `/history`. The projection is a range:
-`full steps × (S ÷ test steps) × work ratio^p`, with p = 1 (low, linear) and p = 2 (high,
+Run it, then `workflow_guard.py WF --baseline TEST.json --baseline-seconds TEST_SECONDS` with
+the test's wall time (`wall_seconds` from `wait`). The projection is a range:
+`full steps × (TEST_SECONDS ÷ test steps) × work ratio^p`, with p = 1 (low, linear) and p = 2 (high,
 attention). The per-step figure includes load and decode, so it is an upper bound per
 step; the range is wide on purpose. Against `max_run_minutes`: low bound over → `reduce`;
 high bound over → `ask`; the guard's verdict moves with it. A test that errors, or decodes wrong (black frames, tiling
@@ -120,11 +120,12 @@ at the same size, already finished cleanly on this machine and the user says so.
 
 ## 7. The lease: how long, and the RAM figure
 
-`comfy_client.py lease take --purpose "…" --minutes N --est-ram-gib R`: N is longer than the projection's high bound. On a long run renew it with `--lease-started S`; a renewal keeps the
-estimates.
+`comfy_client.py lease take --purpose "…" --minutes N --est-ram-gib R`: N is longer than the projection's high bound. The test's lease is 60 minutes, so renew it before the full run
+with `--lease-started LEASE`; a renewal counts N from now and keeps the estimates. `wait` renews nothing. Your own lapsed lease can be renewed the same way, unless someone else took the card.
 
 **RAM in the lease.** R is at least the sum of the workflow's model files (checkpoint, text encoders, VAE), because each loads through system RAM and offloaded weights stay there, plus a few
-GiB for a video decode. State the figure and how it was summed. Without it the lease says "unknown", and a program that reads the lease before it takes RAM has to ask or refuse.
+GiB for a video decode. State the figure and how it was summed.
+The server lists the files without their sizes, so ask the user for the sizes or for a total; never guess one. Without it the lease says "unknown", and a program that reads the lease before it takes RAM has to ask or refuse.
 
 Without the `lms` command, unload a named LM Studio model with `POST /api/v1/models/unload` and its instance id.
 

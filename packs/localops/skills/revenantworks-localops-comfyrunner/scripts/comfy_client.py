@@ -7,32 +7,33 @@ submit or free while ComfyUI has work queued, and it has no interrupt command
 at all, because interrupting a render mid-decode is the state the recorded
 crash came from.
 
-Example (S is the `started` value that `lease take` prints):
+Example (LEASE is the `started` value that `lease take` prints):
   python scripts/comfy_client.py lease take --purpose "clip" --minutes 60
-  python scripts/comfy_client.py submit clip.json --verdict guard.json --lease-started S
+  python scripts/comfy_client.py submit clip.json --verdict guard.json --lease-started LEASE
 
 Subcommands:
   stats                         /system_stats (VRAM, versions) and /queue counts
   nodes WORKFLOW                every class_type in the workflow checked against /object_info
   nodes --all --save-info FILE  the server's whole /object_info, for a batch runner guarding many graphs
-  submit WORKFLOW --verdict GUARD.json --lease-started S [--confirmed]
+  submit WORKFLOW --verdict GUARD.json --lease-started LEASE [--confirmed]
                                 POST /prompt; refuses when the queue is busy, without this session's
-                                own live lease (S from `lease take`), and unless GUARD.json
+                                own live lease (LEASE from `lease take`), and unless GUARD.json
                                 (workflow_guard.py's JSON; its hash must match this workflow) reads
                                 go, or ask with --confirmed once the user has answered each ask;
                                 --expect-prompt FILE also refuses unless a positive text in the graph
                                 contains that file's text (a template's own prompt is caught here)
   wait PROMPT_ID [--timeout S] [--interval S]
                                 reads /history/{id} until done or timeout; never interrupts
-  free --lease-started S        POST /free {"unload_models": true, "free_memory": true}; refuses when busy
+  free --lease-started LEASE    POST /free {"unload_models": true, "free_memory": true}; refuses when busy
                                 or without this session's own lease
   upload FILE                   POST /upload/image (an input image for image-to-video)
   fetch PROMPT_ID --out DIR     every output of a finished prompt, read from /history and saved by /view
                                 (bare basenames only), so no shell download tool is needed
   lease take --purpose TEXT [--minutes N] | lease release
                                 the pack-shared GPU lease (references/gpu-seam.md), holder "comfyrunner".
-                                take prints `started`: pass it back as --lease-started to renew, submit
-                                or release; without it the lease is another session's
+                                take prints `started`: pass it back as --lease-started to renew (also
+                                after it lapsed, while nobody else took it), submit or release; without
+                                it the lease is another session's
 
 Common: --host 127.0.0.1 --port 8188. Exit code 0: done. 1: the call could not be made, a file could
 not be read, the render ended in an error, or something asked for is missing. 2: refused, or not finished yet.
@@ -180,12 +181,13 @@ def change_lease(a) -> dict:
             return {"released": True}
         return {"released": False, "why": f"lease is {state}, not this session's; left as is (pass --lease-started with "
                 "the value `lease take` printed)", "content": cur}
-    if state in ("held", "stale"):
+    own = is_ours(cur, a.lease_started)  # lapsed or not: a render can outlive its lease
+    if state in ("held", "stale") and not own:
         return {"taken": False, "state": state, "content": cur,
                 "why": "held by another holder or session, or stale: never taken over; the user clears a stale "
                 "lease. To renew your own, pass --lease-started"}
     path.parent.mkdir(parents=True, exist_ok=True)
-    kept = cur if state == "ours" else {}
+    kept = cur if own else {}
     new = new_lease(a.purpose or kept.get("purpose"), a.minutes, now, kept.get("started"),
                     a.est_vram_gib, a.est_ram_gib)
     for key in ("est_vram_bytes", "est_ram_bytes", "device"):  # a renewal keeps what was not given again
@@ -194,7 +196,7 @@ def change_lease(a) -> dict:
     tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}")  # a reader never meets half a file
     tmp.write_text(json.dumps(new, indent=2), encoding="utf-8")
     os.replace(tmp, path)
-    out = {"taken": True, "renewed": state == "ours", "lease": new}
+    out = {"taken": True, "renewed": own, "lease": new}
     if new["est_ram_bytes"] is None:
         out["note"] = ("est_ram_bytes unknown: programs that read it before taking RAM ask or refuse; pass "
                        "--est-ram-gib (references/media-budgets.md, 'RAM in the lease')")
@@ -300,8 +302,8 @@ def run(a) -> dict:
             return {"submitted": False, "why": "ComfyUI is busy; wait or hand back, never interrupt", "queue": b}
         state = lease_decision(read_lease(), datetime.now(timezone.utc), a.lease_started)
         if state != "ours":
-            return {"submitted": False, "why": f"the GPU lease is {state}, not this session's: run the pre-flight and "
-                    "`lease take`, then pass the `started` it prints as --lease-started"}
+            return {"submitted": False, "why": f"the GPU lease is {state}, not a live one of this session: run the pre-flight "
+                    "and `lease take` (your own lapsed lease: with its --lease-started), then pass the `started` it prints as --lease-started"}
         if not getattr(a, "verdict", None):
             return {"submitted": False, "why": "no --verdict: run workflow_guard.py WF > GUARD.json first"}
         raw = Path(a.target).read_bytes()  # one read: the bytes that are hashed are the bytes that are sent

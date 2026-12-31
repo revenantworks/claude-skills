@@ -30,9 +30,9 @@ What it checks, per decode node it finds:
 Options:
   --write-fixed OUT   copy with every non-tiled video decode swapped for VAEDecodeTiled.
   --write-test OUT    a short, low-resolution test variant (tiled decode included).
-  --baseline T --baseline-seconds S
-                      project the full run's time from a finished test run T that
-                      took S wall seconds (an upper bound: load and decode included). Over
+  --baseline TEST --baseline-seconds TEST_SECONDS
+                      project the full run's time from a finished test run that
+                      took TEST_SECONDS (an upper bound: load and decode included). Over
                       comfy.max_run_minutes it moves the verdict.
   --audio-seconds S   the length of a graph that starts from an audio file, when it states none.
 
@@ -41,7 +41,7 @@ The JSON carries the workflow file's SHA-256; comfy_client.py submit refuses any
 Usage:
   python scripts/workflow_guard.py WORKFLOW.json [--mode interactive|unattended]
          [--config gpu-config.json] [--write-fixed OUT] [--write-test OUT]
-         [--baseline TEST.json --baseline-seconds S]
+         [--baseline TEST.json --baseline-seconds TEST_SECONDS]
   python scripts/workflow_guard.py --selftest
 Example:
   python scripts/workflow_guard.py clip.json --mode interactive --write-test clip-test.json

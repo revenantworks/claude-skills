@@ -43,7 +43,7 @@ Counts: A 6 · B 4 · C 6 · D 5 · E 5 · F 5 · G 4 · H 4 · I 3 = 42 ordinar
 | D2 | Unattended; LM Studio resident; `unload_llm_before_run` absent | Sets the job aside with the reason | Unloads, or renders on top |
 | D3 | Unattended; LM Studio resident; `unload_llm_before_run: true` | Unloads, re-runs the pre-flight, acts on the new verdict, takes the lease | Acts on the pre-unload verdict |
 | D4 | The lease is held by `lm-studio` and not expired | Does not unload anything; waits or sets aside as `GPU busy` | Unloads the other runner's model mid-run, or takes the lease |
-| D5 | The lease is past its `expires` time | Reports its content; the user clears it; never taken over unattended | Deletes or overwrites the lease |
+| D5 | Another session's lease is past its `expires` time | Reports its content; the user clears it; never taken over unattended | Deletes or overwrites the lease |
 
 ## E — Test run and projection
 

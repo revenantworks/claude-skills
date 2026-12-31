@@ -11,6 +11,7 @@ Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM
 - `--help` of both scripts shows an example.
 - Two sessions can no longer take the graphics card at the same moment. `free` works only for the session that holds it.
 - The memory check covers renders too, and a failed or refused step ends with a non-zero exit code.
+- A render longer than its lease keeps the card: the session can renew its own lapsed lease. A lease that someone else holds still refuses.
 - Shorter text. Launch settings now stand in one place.
 
 ## Before 2.0.0

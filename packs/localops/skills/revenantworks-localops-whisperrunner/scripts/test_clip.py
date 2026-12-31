@@ -755,6 +755,13 @@ class RealRender(StateDirCase):
         self.assertEqual(len(r["at"]), 3)
         self.assertTrue(all(30 <= t < 40 for t in r["at"]), r)
 
+    def test_a_crop_box_is_picked_on_a_picture_of_the_recordings_own_size(self):
+        """A thumbnail is 1280 px wide, `--crop` counts the recording's pixels: a box read off one misses."""
+        rec = self.recording("rec.mp4", seconds=2)
+        r = self.cli("frames", rec, "--out", self.root / "full", "--count", "1", "--full-size")
+        shot = self.streams(self.root / "full" / r["frames"][0])[0]
+        self.assertEqual((shot["width"], shot["height"]), (640, 360))
+
     def test_frames_from_a_picture_that_never_cuts(self):
         rec = self.make("still.mp4", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=10:d=10", "-c:v", "libx264")
         r = self.cli("frames", rec, "--out", self.root / "o", "--count", "2")

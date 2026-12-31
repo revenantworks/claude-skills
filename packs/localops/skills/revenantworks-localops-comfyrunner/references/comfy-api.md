@@ -98,7 +98,8 @@ restarts the server.**
 
 ## 6. Degrading without a shell
 
-Hand the user these, filled in, instead of running them:
+Hand the user these, filled in, instead of running them (on Windows write `curl.exe`: in Windows PowerShell
+`curl` is another command and `-s` fails):
 
 ```
 curl -s http://127.0.0.1:8188/system_stats

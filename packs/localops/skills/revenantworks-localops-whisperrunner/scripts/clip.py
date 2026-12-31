@@ -16,8 +16,9 @@ One render, one encode, any mix of changes
     Loudness alone copies the picture. With --srt it also writes a picture from inside the first caption.
     --encoder libx264|h264_amf|hevc_amf  --recorder idle|busy|unknown  --mode interactive|unattended
     --take-stale  --lease-started S (this session's own hold)
-  frames <in> --out <new folder> [--count 12] [--start S] [--end S]
-                                                        thumbnail candidates, spread over the stretch
+  frames <in> --out <new folder> [--count 12] [--start S] [--end S] [--full-size]
+                                                        thumbnail candidates, spread over the stretch, 1280 px
+                                                        wide; --full-size for picking a --crop box
 Planning (no render):
   chapters --marks <jsonl> (--duration S | --recording <file>) [--write <file>]
   moments [--marks <jsonl>] [--transcript <json>] [--keywords a,b] [--peaks-from <recording>]
@@ -724,7 +725,7 @@ def frames(inp: Path, out_dir: Path, opts: dict, ffmpeg: str, ffprobe: str) -> d
     names, times, missed = [], [], []
     for t in pick_times(cuts, start, end, opts["count"]):
         shot = out_dir / f"frame_{len(names) + 1:03d}.png"
-        why = grab(ffmpeg, inp, t, shot, ("-vf", "scale=1280:-2"))
+        why = grab(ffmpeg, inp, t, shot, () if opts["full_size"] else ("-vf", "scale=1280:-2"))
         if why:
             missed.append(f"{t:.2f} s: {why}")
         else:
@@ -776,6 +777,7 @@ def main(argv=None) -> int:
     c.add_argument("--start", help="seconds, MM:SS or HH:MM:SS")
     c.add_argument("--end")
     c.add_argument("--count", type=int, default=12)
+    c.add_argument("--full-size", action="store_true", help="the recording's own size: --crop counts these pixels")
     c = sub.add_parser("chapters")
     c.add_argument("--marks", required=True)
     c.add_argument("--duration", type=float)
@@ -836,7 +838,7 @@ def command(a) -> dict:
         return {"command": a.cmd, "verdict": "NOT-RUN", "reasons": ["FFmpeg/FFprobe not found; the user installs "
                 "them (references/install-walkthrough.md)"]}
     if a.cmd == "frames":
-        res = frames(Path(a.input), Path(a.out), {k: getattr(a, k) for k in ("start", "end", "count")}, ffmpeg, ffprobe)
+        res = frames(Path(a.input), Path(a.out), {k: getattr(a, k) for k in ("start", "end", "count", "full_size")}, ffmpeg, ffprobe)
     elif a.cmd == "clip":
         if all(getattr(a, k) in (None, "") for k in ("start", "end", "crop", "srt", "lufs")):
             return {"command": a.cmd, "verdict": "REFUSED", "reasons": ["nothing to change: name at least one of "

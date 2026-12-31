@@ -175,6 +175,29 @@ class LeasePerSession(TempState):
             self.assertEqual(out["lease"][key], first[key], key)
         self.assertEqual(out["lease"]["est_ram_bytes"], 24 * 1024 ** 3)
 
+    def test_a_lapsed_lease_is_renewed_by_its_own_session_only(self):
+        """A render longer than its lease: the session takes its own lease again, nobody else does."""
+        for holder, given in (("comfyrunner", None), ("comfyrunner", "other"), ("whisperrunner", "s1")):
+            self.write_lease(holder, minutes=-5)
+            before = self.lease()
+            out = self.cli("lease", "take", *(["--lease-started", given] if given else []))[1]
+            self.assertEqual((out["taken"], out["state"]), (False, "stale"), (holder, given))
+            self.assertEqual(self.lease(), before)
+        self.write_lease(minutes=-5, purpose="clip", est_ram_bytes=7)
+        code, out = self.cli("lease", "take", "--lease-started", "s1", "--minutes", 90)
+        self.assertEqual((code, out["taken"], out.get("renewed")), (0, True, True))
+        new = self.lease()
+        self.assertEqual((new["started"], new["purpose"], new["est_ram_bytes"]), ("s1", "clip", 7))
+        self.assertGreater(datetime.fromisoformat(new["expires"]), datetime.now(timezone.utc) + timedelta(minutes=80))
+
+    def test_a_lapsed_lease_that_another_program_took_stays_theirs(self):
+        for holder, started in (("whisperrunner", "s2"), ("comfyrunner", "s2")):
+            self.write_lease(holder, started=started)
+            before = self.lease()
+            code, out = self.cli("lease", "take", "--lease-started", "s1")
+            self.assertEqual((code, out["taken"], out["state"]), (2, False, "held"), holder)
+            self.assertEqual(self.lease(), before)
+
     def test_a_damaged_lease_is_stale_and_kept(self):
         for text in ('{"holder": "obsr', "[]", "{}"):
             self.file.write_text(text, encoding="utf-8")

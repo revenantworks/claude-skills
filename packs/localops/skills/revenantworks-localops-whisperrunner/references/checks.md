@@ -44,7 +44,7 @@ Run on the `-oj` transcript of every file, against the duration of the converted
 | Coverage | 0.75 | the last spoken segment ends before 75% of the audio | a cut-short decode ends early; a quarter of trailing silence or music is normal |
 | Repeat run | 4 | the same line more than 4 times in a row | the Whisper loop on silence repeats one line many times |
 | Dominant line | 0.5 | one line is over half of 8+ segments | catches a loop broken up by other lines |
-| Gap | 120 s | *warning only* | a long stretch with no text may be dropped speech or real silence; a person listens |
+| Gap | 120 s | *warning only* | a long stretch with no text, the start and the end included, may be dropped speech or real silence; a person listens |
 
 The defaults are proposals with reasons. The user overrides them in `whisperrunner.json`
 (`check` key) and every report names the values used.
@@ -121,7 +121,7 @@ interactive runs report it; unattended runs refuse.
 Hand the user the commands and mark every check NOT-RUN:
 
 ```
-ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <name>.wav
+ffmpeg -nostdin -n -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <name>.wav
 <whisper-cli> -m <model> -f <name>.wav -of <name> -l auto -ng -otxt -osrt -ovtt -oj > <name>.whisper.log 2>&1
 ```
 
