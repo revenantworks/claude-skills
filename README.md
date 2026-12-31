@@ -41,16 +41,17 @@ Pick **one** way. A skill that is installed twice is listed twice, and the older
 | claude.ai and Cowork | **Plugins → Add → Add marketplace**, enter `revenantworks/agent-skills`, then add a pack |
 | By hand | copy a folder from `packs/<pack>/skills/` to `~/.claude/skills/` (Claude Code) or `~/.agents/skills/` (Codex, Antigravity, Grok Build) |
 
-The full test set ran in Claude Code. In the other three, the skills were tried with five requests: Antigravity and Grok Build
-opened the right skill each time, Codex three times out of five. If a skill stays closed, name it in your request.
+The full test set ran in Claude Code. In Codex, Antigravity and Grok Build the skills were tried with five requests:
+Antigravity and Grok Build opened the right skill each time, Codex three times out of five. In LM Studio they were tried by hand and with five
+local models: the larger ones mostly opened the right skill, the smallest once in six. If a skill stays closed, name it in your request.
 [All results](docs/skills-test-gate.md).
 
-| | Claude Code | Codex | Antigravity | Grok Build |
-|---|---|---|---|---|
-| Opened the right skill by itself | 124 of 125 cases | 3 of 5 tries | 5 of 5 tries | 5 of 5 tries |
-| Installs as a pack that can update itself | yes | no | no | no |
-| gatewarden's hooks | yes | no | no | no |
-| gatewarden's audit of permission rules | a script reads them | read by hand | read by hand | read by hand |
+| | Claude Code | Codex | Antigravity | Grok Build | LM Studio |
+|---|---|---|---|---|---|
+| Opened the right skill by itself | 124 of 125 cases | 3 of 5 tries | 5 of 5 tries | 5 of 5 tries | by model: 1 of 6 tries up to 3 of 3 |
+| Installs as a pack that can update itself | yes | no | no | no | no |
+| gatewarden's hooks | yes | no | no | no | no |
+| gatewarden's audit of permission rules | a script reads them | read by hand | read by hand | read by hand | read by hand |
 
 `npx skills` is an open-source tool by Vercel. It sends anonymous usage data unless the environment variable
 `DISABLE_TELEMETRY` is set to `1`.

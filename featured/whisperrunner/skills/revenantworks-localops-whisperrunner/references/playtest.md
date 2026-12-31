@@ -70,15 +70,15 @@ Interactive: the frames are read and each draft remark confirmed. Outputs go to 
 1. **Probe:** `ffprobe -v error -show_entries format=duration:stream=codec_type,r_frame_rate,avg_frame_rate -of json <rec>`.
 2. **Find the start** (section 2) and its cross-check.
 3. **Collect** the play logs that overlap the recording, fit the marks, report the errors.
-4. **Voice:** take the microphone track when there is one (`ffmpeg -i <rec> -map 0:a:1 -ac 1 -ar 16000 -c:a pcm_s16le voice.wav`), else the one track.
+4. **Voice:** take the microphone track when there is one (`ffmpeg -nostdin -n -i <rec> -map 0:a:1 -ac 1 -ar 16000 -c:a pcm_s16le voice.wav`), else the one track.
    Transcribe with **`run` and VAD, never `check`**. Stop on FAILED-GPU or a failed check. A loop that survives VAD: keep the transcript, leave the repeated lines out of the remarks
    and list the spans you left out.
 5. **Remarks** (section 5). Merge those that start within 5 s of each other.
-6. **Frames** at 3 s before, at and 2 s after each remark; at 1 s before and at each mark and each new error. One command per frame, named by its time:
+6. **Frames** at 3 s before, at and 2 s after each remark; at 1 s before and at each mark and each new error. Make the `frames` folder first, and never ask for a time below 0. One command per frame, named by its time:
    `ffmpeg -hide_banner -nostdin -n -ss <t> -i <rec> -frames:v 1 -vf scale=1280:-1 frames/f_<HH-MM-SS.s>.png`
 7. **Join** the log lines from 20 s before to 5 s after each remark.
 8. **Write** the evidence rows (section 6), a draft note in which every line cites its evidence, and the checklist entries (section 7).
-9. **Look at the frames** and confirm or correct each line. A clean join proves the times line up, not that the remark is right.
+9. **Look at the frames** and confirm or correct each line, a few at a time. If you cannot see pictures, give the user their paths, ask them to look, and call the lines unconfirmed until then. A clean join proves the times line up, not that the remark is right.
 
 ## 5. Remarks
 

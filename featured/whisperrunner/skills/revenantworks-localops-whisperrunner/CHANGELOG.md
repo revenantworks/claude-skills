@@ -16,6 +16,8 @@ Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM
 - The hold on the graphics card names its session exactly and lasts as long as all steps together. No console window opens.
 - Two sessions can no longer take the graphics card at the same moment. A failed transcript check ends with exit code 1.
 - Clips: a render that breaks off leaves its part in `_failed/` and a receipt line. Captions without a picture to look at are no longer a PASS.
+- Frames: `--full-size` keeps the recording's own size, so a crop box picked on the picture fits the video.
+- The transcript check also warns about a long stretch without text at the start or the end.
 - Every script answers a plain mistake with one clear line and exit code 2, and `--help` shows an example.
 - Removed: `sheet`, the upload sheet. Chapters and thumbnail frames stay.
 - Marks saved under the old name `obsrunner-marks.jsonl` are still read.

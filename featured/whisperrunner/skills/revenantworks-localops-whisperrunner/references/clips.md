@@ -39,14 +39,14 @@ Decide before rendering: pick the moments from marks and the transcript, show th
 | `clip` with | Does |
 |---|---|
 | `--start`, `--end` (seconds, `MM:SS` or `HH:MM:SS`) | keeps one stretch. An end past the recording moves to its end; `end_cut` says so |
-| `--crop W:H:X:Y` | one fixed 9:16 box, scaled to 1080x1920. The user picks it: show a frame first |
+| `--crop W:H:X:Y` | one fixed 9:16 box, scaled to 1080x1920. W, H, X and Y count the recording's own pixels, so the user picks it on a picture from `frames --count 1 --full-size` (add `--start` and `--end`), never on a 1280 px one. If you cannot show it, give the saved file's path |
 | `--srt <file>` | burns captions in (needs FFmpeg with libass). Give the srt of the whole recording: the times move with `--start`. No caption inside the clip is refused |
 | `--lufs <target>` (+ `--tp`, `--lra`) | two-pass loudness on the kept stretch. Alone, it copies the picture untouched |
 | `--audio-track N` | which sound track to keep; the first by default. `audio_track` names the one kept, and `warnings` speaks up when there are more |
 
 | Other commands | Needs | Does |
 |---|---|---|
-| `frames` | a new folder; `--count`, `--start`, `--end` optional | one picture per equal slice of the stretch: the slice's first scene change, else its middle. 1280 px wide |
+| `frames` | a new folder; `--count`, `--start`, `--end` optional | one picture per equal slice of the stretch: the slice's first scene change, else its middle. 1280 px wide, or the recording's own size with `--full-size` |
 | `chapters` | the marks list, and `--duration` or `--recording` | chapter lines by the platform rules (section 6), or FAIL. `--write` saves them only on PASS |
 | `moments` | any of `--marks`, `--transcript` with `--keywords`, `--peaks-from` | ranked candidates; renders nothing |
 | `mark` | a list, `--at`, `--label` | adds one mark by hand |
@@ -112,6 +112,7 @@ Leave out what was not asked for. The second line, the loudness measurement, nee
 
 `gpu-seam.md` governs. What is special here:
 
+- **Before a GPU render, run the pre-flight** (SKILL.md, step 2) and act on its verdict. `clip.py` reads only the lease; a ComfyUI job or an LM Studio model without one shows up only there.
 - **A GPU render** takes the lease as `whisperrunner` before the test render, for as long as all its steps may take, and releases it at the end.
 - **A recorder never takes the lease by itself.** Before the user streams or records with a hardware encoder, offer `hold --hours N`, and `release` afterwards. It is their
   choice, never automatic. `hold` prints `started`; pass it as `--lease-started` to a render beside the hold, to the GPU pre-flight and to `release`. The render keeps that hold,

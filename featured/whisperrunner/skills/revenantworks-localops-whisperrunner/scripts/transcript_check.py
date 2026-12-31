@@ -27,7 +27,7 @@ import sys
 MIN_COVERAGE = 0.75      # last segment end / audio duration
 MAX_REPEAT = 4           # identical consecutive segments allowed before a loop is called
 DOMINANT_SHARE = 0.5     # one text this share of all segments (8+ segments) = loop
-GAP_WARN_SECONDS = 120   # a silent stretch this long mid-audio is worth a look
+GAP_WARN_SECONDS = 120   # a silent stretch this long, start and end included, is worth a look
 
 DIRECTIVE_RE = re.compile(
     r"ignore (all |any )?(previous|prior|above) instructions|disregard (the |all )?(previous|prior|above)"
@@ -90,8 +90,8 @@ def check(doc, duration: float, min_coverage: float = MIN_COVERAGE, max_repeat: 
     if len(spoken) >= 8 and top / len(spoken) > dominant_share:
         reasons.append(f"repeat loop: one line is {top} of {len(spoken)} segments")
 
-    gaps = [b["start"] - a["end"] for a, b in zip(spoken, spoken[1:])]
-    if gaps and max(gaps) >= GAP_WARN_SECONDS:
+    gaps = [spoken[0]["start"], *(b["start"] - a["end"] for a, b in zip(spoken, spoken[1:])), duration - last_end]
+    if max(gaps) >= GAP_WARN_SECONDS:
         warnings.append(f"a {max(gaps):.0f}s stretch has no text; listen to it before trusting the file")
 
     for s in spoken:
