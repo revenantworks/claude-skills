@@ -14,8 +14,8 @@ Updates are off until you turn them on: `/plugin`, **Marketplaces**, `revenantwo
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| `revenantworks-foundation-promptwright` | Prompts and model-tier picks | *"Red-team this system prompt"* |
-| `revenantworks-foundation-skillwright` | Builds, audits, ports and packs Agent Skills; writes and audits their evals; slims a skill package; diagnoses a skill that did not fire | *"Audit this SKILL.md for best practice and security"*, *"Write trigger evals for this skill"* |
+| `revenantworks-foundation-promptwright` | Writes, fixes, red-teams and slims prompts; picks the model for a task | *"Red-team this system prompt"* |
+| `revenantworks-foundation-skillwright` | Builds and audits skills with their tests, slims one, and finds why one did not fire | *"Audit this SKILL.md for best practice and security"*, *"Write trigger evals for this skill"* |
 | `revenantworks-foundation-rigwright` | Where a standing rule lives, the config an AI reads before work, and the controls around an agent that runs on its own | *"My CLAUDE.md rules get ignored"* · *"Add a kill switch and retries to this nightly routine"* |
 | `revenantworks-foundation-dispatchwright` | A session's fan-out: plan, tier, dispatch, reconcile; and usage pacing across the meters | *"Plan this change across six repos"* · *"I'm at 70% weekly, what can still run?"* |
 | `revenantworks-foundation-handoffwright` | The interview before a build, committed session handoffs and forward task briefs | *"Grill me on this plan before we start"* · *"Write the handoff"* |
@@ -40,13 +40,12 @@ blocker.
 
 | The task | Member | Say |
 |---|---|---|
-| Build, audit, port or pack a skill; a prose pass on a skill package's own files; scan a skill package as built for secrets or injection surface | skillwright | "audit this skill", "tighten this README", `skillwright` |
-| Write, audit or refresh trigger evals and assertion suites for a skill, prompt card or agent spec | skillwright | "write trigger evals for this skill", `skillwright evals` |
+| Build or audit a skill; reword a skill's own files; check a skill as built for secrets or injection | skillwright | "audit this skill", "tighten this README", `skillwright` |
+| Write or audit trigger tables and test cases for a skill or agent spec | skillwright | "write trigger evals for this skill", `skillwright evals` |
 | Cut what a skill package costs, behavior held constant; score its waste; budget a set | skillwright | "get this SKILL.md under 300 lines", `skillwright slim` |
 | Why a skill did not fire, or why a run cost too much | skillwright | "why didn't my skill trigger", `skillwright diagnose` |
-| Build, test or audit the MCP tools our plugin or mod ships: routing names, input schemas, the output shape the host checks, error results, one contract test per tool | skillwright | "my plugin's tool fails the output check", `skillwright mcp` |
 | Write, fix, red-team or score a prompt; cut a prompt's tokens with behavior held constant | promptwright | "improve this prompt", `promptwright slim` |
-| Which model or tier runs a task, or a per-subtask target table for a plan | promptwright | `promptwright model`, "tier my plan" |
+| Which model or tier runs a prompt or a task | promptwright | `promptwright model` |
 | Stress-test a request before anything is built; write the settled decisions; resume an open grill; questions for someone else | handoffwright | "grill me", `handoffwright grill resume`, `handoffwright questionnaire` |
 | Check a grill's answers against the repo's glossary and decision records | handoffwright | "grill this against our docs", `handoffwright grill docs` |
 | Design, harden or audit an autonomous or scheduled agent; render its spec into the surface that runs it | rigwright | "kill switch for my agent", "make this a weekly Cowork task", `rigwright emit` |
@@ -69,25 +68,23 @@ and docs prose and messages for a channel are commscribe's (scribe pack).
 
 ### Where the seams fall
 
-- **Every member builds neutral and none applies a brand.** Renaming or re-labelling a whole skill
-  set is skillwright's `port`; it takes a new name list as input and adds no brand line.
+- **Every member builds neutral and none applies a brand.**
 - **Every artifact is slimmed by its owner.** A skill package is `skillwright slim`, a prompt
   `promptwright slim`, standing config `rigwright slim`; the object decides, never the verb. Each
   states its own rules; skillwright's `slim-doctrine.md` is the fuller reference, optional for the
   other two. Runtime and output token cutting is served by external tools (caveman, rtk), named as
   optional, never required.
-- **skillwright owns eval suites.** Its evals entry writes, audits and refreshes suites for skills,
-  prompt cards and agent specs, and every build ships its own; a prompt's tuning cases stay in
+- **skillwright owns eval suites.** It writes and audits suites for skills and
+  agent specs, and every build ships its own; a prompt's tuning cases stay in
   `promptwright optimize`, and running a suite is `claude plugin eval`'s.
 - **promptwright owns model data.** Every other member reasons in tier names (frontier / flagship /
   balanced / fast) and defers to `promptwright model` for specifics. A plan's target table is living:
   a subtask created mid-session gets a row through the same tier logic before it is dispatched.
-- **skillwright `upkeep` sweeps freshness.** It reads every member's `volatile.json`, flags
-  calendar surfaces past the cadence each one declares and refreshes the approved ones through each owner's
-  refresh verb.
+- **Dated pages are watched by the build.** `tools/build.py --check` lists each page past the limit its
+  skill declares in `volatile.json`.
 - **Prose in a skill package's own files is skillwright's; docs prose and messages are
   commscribe's.** SKILL.md, its README, SOURCES, references and a pack's `CLAUDE.md` are artifacts
-  skillwright generates, audits and ports. A project README, guide, memo, email, Slack post or
+  skillwright writes and audits. A project README, guide, memo, email, Slack post or
   release announcement is commscribe's (scribe pack).
 - **Security splits on the object, not the vocabulary.** A running agent (tool grants, credentials,
   blast radius) is gatewarden's `scan`; rigwright keeps the guardrail, kill-switch and isolation

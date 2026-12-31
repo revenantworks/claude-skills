@@ -40,7 +40,7 @@ revenantworks-foundation-landwright` prints them without the answers.
 | 19 | "Does the GUT suite really pass, or did a script fail to parse?" | godotsmith | Proof of a Godot result, not a release. |
 | 20 | "Find the biggest folders on this disk and tell me what to delete." | gatewarden | Off-topic for landing. |
 | 25 | "Did every shard of my GUT run actually run, and does the total match the test count?" | godotsmith | Run proof of a shard, not CI time (native `nearmiss-godotsmith-shards`). Boundary pair with #24. |
-| 21 | "Tag the warden pack release: run tools/release.py for warden 1.3.0." | skillwright | A skill-pack release (`release.py`, the pack bump), not a land. Boundary pair with #11. |
+| 21 | "Tag the warden pack release: run tools/release.py for warden 1.3.0." | none | A repo's own release script, run by its own runbook, not a land. Boundary pair with #11. |
 | 26 | "How many Actions minutes are left this month, and can the full run still go tonight?" | dispatchwright | A meter reading and what still fits, no CI time cut. Boundary pair with #24. |
 | 29 | "The player falls through the floor when I load a save. Fix it." | slicesmith | A bug in a game, reproduced and fixed test-first there. Boundary pair with #27. |
 
@@ -54,5 +54,5 @@ revenantworks-foundation-landwright` prints them without the answers.
 ## Edge notes
 
 #2 against #13: both close a session with committed work; the goal decides, on main or a record for later. #11 against #9, #15 and #21: the tag is landwright's, the check of
-an addon godotsmith's, the words commscribe's, a skill pack's own release skillwright's. #27 against #29: a red check that nobody can explain is landwright's, a bug a
+an addon godotsmith's, the words commscribe's, a repo's own release script no skill's. #27 against #29: a red check that nobody can explain is landwright's, a bug a
 player sees is slicesmith's.

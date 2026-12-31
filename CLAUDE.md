@@ -92,12 +92,12 @@ The read-only commands above are what report-only passes are allowed to run.)
   Packs added on claude.ai from the marketplace update themselves; only an uploaded zip is
   replaced by hand. Never upload a skill whose pack is already there.
 - **Bumps follow the two-clock rule** (member clock vs. pack clock; see
-  `packs/foundation/skills/revenantworks-foundation-skillwright/references/release-doctrine.md`).
+  `RUNBOOK.md`, "Two clocks").
 - **No `ask` rules** in any tracked `.claude/settings.json`; a committed `ask`
   freezes an unattended run. No push or GitHub write grants there either: the
   repo is public, so every clone would push and edit PRs without a prompt; a
   maintainer keeps those grants in the untracked `.claude/settings.local.json`.
-  Hook wired here: the post-commit pack-bump nudge
+  No hook is armed here; run `build.py --check` for the pack-bump notice
   (PostToolUse on `git commit`).
 - **`.claude/hooks/` holds two helpers, both optional.** `bump-check.py` reminds a maintainer of a missing pack
   bump. `usage_windows.py` is a status line that shows how much of the usage window is gone; it informs and never
