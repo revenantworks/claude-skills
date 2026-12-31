@@ -40,6 +40,10 @@ Pick **one** way. A skill that is installed twice is listed twice, and the older
 | claude.ai and Cowork | **Plugins → Add → Add marketplace**, enter `revenantworks/claude-skills`, then add a pack |
 | By hand | copy a folder from `packs/<pack>/skills/` to `~/.claude/skills/` (Claude Code) or `~/.agents/skills/` (the other three) |
 
+The full test set ran in Claude Code. In the other three, the skills were tried with five requests: Antigravity and Grok Build
+opened the right skill each time, Codex three times out of five. If a skill stays closed, name it in your request.
+[All results](docs/skills-test-gate.md).
+
 `npx skills` is an open-source tool by Vercel. It sends anonymous usage data unless the environment variable
 `DISABLE_TELEMETRY` is set to `1`.
 

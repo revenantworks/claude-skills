@@ -51,10 +51,23 @@ rigwright's `trigger-status-claim` stands in two columns: it passed at the first
 | uismith | `behaviour-consolidate-inventory` | 1 of 3 | A sound design, but the list of today's menus often lacks a column |
 | rigwright | `trigger-status-claim` | 0 of 3 | The advice is right; the skill mostly stays closed |
 
+## The other three tools
+
+Five made-up requests, one run each, on 2026-12-31. All 21 skills were installed in the project. No request named a skill. The question was
+whether the tool opens the right one by itself; the answers were read, not graded.
+
+| Tool | Right skill opened | Remarks |
+|---|---|---|
+| Codex 0.180.0 | 3 of 5 | Rewrote a text without opening a skill. Once it named every skill, which counts as a miss |
+| Grok Build 2.0.31 | 5 of 5 | Asked to read files only: with nobody there to approve a command, it stops. One rewritten text kept two of the phrases it should have dropped |
+| Antigravity 1.6.5 | 5 of 5 | Asked to read files only, for the same reason |
+
+If a skill stays closed in Codex, name it in your request.
+
 ## What this does not show
 
-One large model in one tool. No case ran on a small model, in Codex, Antigravity or Grok Build. Codex and Grok Build did list all 21 skills and picked the right
-one for one made-up request. No run compares an answer with and without the skill. The cases that need a shell run on GitHub after a push.
+The 258 cases ran with one large model in one tool, Claude Code. No case ran on a small model or in another tool.
+No run compares an answer with and without the skill. The cases that need a shell run on GitHub after a push.
 Each skill's `evals/RESULTS.md` says what was never run. Runs before 2026-12-31 tested 32 older skills; their tables are in this page's history
 (`git show baf09c6e:docs/skills-test-gate.md`).
 
