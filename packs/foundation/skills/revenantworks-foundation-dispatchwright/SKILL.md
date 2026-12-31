@@ -2,7 +2,7 @@
 name: revenantworks-foundation-dispatchwright
 description: Splits a job that is too big for one conversation into small units, gives them to agents, and checks each result against the repo instead of the agent's word. Use when work needs many agents or spans many repos or files (rebuild, sweep, migrate, 'do all of this'), for a plan table with a model and cost per step before launch, to resume a run that died, or when several agents write to one repo. Also usage - what fits before the reset, what used up my allowance, compact or clear. Or say dispatchwright (plan, dispatch, resume, audit, usage, fit, context, spend, refresh). Schedules and unattended agents are rigwright's, a handoff handoffwright's, landing and CI time landwright's.
 license: Apache-2.0
-compatibility: Works with any AI coding tool that can start sub-agents; without them a run ends at the plan. Git is needed to prove a unit is done. Optional Python scripts, standard library only - ledger_row.py, suite_slot.py, tracker_sync.py, worktree_remove.py. Writes a ledger and unit briefs in the repo's .dispatch folder. Units commit locally and pushes go to origin only. In Claude Code it can read ~/.claude/usage-windows.json; elsewhere it asks for the usage figure.
+compatibility: Works with any AI coding tool; without sub-agents the units run in turn. Git proves a unit is done. Optional Python scripts, standard library only - ledger_row.py, suite_slot.py, tracker_sync.py, worktree_remove.py. Writes a ledger and briefs to the repo's .dispatch folder, usage measurements to ~/.dispatch, and worktrees beside the repo. After your go, units commit and pushes go to origin only. In Claude Code it can read ~/.claude/usage-windows.json.
 metadata:
   version: "2.0.0"
   profile: standalone
@@ -47,23 +47,25 @@ before your reset, `spend` what used it up, `context` whether to compact or clea
 split up, or what do you want to know about your usage?"*
 
 **`plan`**, or any request shaped like many units. Do the shape check (section 2). If it is not a
-fan-out, say so in one line and name the better shape. If it is, split it (3), pick models (4), fit it
-(6) and write the ledger. End the reply with:
+fan-out, say so in one line and name the better shape. If it is, split it (section 3), pick models
+(section 4), fit it (`references/window-fit.md`) and write the ledger. Commit it only after the go. End
+the reply with:
 
 1. one table per wave: `unit | class | model | effort | est. tokens | est. wall | window`;
 2. a meters line: every meter the units spend, the reading, what is left;
-3. one line saying what runs now and what waits, ending in the question.
+3. one line saying what runs now, what waits and what will be pushed or merged, ending in the question.
 
 The question stands under the table in the same reply. A file path is never the thing the user
 approves. Then stop. Nothing starts before the go.
 
 **`dispatch`**, on an approved plan. Write each ledger row before its launch, then launch (section 6).
-Do not ask twice. A unit added later gets a row and one line to the user; ask again only when it no
+Do not ask twice. In a tool with no sub-agents, do the rows in turn in this conversation, one commit
+each, with the surface `inline`. A unit added later gets a row and one line to the user; ask again only when it no
 longer fits. If a finding changes the scope or a milestone, stop the wave, write one page (what
 changed, rows added or cut, extra cost) and wait for the go. The controller reads returns and the
 ledger, never a unit's raw logs.
 
-**`resume`.** First run `git log --oneline origin/main -5` and read the ledger. Every row that claims
+**`resume`.** First run `git fetch origin`, then `git log --oneline origin/main -5`, and read the ledger. Every row that claims
 done with no matching commit becomes `unverified`. Read the meters again. Start only rows that are
 unfinished or unproven, never one that still runs. If the ledger is missing, look at
 `git stash list` and `git reflog -5` before starting over.
@@ -129,7 +131,8 @@ one live task is promptwright's.
   clone will vanish (a cloud session), push each piece.
 - **Check the account before any push** and before every later step on the host (pull request, merge,
   release). Push to `origin` only. On a mismatch, stop and report.
-- **Tie the commit to the test run:** `<suite> && git commit`, with no pipe or `;` between.
+- **Tie the commit to the test run:** `<suite> && git commit -m "..."`, with no pipe between. Windows
+  PowerShell 5.1 has no `&&`: there use `<suite>; if ($LASTEXITCODE -eq 0) { git commit -m "..." }`.
 - Stage by path from `files_allowed`.
 - **Merge only onto a green base.** A check that fails once on the same tree is red, not flaky. Read
   the hosted checks in one call and merge in the next.
@@ -177,7 +180,8 @@ one live task is promptwright's.
 
 ## 8 · Check the result
 
-For every row, compare the ledger with `git rev-parse origin/<branch>`. Report:
+Run `git fetch origin`; if it fails, report "origin not read". Then compare every row with `git rev-parse
+origin/<branch>`, and a row that is `landed locally` with the local branch. Report:
 
 - commits nobody claimed, work done twice, and a count by command of worktrees and branches left over;
 - paths outside `files_allowed`, from `git diff --name-status <base>..<sha>`; one makes the row
@@ -185,7 +189,7 @@ For every row, compare the ledger with `git rev-parse origin/<branch>`. Report:
 - actual tokens from the tool's own count beside the estimate, and the effort that really applied;
 - measured figures worked out again from the raw numbers, by a rule fixed before any extra rounds;
 - the test total against the expected total; a short total is unverified even when green;
-- hosted CI on that exact commit; a step after a red step is `unverified`;
+- hosted CI on that exact commit, once pushed; a step after a red step is `unverified`;
 - for a change outside git (a setting, a schedule), the row's `reversal`.
 
 **A row that cannot be proven reads `unverified`. Never round it up.**

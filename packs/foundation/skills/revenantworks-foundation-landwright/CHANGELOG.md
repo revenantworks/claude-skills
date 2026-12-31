@@ -2,7 +2,7 @@
 
 ## [2.0.0] — 2026-12-31
 
-Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), and shorter. Its test cases ran again with one model in Claude Code.
+Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM Studio), and shorter. Its test cases ran again with one model in Claude Code.
 
 - The description also reacts to "make CI faster" and "drop this slow test".
 - New: `cause` finds why a check is red. It stops at the proved cause and fixes only if you ask.

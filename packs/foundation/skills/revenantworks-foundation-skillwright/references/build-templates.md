@@ -9,7 +9,7 @@ Read this for every build. Use only the parts the skill needs.
 - The folder
 - The other files
 - A step that must not go wrong
-- Install, in all four tools
+- Install, in all five tools
 - A set of skills
 - Before you hand it over
 
@@ -64,7 +64,7 @@ A small skill is SKILL.md, a licence and its tests. Add a page when the body pas
 
 For a file that is sent out, an edit to structured data, or work on many files, write the step in four parts: make a plan or a draft that can be checked, check it, repair and check again until it passes, then apply. The check says what is wrong clearly enough to repair it.
 
-## Install, in all four tools
+## Install, in all five tools
 
 | Tool | For one person | In a project | Start by name |
 |---|---|---|---|
@@ -72,8 +72,9 @@ For a file that is sent out, an edit to structured data, or work on many files, 
 | Codex | `~/.agents/skills/<name>` | `.agents/skills/<name>` | `$<name>` |
 | Antigravity | `~/.agents/skills/<name>` | `.agents/skills/<name>` | `/<name>` |
 | Grok Build | `~/.agents/skills/<name>` | `.grok/skills/<name>`, also `.agents/skills` | `/<name>` |
+| LM Studio Bionic | `~/.lmstudio/skills/<name>` | `.agents/skills/<name>` | `@<name>` |
 
-Copy the whole folder to both places and all four are served. Grok Build reads Claude's folder too and may list the skill twice. A chat app takes the files or a zip of the folder, where it accepts skills. A plugin or a marketplace is an extra for the tool that has one, not the only way in. Put the README's install part in the same words.
+Copy the whole folder to `~/.claude/skills` and `~/.agents/skills`, and the first four are served. Bionic reads those two when "Use skills found in other apps" is on under Settings > Skills. Grok Build reads Claude's folder too and may list the skill twice. A chat app takes the files or a zip of the folder, where it accepts skills. A plugin or a marketplace is an extra for the tool that has one, not the only way in. Put the README's install part in the same words.
 
 If the skill offers something only one tool has (a hook, a sub-agent, a permission rule), call it an extra, name the tool, and make sure the skill works without it.
 
@@ -95,7 +96,7 @@ A row with two owners means that two descriptions overlap: repair them, or merge
 - SKILL.md is under 500 lines and 5,000 tokens. Every page is linked from it, with the reason to open it. Pages over 100 lines have a contents list.
 - Everything it needs is declared, with what happens when it is missing.
 - Text from outside is called data in every step that reads it. Deleting, sending, publishing and paying wait for a yes.
-- No secret, no personal data, no path through a user's folder, also not in tests and examples. In a repo, stage the files first (`git add`) and then run its checks: many of them do not see a new file before that.
+- No secret, no personal data, no path through a user's folder, also not in tests and examples. Many repo checks do not see a new file before it is staged: ask, then `git add -- <the skill's folder>` and run them. After a no, say which checks saw nothing.
 - Scripts ran on a good, a bad and an empty input. A script that edits files keeps their line endings.
 - The tests are there, the counts are true, and it says which ones ran.
 - It was tried in the tools it claims, or it says "not tried".

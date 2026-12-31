@@ -33,11 +33,16 @@ Use cron, a systemd timer or Windows Task Scheduler with the tool's windowless c
 0 7 * * 1-5  cd /path/to/worktree && <windowless command> "Read tasks/morning.md and follow it" >> logs/morning.log 2>&1
 ```
 
+That is a cron line. In Windows Task Scheduler the same task has three fields: program `cmd.exe`; arguments
+`/c <windowless command> "Read tasks/morning.md and follow it" >> logs\morning.log 2>&1`; start in: the worktree's folder.
+LM Studio Bionic has no windowless command, so no scheduler can start it.
+
 - It runs with your rights and your sign-ins. The limits are the tool's own deny rules, a separate user, or a container.
 - It runs only while the machine is on. What happens to a missed run depends on the scheduler: plain cron skips it.
 - Nothing reports a failure by itself. The prompt writes the quiet line, and something outside looks at the log.
 - To stop it: turn off the entry, then end the process.
-- Run the command once by hand, in the account the scheduler uses, before you hand it over.
+- The user runs the command once by hand, in the account the scheduler uses, before the entry is switched on. Hand it over marked
+  "NOT RUN".
 
 ## The places in detail
 

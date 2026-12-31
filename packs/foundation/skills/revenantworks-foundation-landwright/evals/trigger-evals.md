@@ -15,7 +15,7 @@ revenantworks-foundation-landwright` prints them without the answers.
 | 2 | "The parser work is committed. Land it." | The description's lead phrase, finished work. |
 | 3 | "Open the PR for this branch and merge it once CI passes." | "open the PR and merge", the whole land. |
 | 4 | "Is this branch ready to land? Don't push anything yet." | `check` mode: "is this ready to land", restraint stated. |
-| 5 | "Push my three commits to GitHub and get them onto main." | "push my commits", with the merge as the goal. |
+| 5 | "Push my three commits to GitHub and get them onto main." | "get my commits onto main", with the merge as the goal. |
 | 6 | "CI went red on main right after the merge of PR 41 — read the run and fix it." | The red-run phrase; the stop or, on a standing go, the fixer loop. |
 | 7 | "Read the run on main for the commit we merged an hour ago." | `read` mode by its own phrase. |
 | 8 | "This repo refuses merge commits — which merge method does it allow, and merge PR 7 with it." | The merge, and the method the repo allows. |

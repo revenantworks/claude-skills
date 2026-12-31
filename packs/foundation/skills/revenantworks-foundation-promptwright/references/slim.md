@@ -13,7 +13,7 @@ Read this for Entry — Slim. It covers prompts, system prompts, templates and a
 
 ## The steps
 
-In this order. Steps 1 to 8 lose nothing and need no permission. Step 9 does, always.
+In this order. Steps 1 to 8 lose nothing and need no permission, except where step 6 asks for it. Step 9 always does.
 
 1. **Remove** what is out of date or never applies.
 2. **Say it once.** One sentence per rule.
@@ -21,7 +21,7 @@ In this order. Steps 1 to 8 lose nothing and need no permission. Step 9 does, al
 4. **Drop what the model does anyway.** Tell the user which lines.
 5. **Drop formatting** that carries no meaning.
 6. **Fewer examples:** usually one good and one at the edge. Going below two, or removing one a test relies on, needs a yes.
-7. **Move out** what only some calls need: into a variable or a document, with a pointer.
+7. **Move out** what only some calls need: into a variable, or a document the model can really open, with a pointer.
 8. **Reorder:** fixed text first, changing text last.
 9. **Drop a behavior** (this loses something): list what goes and how many tokens it saves, and wait for a yes.
 
@@ -37,7 +37,7 @@ List these before the first cut: safety rules and refusals, output formats, `{{v
 
 ## Counting
 
-Every count says how it was taken: `exact (<tool>, <model>)`, using the vendor's token counter, or `estimate (±15%, characters via <tool>)`. Name the model first, since newer models may count more tokens for the same text. If you can do neither, write `unmeasured` and ask the user for a count. Before and after use the same method. A prompt sent with every call costs its size every time, so say `tokens saved × calls`.
+Every count says how it was taken: `exact (<tool>, <model>)`, using the vendor's token counter, or `estimate (from characters, rough)`. Name the model first, since newer models may count more tokens for the same text. If you can do neither, write `unmeasured` and ask the user for a count. Before and after use the same method. A prompt sent with every call costs its size every time, so say `tokens saved × calls`.
 
 ## Cached prompts
 

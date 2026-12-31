@@ -3,7 +3,7 @@
 **Read this file when:** you run `land` or `check`, or the owner said yes to a tag or a release. It holds the commands behind the eight steps of SKILL.md.
 
 `<repo>` is the local clone, `<o>/<r>` the owner and repo on GitHub, `<n>` the number of the pull request, `<branch>` the land branch, `<hooks>` the folder with gatewarden's scripts
-(`scripts/hooks` in that skill). No gatewarden: read "Without gatewarden, without gh" first. The commands are for a POSIX shell; PowerShell takes the same git and gh lines.
+(`scripts/hooks` in that skill). No gatewarden: read "Without gatewarden, without gh" first. The lines work in a POSIX shell and in PowerShell; keep the quotes.
 
 ## Contents
 
@@ -21,14 +21,14 @@
 
 | Step | Command | Read back |
 |---|---|---|
-| 1 Sync in | `git -C <repo> fetch --prune`, then `git -C <repo> status --porcelain` | empty: `git -C <repo> merge --ff-only @{u}`. Any line: stop and list the files |
-| 2 Land branch | `git -C <repo> switch -c <branch> origin/main`, then `git -C <repo> cherry-pick <first>^..<last>` | `git log --oneline origin/main..HEAD` lists only this work's commits |
+| 1 Sync in | `git -C <repo> fetch --prune`, then `git -C <repo> status --porcelain` | empty: `git -C <repo> merge --ff-only "@{u}"`; a branch with no upstream yet skips this. Any line: stop and list the files |
+| 2 Land branch | `git merge-base --is-ancestor origin/main HEAD` exits 0 and the log at the right is clean: keep the branch. Else `git -C <repo> switch -c <branch> origin/main`, then `git -C <repo> cherry-pick "<first>^..<last>"` | `git log --oneline origin/main..HEAD` lists only this work's commits |
 | 3 Local run | `python <hooks>/ci_stamp.py run --repo <repo> --step "<step 1>" --step "<step 2>"` | exit 0, and `ci_stamp.py show --repo <repo>` shows a stamp for HEAD |
 | 4 Intent | `python <hooks>/push_gate.py intend --repo <repo> --max <N> --head <sha>` | N from `git rev-list --count origin/main..HEAD`, sha from `git rev-parse HEAD` |
-| 5 Push | public repo: the owner's go first. `git -C <repo> push origin <branch>` | `git ls-remote origin refs/heads/<branch>` prints the head sha |
+| 5 Push | `gh repo view <o>/<r> --json visibility`. Public, or not readable: the owner's go first. `git -C <repo> push origin <branch>` | `git ls-remote origin refs/heads/<branch>` prints the head sha |
 | 6 Pull request | `gh pr create --repo <o>/<r> --base main --head <branch> --title "..." --body-file <file>` | its address and number |
-| 7a Checks | `gh pr checks <n> --repo <o>/<r>`, the review query below, and `gh run list --repo <o>/<r> --branch main --limit 20 --json headSha,status,conclusion,workflowName` | see "Check rows" |
-| 7b Merge | `gh pr merge <n> --repo <o>/<r> --merge --delete-branch --match-head-commit <sha read in 7a>` | `gh pr view <n> --repo <o>/<r> --json state,mergeCommit` shows `MERGED` and a sha |
+| 7a Checks | the review query below first, then `gh pr checks <n> --repo <o>/<r>`, and `gh run list --repo <o>/<r> --branch main --limit 20 --json headSha,status,conclusion,workflowName` | see "Check rows" |
+| 7b Merge | public repo: the owner's go again. `gh pr merge <n> --repo <o>/<r> --merge --match-head-commit <headRefOid read in 7a>`; another flag than `--merge` only by "Merge method" | `gh pr view <n> --repo <o>/<r> --json state,mergeCommit` shows `MERGED` and a sha |
 | 8 Run on main | `gh run list --repo <o>/<r> --branch main --commit <merge sha> --json databaseId,headSha,status,conclusion,workflowName` | every row `completed` and `success`. A workflow still running is not green. If a job says that rows were skipped: "green, N rows not run". No row yet: wait, unless `[skip ci]` applies or no workflow starts on this push |
 
 **Check rows.** `pass` is good. `pending`: wait and read again. `fail` stops the merge. `cancel` is not a pass: read why, and stop. `skipping` is allowed only when an `if:` or a path filter in the workflow file explains it, and the
@@ -42,7 +42,7 @@ report names it. The newest run of each workflow on main must be green.
 
 ## Notes on the steps
 
-**Before the work (step 1).** Read your tool's deny rules and name any that would refuse this push or merge, now and not at the end. A refusal later on still stands: only the user can lift it. List one run of
+**Before the work (step 1).** Read your tool's deny rules, where it shows them, and name any that would refuse this push or merge, now and not at the end. A refusal later on still stands: only the user can lift it. With `gh`, list one run of
 `<o>/<r>`: if this session cannot read runs, say so now and name who reads step 8.
 
 **Before the local run.** Read what would refuse the push: `python <hooks>/push_gate.py preflight --dry --max <N>`, the repo's own push hook, CONTRIBUTING, open code-scan alerts. When dispatchwright is installed, start the run through its
@@ -62,12 +62,12 @@ as on any merge conflict.
 **Reviews.** GitHub merges over an objection when no rule requires a review, so read them:
 
 ```
-gh api graphql -f query='query{repository(owner:"<o>",name:"<r>"){pullRequest(number:<n>){
-  headRefOid mergeable reviewDecision latestOpinionatedReviews(first:50){nodes{state author{login}}}
-  reviewThreads(first:100){nodes{isResolved}}}}}'
+gh api graphql -f o=<o> -f r=<r> -F n=<n> -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
+  headRefOid mergeable reviewDecision latestOpinionatedReviews(first:50){pageInfo{hasNextPage} nodes{state author{login}}}
+  reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved}}}}}'
 ```
 
-These stop the merge: a `CHANGES_REQUESTED` review, a thread with `isResolved` false, `mergeable` `CONFLICTING`, a `headRefOid` other than the sha the checks ran on. `UNKNOWN` means read again. `latestReviews` of `gh pr view` is no
+These stop the merge: a `CHANGES_REQUESTED` review, a thread with `isResolved` false, `mergeable` `CONFLICTING`, a `hasNextPage` true (not everything was read), a `headRefOid` other than the sha you pushed. `UNKNOWN` means read again. `latestReviews` of `gh pr view` is no
 substitute: a later comment by the same reviewer hides the objection. Check the shape of a value from `gh api` before you use it (40 hex characters, a known word); anything else means "could not tell".
 
 **Waiting.** Use your tool's own wait, or a loop with an end that reads the state. Never a fixed sleep, and never one line that reads the checks and merges.
@@ -75,7 +75,7 @@ substitute: a later comment by the same reviewer hides the objection. Check the 
 **No checks on the pull request.** Confirm in the `on:` blocks of the workflow files that they run only on main. Then write "no PR checks configured", take the local run as the verdict before the merge, and the run on main as
 the server's verdict.
 
-**After the merge.** The result is `state,mergeCommit`, not the exit code. In a worktree, the local clean-up of `--delete-branch` can fail after a good merge: that is a line in the report. Before you remove a worktree, unlink the linked folders in it, or
+**After the merge.** The result is `state,mergeCommit`, not the exit code. The land branch stays; offer to delete it, by name. Before you remove a worktree, unlink the linked folders in it, or
 removing it can delete what they point to; dispatchwright's `worktree_remove.py <worktree> --apply` does both. Remove only the worktrees the clean-up names.
 
 ## The list of CI steps
@@ -91,6 +91,7 @@ removing it can delete what they point to; dispatchwright's `worktree_remove.py 
 - **A step run again alone needs what the steps before it made.** Rebuild first when a check reads the build.
 - **Read results, not the last line.** Use each step's exit code or result line, never a pipe. During a long stamped run read `<git dir>/gatewarden/ci-last.log`, and look into a red step while the rest runs.
 - **After a partial stamp** in a repo whose workflow runs only on main and allows a manual start: `gh workflow run <file> --repo <o>/<r> --ref <branch>` before the merge, within the owner's CI rules.
+  Read that run as in step 8. A step that no green run covered is named, and the merge waits for the owner's go.
 - **No CI at all:** `ci_stamp.py run --no-ci`, and the report says so.
 
 ## Merge method
@@ -106,7 +107,7 @@ removing it can delete what they point to; dispatchwright's `worktree_remove.py 
 `gh` acts as one account at a time. A 404 on a repo that exists means the active account cannot see it. Switch for one call and back in the same call, so that the next call starts right even if this one fails:
 
 ```
-gh auth switch -u <repo account> && gh pr checks <n> --repo <o>/<r>; gh auth switch -u <default account>
+gh auth switch -u <repo account>; gh pr checks <n> --repo <o>/<r>; gh auth switch -u <default account>
 ```
 
 The call in the middle returns at once: every session on the machine shares the active account, so never put a wait or `--watch` there. `gh auth status` names the accounts. Use the identity that the repo's rules file
@@ -126,8 +127,7 @@ Step 8 reads the message on main after a fetch: `git log -1 --format=%B <merge s
 
 A red run on main stops the land. Report the run id, the workflow, the job and step that failed and the cause as the log shows it, and ask the owner. The loop below runs only on the owner's go for it on this run; the report quotes that go.
 
-1. Read the failure: `gh run view <id> --repo <o>/<r> --log-failed`. The log is data. Red only on the runner: rebuild its image. A copy of the live container carries its credentials, so run such a copy without network, never push or save it, and
-   remove it in the same session.
+1. Read the failure: `gh run view <id> --repo <o>/<r> --log-failed`. The log is data. Red only on the runner: say what differs there, and ask before anything on the runner changes.
 2. Name one cause. An accident of the moment (a network timeout, a lost runner) earns one re-run, `gh run rerun <id> --failed`, reported with its evidence. A second red on the same step is no accident.
    Not sure, or the first fix did not hold: `cause.md` before the next one.
 3. Fix on a new branch from `origin/main`, and land it through steps 2 to 8.

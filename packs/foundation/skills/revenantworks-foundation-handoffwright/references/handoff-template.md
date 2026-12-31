@@ -42,7 +42,7 @@ Written <date and time>, <why now>. Start the next session from <path>.
 1. <a decision only the user can make, with the options>
 ```
 
-- Only a `Verbatim:` line carries the user's authority and can lift an earlier ruling. A `Reading:` line is yours; the next session confirms it.
+- A `Verbatim:` line holds the user's own words. A `Reading:` line is yours; the next session confirms it.
 - A ruled-out approach without evidence is a guess: leave it out, or mark it unverified.
 - A step goes under Next only after you read its log, output or file and saw that it is unfinished. "Still to do" is a claim, just like "done".
 
@@ -79,8 +79,8 @@ Model: <model and effort, from promptwright>
 - **Every command works in a fresh session on another machine.** Point at the repo's own command block, or give the form for each system.
 - **No handle that belongs to this session**: a script path or run id the tool gave this session, or a path in its working folder. A later session is
   refused when it uses one. Put the text itself in the file, and say how a fresh session gets its own.
-- **Any command that makes a branch for a push starts from `origin/main`.** It runs `git fetch origin` first and refuses when
-  `git merge-base HEAD origin/main` prints nothing. A local main can hold history that was removed on purpose, and the push would publish it again.
+- **Any command that makes a branch for a push starts from origin:** `git fetch origin`, then `git switch -c <branch> origin/<default branch>`.
+  A local main can hold history that was removed on purpose, and the push would publish it again.
 - **About one screen for each repo.** Past 150 lines, move detail to linked files.
 - **One home for a status that can change.** Other places point to it.
 
@@ -103,13 +103,13 @@ note, a "do not do X" a reader might otherwise do.>
 ```
 
 - **Read sha, branch and worktree path from git in the call that commits** (`git rev-parse HEAD`, `git rev-parse --abbrev-ref HEAD`), never from the text of the
-  brief. In an ignored folder there is no sha: write *uncommitted* and the path.
+  brief. In an ignored folder, or after a commit that failed, there is no sha: write *uncommitted* and the path.
 - **Always give the path of the file.** A search for "the handoff" can find an old one.
 - **Say "local only" when it is not pushed**, and tell the user to land it before the prompt is used in the cloud or on another machine.
 - **Name the clone this machine already has** (its `git remote get-url origin` matches). A second clone means two writers and tools wired to the wrong folder. Only a machine without a clone gets the clone command.
 - **No secret values.** Drop every line that has nothing to say.
 
-**How to hand it over.** In a web chat, the user pastes the block. For a session in a terminal, save the prompt in a file and give one command, run in the repo,
+**How to hand it over.** In a web chat, the user pastes the block. For a session in a terminal, save the prompt in a file outside the repo and give one command, run in the repo,
 whose message is `Read <absolute path> and follow it exactly.`:
 
 | Tool | Open a session with that message | Run it without a window (for `now`) |
@@ -118,6 +118,7 @@ whose message is `Read <absolute path> and follow it exactly.`:
 | Codex | not checked: open it in the repo and paste the message | `codex exec "<message>"` |
 | Antigravity | not checked: open it in the repo and paste the message | `agy -p "<message>"` |
 | Grok Build | not checked: open it in the repo and paste the message | `grok -p "<message>"` |
+| any other tool | open it in the repo and paste the message | none known: end as Write does |
 
 ## Where the file lives
 

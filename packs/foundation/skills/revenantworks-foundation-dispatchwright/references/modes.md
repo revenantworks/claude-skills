@@ -20,7 +20,8 @@ before a reset. A schedule that starts by itself is rigwright's.
   depend on it wait. If the choice can be undone, take the recommended answer and record it there. If it cannot, that
   row waits.
 - Write a checkpoint at every landing: what landed, what runs, what is next. Compact at quiet points (`context.md`).
-- A unit that waits for a permission is dead. Stop it and start a fresh one from its last commit.
+- A unit that waits for a permission gets no answer. Mark its row `stalled`, keep its worktree and go on with the
+  other rows. Never give the refused step to a fresh unit.
 - When a detached job ends, something must wake the session: a monitor, or a scheduled look. On every wake, read the
   logs of all detached jobs first.
 - Planned rows only. Time or allowance left over is no reason to invent work.

@@ -20,7 +20,7 @@ unit. Each row is written before the unit starts and updated when it commits, pu
 words, such as `2026-01-12-docs-sweep`. Briefs go in `briefs/`, unit reports in `waves/`. A run over
 several repos keeps one ledger and names its place in every brief.
 
-- **Private repo:** commit the ledger at every write, on a run branch cut from `origin/main`. Uncommitted
+- **Private repo:** from the user's go on, commit the ledger at every write, on a run branch cut from `origin/main`. Uncommitted
   records vanish with one stash.
 - **Public repo:** keep the run folder out of git. It holds decisions, account names and internal paths.
   If a run file is ever staged there, check it for names, paths and keys first.
@@ -62,9 +62,9 @@ Short lines above the table, each only when it is needed:
 | `blocked_by` | Rows that must close first, or `—`. |
 | `call_cap` | Tool calls allowed, as the tool counts them. |
 | `expected_artifacts` | What it will produce. A report has its own path per unit. |
-| `estimated_tokens` | A number and what it rests on: `60000 (median of 4 rows)` or `400000 (user)`. For `xN`, the total. |
+| `estimated_tokens` | A number and what it rests on: `60000 (median of 4 rows)`, `400000 (user)` or `unestimated`. For `xN`, the total. |
 | `actual` | `<tokens> / <calls> / <minutes>` from the tool's own notice. A figure the unit gives about itself is marked `self-reported`. |
-| `harness_tokens` | The token number alone. Needed to close a row. |
+| `harness_tokens` | The token number alone, or `n/a` when the tool shows none. Needed to close a row. |
 | `rework` | Fix rounds, with the finding ids. |
 | `meters` | Other meters used: `ci_min=4`. |
 | `window` | `this 5-hour window`, `this week`, `next 5-hour window at HH:MM`, `next week`, `too large`, `unfitted` or `unfitted (user go)`. |
@@ -99,12 +99,13 @@ The cell holds the bare word. Reasons go in `notes`.
 Only the controller writes. Write the row and read it back in one call, and launch in a later one: in one
 parallel batch the launch goes out even when the write fails.
 
-`scripts/ledger_row.py` does it with times from the clock:
+`ledger_row.py` does it with times from the clock. `<dispatchwright>` is this skill's own folder:
 
 ```bash
-python scripts/ledger_row.py add   --ledger LEDGER.md --unit U2 --task "rename the key" --class mechanical ...
-python scripts/ledger_row.py close --ledger LEDGER.md --unit U2 --status verified --harness-tokens 52000
-python scripts/ledger_row.py log   --ledger LEDGER.md U2 landed, review found nothing
+python <dispatchwright>/scripts/ledger_row.py add   --ledger LEDGER.md --unit U2 --task "rename the key" --class mechanical ...
+python <dispatchwright>/scripts/ledger_row.py close --ledger LEDGER.md --unit U2 --status dispatched   # a planned row starts
+python <dispatchwright>/scripts/ledger_row.py close --ledger LEDGER.md --unit U2 --status verified --harness-tokens 52000
+python <dispatchwright>/scripts/ledger_row.py log   --ledger LEDGER.md U2 landed, review found nothing
 ```
 
 `--help` lists the options. Without Python, insert the row by a command that prints the clock's time. Put
@@ -130,7 +131,7 @@ as the header.
 
 ## Resuming
 
-1. `git log --oneline origin/main -5`, then the ledger, then `decisions.md` if there is one. No ledger where
+1. `git fetch origin`, then `git log --oneline origin/main -5`, then the ledger, then `decisions.md` if there is one. No ledger where
    one should be: `git stash list` and `git reflog -5`.
 2. Turn every closed writer row whose commit is not on origin (for `landed locally`, not on the local branch)
    into `unverified`.

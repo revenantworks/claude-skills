@@ -91,11 +91,12 @@ that file is refused, put the whole report in the final message and do not try a
 
 ## Contract, copied into every brief
 
-- **Commit each finished piece at once, locally,** by path: `git add -- <paths> && git commit`. Commit
+- **Commit each finished piece at once, locally,** by path: `git add -- <paths>`, then the commit below. Commit
   before you write the report.
 - **Push only if this brief says so.** Then commit and push in one call, to `origin` and your own
   branch.
-- **The commit depends on the test run:** `<suite> && git commit`, no pipe or `;` between. The one
+- **The commit depends on the test run:** `<suite> && git commit -m "..."`, no pipe between. In Windows
+  PowerShell 5.1: `<suite>; if ($LASTEXITCODE -eq 0) { git commit -m "..." }`. The one
   exception is a commit marked `WIP:` before a long wait. It is never pushed and never reported as the
   result.
 - Run your checks on the staged tree. A check that reads tracked files cannot see a new file you have

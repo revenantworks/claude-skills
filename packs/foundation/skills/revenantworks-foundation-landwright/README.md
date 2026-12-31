@@ -9,7 +9,7 @@ check, merges, and then reads the run on main, because a merge is not proof. It 
 **In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
 ```
-npx skills add revenantworks/claude-skills --skill revenantworks-foundation-landwright -g
+npx skills add revenantworks/agent-skills --skill revenantworks-foundation-landwright -g
 ```
 
 Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
@@ -18,11 +18,12 @@ usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
 **In Claude Code, with the rest of its pack:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install foundation@revenantworks
 ```
 
-**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+**By hand, and in LM Studio:** copy this folder to `~/.claude/skills/` for Claude Code, `~/.lmstudio/skills/` for LM Studio, or
+`~/.agents/skills/` for the others. In LM Studio, type `@` and the skill's name to open it yourself.
 
 Pick one way. A skill that is installed twice is listed twice.
 <!-- steps:end -->
@@ -32,7 +33,7 @@ Pick one way. A skill that is installed twice is listed twice.
 | Say | You get |
 |---|---|
 | "land it", "get this merged" | The whole way: local test run, push of the branch, pull request, checks, merge, the run on main |
-| `landwright check` | What would land and what would stop it. Nothing leaves your machine |
+| `landwright check` | What would land and what would stop it. It reads GitHub and changes nothing there |
 | `landwright read` | The run on main for a pull request or commit, row by row |
 | "why is CI so slow", `landwright ci` | How long each step takes, and cuts ranked by seconds saved. No test is dropped |
 | "why is this check red", `landwright cause` | The one cause, proved. A fix only if you ask for one |
@@ -61,7 +62,7 @@ tested, and refuses a push you did not announce. Without it, landwright writes b
 
 - Force-push, or print a command that does.
 - Merge with a red or unfinished check, over a reviewer's objection, or onto a red main.
-- Push a public repo, tag, release or change CI without your yes.
+- Push a public repo, delete a branch, tag, release or change CI without your yes.
 - Make a check green by dropping or loosening a test.
 - Check a Godot addon before a release: that is godotsmith. Release notes are commscribe's.
 

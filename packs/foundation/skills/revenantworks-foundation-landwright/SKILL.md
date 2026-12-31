@@ -1,6 +1,6 @@
 ---
 name: revenantworks-foundation-landwright
-description: Gets finished work onto main on GitHub and proves it arrived. Tests the exact commit, opens the pull request, reads every check, merges, then reads the run on main. Trigger on 'land it', 'get this merged', 'push my commits', 'is this ready to land', 'CI went red after the merge', 'tag a release', 'why is CI so slow', 'make CI faster', 'drop this slow test', 'why is this check red', 'why does this test keep failing', 'the fix did not hold'. Or say landwright (land, check, read, ci, cause). Not for pausing work (handoffwright), splitting it (dispatchwright), release notes (commscribe), push hooks (gatewarden), a Godot addon check or test proof (godotsmith), or a bug a player sees (slicesmith).
+description: Gets finished work onto main on GitHub and proves it arrived. Tests the exact commit, opens the pull request, reads every check, merges, then reads the run on main. Trigger on 'land it', 'get this merged', 'get my commits onto main', 'is this ready to land', 'CI went red after the merge', 'tag a release', 'why is CI so slow', 'make CI faster', 'drop this slow test', 'why is this check red', 'why does this test keep failing', 'the fix did not hold'. Or say landwright (land, check, read, ci, cause). Not for pausing work (handoffwright), splitting it (dispatchwright), release notes (commscribe), push hooks (gatewarden), a Godot addon check or test proof (godotsmith), or a bug a player sees (slicesmith).
 license: Apache-2.0
 compatibility: 'Ships no code. Needs git; the pull request, checks, merge and run-on-main steps need the GitHub CLI (gh). Without gh a land stops at the pushed branch and reports the rest as not done. Optional: gatewarden''s ci_stamp and push_gate scripts (absent, the exit code of the local run is the verdict, written in the report). Never force-pushes; never tags, releases or publishes without the owner''s go. No packages; no network beyond git and gh.'
 metadata:
@@ -24,7 +24,7 @@ code of a wrapper and no session's word.
 | Entry | Reads |
 |---|---|
 | `land`, `check`, a tag or a release | `references/land-procedure.md`: the commands of each step, merge method, account switch, `[skip ci]`, red run, tag |
-| `read` | nothing |
+| `read` | `references/land-procedure.md`: row 8 of the step table, and "Account switch" |
 | `ci`, or a land in which a step took over twice its estimate | `references/ci-speed.md`: the audit and the rules |
 | `cause`, or a red run whose first fix did not hold | `references/cause.md`: the order of the search |
 
@@ -38,8 +38,8 @@ looks into slow CI; `landwright cause` finds why a check is red). Which branch o
 
 | Entry | Does | Ends with |
 |---|---|---|
-| `land` (default: "land it", "get this merged") | Steps 1 to 8 below | a green run on main, or a stop |
-| `check` | Steps 1 and 3 on the present head, and reads what 2 and 4 to 7 would meet: what would land, the merge method, the stops | a report; changes nothing on the server |
+| `land` (default: "land it", "get this merged") | Steps 1 to 8 below. Asked only to push: steps 1 to 5, then stop | a green run on main, or a stop |
+| `check` | A fetch, a clean tree, step 3 on the present head, and reads what 2 and 4 to 7 would meet: what would land, the merge method, the stops | a report; changes nothing on the server |
 | `read` | Step 8 for a named pull request, branch or commit | a report, row by row |
 | `ci` | Measures every step: how long, where it runs, its deadline, the rule it breaks. Ranks cuts by seconds saved, then by risk | a report; changes nothing. A cut that changes which tests run is the owner's call |
 | `cause` | Sees it fail, names one cause, tests one idea at a time | the proved cause. It fixes and commits only if the user asked for a fix |
@@ -58,7 +58,7 @@ before the push, the push intent before the push, the checks before the merge. T
    run on this machine. A missing tool or a skipped step is not a pass: the verdict is then partial, and says so. Red ends the land before anything leaves the machine.
 4. **Record the push intent**, in a call of its own: `push_gate.py intend` with the commit count (`git rev-list --count origin/main..HEAD`) and the head sha. Without gatewarden,
    state both in the reply.
-5. **Push the one branch to `origin`.** In a public repo ask for the owner's go first: this push makes the commits public. Read back that the server's branch holds
+5. **Push the one branch to `origin`.** Read first whether the repo is public. In a public repo ask for the owner's go first: this push makes the commits public. Read back that the server's branch holds
    the head sha (`git ls-remote`). "Everything up-to-date" while you are ahead is a failed push.
 6. **Open the pull request** against main. Add an attribution line only if the session's own instructions give one.
 7. **Read the checks, then merge: two calls, never one.** The first reads every check row, the reviews, the head sha of the pull request and the last runs on main. Rows still
@@ -78,6 +78,7 @@ Stop, write out the state, and ask, on:
 - anything that needs a force push. Offer a merge or a new branch name, and print no force command, not even `--force-with-lease` as a last resort;
 - a change to CI (`.github/workflows/`, a runner, a required check) or to who can see the repo;
 - **a public repo**: before the push of step 5, and again before the merge;
+- deleting a branch, here or on the server;
 - a tag, a release, a store page, anything published. A note from someone else is not the owner's go.
 
 "Hold" keeps the work on its branch. When a hook or your tool's permission rules refuse a call, that is final: report the exact text, keep the work, and do not try it another way.

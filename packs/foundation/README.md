@@ -1,17 +1,18 @@
 # foundation pack
 
-**Six skills for working well with an AI tool.** Build and test skills, write prompts, place standing rules, split big jobs, hand work over, and land it on main. They work in Claude Code, Codex, Antigravity and Grok Build.
+**Six skills for working well with an AI tool.** Build and test skills, write prompts, place standing rules, split big jobs, hand work over, and land it on main. They work in Claude Code, Codex, Antigravity, Grok Build and LM Studio.
 
-**One skill, any of the four tools** (needs Node.js; asks which skill and which tool):
+**One skill, in Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which skill and which tool). For LM Studio,
+copy the skill's folder to `~/.lmstudio/skills/`:
 
 ```
-npx skills add revenantworks/claude-skills
+npx skills add revenantworks/agent-skills
 ```
 
 **The whole pack, in Claude Code:**
 
 ```
-/plugin marketplace add revenantworks/claude-skills
+/plugin marketplace add revenantworks/agent-skills
 /plugin install foundation@revenantworks
 ```
 

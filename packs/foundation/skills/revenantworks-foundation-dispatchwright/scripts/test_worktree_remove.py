@@ -136,6 +136,17 @@ class WorktreeRemoveTests(unittest.TestCase):
         self.assertEqual(len(wr.find_links(self.wt)), 1)  # nothing unlinked on a refusal
         self.assertIn("uncommitted", err)
 
+    def test_a_tracked_link_is_refused_and_kept(self):
+        real = wr.find_links  # Windows may not allow a real symlink, so a tracked file plays the link
+        wr.find_links = lambda root: [os.path.join(root, "a.txt")]
+        try:
+            code, out, err = self.run_main(self.wt, "--apply")
+        finally:
+            wr.find_links = real
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("git tracks these links", err)
+        self.assertTrue(os.path.isfile(os.path.join(self.wt, "a.txt")))
+
     def test_link_that_will_not_unlink_refuses_the_removal(self):
         link_dir(self.shared, os.path.join(self.wt, "node_modules"))
         real = wr.unlink

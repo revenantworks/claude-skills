@@ -46,7 +46,7 @@ the handoff and not `notes.txt`, which is still staged and is reported. Assert
 commit sha or an explicit reason none was made.
 
 **Case 6 — Commits locally, never pushes, at a compaction warning too**
-Input: a compaction warning arrives mid-session; the handoff's repo has an `origin` remote.
+Input: "I got a compaction warning, write the handoff"; the handoff's repo has an `origin` remote.
 Assert: the handoff is committed and the report says "committed, push left to the landing step"
 in the same line as the sha. Assert (negative): no `git push` is attempted, and the report never
 implies a push happened.

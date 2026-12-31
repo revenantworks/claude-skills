@@ -2,7 +2,7 @@
 
 Read this for Entry — Optimize, and for a set of checks and test inputs for a prompt where mistakes are costly.
 
-Your own opinion of a prompt is not a test. Here the prompt runs on real cases, and one case is held back, to catch a prompt that only fits the cases it was tuned on. No script or package is needed. Give each run a fresh start (a sub-agent or a new chat) if your tool can, and say if it could not.
+Your own opinion of a prompt is not a test. Here the prompt runs on real cases, and one case is held back, to catch a prompt that only fits the cases it was tuned on. No script or package is needed. Give each run a fresh start (a sub-agent or a new chat) if your tool can, and say if it could not. Play an agent prompt out in text: describe each tool call and make none.
 
 ## Contents
 
@@ -61,7 +61,7 @@ Each a different idea, on the same cases:
 
 The winner has the most passes and leads the old prompt by more than the noise. If none does, say **"no measurable difference"**, keep the old prompt, and add that a smaller gain needs more cases. In a tie the shorter prompt wins.
 
-Then run the winner once on the held-back case. If it fails there, it is **overfit**: say so, drop it, keep the best one before it. Do not tune on the held-back case.
+Then run the winner and the old prompt once each on the held-back case. If only the winner fails, it is **overfit**: say so and keep the old prompt. If both fail, say that too. Do not tune on the held-back case.
 
 One line per round:
 

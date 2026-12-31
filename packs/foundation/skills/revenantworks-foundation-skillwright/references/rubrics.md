@@ -86,9 +86,12 @@
 | Reading limit | after a summary, the first 5,000 tokens of each skill come back | not stated | 800 lines or 46 KB per read; body cut at 24,000 bytes when loaded ahead | not stated |
 | Extra settings | keys in the front matter | a file, `agents/openai.yaml` | `disable-slash-command` | some of Claude Code's keys; extra keys ignored |
 
+**LM Studio Bionic** (its own guide, read 2026-12-31): `~/.lmstudio/skills`, `.agents/skills` in a project, and the two shared folders when "Use skills
+found in other apps" is on. Start with `@name`. It has no command line. Often a small local model runs it, so the body must be short and direct.
+
 What follows from it:
 
-- **Two folders reach all four tools:** `~/.claude/skills` and `~/.agents/skills`. Same files in both. Grok may then list a skill twice: check it.
+- **Two folders reach all five tools:** `~/.claude/skills` and `~/.agents/skills`. Same files in both. Grok may then list a skill twice: check it.
 - **A recent Codex may show only names and places by default.** So the name has to carry meaning, and the README says how to start the skill by name.
 - **Keep the body under 24,000 bytes**, so that Google's tool never cuts it.
 - **Hooks, sub-agents, permission rules and plugins differ in every tool.** A skill offers them as an extra, says for which tool, and works without them.

@@ -26,7 +26,7 @@ A tool shows the model only names and descriptions. From these it decides what t
 
 ## The test with ten requests
 
-Write ten real requests: seven that should start it, three near misses that should not. Decide each with only the name and description in view. A wrong answer is a fault of the description. For a set of skills, test the whole set at once: each request has one owner.
+This is the quick check while you write; the trigger table in `evals.md` is the full one. Write ten real requests: seven that should start it, three near misses that should not. Decide each with only the name and description in view. A wrong answer is a fault of the description. For a set of skills, test the whole set at once: each request has one owner or none.
 
 "Summarize this" is too easy to tell you anything, since no model opens a skill for it. Use requests with some substance.
 

@@ -2,7 +2,7 @@
 
 ## [2.0.0] — 2026-12-31
 
-Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), and shorter. Its test cases ran again with one model in Claude Code.
+Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM Studio), and shorter. Its test cases ran again with one model in Claude Code.
 
 - grillwright is part of this skill now.
 - The handoff commit takes only the files it names. Before, a file you had staged earlier went in too.

@@ -102,15 +102,15 @@ With a tool that shows choices, use one single choice per HIGH question. Such a 
 **Two sources disagree:** read both and any record that settles it. Quote each side's text with its date, not only its file name.
 
 **A question about how something behaves today** goes out only after you saw it in the current build or files, with the settings that ship, and it says where you saw it.
-An older note is stale until then. If it no longer happens, say so and drop the question. If an option would switch something on, try it and write
-what it changes.
+An older note is stale until then. If it no longer happens, say so and drop the question. If an option would switch something on, do not try it: write
+what its documentation says it changes, marked as not tried.
 
 ## When to stop
 
 All three, in this order:
 
 1. Every MUST area is Clear.
-2. You can predict the user's next three answers. If you cannot, one more question is worth asking.
+2. PROOF and STRUCTURE are Clear too, or the user leaves them open and they stand as `[?]`.
 3. The user says a plain yes to the restated outcome, for whom, why now, what done means, the limits and what is out of scope, each marked Said or Assumed.
    "Sounds good" or "whatever you think" accepts your recommendations, and each one is recorded as Assumed.
 

@@ -189,6 +189,11 @@ class Close(Case):
         self.assertRegex(got["done_ts"], STAMP)
         self.assertEqual((got["task"], got["dispatch_ts"]), ("survey", "2026-01-02 03:04Z"))
 
+    def test_a_tool_that_shows_no_tokens_can_close_a_row(self):
+        self.assertEqual(self.add(**{"estimated-tokens": "unestimated"})[0], 0)
+        self.assertEqual(self.close(unit="U2", status="failed", harness_tokens="n/a")[0], 0)
+        self.assertEqual(self.cells("U2")["harness_tokens"], "n/a")
+
     def test_a_planned_row_is_dispatched_with_the_time(self):
         self.add(status="planned")
         self.assertEqual(self.close(unit="U2", status="dispatched")[0], 0)

@@ -57,6 +57,8 @@ These fail differently from a single question. The model must know when to act, 
 - **Assume:** nobody is there now, but someone reads the result later. Write "assuming X, I will..." and go on.
 - **State, then proceed:** nobody sees it before it takes effect. Write the reading of the task to the log and go on. Never write "waiting for your reply" where nobody replies.
 
+In every form, an action that cannot be undone needs a yes. Where nobody can give one, the agent leaves it undone and reports it.
+
 The wrong form does harm both ways. Hold stops an unattended agent forever. State, then proceed lets a misreading through while a person was sitting there.
 
 **Example:**

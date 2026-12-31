@@ -21,7 +21,8 @@ Read this for every build. Use only the parts the job needs. An empty heading co
 - **No keys.** Name the variable or the secret store. A placeholder must look like one.
 - **Nothing that goes stale.** No dates, versions or "currently". Point to the file that knows.
 - **No brand, slogan or house style** unless asked.
-- **Test a command before you hand it over,** in each shell the user may use, on a copy. Chain the steps so that a failure stops the rest.
+- **Test a command before you hand it over,** on a copy, in the shell the user has. One that installs, publishes or deletes, or that is
+  refused, is not tried: mark it "NOT RUN" and say why.
 
 ## The project's rules file
 
@@ -103,7 +104,7 @@ repo/
 ## A hook
 
 Three parts ship together: the entry in the settings, the script and its test cases. The entry below is for Claude Code. The other tools have hooks in
-another format; read their page. gatewarden checks every hook before it is installed, and the user installs it.
+another format; read that tool's own page on hooks. gatewarden checks every hook before it is installed, and the user installs it.
 
 ```json
 {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{
@@ -159,7 +160,7 @@ tools: <only what it needs>
 Do this before you hand over, and show the result.
 
 - **Every file:** size beside the limit; each rule in one place; no key; nothing that goes stale; no status; no harmful-if-skipped rule left as text only.
-- **Rules file:** commands run as written; included files count towards the size; hook candidates named.
+- **Rules file:** commands run as written, or marked "NOT RUN"; included files count towards the size; hook candidates named.
 - **Project instructions:** length given; files named exactly; an answer for questions the files do not cover.
 - **Settings, hooks, servers:** the JSON is valid; permission rules came from gatewarden or are named as open; each hook has a time limit, a stated
   behaviour on failure and both kinds of test case; versions fixed; keys only as variable names.

@@ -23,7 +23,7 @@ A plan names every meter its units spend, and which are free. One line each: `me
 | Tool | The plan's allowance |
 |---|---|
 | Claude Code | the user runs `/usage`; or `~/.claude/usage-windows.json`, if a status line writes it and it is under 15 minutes old |
-| Codex, Antigravity, Grok Build | ask the user for the percentage and reset time the tool shows |
+| any other tool | ask the user for the percentage and reset time the tool shows |
 
 - With no fresh reading, ask in one line: percent used and reset time for each limit the plan has. Some plans have
   no 5-hour limit. Never guess a percent and never use an old one as if it were new.

@@ -9,7 +9,7 @@ Read this for `dispatchwright spend`, for "what ate my usage?", and for any ques
 | Tool | Source |
 |---|---|
 | Claude Code | `/usage`, run by the user: shares per skill, sub-agent, plugin and tool server for 24 hours or 7 days, from this machine only. Then the `session-report` plugin if installed. Then the transcripts. |
-| Codex, Antigravity, Grok Build | the tool's own usage screen, then its session logs. Which split they show was not checked. |
+| any other tool | the tool's own usage screen, then its session logs. Which split they show was not checked. |
 
 **When a jump is unexplained:**
 

@@ -96,7 +96,8 @@ Read this at dispatch. Copy the variant that matches the unit's job into its bri
 
 ## Controller: before the launch
 
-- **Try it first.** Run each command the brief names once. Open each path. Make one trial write to the
+- **Try it first.** Run once each command the brief names that only reads, builds or tests. Never try one
+  that pushes, deploys, installs or deletes. Open each path. Make one trial write to the
   run folder and to each writer's folder. Read the deny lists that apply where the run will land, and
   tell the user about a refusal now.
 - **Check a finding before you brief it.** It describes an older tree; look at `origin/main`.
@@ -139,6 +140,6 @@ Read this at dispatch. Copy the variant that matches the unit's job into its bri
   origin/main` exits 0) and `git status --porcelain` is empty. Any other exit code proves nothing. For a
   tip that is no ancestor, read `git log origin/main..<tip>` and judge each commit. Copy untracked files
   worth keeping first.
-- Remove it with `python scripts/worktree_remove.py <worktree>` (a dry run that lists links), then again
+- Remove it with `python <dispatchwright>/scripts/worktree_remove.py <worktree>` (a dry run that lists links), then again
   with `--apply`. It unlinks junctions before the delete, so a shared folder behind a link is not
   emptied. Then `git branch -d`; `-D` needs the user's word.

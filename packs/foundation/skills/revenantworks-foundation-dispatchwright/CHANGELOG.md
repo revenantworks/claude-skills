@@ -2,7 +2,7 @@
 
 ## [2.0.0] — 2026-12-31
 
-Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), and shorter. Its test cases ran again with one model in Claude Code.
+Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM Studio), and shorter. Its test cases ran again with one model in Claude Code.
 
 - pacewright is part of this skill now.
 - It never proposes a stop, or a percentage for one.
@@ -13,6 +13,8 @@ Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), a
 - The pages are about a quarter of their former length. Gone: turbo, budget file, spend bands, the hooks that blocked a launch, `rig_gate.py`.
 - The tracker script names a missing or broken file in one line instead of a Python error. It reads `top model` in the usage line, and the old wording too.
 - `--help` of all four scripts shows an example.
+- A tool without sub-agents runs the units in turn. A tool that shows no token count closes a row with `n/a`.
+- `worktree_remove.py` refuses a worktree with a link that git tracks, before it changes anything.
 
 ## Before 2.0.0
 

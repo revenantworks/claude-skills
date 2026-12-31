@@ -15,7 +15,7 @@ Read this for Entry — Slim.
 
 ## The steps, in order
 
-Steps 1 to 8 lose nothing and need no permission. Step 9 loses something and always waits for a yes.
+Steps 1 to 8 lose nothing and need no permission, except where step 6 asks for it. Step 9 loses something and always waits for a yes.
 
 1. **Remove** what is out of date or can never be reached.
 2. **Say it once** in the whole folder. One rule has one home.
@@ -62,7 +62,7 @@ Before you shorten the description or the body, list the tests whose request sha
 Every count says how it was taken, before and after with the same method:
 
 - `exact (<tool>, <model>)`, with the vendor's token counter or a real tokenizer.
-- `estimate (±15%, characters via <tool>)`. Name the model first. Newer models can make about 30 percent more tokens of the same text, so "characters divided by four" may be too low. Look up the ratio.
+- `estimate (from characters, rough)`. Name the model first. Newer models can make about 30 percent more tokens of the same text, so "characters divided by four" may be too low. Look up the ratio.
 - `unmeasured`, if you can do neither. Ask for a count. Never pass off words or a guess as tokens.
 
 What counts is the cost of the whole task. A text that is always loaded costs its size in every turn. A page that is rarely read costs little: leave it alone if it is under 500 tokens and you would save less than a tenth. A short text that makes the user ask again saves nothing.

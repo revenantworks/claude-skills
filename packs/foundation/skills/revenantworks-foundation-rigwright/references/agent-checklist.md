@@ -78,8 +78,8 @@ turning off the schedule, disconnecting the connector or revoking the key. Name 
 not started and starts it again. Check a minute later that the work is gone: no process, no new output. A stop command that
 reports success proves less.
 
-**A definition for the operating system's scheduler is tested.** Run its import command once in the user's shell and show the
-output, or write "NOT RUN" and why.
+**A definition for the operating system's scheduler is tested by the user,** because importing it can switch it on. Give the import
+command and what it should print, marked "NOT RUN".
 
 **Retiring a schedule retires every instruction that can create it again.** Search the docs, script help and comments for its name
 in the same change.
@@ -141,7 +141,7 @@ inside the interval that does nothing when the output exists.
 | Failure | Choose |
 |---|---|
 | A tool fails | try once more, narrower, then report |
-| Data is missing | the quiet line; never invent |
+| Data the run needs is missing or too old | fail, and name it; never invent it and never write the quiet line |
 | Half a result | deliver with a mark, or hold, depending on the damage |
 | A limit is reached | say which one stopped it |
 | The same check fails for 7 days | tell the user once, then fix or accept it |

@@ -1,7 +1,8 @@
 # Context: compact, clear or neither
 
 Read this for `dispatchwright context`, or for "should I compact?". A long conversation is read again on
-every turn, so a full context costs usage all the time. This page gives an answer and writes nothing.
+every turn, so a full context costs usage all the time. This page gives an answer. It writes only when the
+user asks for that too, or while a run is under way.
 
 ## Read first
 
@@ -15,12 +16,12 @@ every turn, so a full context costs usage all the time. This page gives an answe
 | State | Answer |
 |---|---|
 | A landing, a migration or another write in several steps is half done | **Neither.** Finish it first. |
-| Something still runs | **Neither now.** Never clear while it runs. Compact at the quiet point after the next landing. Do the list below now, so that an automatic compaction does no harm. |
+| Something still runs | **Neither now.** Never clear while it runs. Compact at the quiet point after the next landing. Save the list below first, so that an automatic compaction does no harm. |
 | Quiet, the same work goes on, and a piece has just landed or the user's line is passed | **Compact,** after the list below. |
 | Quiet, and the work ends or moves to another repo | **Clear** or a new session, after the handoff is written. |
 | Quiet, nothing landed, the line is not passed | **Neither.** Say the figure and when to look again. |
 
-## Write first
+## What must be on disk first
 
 1. The ledger: what landed, what runs, what is next.
 2. Open questions, in the run's question file.

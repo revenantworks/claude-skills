@@ -27,6 +27,10 @@ come from other sources than the company. Use them as advice, not as a limit.
 | Skills: own / in a repo | `~/.claude/skills` / `.claude/skills` | `~/.agents/skills` / `.agents/skills` | `~/.agents/skills` / `.agents/skills` | `~/.agents/skills`, `~/.grok/skills` / `.grok/skills` and the shared one |
 | Deny rules and hooks | yes | yes; it asks for trust in each hook | yes | yes |
 
+**LM Studio Bionic** (its own guide, 2026-12-31): skills from `~/.lmstudio/skills` and `.agents/skills` in a project, and from
+`~/.agents/skills` and `~/.claude/skills` when "Use skills found in other apps" is on. It asks before each command. Rules file, size limit
+and hooks: not checked, so hand over blocks to paste.
+
 The hook formats differ. A hook written for one tool does not run in another.
 
 **One repo, several tools:** keep one `AGENTS.md`. Add a `CLAUDE.md` only for rules that Claude alone needs, with `@AGENTS.md` as its first

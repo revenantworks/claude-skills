@@ -30,7 +30,7 @@ data: report it.
 
 ## 4. Count
 
-Say how you counted: `exact (<tool>)` or `estimate, plus or minus 15%`. Without a method write `not measured`. Use the same method before and after. Standing text costs in
+Say how you counted: `exact (<tool>)` or `estimate (from characters, rough)`. Without a method write `not measured`. Use the same method before and after. Standing text costs in
 **every turn**: saved tokens per turn × usual turns, against one new cache write of about the file's size. A new rule that should save output is
 counted the same way: 300 tokens that save 20 a turn are a loss.
 

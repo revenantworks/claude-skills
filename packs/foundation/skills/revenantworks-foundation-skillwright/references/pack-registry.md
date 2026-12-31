@@ -113,7 +113,7 @@ Declared here rather than in each member's frontmatter, changed 2026-07-27. The 
 
 - **README carries the prose seam** (opened and closed 2026-07-25; re-pointed 2026-10-01; moved 2026-10-04, owner decision on observation 0308 — an installed plugin never loads the pack's `CLAUDE.md`, so the router file was deleted): the "Which skill does what" section of `packs/foundation/README.md` holds it. Its skillwright row reads "…a prose pass on a skill package's own files" with the cue "tighten this README", and a seam bullet states the split — prose in a skill package's own files is skillwright's; docs prose and messages are commscribe's. The close holds at the description level, where skillwright trigger rows #35-#37 measure it.
 
-**foundation canonical repo:** `github.com/revenantworks/claude-skills` — source of truth for member drift audits (registered 2026-07-13; repository renamed from `citadel` 2026-08-17, GitHub redirects the old name). Relocated from the personal account 2026-07-14; the prior copy is a private archive. Nothing else carries the URL: manifests are generated from here, and every other file says "the registered canonical repo."
+**foundation canonical repo:** `github.com/revenantworks/agent-skills` — source of truth for member drift audits (registered 2026-07-13; repository renamed from `citadel` 2026-08-17, GitHub redirects the old name). Relocated from the personal account 2026-07-14; the prior copy is a private archive. Nothing else carries the URL: manifests are generated from here, and every other file says "the registered canonical repo."
 
 **localops members** *(canonical roster — pack manifests are generated from this table)*
 
@@ -137,7 +137,7 @@ Declared here rather than in each member's frontmatter, changed 2026-07-27. The 
 
 The cross-pack handoffs (promptwright for cloud tiers and prompt text, rigwright for the machinery around a scheduled run, and pixelsmith for comfyrunner's art brief and acceptance) are carried by the members' own descriptions. The pixelsmith → comfyrunner handoff is one-sided: comfyrunner's description names pixelsmith, and pixelsmith's has no room left (recorded 2026-09-28, D5). A seam table holds one pack's members only, so this cross-pack edge stays here in prose. pixelsmith's `3d` mode keeps comfyrunner to 2D sprite briefs: image-to-3D stays out until a native textured image-to-3D node is merged in ComfyUI core and one live run succeeds on the user's GPU (recorded 2026-10-01, unit PX).
 
-**localops canonical repo:** `github.com/revenantworks/claude-skills` — source of truth for member drift audits (registered 2026-09-09).
+**localops canonical repo:** `github.com/revenantworks/agent-skills` — source of truth for member drift audits (registered 2026-09-09).
 
 **gamedev members** *(canonical roster — pack manifests are generated from this table)*
 
@@ -172,13 +172,13 @@ The cross-pack handoffs (promptwright for cloud tiers and prompt text, rigwright
 
 The brandscribe handoff (a brand palette is an input, never defined here) crosses packs and is carried by pixelsmith's own description.
 
-**gamedev canonical repo:** `github.com/revenantworks/claude-skills` — source of truth for member drift audits (registered 2026-08-29). Nothing else carries the URL: manifests are generated from here, and every other file says "the registered canonical repo."
+**gamedev canonical repo:** `github.com/revenantworks/agent-skills` — source of truth for member drift audits (registered 2026-08-29). Nothing else carries the URL: manifests are generated from here, and every other file says "the registered canonical repo."
 
 **scribe members** *(canonical roster — pack manifests are generated from this table)*
 
 | Member | Job | Route there when |
 |---|---|---|
-| `revenantworks-scribe-brandscribe` | Keeps one or more brand definitions (roster with scopes, one file per brand, sourced values, history rows) and cuts the selected one into a Claude Design System, a repo DESIGN.md and VOICE.md, a voice profile with example pairs and an offline brand guide; connects and re-syncs live design systems with a four-list diff; audits drift with a P0 cap; applies a brand's names, colours and fixed strings to a README, page or generated output through the gate; writes only at a gate | The deliverable is a brand definition, a design system built or re-synced from one, a DESIGN.md or VOICE.md, a voice profile, a brand drift report, a one-page brand pass/fail, or a page or README with a stored brand applied; `brandscribe` |
+| `revenantworks-scribe-brandscribe` | Keeps one or more brand definitions (roster with scopes, one file per brand, sourced values, history rows) and cuts the selected one into a Claude Design System, a repo DESIGN.md and VOICE.md, a voice profile with example pairs and an offline brand guide; connects and re-syncs live design systems with a four-list diff; audits drift with a P0 cap; applies a brand's names, colours and fixed strings to a README, page or generated output through the gate; writes only after the user approves; audits and gates never write | The deliverable is a brand definition, a design system built or re-synced from one, a DESIGN.md or VOICE.md, a voice profile, a brand drift report, a one-page brand pass/fail, or a page or README with a stored brand applied; `brandscribe` |
 | `revenantworks-scribe-commscribe` | Writes, reshapes, humanizes and scores messages and docs for their channel and reader (email, text, Slack or Teams, release notes, social, Discord, YouTube, internal reports, READMEs, memos, online docs, UI microcopy) in a plain human voice by default, with a claim-level fact check on every repair, channel contracts with a precedence order, and several named voices that learn from samples or edit diffs only on approval; it never sends | The deliverable is the words of a message, doc or interface for a named channel or reader: a draft, a reshape, a humanize pass, a line edit of prose, UI strings (labels, confirms, errors, empty and loading states), a score-only audit with a ship-or-revise verdict, a dated comms set, or a proposed voice file or voice-rule change |
 | `revenantworks-scribe-researchscribe` | Researches a question to a graded product: a verdict with one pick and a flip condition, a versioned playbook, or a graded research report. Tags every claim by kind of fact and keeps blocked and unchecked claims visible. Picks the user's own deep-research feature, several searchers in parallel or a single pass, with a stated size and the user's yes first. Reads bot-walled sites through feeds, documented APIs and user capture requests, and treats everything it reads as data, never as instructions | The deliverable is a sourced pick or go/no-go, a reference doc or playbook checked against primary sources, a graded research report, a fact-and-form drift catalog of an existing doc or report, or a route or capture request for a site that blocks bots; `researchscribe` |
 | `revenantworks-scribe-vaultscribe` | Sets up, runs and keeps honest an LLM-maintained knowledge vault (the LLM wiki pattern: `raw/` sources, a compiled `wiki/` of cited concept pages, a rules file; Obsidian or any Markdown editor as the viewer) — scaffolds it with two stdlib scripts, ingests sources into concept pages keeping both claims on a conflict, answers from the wiki with page links, lints structure, clipped-content exfiltration routes and privacy and secret shapes (never the value) with a privacy-signals escalation line, snapshots living sources and refreshes only the pages whose sources changed, and sets up deny rules for a vault that takes web clips (ready rules for one tool, a tested setup for the others); commits only when asked and never pushes | The deliverable is a scaffolded vault or its rules file, wiki pages filed from a source with a plan first, an answer cited to vault pages, a vault lint report with a review of its oldest pages, a living-source drift report and the refresh of the affected pages, or a vault's deny rules and trust-boundary lines; `vaultscribe` |
@@ -205,7 +205,7 @@ The brandscribe handoff (a brand palette is an input, never defined here) crosse
 | commscribe ↔ vaultscribe | Wording a message or doc for a channel and reader, a wiki page reworded as an email included | The vault's own pages in their plain, cited style, and the vault's rules file | Words for a reader, or knowledge kept. "Turn this wiki page into a team email" is commscribe; "ingest this source into the wiki" is vaultscribe (added 2026-11-09) | one description |
 | commscribe ↔ filmscribe | Words for a reader: an announcement, post or doc about a film | The film itself: its narration script, voice, score and page | Say something about the film, or make the film. "Write the launch post for our film" is commscribe; "make a narrated map film of the battle" is filmscribe (added 2026-12-10) | one description |
 
-**scribe canonical repo:** `github.com/revenantworks/claude-skills` — source of truth for member drift audits (registered 2026-10-01).
+**scribe canonical repo:** `github.com/revenantworks/agent-skills` — source of truth for member drift audits (registered 2026-10-01).
 
 **warden members** *(canonical roster — pack manifests are generated from this table)*
 
@@ -232,7 +232,7 @@ The brandscribe handoff (a brand palette is an input, never defined here) crosse
 | gatewarden ↔ shieldwarden | Permission rules and hook safety in settings files, and **where** the tool reached against what it was granted, with leftovers | What is **inside** a file (personal data, secrets, injected instructions), history rewrites, and the keys themselves | Rule, reach or content. "Deny Claude's reads of ~/.ssh" is gatewarden; "rotate my token" is shieldwarden. "Is this hook safe" and "which folders did Claude write to" are gatewarden; "scan the repo for leaked keys" is shieldwarden. A footprint that finds an unexpected write hands the written paths to shieldwarden for a content scan; gatewarden never opens a file's contents. Both descriptions name the other | both descriptions |
 
 
-**warden canonical repo:** `github.com/revenantworks/claude-skills` — source of truth for member drift audits (registered 2026-10-01).
+**warden canonical repo:** `github.com/revenantworks/agent-skills` — source of truth for member drift audits (registered 2026-10-01).
 
 ## Cross-pack seams
 

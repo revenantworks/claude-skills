@@ -9,8 +9,8 @@ link can just as well point at another worktree or a main clone. A recursive del
 empties the folder behind it for every tree. That
 has emptied a shared install and removed a worktree's `.git` file. So this script:
 
-1. refuses the main worktree, a folder that is not a worktree root, and a tree with uncommitted
-   changes (the links themselves aside), before it touches anything;
+1. refuses the main worktree, a folder that is not a worktree root, a tree with uncommitted changes
+   (the links themselves aside) and a tree with a link that git tracks, before it touches anything;
 2. finds every link (any reparse point on Windows, a symlink elsewhere) without walking into one, and
    names a link whose target is a git checkout: that shape can delete another tree's `.git` file;
 3. with --apply, unlinks each one with a call that cannot recurse (`os.rmdir` on a junction or a
@@ -121,6 +121,13 @@ def main(argv: list[str]) -> int:
         shown = "; ".join(ln[3:] for ln in dirty[:4]) or st.stderr.strip()
         print(f"worktree_remove: refused: {wt} has uncommitted changes ({shown}); commit or keep it",
               file=sys.stderr)
+        return 2
+    # Unlinking a tracked link would make the tree dirty, and git would then refuse a half-changed tree.
+    ls = git(wt, "ls-files", "-z")
+    tracked = sorted(rel & set(ls.stdout.split("\0")))
+    if ls.returncode != 0 or tracked:
+        print("worktree_remove: refused: git tracks these links, so nothing was changed: "
+              + ("; ".join(tracked) or ls.stderr.strip()), file=sys.stderr)
         return 2
     for p in links:
         t = target_of(p)

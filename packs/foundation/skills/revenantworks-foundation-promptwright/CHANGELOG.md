@@ -2,7 +2,7 @@
 
 ## [2.0.0] — 2026-12-31
 
-Written again for four AI tools (Claude Code, Codex, Antigravity, Grok Build), and shorter. Its test cases ran again with one model in Claude Code.
+Written again for five AI tools (Claude Code, Codex, Antigravity, Grok Build, LM Studio), and shorter. Its test cases ran again with one model in Claude Code.
 
 - A prompt comes back first, with two to five short lines under it. The seven phase headers, the score and the menu are gone.
 - The model page now names models of Anthropic, OpenAI, Google and xAI, with the date they were read. What was not checked says so.

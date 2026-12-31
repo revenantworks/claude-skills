@@ -58,18 +58,19 @@ open question exists, else On track. The page shows Stale once `updated` is olde
 ## 4. Steps
 
 1. **Plan.** Write the tracker beside the ledger (`<ledger>.tracker.json`), one item per planned
-   piece, each naming its unit. Render, run `check`, publish, and add `tracker: <url>` to the
-   ledger header so a resume finds the page.
+   piece, each naming its unit. Run `check` and render to a local file. Publish it only after the user
+   says yes to where, and that later versions go there too. Put its path or link in the ledger header as
+   `tracker: <path or url>`, so a resume finds the page.
 2. **Each ledger write point** (dispatch, a unit's report, a land, a recovery line, a ruling):
-   ledger first, then the item states that moved, then `check`, then render and republish to the
-   same link. `render` refuses while `check` is red (exit 2) unless `--force`, kept for showing a
+   ledger first, then the item states that moved, then `check`, then render, and republish to the
+   same link if there is one. `render` refuses while `check` is red (exit 2) unless `--force`, kept for showing a
    recovery state; fix the pair it names first.
 3. **Close.** Every item is done or dropped, `check` is clean, the log's last line says the run
    closed, and the page is republished once more. A run that ends early says so in the log.
 
 ```bash
-python scripts/tracker_sync.py check  --ledger LEDGER.md --tracker LEDGER.tracker.json
-python scripts/tracker_sync.py render --ledger LEDGER.md --tracker LEDGER.tracker.json --out tracker.html
+python <dispatchwright>/scripts/tracker_sync.py check  --ledger LEDGER.md --tracker LEDGER.tracker.json
+python <dispatchwright>/scripts/tracker_sync.py render --ledger LEDGER.md --tracker LEDGER.tracker.json --out tracker.html
 ```
 
 ## 5. Never drift

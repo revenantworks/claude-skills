@@ -17,6 +17,7 @@ Read this first for `agent` and `emit`. The result is a specification, a definit
 - Design and audit: `agent-checklist.md`, the ten control areas.
 - A named platform, and every emit: also `agent-platforms.md`.
 - Audit: also `agent-audit.md`.
+- With a small context, take one area at a time and write its section before you read the next.
 - A change to a task that already runs: the last section of `agent-checklist.md`.
 
 ## Before you start

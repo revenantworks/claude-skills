@@ -37,10 +37,10 @@ A message to other people under strict style rules runs on the everyday model or
 | Small | Haiku 5.5 | GPT-6 Luna | not checked | Grok 4.7 |
 | Everyday | Sonnet 5.6; Opus 5.6 for building | GPT-6.2 Sol; GPT-6.1 Terra for writing and screen work | Gemini Helium; Gemini Carbon for coding | Grok 4.7 |
 | Hard | Opus 5.6 | GPT-6.3 Astra | Gemini Neon | Grok 4.7 |
-| Most expensive | Fable 5.2 | GPT-6.3 Astra | Gemini Neon | Grok 4.7 |
+| Most expensive | Fable 5.2 | GPT-6.3 Astra | Gemini Neon | none |
 
 A plan may not include every model. Look at the model list in your tool. Use the names it shows, with the
-version, in the ledger.
+version, in the ledger. With one local model loaded, every row takes that model, and there is no most expensive one.
 
 ## Making the effort real
 

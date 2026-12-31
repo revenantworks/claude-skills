@@ -25,7 +25,7 @@ A fix for a cause nobody proved is a guess. It can turn the check green and leav
 4. **Follow the wrong value back** to the place that made it. The line that breaks is seldom that place. Compare with a case that works, and list every difference before you drop one as harmless.
 5. **Say one cause in one sentence**, and what must be true if it is right: "the test reads the clock twice, so it fails when a second passes in between; with a fixed clock it never fails".
 6. **Test that one idea**, and change one thing. Wrong: undo the change first, and write down what it ruled out. Two changes at once prove neither.
-7. **The cause is proved. Did the user ask for a fix?** If they only asked why, report and stop here. Else go on.
+7. **The cause is proved. Did the user ask for a fix?** If they only asked why, undo your test change, report and stop here. Else go on.
 8. **Write the test that fails for this cause** and see it red. Then fix, and see it green. For a fault that shows only sometimes, one green run proves nothing: run it several times more often than it took to see the fault,
    and report both counts. Commit the fix with its test on the branch. Landing it is a separate request.
 9. **Look for the same fault elsewhere.** Search for the pattern, not for the file.

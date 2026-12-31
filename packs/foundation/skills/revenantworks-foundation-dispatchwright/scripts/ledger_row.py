@@ -51,6 +51,7 @@ STATUSES = ("planned", "dispatched", "committed", "checking", "stalled", "resume
 NEEDED = ("unit_id", "task", "class", "model", "effort", "surface", "repo", "files_allowed", "blocked_by",
           "call_cap", "expected_artifacts", "estimated_tokens", "status")
 NUMBERS = ("estimated_tokens", "actual", "harness_tokens")
+NO_NUMBER = {"harness_tokens": "n/a", "estimated_tokens": "unestimated"}  # the one word each may hold instead
 STAMPED = {"dispatched": ("dispatch_ts",), "committed": ("commit_ts",), "pushed": ("push_ts",)}
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 LOG = re.compile(r" {0,3}##\s+log\s*#*\s*", re.I)
@@ -155,8 +156,9 @@ def check(given: dict[str, str], columns: list[str]) -> None:
             raise Refused(f"{name} comes from the clock and cannot be given")
         if name not in columns:
             raise Refused(f"the ledger has no column {name}; it has {', '.join(columns)}")
-        if name in NUMBERS and value and not value[0].isdigit():
-            raise Refused(f"{name} must start with a number, not {value!r}")
+        if name in NUMBERS and value and not value[0].isdigit() and value != NO_NUMBER.get(name):
+            other = f" or be {NO_NUMBER[name]}" if name in NO_NUMBER else ""
+            raise Refused(f"{name} must start with a number{other}, not {value!r}")
     for name, allowed in (("class", CLASSES), ("status", STATUSES)):
         if name in given and given[name] not in allowed:
             raise Refused(f"{name} {given[name]!r} is not one of: {', '.join(allowed)}")
@@ -193,7 +195,8 @@ def add(lines: list[str], given: dict[str, str]) -> str:
     if not UNIT.fullmatch(unit):
         raise Refused(f"{unit!r} is no unit id: letters, digits, `.`, `_` and `-` only")
     if any(t.unit(lines[n]) == unit_key(unit) for t in tables for n in t.rows):
-        raise Refused(f"{unit.upper()} has a row already; a second run of a unit takes a suffix ({unit}-R2)")
+        raise Refused(f"{unit.upper()} has a row already; `close --status dispatched` starts a planned one, and a "
+                      f"second run takes a suffix ({unit}-R2)")
     row = {c: given.get(c, "") for c in table.columns}
     stamp_times(row)
     lines.insert(table.end, render(row, table.columns))
@@ -214,8 +217,10 @@ def close(lines: list[str], given: dict[str, str]) -> str:
     if len(cells) != len(table.columns):
         raise Refused(f"the {unit} row has {len(cells)} cells, the header has {len(table.columns)}; repair it first")
     row = {**dict(zip(table.columns, map(cell, cells))), **given}
-    if given["status"] in CLOSED and not row.get("harness_tokens", "0")[:1].isdigit():
-        raise Refused(f"a row closed as {given['status']} needs harness_tokens, the number the harness gave")
+    tokens = row.get("harness_tokens", "0")
+    if given["status"] in CLOSED and not tokens[:1].isdigit() and tokens != NO_NUMBER["harness_tokens"]:
+        raise Refused(f"a row closed as {given['status']} needs harness_tokens, the number the harness gave, "
+                      "or n/a when it gave none")
     stamp_times(row)
     lines[at] = render(row, table.columns)
     return f"{unit} is {given['status']} at line {at + 1}"
