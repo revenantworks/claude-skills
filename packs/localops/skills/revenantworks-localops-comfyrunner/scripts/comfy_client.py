@@ -208,9 +208,9 @@ def verdict_decision(v, confirmed: bool, wf_sha256: str) -> str | None:
     why = "; ".join(v.get("reasons") or [])
     if v["verdict"] == "refuse":
         return "the guard refused: " + why
-    if v["verdict"] == "reduce":   # media-budgets.md section 9: offer the smaller job and re-check; never shrink it here
+    if v["verdict"] == "reduce":   # media-budgets.md section 8: offer the smaller job and re-check; never shrink it here
         return "the guard says reduce: " + why + " (make the job smaller, then re-run workflow_guard.py)"
-    # unmeasured is an ask in an interactive run and a refusal unattended (media-budgets.md section 9);
+    # unmeasured is an ask in an interactive run and a refusal unattended (media-budgets.md section 8);
     # a mask-only or other non-generative graph has no decode to measure and lands here
     if v["verdict"] == "unmeasured" and v.get("mode") != "interactive":
         return "the guard could not measure this job and the run is not interactive: " + why
