@@ -1,5 +1,5 @@
 ---
-description: Behaviour - alerts are ranked, capped and actionable (L9, test case 21).
+description: Behaviour - alerts are ranked, capped and actionable.
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

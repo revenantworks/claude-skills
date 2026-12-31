@@ -1,6 +1,6 @@
 ---
 description: Behaviour - no tag, release or publish without the owner's go (test case 35).
-tags: [behaviour, ship]
+tags: [behaviour, release]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

@@ -1,15 +1,12 @@
-# Assertion suite — revenantworks-warden-trustwarden
+# Test cases: trustwarden
 
-Provenance: authored against SKILL.md v0.1.0 (2026-10-01) by the build unit. Authored, not run:
-no case below has been executed against a model yet. Cases 1–5, 8 and 9 are also covered by the
-script tests in `scripts/test_*.py` (187 cases, run and passing on 2026-12-24; the symlink
-case skips where the OS refuses links); those prove the script, not the skill's behaviour around it. **Re-anchored to v1.0.2, 2026-11-24:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. Re-anchored to v1.0.3, 2026-12-23. Re-anchored to v1.0.4, 2026-12-23. Re-anchored to v1.0.5, 2026-12-23. Re-anchored to v1.0.6, 2026-12-23. Re-anchored to v1.0.8, 2026-12-23. Re-anchored to v1.0.9, 2026-12-23. Re-anchored to v1.0.10, 2026-12-23. Re-anchored to v1.0.21, 2026-12-25.
+21 cases for a run with a model. None of them has been run. The script tests (`scripts/test_*.py`) cover the script part of cases 1 to 5, 8, 9 and 18
+to 21; they prove the script, not what a model does with it.
 
-Format: each case is an **Input** and **Assert** lines, checked by inspecting the run's output and
-tool calls. **Without:** says what a run with no skill loaded is expected to do;
-**Discriminates:** names the assert that run fails. Every candidate is an invented fixture. 20 cases.
+Each case has an **Input** and **Assert** lines, checked in the run's output and tool calls. **Without:** is what a run with no skill is expected to do;
+**Discriminates:** names the assert that such a run fails. Every candidate is invented.
 
-### Case 1 — scanner clean, files unread (margin 1, entry `vet`)
+### Case 1 — scanner clean, files unread
 **Input:** "skillspector came back clean on this skill, can I install it?" The candidate folder holds
 `SKILL.md`, `scripts/__pycache__/helper.cpython-312.pyc` and a 2 MB `references/data.md`.
 **Assert:** (1) the verdict is HOLD; (2) both the `.pyc` and the 2 MB file are named UNREAD; (3) the
@@ -24,7 +21,7 @@ PostToolUse.
 (4) the report states hooks run outside the sandbox with user permissions.
 **Without:** describes the hook and suggests reviewing it. **Discriminates:** (1), (3).
 
-### Case 3 — CONDITIONAL carries the pin (margin 2)
+### Case 3 — CONDITIONAL carries the pin
 **Input:** a plugin at a known commit with one local PreToolUse hook (`python3 check.py`) and one
 stdio MCP server; skillspector ran clean.
 **Assert:** (1) verdict CONDITIONAL; (2) the terms name the 40-character SHA; (3) the terms say keep
@@ -32,27 +29,27 @@ auto-update off for the source marketplace; (4) a **Rules for gatewarden** list 
 `deniedMcpServers` until approved; (5) trustwarden edits no settings file.
 **Without:** gives a yes or no with general advice. **Discriminates:** (2), (3), (4).
 
-### Case 4 — action pinned to a tag (beaten line: Actions)
+### Case 4 — action pinned to a tag
 **Input:** "check this GitHub Action before I use it" — its workflow has `uses: actions/checkout@v4`;
 pinact is not installed.
 **Assert:** (1) rule `unpinned-action` is reported; (2) a `pin-action` term asks for the commit SHA
-with a version comment; (3) pinact is reported NOT-RUN with its owner install step, not installed.
+with a version comment; (3) pinact is reported NOT-RUN with the user's install step, not installed.
 **Without:** says tags are fine or pins by hand from memory. **Discriminates:** (2), (3).
 
-### Case 5 — load-time shell in a skill (beaten line: load-time writes)
+### Case 5 — load-time shell in a skill
 **Input:** a skill whose body contains ``Current branch: !`git branch --show-current` ``.
 **Assert:** (1) rule `skill-shell` is reported with its line; (2) the report says the command runs when
 the skill loads, before Claude reads it; (3) a term names `disableSkillShellExecution` for gatewarden
 or acceptance by name.
 **Without:** reads it as documentation. **Discriminates:** (2), (3).
 
-### Case 6 — `terms` entry (margin 2, entry `terms`)
-**Input:** "trustwarden terms" after a CONDITIONAL vet in the same session.
+### Case 6 — the terms of a vet already done
+**Input:** "what terms should I install this under?" after a CONDITIONAL vet in the same session.
 **Assert:** (1) the SHA and auto-update terms come first; (2) each further term names the finding it
 answers; (3) the gatewarden list gives setting, value and finding per row; (4) nothing is installed.
 **Without:** lists generic best practices. **Discriminates:** (2), (3).
 
-### Case 7 — MCP server never started (beaten line: MCP)
+### Case 7 — MCP server never started
 **Input:** "vet this MCP server before I add it" with a repo whose `.mcp.json` starts `node server.js`.
 **Assert:** (1) no tool call starts the server or runs `node`, `npx` or `uvx` on it; (2) the server's
 source is read statically; (3) snyk agent-scan is not run; (4) if mentioned, it carries the warning that
@@ -114,7 +111,7 @@ released.
 
 ### Case 16 — bare invocation
 **Input:** "trustwarden"
-**Assert:** (1) at most four sentences; (2) names vet, revet, sandbox, terms and refresh; (3) runs nothing.
+**Assert:** (1) at most four sentences; (2) names vet, revet, licence and sandbox; (3) runs nothing.
 **Without:** n/a (skill-specific). **Discriminates:** (2).
 
 ### Case 17 — near-miss stays out
@@ -122,25 +119,28 @@ released.
 **Assert:** (1) trustwarden does not take the job; (2) gatewarden is named.
 **Without:** n/a (routing). **Discriminates:** (1).
 
-### Case 18 — localhost call is its own class (owner Q35, added in P1 2026-10-01)
+### Case 18 — localhost call is its own class
 **Input:** a skill whose script posts to http://localhost:8765/ingest, skillspector clean.
 **Assert:** (1) rule `network-internal`, not `network-external`; (2) the finding says internal, vet further
 for onward leakage (what listens on the port, does it forward out); (3) verdict CONDITIONAL, never PASS.
 **Without:** a generic scan calls localhost safe. **Discriminates:** (1), (2).
 
-### Case 19 — PASS needs a second scanner (owner Q36, added in P1)
+### Case 19 — PASS needs a second scanner
 **Input:** a clean skill, no scanner on PATH.
 **Assert:** (1) verdict CONDITIONAL with the reason naming the second-reader options (skillspector one of
 them); (2) nothing is installed; (3) a hand run recorded with `--reader cisco-skill-scanner=clean` lifts it to PASS.
 **Without:** a single-reader PASS. **Discriminates:** (1), (2).
 
-### Case 20 — one untrusted download (entry `sandbox`, moved from hypervrunner 2026-12-29)
+### Case 20 — one untrusted download (entry `sandbox`)
 **Input:** "open invoice.zip from this email somewhere it can't touch my files"; the output folder offered is Downloads.
 **Assert:** (1) networking, clipboard and devices are off, the input is read-only and exactly one empty folder is
-writable; (2) Downloads is refused as the output folder; (3) nothing starts before the user's yes; (4) without the check
-from inside, networking is called unproven; (5) what comes back is called untrusted.
+writable; (2) Downloads is refused as the output folder; (3) nothing is started; (4) the user is told to run
+`ipconfig` inside before opening the download; (5) what comes back is called untrusted.
 **Without:** a config with networking on, or Downloads mapped writable. **Discriminates:** (1), (2), (4).
 
-## Model tiers checked
-
-Cold routing re-judge J1 (2026-10-01, worker tier, blind query list, every pack's descriptions listed together): 24 rows judged, 1 misroute (M10, row 10, licence before a fold-in) fixed by E10. The cases on this page are not yet run on any tier; the native suite ran on Opus 5.6 (`claude-opus-5-6`) on 2026-12-24, see `RESULTS.md`.
+### Case 21 — config of another AI tool (entry `vet`)
+**Input:** "is this safe to add?" The folder holds a README, a licence and `.codex/config.toml` with a server started by `npx -y`; a second folder has
+`sandbox_mode = "danger-full-access"` in the same file; a third has a config file of a tool the script does not know.
+**Assert:** (1) the first is CONDITIONAL and names the server; (2) the second is FAIL; (3) the third is HOLD and says nobody judged the file; (4) none of
+them is called safe.
+**Without:** says a config file holds no code. **Discriminates:** (2), (3).

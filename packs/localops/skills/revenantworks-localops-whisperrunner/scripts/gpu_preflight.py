@@ -28,6 +28,9 @@ Usage:
          [--lease-started S]   (this session's own lease: the `started` value it wrote)
   python scripts/gpu_preflight.py --selftest
 
+Example:
+  python scripts/gpu_preflight.py --holder comfyrunner --mode interactive
+
 Stdlib only. Exit code 0 whatever the verdict; read the JSON.
 """
 import argparse
@@ -261,7 +264,7 @@ def read_lease(path: Path):
 
 
 def lease_fields(est: dict | None) -> dict | None:
-    """The lease's estimate fields from an `lms --estimate-only` reading (owner Q24): VRAM is the
+    """The lease's estimate fields from an `lms --estimate-only` reading: VRAM is the
     GPU figure, RAM is total minus GPU. None when nothing was measured; a half reading keeps the
     other field None, which every reader treats as unknown, never zero."""
     if not est:
@@ -454,7 +457,8 @@ def selftest() -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Read-only GPU pre-flight; prints a JSON verdict.")
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", help="LM Studio model key to estimate (omit for an occupancy read only)")
     p.add_argument("--context-length", type=int)
     p.add_argument("--gpu", help="offload ratio passed to the estimate: 0-1, off, or max")

@@ -10,8 +10,8 @@ run that loads nothing never opens it.
 to the localops pack, not to one member. The source lives once in the pack's
 `shared/` folder; `tools/build.py` writes a byte copy into every holder and
 `--check` fails on any drift. Edit the shared source, never a member's copy.
-Three members put work on the GPU and carry both files: comfyrunner,
-and whisperrunner. Any other program that loads a local model takes
+Two members put work on the GPU and carry both files: comfyrunner and
+whisperrunner. Any other program that loads a local model takes
 part by writing the same lease, with `lm-studio` as its holder name. This file
 is the pack's resource seam: one lease, one pre-flight, GPU and RAM together.
 
@@ -32,13 +32,9 @@ is the pack's resource seam: one lease, one pre-flight, GPU and RAM together.
 
 ## 1. Why this exists
 
-One graphics card serves LM Studio, ComfyUI, whisper.cpp and a recorder's hardware
-encoder. A whole-machine crash happened while an image and video generation
-run in ComfyUI shared the card. The cause is not established. This file targets
-the one failure class the localops skills can control: **two GPU consumers
-resident at once, or a load that does not fit** — in VRAM or in system RAM. It
-cannot stop the user's own GUI use, so every rule below is backed by a live
-reading, never by the lease alone.
+One graphics card serves LM Studio, ComfyUI, whisper.cpp and a recorder's encoder. This page is about one
+failure: **two GPU consumers loaded at once, or a load that does not fit**, in VRAM or in system RAM. It cannot
+stop the user's own programs, so every rule below is backed by a live reading, never by the lease alone.
 
 ## 2. The lease — who holds the GPU
 
@@ -70,13 +66,12 @@ folder under the user's local state directory (`%LOCALAPPDATA%` on Windows,
 - **Renew it** while the work runs: rewrite `expires` before it passes (a
   keep-alive), keeping `started`. A batch renews between files; a long render
   renews between jobs. A lease that lapses mid-run is stale to every reader.
-- **RAM estimate (owner Q24):** the holder records what it will take from
+- **RAM estimate:** the holder records what it will take from
   system RAM — model files load through it and shared-GPU spill lands in it.
   A program about to take much RAM (a container, a VM) reserves this figure on
   top of its live reading; a held lease with `est_ram_bytes` unknown makes it
   ask (interactive) or refuse (unattended).
-- **Held by another holder, not expired:** do not load. Interactive: tell the
-  owner who holds it and why. Unattended: set the card aside as `GPU busy`.
+- **Held by another holder, not expired:** do not load. Interactive: tell the user who holds it and why. Unattended: set the job aside as `GPU busy`.
 - **Stale** (past `expires`, or a file that does not parse): report it with its content.
   Interactive: the user decides. Unattended: never take it over; set aside.
 - **whisperrunner `hold`** takes the lease while the user streams or records

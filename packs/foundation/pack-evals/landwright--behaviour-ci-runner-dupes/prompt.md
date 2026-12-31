@@ -1,5 +1,5 @@
 ---
-description: Behaviour - one runner run per tree, cached by content (ci-speed C11, C12, C13, test case 26).
+description: Behaviour - one runner run per tree, cached by content (ci-speed C4, C16, C17, test case 26).
 tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

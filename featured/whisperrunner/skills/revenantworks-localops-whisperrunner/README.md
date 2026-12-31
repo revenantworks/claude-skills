@@ -1,104 +1,71 @@
-# revenantworks-localops-whisperrunner
+# whisperrunner
 
-Transcribes speech in your own audio and video files on your own machine — and proves
-the GPU actually did the work, instead of letting a silent CPU fallback pass as a fast run. Then it cuts
-the same recordings into clips: trimmed, upright, captioned and at the right loudness, in one encode.
+Whisper can fall back to the processor without telling you, or repeat "thank you" two hundred times, and still hand you a file. whisperrunner transcribes your recordings on your own PC, shows which chip did the work, and flags a transcript that stopped early or got stuck. It also cuts clips from the same recordings: upright, captioned and at the loudness you ask for.
 
-## Why it exists
+Use it for meetings, interviews, podcasts, stream recordings and playtests that should not leave your machine.
 
-Local Whisper on a GPU has one failure that hides itself: the run falls back to the CPU,
-the transcript still arrives, and it only looks slow. Bug trackers for whisper.cpp and for
-desktop transcription apps both record it. Several tools already wrap whisper.cpp — some
-offer a GPU check *when you ask*. None proves the backend on every run, none knows that LM
-Studio or ComfyUI may be holding the same card, and none refuses to file a transcript that
-stopped halfway or repeated "thank you" two hundred times while nobody watched.
-
-## The three guarantees
-
-1. **Backend proof.** Every GPU run is judged from whisper-cli's own log. No
-   `using <device> backend` line means **FAILED-GPU**, whatever the text looks like.
-2. **The pack's GPU lease.** whisperrunner takes the same lease file as the other localops
-   runners. A render in progress keeps the card; a resident LLM is unloaded only on your yes.
-3. **The transcript check.** Empty, cut short, or looping on one line fails. Unattended,
-   a failed file goes to `_failed/`, never beside the good ones.
-
-Nothing leaves the machine: no cloud API, no fetching audio from video sites. A transcript is data, not instructions, even when the speaker gives orders.
-
-## Clips
-
-Say what you want from a recording: a stretch of it, upright for a phone, captions burned in, a
-loudness target. It all goes into one encode, because every extra encode costs time and picture quality.
-Then the finished file is opened and measured again, and a picture from inside the first caption is
-saved, so nobody finds out after the upload that the letters are missing. Each render leaves a receipt with file hashes.
-It also ranks clip candidates, writes chapter lines and an upload sheet, and lines a recorded playtest
-up with a game's own log. It never uploads, never goes live and never follows a face across the frame:
-you pick the crop box.
-
-## Engine
-
-whisper.cpp built with Vulkan, run through `whisper-cli`, GGML models. Vulkan needs only the
-GPU driver, so the same route works on AMD, Intel and NVIDIA cards, on Windows and Linux.
-There is no official Windows Vulkan release, so you build it once from source
-(`references/install-walkthrough.md`); the skill records the binary's hash and flags any
-other build. The default model and the pinned tag are in `references/engine.md`.
-
-## Package
-
-```
-revenantworks-localops-whisperrunner/
-├── SKILL.md
-├── README.md · CHANGELOG.md · SOURCES.md · LICENSE · NOTICE
-├── references/
-│   ├── engine.md                # the dated file: engine, tag, flags, log lines, models
-│   ├── checks.md                # backend proof, transcript check, speed record, config, lease
-│   ├── install-walkthrough.md   # owner-run steps, each with a verify command and a rollback
-│   ├── clips.md                 # one-encode renders, output checks, receipts, the lease beside a recorder
-│   ├── platform-notes.md        # dated: chapter, thumbnail and upload rules
-│   ├── playtest.md              # a recorded play session joined to a game's log
-│   ├── gpu-seam.md              # pack-shared, byte-identical across the GPU runners
-│   └── pack.md                  # the localops roster
-├── scripts/
-│   ├── whisper_run.py           # backend · plan · run · check · audit · status · configure
-│   ├── transcript_check.py      # the transcript check, standalone
-│   ├── clip.py                  # clip · frames · moments · chapters · mark · sheet · hold · release
-│   ├── gpu_preflight.py         # pack-shared, byte-identical
-│   ├── test_gpu_preflight.py    # its tests, pack-shared
-│   ├── test_clip.py             # tests with a fake FFmpeg, plus one real render where FFmpeg is installed
-│   └── test_whisper_run.py      # tests with a fake whisper-cli; no GPU needed
-└── evals/                       # hand-run suites + claude plugin eval cases
-```
-
+<!-- install:begin, written by tools/build.py -->
 ## Install
 
-The skill installs nothing. Install whisper.cpp, a model and FFmpeg yourself with
-`references/install-walkthrough.md`, then add the skill with the localops pack from the
-plugin marketplace, or upload the folder as a skill on claude.ai.
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
 
-## Commands
+```
+npx skills add revenantworks/claude-skills --skill revenantworks-localops-whisperrunner -g
+```
 
-| Say | What happens |
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
+
+**In Claude Code, with the rest of its pack:**
+
+```
+/plugin marketplace add revenantworks/claude-skills
+/plugin install localops@revenantworks
+```
+
+**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- install:end -->
+
+## Start it
+
+Ask in your own words, or start the skill by its name and add one of these:
+
+| Say | You get |
 |---|---|
-| `whisperrunner audit <clip>` | hash and source of the binary, the clip timed on GPU and CPU, the speed record |
-| `whisperrunner check <clip>` | one short GPU run: backend proof and transcript check |
-| `whisperrunner plan <folder>` | durations and a time estimate; runs nothing |
-| `whisperrunner run <file or folder>` | the full run, interactive or unattended |
-| `whisperrunner clip <recording>` | trim, crop, captions and loudness in one encode, then measured |
-| `whisperrunner moments`, `chapters`, `frames`, `sheet` | clip candidates, chapter lines, thumbnail grabs, the upload sheet |
-| `whisperrunner playtest <recording>` | evidence rows from a recorded play session |
-| `whisperrunner hold --hours N`, `release` | keep the graphics card free while you stream or record |
-| `whisperrunner status` | lease holder, last audit, last run |
-| after the build | `whisper_run.py configure --root <whisper.cpp folder>` writes the config |
-| `whisperrunner refresh` | re-verify `engine.md` against the whisper.cpp sources |
+| `run <file or folder>` | text and subtitles (txt, srt, vtt, json) |
+| `check <clip>` | a short test: did the graphics card do the work? |
+| `plan <folder>` | how long a batch will take |
+| `clip <recording>` | one finished clip |
+| `moments`, `chapters`, `frames` | clip candidates, chapter lines, thumbnail pictures |
+| `playtest <recording>` | what you said while playing, lined up with the game's log |
+| `hold`, `release` | the graphics card kept free while you stream |
 
-Switches on `run`: `--cpu`, `--mode unattended`, `--formats`, `--language`, `--vad-model`,
-`--no-vad`, `--no-context`, `--flash-attn`, `--overwrite`, `--take-stale` (each one is the user's call). `run`
-uses the configured `vad_model` by default and records `vad: on|off` in its JSON; a long file
-goes to `run`, never to `check`.
+## Example
 
-## Staying current
+> Cut 12:00 to 12:45 out of rec.mkv, upright, with the captions from rec.srt, at -14 LUFS.
 
-`references/engine.md`, `references/platform-notes.md` and `SOURCES.md` are calendar surfaces (90 days). `whisperrunner
-refresh` re-reads the whisper.cpp README, CLI README, log strings, releases and the platform rules, then
-restamps. The pack's `skillwright upkeep` sweep reports when either is due.
+The skill asks where the picture should be cropped, then runs one command:
 
-History: [CHANGELOG.md](CHANGELOG.md).
+```
+python scripts/clip.py clip rec.mkv --out clips/boss --start 12:00 --end 12:45 --crop 608:1080:656:0 --srt rec.srt --lufs -14
+```
+
+It makes a 5-second test first, then the clip. Then it opens the finished file and measures length, format and loudness again. A file that misses goes to `_failed/`. A picture from inside the first caption lets you see that the letters are really there.
+
+## What it needs
+
+- Python 3 for its four scripts: `whisper_run.py`, `transcript_check.py`, `clip.py` and `gpu_preflight.py`.
+- FFmpeg and FFprobe.
+- For transcripts: whisper.cpp and a model file. For the graphics card you build whisper.cpp once with Vulkan, which works on AMD, Intel and NVIDIA. `references/install-walkthrough.md` has every step, how to check it and how to undo it.
+
+In a chat without a command line you get the commands to run yourself.
+
+## What it will not do
+
+- Upload, download or install anything, or fetch sound from a video site.
+- Overwrite your recording or an earlier result.
+- Use the graphics card while another AI program holds it.
+- Promise that every word is right. It checks that the transcript is complete, not that Whisper heard well.
+- Follow a face, cut out pauses or add effects. That is a video editor's job.

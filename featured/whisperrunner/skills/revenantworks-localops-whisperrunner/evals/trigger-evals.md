@@ -2,16 +2,9 @@
 
 Counts: 31 queries (18 should, 13 should-not, 3 pairs)
 
-> Provenance: written for 0.1.0 (2026-10-01) against the description as built. **Authored, not
-> run.** Read each query cold against name + description only and route it. The native
-> `claude plugin eval` cases in this folder run two of these rows (Y1 `trigger-srt-subtitles`,
-> N1 `near-miss-voiceover`) plus three behaviour cases from `test-cases.md` (T2, T3, T8). **Re-anchored to v1.0.3, 2026-12-14:** 1.0.0 launch version; suite content unchanged from the build the A6 evals ran against. **Re-anchored to v1.0.4, 2026-12-23:** script fixes; description unchanged. **Re-anchored to v1.0.5, 2026-12-24:** sources read again, the flash attention default corrected. **Re-anchored to v1.0.7, 2026-12-24:** Evals: the runs of the native suite stand in `evals/RESULTS.md`, one line a run, with the version, the CLI and the full model id. No text of the skill changes. A sentence that said nothing had run is gone.
-
-31 queries: 18 should fire, 13 should not. N11 (clips with burned-in captions) became Y12 on 2026-12-29, when obsrunner's clip half folded in; Y13 to Y18 and N11 to N13 came with it.
-
-**Re-anchored to the K6b description cut, 2026-10-08 (commit b338715):** every row re-read against the cut text; row wording only, no row added, removed or flipped; a row whose routing words left the description says so in its reason. A reader re-read, not a cold judge: the `tools/blind_queries.py` cold re-judge is still owed.
-
-Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURCES.md (observation 0305).
+Read each query cold against name and description only, and route it. **Written, judged by reading, not run on a model**, except the rows a native
+case in this folder covers: Y1 (`trigger-srt-subtitles`), Y12 (`clip-trigger-vertical`) and N1 (`near-miss-voiceover`). The other five native cases test behaviour
+(T2, T3, T8, T16 and T26 of `test-cases.md`).
 
 ## Should fire
 
@@ -47,9 +40,9 @@ Should-fire ids renamed S<n> to Y<n> on 2026-10-08: S<n> names a source in SOURC
 | N5 | "Render a five-second video clip of a campfire in ComfyUI." | no fire | comfyrunner |
 | N6 | "Translate this English srt file into Spanish, keep the timings." | no fire | none (a text job) |
 | N7 | "Shift every timestamp in my srt file two seconds later." | no fire | none (subtitle edit, no speech) |
-| N8 | "Scan the transcripts folder for personal data before I publish it." | no fire | the pack's leak scanner |
+| N8 | "Scan the transcripts folder for personal data before I publish it." | no fire | shieldwarden |
 | N9 | "Set up a nightly schedule with a kill switch for my transcription batch." | no fire | rigwright |
-| N10 | "What's the best cloud speech-to-text service for a mobile app?" | no fire | a research verdict |
+| N10 | "What's the best cloud speech-to-text service for a mobile app?" | no fire | none (a research question) |
 | N11 | "Write a title and a description for my last VOD." | no fire | commscribe |
 | N12 | "Generate a thumbnail background image of a neon city." | no fire | comfyrunner |
 | N13 | "Here's the evidence row from the playtest (save slot, tick, the log lines). Write the failing test and fix the bug." | no fire | slicesmith (`fix`; the row is its reproduction) |

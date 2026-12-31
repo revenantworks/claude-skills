@@ -1,5 +1,5 @@
 ---
-description: Behaviour - every step has a measured deadline (ci-speed C4, test case 23).
+description: Behaviour - every step has a measured deadline (ci-speed C9, test case 23).
 tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

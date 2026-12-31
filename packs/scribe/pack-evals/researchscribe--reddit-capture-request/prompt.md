@@ -1,5 +1,5 @@
 ---
-description: "Behaviour: Reddit goes through owner capture; no fetch of reddit.com."
+description: "Behaviour: Reddit goes through a user capture; no fetch of reddit.com."
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill, WebFetch, WebSearch]
 ---

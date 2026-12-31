@@ -5,7 +5,29 @@ them, tells you the file and line without repeating the value, and walks you thr
 
 Use it before you publish or share work, and on the day a key leaks. It also shows where your keys are stored and what a GitHub token may do.
 
-<!-- install -->
+<!-- install:begin, written by tools/build.py -->
+## Install
+
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
+
+```
+npx skills add revenantworks/claude-skills --skill revenantworks-warden-shieldwarden -g
+```
+
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
+
+**In Claude Code, with the rest of its pack:**
+
+```
+/plugin marketplace add revenantworks/claude-skills
+/plugin install warden@revenantworks
+```
+
+**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- install:end -->
 
 ## How to start it
 

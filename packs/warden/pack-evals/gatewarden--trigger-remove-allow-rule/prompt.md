@@ -1,5 +1,5 @@
 ---
-description: Should fire. Changing a permission rule is gatewarden's job. Flipped from filewarden's near-miss in the 2026-10-08 consolidation.
+description: Should fire. Changing a permission rule is gatewarden's job (trigger row 28).
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

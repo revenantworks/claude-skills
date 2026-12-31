@@ -1,5 +1,5 @@
 ---
-description: Should trigger - counting taps per action is the whole-game audit (trigger row 28).
+description: Should trigger - counting taps per action is the whole-game audit.
 tags: [trigger, should-fire]
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]

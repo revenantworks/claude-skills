@@ -1,5 +1,5 @@
 ---
-description: Behaviour - a whole-game audit ends as an intake batch (L16, test case 29).
+description: Behaviour - a whole-game audit ends as an intake batch.
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

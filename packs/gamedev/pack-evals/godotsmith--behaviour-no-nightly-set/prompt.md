@@ -1,5 +1,5 @@
 ---
-description: "Behaviour - no nightly: the land picks its set (test-tiers section 10, test case H11)."
+description: "Behaviour - no nightly: the land picks its set (test-tiers section 5, test case H11)."
 tags: [behaviour, test-tiers, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -1,6 +1,6 @@
 ---
-description: Behaviour - margin 2. Non-commercial weights are refused for a commercial game and an allowed family replaces them (test-cases.md TC2).
-tags: [behaviour, margin]
+description: Behaviour - Non-commercial weights are refused for a commercial game and an allowed family replaces them (test-cases.md TC2).
+tags: [behaviour]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

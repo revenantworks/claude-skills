@@ -1,5 +1,5 @@
 ---
-description: "Behaviour, Q15: several voices present; the voice is never assumed."
+description: "Behaviour: several voices present; the voice is never assumed."
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

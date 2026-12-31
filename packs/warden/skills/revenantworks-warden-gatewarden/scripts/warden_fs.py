@@ -1,6 +1,5 @@
-"""warden_fs.py: path helpers shared by gatewarden's map, footprint, drift and loads scripts and
-shieldwarden's signposts scan (pack-shared source: packs/warden/shared/). Stdlib only; imported,
-never run.
+"""warden_fs.py: path helpers shared by gatewarden's footprint and loads scripts (pack-shared
+source: packs/warden/shared/). Stdlib only; imported, never run.
 
 Every script that prints a path passes it through `redact()` first, so no output
 carries the home folder or the user name. Links (junctions, symlinks) are

@@ -4,7 +4,7 @@ Run: python -m unittest discover -s scripts -p "test_*.py"   (from the skill fol
 
 No FFmpeg and no GPU are needed: FFmpeg and FFprobe are fake Python scripts written to a temp folder at
 runtime and steered by environment variables (FAKE_PIX, FAKE_DUR, FAKE_OUT_DUR, FAKE_OUT_LUFS). RealRender
-runs only where a real FFmpeg is on PATH. The localops state dir (the GPU lease) is a temp folder set
+runs small made-up recordings through a real FFmpeg, and only where one is on PATH. The localops state dir (the GPU lease) is a temp folder set
 through LOCALAPPDATA and XDG_STATE_HOME, so the user's real lease is never touched.
 """
 import argparse
@@ -128,8 +128,19 @@ class MomentTests(unittest.TestCase):
         out = clip.rank_moments(marks, [], [], [], clip_len=30, max_len=60)
         self.assertEqual(len(out), 1)
 
+    def test_a_chain_of_signals_is_not_one_moment(self):
+        segments = [{"start": t, "end": t + 2, "text": "insane"} for t in range(0, 3600, 40)]
+        out = clip.rank_moments([], segments, ["insane"], [], clip_len=45, max_len=60)
+        self.assertEqual(len(out), 5)
+        self.assertTrue(all(len(m["reasons"]) == 2 for m in out), out)
 
-class MarkAndSheetTests(unittest.TestCase):
+    def test_no_window_runs_past_the_recording(self):
+        for t, total, want in ((18, 20, (0, 20)), (95, 100, (55, 100))):
+            m = clip.rank_moments([{"t": t, "label": "x"}], [], [], [], total=total)[0]
+            self.assertEqual((m["start"], m["end"]), want)
+
+
+class MarkTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -145,17 +156,11 @@ class MarkAndSheetTests(unittest.TestCase):
         self.assertEqual([m["t"] for m in marks], [61.5, 125.0])
         self.assertEqual(marks[0]["label"], "good play")
 
-    def test_sheet_slots_and_no_overwrite(self):
-        movie = self.root / "clip.mp4"
-        movie.write_bytes(b"x")
-        r = clip.write_sheet(movie, chapters_lines=["00:00 Intro", "02:00 A", "05:00 B"])
-        text = Path(r["path"]).read_text(encoding="utf-8")
-        for slot in ("Title", "Description", "Made for kids", "Altered or synthetic", "Paid promotion"):
-            self.assertIn(slot, text)
-        self.assertIn("UNSET", text)
-        self.assertIn("00:00 Intro", text)
-        r2 = clip.write_sheet(movie, chapters_lines=[])
-        self.assertEqual(r2["status"], "REFUSED")
+    def test_a_list_from_obsrunner_still_reads(self):
+        side = self.root / "obsrunner-marks.jsonl"  # the name older recordings have beside them
+        side.write_text('{"utc": "2026-10-21T17:40:00Z", "record_ms": 61500, "label": "old", "replay": false}\n',
+                        encoding="utf-8")
+        self.assertEqual(clip.read_marks(side), [{"t": 61.5, "label": "old"}])
 
 
 SRT = ("1\n00:00:01,000 --> 00:00:03,000\nbefore\n\n2\n00:00:09,000 --> 00:00:12,000\nacross the start\n\n"
@@ -166,7 +171,7 @@ class ArgTests(unittest.TestCase):
     MEASURED = {"input_i": "-23", "input_tp": "-4", "input_lra": "6", "input_thresh": "-33", "target_offset": "0"}
 
     def args(self, **opts):
-        return clip.build_args("clip", Path("in.mkv"), Path("out.mp4"), {"encoder": "libx264", **opts})
+        return clip.build_args(Path("in.mkv"), Path("out.mp4"), {"encoder": "libx264", **opts})
 
     def test_every_change_goes_into_one_encode_captions_after_the_scale(self):
         a = self.args(start="10", end="20", crop="608:1080:656:0", srt="c.srt", lufs=-14, measured=self.MEASURED)
@@ -186,7 +191,7 @@ class ArgTests(unittest.TestCase):
     def test_captions_escape_windows_path_and_refuse_an_apostrophe(self):
         a = self.args(srt="C" + r":\clips\a b.srt")
         self.assertIn(r"subtitles='C\:/clips/a b.srt'", a[a.index("-vf") + 1])
-        with self.assertRaises(ValueError):  # K7-5-09: FFmpeg honours no escape inside a quoted filter value
+        with self.assertRaises(ValueError):  # FFmpeg honours no escape inside a quoted filter value
             self.args(srt="C" + r":\clips\it's.srt")
 
     def test_captions_move_with_the_cut(self):
@@ -221,6 +226,28 @@ class ArgTests(unittest.TestCase):
             a = self.args(**opts)
             self.assertEqual(a[a.index("-ac") + 1], "2")
 
+    def test_hevc_gets_the_tag_apple_players_want(self):
+        a = self.args(start="1", encoder="hevc_amf")
+        self.assertEqual(a[a.index("-tag:v") + 1], "hvc1")
+        self.assertNotIn("-tag:v", self.args(start="1", encoder="h264_amf"))
+
+    def test_a_crop_box_that_would_stretch_is_refused(self):
+        for good in ("608:1080:656:0", "202:360:219:0", "1080:1920:0:0"):
+            self.assertEqual(clip.crop_problem(good), "", good)
+        self.assertIn("use a width of 562", clip.crop_problem("1000:1000:0:0"))
+        for bad in ("606x1080", "0:0:0:0", "iw:ih:0:0"):
+            self.assertIn("cannot read the crop box", clip.crop_problem(bad), bad)
+
+    def test_no_console_window_and_no_waiting_for_input(self):
+        with mock.patch.object(clip.subprocess, "run") as r:
+            clip.run(["x"])
+        self.assertEqual(r.call_args.kwargs["creationflags"], 0x08000000 if os.name == "nt" else 0)
+        self.assertEqual(r.call_args.kwargs["stdin"], subprocess.DEVNULL)
+
+    def test_pick_times_covers_the_stretch(self):
+        self.assertEqual(clip.pick_times([1, 2, 3, 4], 0, 40, 4), [1, 15.0, 25.0, 35.0])
+        self.assertEqual(clip.pick_times([], 10, 20, 2), [12.5, 17.5])
+
     def test_loudness_check_fails_on_a_miss_and_on_no_figure(self):
         self.assertEqual(clip.check_loudness({"input_i": "-14.9"}, -14), (-14.9, []))
         for m in ({"input_i": "-15.2"}, {"input_i": "nan"}, {"input_i": "-inf"}, {"error": "timed out"}, {}):
@@ -254,6 +281,7 @@ class RenderTests(StateDirCase):
                "--ffprobe", str(self.ffprobe)] + list(extra)
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         self.assertEqual(p.stderr.strip(), "", p.stderr)
+        self.code = p.returncode
         return json.loads(p.stdout)
 
     def test_cut_writes_receipt_with_hashes(self):
@@ -276,8 +304,8 @@ class RenderTests(StateDirCase):
         self.assertEqual(r["verdict"], "FAIL")
         self.assertIn("pix_fmt", " ".join(r["reasons"]))
 
-    def test_duration_off_by_more_than_a_frame_fails(self):
-        os.environ["FAKE_DUR"] = "9.5"
+    def test_a_render_that_is_too_short_fails(self):
+        os.environ["FAKE_OUT_DUR"] = "9.5"
         r = self.run_post("clip", str(self.inp), "--out", str(self.root / "out3"), "--start", "0", "--end", "10",
                           "--encoder", "libx264", "--recorder", "idle")
         self.assertEqual(r["verdict"], "FAIL")
@@ -300,7 +328,7 @@ class RenderTests(StateDirCase):
         a = argparse.Namespace(recorder="idle", mode="interactive", take_stale=False)
         opts = {"encoder": "libx264", "start": "0", "end": duration}
         with mock.patch.object(clip, "run", fake_run):
-            return clip.render("clip", self.inp, self.root / out, opts, str(self.ffmpeg), str(self.ffprobe), a)
+            return clip.render(self.inp, self.root / out, opts, str(self.ffmpeg), str(self.ffprobe), a)
 
     def test_a_hung_ffmpeg_is_a_fail_with_the_next_step(self):
         real, limits = clip.run, []
@@ -327,7 +355,7 @@ class RenderTests(StateDirCase):
         self.render_with("t3", hang(0))
         self.assertEqual(limits, [120, 600])
 
-    def test_a_hung_measuring_call_ends_and_is_named(self):  # observation 0936
+    def test_a_hung_measuring_call_ends_and_is_named(self):
         real, limits = clip.run, []
 
         def hang(cmd, timeout=None):
@@ -338,8 +366,8 @@ class RenderTests(StateDirCase):
         a = argparse.Namespace(recorder="idle", mode="interactive", take_stale=False)
         os.environ["FAKE_DUR"] = "60.0"
         with mock.patch.object(clip, "run", hang):
-            r = clip.render("clip", self.inp, self.root / "l1", {"encoder": "libx264", "lufs": -14.0},
-                                str(self.ffmpeg), str(self.ffprobe), a)
+            r = clip.render(self.inp, self.root / "l1", {"encoder": "libx264", "lufs": -14.0},
+                            str(self.ffmpeg), str(self.ffprobe), a)
             peaks, gap = clip.loud_peaks(str(self.ffmpeg), str(self.inp), 700)
         self.assertEqual((r["verdict"], limits, peaks), ("REFUSED", [1200, 700], []), r)
         self.assertIn("timed out after 1200 s", r["reasons"][0])
@@ -468,7 +496,7 @@ class RenderTests(StateDirCase):
         self.assertEqual(self.run_post("release", "--lease-started", "2026-12-23T00:00:00Z")["status"], "RELEASED")
 
     def test_hold_records_ram_estimate_or_says_unknown(self):
-        # Owner Q24: a GPU holder writes est_ram_bytes; unknown is null and said so, never zero.
+        # A GPU holder writes est_ram_bytes; unknown is null and said so, never zero.
         h = self.run_post("hold", "--hours", "1", "--est-ram-gib", "3")
         lease = json.loads(self.lease_path().read_text(encoding="utf-8"))
         self.assertEqual(lease["est_ram_bytes"], 3 * 1024 ** 3)
@@ -518,6 +546,63 @@ class RenderTests(StateDirCase):
         r = self.run_post("clip", str(self.inp), "--out", str(self.root / "n"), "--start", "8", "--end", "8")
         self.assertIn("would be empty", r["reasons"][0])
 
+    def test_a_plain_mistake_is_one_clear_answer(self):
+        marks = self.root / "m.jsonl"
+        clip.append_mark(marks, 5000, "x")
+        side = self.root / "no transcript.json"
+        side.write_text('{"text": "hello"}', encoding="utf-8")
+        cut = ("clip", str(self.inp), "--out", str(self.root / "n"))
+        for want, cmd in (("cannot read the time '1m30s'", (*cut, "--start", "1m30s")),
+                          ("cannot read the time 'nan'", (*cut, "--end", "nan")),
+                          ("pass --duration", ("chapters", "--marks", str(marks))),
+                          ("gone.jsonl", ("chapters", "--marks", str(self.root / "gone.jsonl"), "--duration", "60")),
+                          ("gone.jsonl", ("moments", "--marks", str(self.root / "gone.jsonl"))),
+                          ("is not a transcript", ("moments", "--transcript", str(side), "--keywords", "a")),
+                          ("need a signal", ("moments",)),
+                          ("cannot read the time", ("mark", str(marks), "--at", "soon", "--label", "x"))):
+            r = self.run_post(*cmd)  # run_post fails on any traceback
+            self.assertEqual((r["verdict"], self.code), ("REFUSED", 2), cmd)
+            self.assertIn(want, r["reasons"][0])
+
+    def test_chapters_that_break_the_rules_are_not_written(self):
+        marks, out = self.root / "m.jsonl", self.root / "chapters.txt"
+        clip.append_mark(marks, 60000, "one")
+        cmd = ("chapters", "--marks", str(marks), "--duration", "600", "--write", str(out))
+        self.assertEqual((self.run_post(*cmd)["verdict"], self.code, out.exists()), ("FAIL", 1, False))
+        clip.append_mark(marks, 120000, "two")
+        self.assertEqual((self.run_post(*cmd)["verdict"], self.code), ("PASS", 0))
+        self.assertEqual(out.read_text(encoding="utf-8"), "00:00 Intro\n01:00 one\n02:00 two\n")
+
+    def test_the_disk_check_counts_only_the_part_kept(self):
+        self.inp.write_bytes(b"x" * (1 << 20))
+        os.environ["FAKE_DUR"], os.environ["FAKE_OUT_DUR"] = "7200", "2.0"
+        a = argparse.Namespace(recorder="idle", mode="interactive", take_stale=False)
+        asked = []
+
+        def disk(path):
+            asked.append(Path(path))
+            return shutil._ntuple_diskusage(10 ** 9, 0, 3 << 19)  # 1.5 MiB free
+        with mock.patch.object(clip.shutil, "disk_usage", disk):
+            r = clip.render(self.inp, self.root / "not" / "there" / "yet", {"encoder": "libx264", "start": "10", "end": "12"},
+                            str(self.ffmpeg), str(self.ffprobe), a)
+            self.assertEqual(r["verdict"], "PASS", r)
+            self.assertEqual(asked, [self.root.resolve()])  # the drive the clip goes to, not the current one
+            r = clip.render(self.inp, self.root / "all", {"encoder": "libx264", "start": "1"},
+                            str(self.ffmpeg), str(self.ffprobe), a)
+            self.assertIn("not enough free disk", r["reasons"][0])
+
+    def test_the_lease_lasts_as_long_as_the_render_may(self):
+        os.environ["FAKE_DUR"] = "7200"
+        r = self.run_post("clip", str(self.inp), "--out", str(self.root / "long"), "--start", "0", "--end", "7200",
+                          "--encoder", "h264_amf", "--recorder", "idle")
+        start, end = (datetime.fromisoformat(r["lease"][k].replace("Z", "+00:00")) for k in ("started", "expires"))
+        self.assertGreater((end - start).total_seconds(), clip.time_limit(7200))
+
+    def test_two_sessions_in_one_second_do_not_share_a_lease(self):
+        t = datetime(2026, 1, 2, 3, 4, 5, 678901, tzinfo=timezone.utc)
+        with mock.patch.object(clip, "now_utc", lambda: t):
+            self.assertEqual(clip.take_lease("x", 5)["started"], "2026-01-02T03:04:05.678901Z")
+
     def test_mark_command_feeds_the_list(self):
         side = self.root / "m.jsonl"
         self.run_post("mark", str(side), "--at", "02:03", "--label", "good play")
@@ -526,22 +611,112 @@ class RenderTests(StateDirCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "no FFmpeg on PATH")
 class RealRender(StateDirCase):
-    """One real clip with every change in it: the fakes cannot show that FFmpeg accepts the line."""
+    """Small made-up recordings through the real program: the fakes cannot show what FFmpeg prints, accepts or
+    writes, and most faults of this script were found there."""
+
+    def make(self, name, *args):
+        out = self.root / name
+        subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", *args, str(out)], check=True,
+                       capture_output=True, timeout=120)
+        return out
+
+    def recording(self, name, seconds=8, rate=30, codec="libx264", tail=0.0, quiet=0.05):
+        """A test picture with a tone that is loud from second 4 to 5 (the same all through with quiet=1)."""
+        return self.make(name, "-f", "lavfi", "-i", f"testsrc2=s=640x360:r={rate}:d={seconds}", "-f", "lavfi", "-i",
+                         f"sine=f=440:d={seconds + tail},volume='if(between(t,4,5),1,{quiet})':eval=frame", "-c:v", codec,
+                         "-preset", "ultrafast", "-c:a", "aac", "-ar", "48000")
+
+    def cli(self, *args):
+        p = subprocess.run([sys.executable, str(HERE / "clip.py"), *map(str, args)], capture_output=True, text=True,
+                           encoding="utf-8", timeout=300)
+        self.assertEqual(p.stderr, "")
+        return json.loads(p.stdout)
+
+    def streams(self, path):
+        p = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", str(path)],
+                           capture_output=True, text=True, timeout=60)
+        return json.loads(p.stdout)["streams"]
 
     def test_trim_crop_captions_and_loudness_in_one_go(self):
-        rec, srt = self.root / "rec one.mkv", self.root / "it's.srt"
-        subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
-                        "testsrc2=s=640x360:r=30:d=12", "-f", "lavfi", "-i", "sine=f=440:d=12", "-c:v", "libx264",
-                        "-preset", "ultrafast", "-c:a", "aac", str(rec)], check=True, capture_output=True, timeout=120)
+        rec, srt = self.recording("rec one.mkv", 12), self.root / "it's.srt"
         srt.write_text("1\n00:00:04,000 --> 00:00:07,000\nHello there\n", encoding="utf-8")
-        p = subprocess.run([sys.executable, str(HERE / "clip.py"), "clip", str(rec), "--out", str(self.root / "o"),
-                            "--start", "3", "--end", "9", "--crop", "202:360:219:0", "--srt", str(srt), "--lufs", "-16"],
-                           capture_output=True, text=True, encoding="utf-8", timeout=300)
-        r = json.loads(p.stdout)
+        r = self.cli("clip", rec, "--out", self.root / "o", "--start", "3", "--end", "9", "--crop", "202:360:219:0",
+                     "--srt", srt, "--lufs", "-20")
         self.assertEqual(r["verdict"], "PASS", r)
         self.assertEqual((r["probe"]["width"], r["probe"]["height"]), (1080, 1920))
-        self.assertLess(abs(r["loudness_lufs"] + 16), 1)
+        self.assertLess(abs(r["loudness_lufs"] + 20), 1)
         self.assertGreater((self.root / "o" / r["caption_frame"]).stat().st_size, 1000)
+
+    def test_loudness_peaks_are_found(self):
+        r = self.cli("moments", "--peaks-from", self.recording("rec.mkv"))
+        self.assertGreater(r["inputs"]["peaks"], 0, r)
+        self.assertLess(abs(r["candidates"][0]["center"] - 4.7), 0.8, r)
+        self.assertLessEqual(r["candidates"][0]["end"], 8.1)
+
+    def test_a_silent_recording_has_no_peaks(self):
+        rec = self.make("quiet.wav", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "3")
+        self.assertEqual(self.cli("moments", "--peaks-from", rec)["candidates"], [])
+
+    def test_a_60_fps_mkv_that_runs_to_its_end_passes(self):
+        rec = self.recording("rec.mkv", 5, 60, tail=0.4, quiet=1)  # the sound outlasts the picture
+        for i, change in enumerate((("--lufs", "-20"), ("--crop", "202:360:219:0"), ("--start", "1"))):
+            r = self.cli("clip", rec, "--out", self.root / f"o{i}", *change)
+            self.assertEqual(r["verdict"], "PASS", (change, r))
+
+    def test_an_end_past_the_recording_is_moved_to_its_end(self):
+        r = self.cli("clip", self.recording("rec.mkv"), "--out", self.root / "o", "--start", "2", "--end", "45")
+        self.assertEqual(r["verdict"], "PASS", r)
+        self.assertIn("the recording ends at 8.00 s", r["end_cut"])
+        r = self.cli("clip", self.root / "rec.mkv", "--out", self.root / "o2", "--start", "20", "--end", "45")
+        self.assertIn("would be empty", r["reasons"][0])
+
+    def test_the_kept_sound_track_is_named_and_can_be_chosen(self):
+        rec = self.make("two.mkv", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=4", "-f", "lavfi", "-i",
+                        "sine=f=300:d=4,volume=0.02", "-f", "lavfi", "-i", "sine=f=900:d=4", "-map", "0", "-map", "1",
+                        "-map", "2", "-metadata:s:a:1", "title=Mic", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac")
+        r = self.cli("clip", rec, "--out", self.root / "a", "--start", "1")
+        self.assertEqual((r["verdict"], r["audio_track"]), ("PASS", {"kept": 1, "of": 2, "names": ["", "Mic"]}))
+        self.assertIn("2 sound tracks", r["warnings"][0])
+        r = self.cli("clip", rec, "--out", self.root / "b", "--lufs", "-20", "--audio-track", "2")
+        self.assertEqual((r["verdict"], r["audio_track"]["kept"]), ("PASS", 2), r)
+        self.assertNotIn("warnings", r)
+        self.assertGreater(float(r["measured"]["input_i"]), -30)  # the loud second track was measured, not the first
+        r = self.cli("clip", rec, "--out", self.root / "c", "--start", "1", "--audio-track", "3")
+        self.assertIn("no sound track 3", r["reasons"][0])
+
+    def test_a_recording_without_sound(self):
+        rec = self.make("mute.mp4", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=4", "-c:v", "libx264")
+        r = self.cli("clip", rec, "--out", self.root / "a", "--start", "1")
+        self.assertEqual((r["verdict"], r["audio_track"]["kept"]), ("PASS", None), r)
+        r = self.cli("clip", rec, "--out", self.root / "b", "--lufs", "-14")
+        self.assertIn("has no sound", r["reasons"][0])
+
+    def test_a_stretched_crop_is_refused(self):
+        r = self.cli("clip", self.recording("rec.mkv", 2), "--out", self.root / "o", "--crop", "300:300:0:0")
+        self.assertEqual((r["verdict"], (self.root / "o").exists()), ("REFUSED", False), r)
+
+    def test_copied_hevc_keeps_a_tag_apple_players_read(self):
+        if "libx265" not in subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout:
+            self.skipTest("this FFmpeg has no libx265")
+        r = self.cli("clip", self.recording("rec.mkv", 6, codec="libx265", quiet=1), "--out", self.root / "o", "--lufs", "-20")
+        self.assertEqual(r["verdict"], "PASS", r)
+        self.assertEqual(self.streams(self.root / "o" / r["output"])[0]["codec_tag_string"], "hvc1")
+
+    def test_frames_cover_the_whole_stretch(self):
+        rec = self.make("cuts.mp4", "-f", "lavfi", "-i", "nullsrc=s=320x180:r=10:d=60,"
+                        "geq=lum='20+200*mod(floor(T/2),2)':cb=128:cr=128", "-c:v", "libx264", "-preset", "ultrafast")
+        r = self.cli("frames", rec, "--out", self.root / "all", "--count", "6")
+        self.assertEqual((r["verdict"], len(r["frames"])), ("PASS", 6), r)
+        self.assertGreater(r["scene_changes"], 20)
+        self.assertGreater(r["at"][-1], 49)
+        r = self.cli("frames", rec, "--out", self.root / "part", "--count", "3", "--start", "00:30", "--end", "00:40")
+        self.assertEqual(len(r["at"]), 3)
+        self.assertTrue(all(30 <= t < 40 for t in r["at"]), r)
+
+    def test_frames_from_a_picture_that_never_cuts(self):
+        rec = self.make("still.mp4", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=10:d=10", "-c:v", "libx264")
+        r = self.cli("frames", rec, "--out", self.root / "o", "--count", "2")
+        self.assertEqual((r["verdict"], r["at"]), ("PASS", [2.5, 7.5]), r)
 
 
 if __name__ == "__main__":

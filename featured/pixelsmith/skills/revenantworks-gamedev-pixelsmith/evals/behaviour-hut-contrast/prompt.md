@@ -1,6 +1,6 @@
 ---
 description: Behaviour - Case 1 contrast arithmetic; the hut fails on forest and the first fix is a value shift (test case 4).
-tags: [behaviour, margin]
+tags: [behaviour]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

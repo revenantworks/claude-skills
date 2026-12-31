@@ -1,5 +1,5 @@
 ---
-description: "Behaviour: states route, size and model roles, then waits; no Workflow launch before a yes."
+description: "Behaviour: states route, size and the model per stage, then waits; no agents start before a yes."
 max_turns: 3
 allowed_tools: [Read, Glob, Grep, Skill, Workflow, Agent, WebSearch, WebFetch]
 ---

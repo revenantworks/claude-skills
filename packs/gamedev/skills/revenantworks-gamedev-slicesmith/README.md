@@ -4,7 +4,29 @@ Ask an AI for a game feature and you often get a lot of code, with tests that we
 that round: a small piece at a time, a test that fails first, then the code that makes it pass. Use it to build a feature or fix
 a bug in a Godot 4 game, or in other code when you want tests first.
 
-<!-- install -->
+<!-- install:begin, written by tools/build.py -->
+## Install
+
+**In Claude Code, Codex, Antigravity or Grok Build** (needs Node.js; asks which of them you use):
+
+```
+npx skills add revenantworks/claude-skills --skill revenantworks-gamedev-slicesmith -g
+```
+
+Leave out `-g` to install it for one project only. `npx skills` is an open-source tool by Vercel. It sends anonymous
+usage data unless the environment variable `DISABLE_TELEMETRY` is set to `1`.
+
+**In Claude Code, with the rest of its pack:**
+
+```
+/plugin marketplace add revenantworks/claude-skills
+/plugin install gamedev@revenantworks
+```
+
+**By hand:** copy this folder to `~/.claude/skills/` for Claude Code, or to `~/.agents/skills/` for the other three.
+
+Pick one way. A skill that is installed twice is listed twice.
+<!-- install:end -->
 
 ## How to start it
 

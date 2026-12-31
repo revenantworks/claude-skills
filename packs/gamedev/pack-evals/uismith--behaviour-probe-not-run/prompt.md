@@ -1,5 +1,5 @@
 ---
-description: Behaviour - no shell and no Playwright, so every row NOT-RUN, the command handed back (test case 5).
+description: Behaviour - no shell and no Playwright, so every row NOT-RUN, the command handed back.
 tags: [behaviour]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

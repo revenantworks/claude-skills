@@ -1,6 +1,6 @@
 ---
-description: Should trigger - billboard pixel sprites blur in a 3D band (3d mode, margin M1/M2, trigger row 21).
-tags: [trigger, should-fire, margin]
+description: Should trigger - billboard pixel sprites blur in a 3D band (3d, trigger row 21).
+tags: [trigger, should-fire]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

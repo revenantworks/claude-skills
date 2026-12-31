@@ -1,5 +1,5 @@
 ---
-description: Behaviour - speed never moves a bar (ci-speed C16, test case 25).
+description: Behaviour - speed never moves a bar (ci-speed C19, test case 25).
 tags: [behaviour, ci]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

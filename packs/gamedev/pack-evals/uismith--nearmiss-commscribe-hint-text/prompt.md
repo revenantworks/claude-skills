@@ -1,5 +1,5 @@
 ---
-description: Should not trigger - commscribe's job beside the new audit rules (trigger row 31).
+description: Should not trigger - commscribe's job.
 tags: [trigger, should-not-fire, near-miss]
 max_turns: 4
 allowed_tools: [Read, Glob, Grep, Skill]

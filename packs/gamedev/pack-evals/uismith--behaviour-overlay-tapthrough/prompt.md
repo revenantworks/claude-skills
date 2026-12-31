@@ -1,5 +1,5 @@
 ---
-description: Behaviour - every overlay gets a tap-through (L5, test case 16).
+description: Behaviour - every overlay gets a tap-through.
 tags: [behaviour, game-audit]
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -2,7 +2,7 @@
   "name": "pixelsmith",
   "displayName": "Revenantworks Pixelsmith",
   "version": "1.0.7",
-  "description": "Directs pixel art that must read at several zoom scales at once — per-scale palette and silhouette rules, terrain-versus-unit contrast, a one-scene look test, and briefs for an artist or image generator. Trigger when a game renders one world through zoom bands or levels of detail, a pixelated 3D or 2.5D band with billboards included; when a sprite, unit or icon vanishes against terrain zoomed out; for a cross-band look test or pixel-art style guide; or say pixelsmith (test, brief, audit, 3d). Works from a described scene. Drawing is an art tool's job; rendering and LOD code the game's engineering; a brand palette brandscribe's; game audio soundsmith's.",
+  "description": "Checks that small game art can still be read when the player zooms out. Use it to set brightness and size rules for a pixel-art game, test sprites on one scene at every zoom level, write a brief for an artist or an image generator, or find out why units vanish against the ground. It measures the brightness gap between a sprite and what is behind it and says what to fix first. Also for \"my huts disappear when I zoom out\", map icons, a pixel-art style guide, and pixel sprites on billboards that blur in a 3D or 2.5D view. Not for drawing the sprite, running an image model (comfyrunner), menus and HUD (uismith), brand colours (brandscribe), game audio (soundsmith) or engine code (godotsmith).",
   "author": {
     "name": "Revenantworks"
   },
