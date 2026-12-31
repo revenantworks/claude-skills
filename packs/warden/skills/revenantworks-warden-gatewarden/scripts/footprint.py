@@ -87,6 +87,9 @@ def tool_uses(obj):
 
 
 def root_of(path: str, depth: int) -> str:
+    home = norm(os.path.expanduser("~")).rstrip("/")
+    if home and under(path, home):  # counted from home: `~/.ssh` and `~/.claude` are two rows, not one `~`
+        return "/".join([path[:len(home)], *[s for s in path[len(home):].split("/") if s][:depth]])
     parts = [s for s in path.split("/") if s]
     lead = "/" if path.startswith("/") else ""
     return lead + "/".join(parts[:depth]) if parts else path
@@ -410,7 +413,7 @@ def main(argv=None) -> int:
                                  epilog='example: python footprint.py --since 30 --json footprint.json')
     ap.add_argument("--json", dest="out", default="-")
     ap.add_argument("--since", type=float, default=30, help="days of transcripts to read")
-    ap.add_argument("--depth", type=int, default=3, help="path segments in a reach root")
+    ap.add_argument("--depth", type=int, default=3, help="path segments in a reach root, counted from ~ inside the home folder")
     ap.add_argument("--claude-home", default=claude_home())
     ap.add_argument("--claude-json", default=os.path.expanduser(
         os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or "~", ".claude.json")))

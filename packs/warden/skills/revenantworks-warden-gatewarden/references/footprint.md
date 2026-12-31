@@ -20,7 +20,7 @@ Antigravity and Grok Build are not read.
    `python scripts/footprint.py --fields-only --since 30`: field names and counts, no path. Check that the
    fields are there, then ask again for the full run.
 2. `python scripts/footprint.py --since 30 --json <scratch folder>/footprint.json` (`--depth N` groups by the
-   first N folders, default 3). Save it in a temp folder or one the user names, never in a tracked folder.
+   first N folders, default 3, counted from `~` inside the home folder). Save it in a temp folder or one the user names, never in a tracked folder.
 3. Report the tables below, then the leftovers, then what the records cannot show.
 
 Zero events over a busy month means the record format changed. Say that; never report "no reach".

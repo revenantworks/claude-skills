@@ -317,10 +317,19 @@ class FootprintTests(Base):
         (self.tmp / "work" / ".claude").mkdir()
         (self.tmp / "work" / ".claude" / "settings.json").write_text(
             json.dumps({"permissions": {"allow": [rule]}}), encoding="utf-8")
-        depth = len([s for s in footprint.norm(str(self.tmp / "docs")).split("/") if s])
+        docs = footprint.redact(footprint.norm(str(self.tmp / "docs")))
+        depth = len([s for s in docs.split("/") if s and s != "~"])
         fp, _ = self.run_fp(home, "--depth", str(depth))
         self.assertEqual([r["root"] for r in fp["reached_not_granted"]], [r["root"] for r in fp["reach"]])
         return fp["reach"][0]
+
+    def test_folders_under_home_are_counted_from_home(self):
+        """Counted from the drive, three folders end at the home folder itself: every reach in it was one row."""
+        home = footprint.norm(os.path.expanduser("~")).rstrip("/")
+        self.assertEqual(footprint.root_of(f"{home}/.claude/hooks/a/b.py", 3), f"{home}/.claude/hooks/a")
+        self.assertEqual(footprint.root_of(f"{home}/.ssh/config", 1), f"{home}/.ssh")
+        self.assertEqual(footprint.root_of(home, 3), home)
+        self.assertEqual(footprint.root_of("/srv/one/two/three", 3), "/srv/one/two")
 
     def test_a_read_allow_never_covers_a_write(self):
         self.assertEqual(self.two_events(f"Read({self.slash_form('docs')}/**)")["not_granted"], {"write": 1})

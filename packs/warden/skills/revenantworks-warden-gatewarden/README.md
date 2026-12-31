@@ -65,8 +65,9 @@ Claude Code. The push check and the local CI stamp are plain commands that work 
 - Change a live settings file, or install or run a hook. You copy the file.
 - Stop you. The hooks bind the AI tool, not your own terminal.
 - Promise a wall. A command rule can be got round. It tells you how.
-- Block an ordinary push from day one. The push check only logs until you switch it on. Force, delete and
-  mirror pushes are refused at once.
+- Block an ordinary push from day one. The push check only logs until you switch it on. Refused at once:
+  force, delete, mirror, `--all` and `--tags` pushes, a push it cannot read, and one to a public repository whose own
+  `pre-push` check fails or is missing.
 - Judge whether to install a tool (trustwarden), or look for leaked keys (shieldwarden).
 
 Apache-2.0. Sources are in `SOURCES.md`, test runs in `evals/RESULTS.md`.
