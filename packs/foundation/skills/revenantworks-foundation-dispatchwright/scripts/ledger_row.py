@@ -2,7 +2,7 @@
 """Write a unit's row or a log line in a run ledger (references/ledger-schema.md), none typed by hand.
 
     python scripts/ledger_row.py add   --ledger FILE --unit U2 --task "..." --class structured \\
-        --model claude-opus-5-6 --effort medium --surface "subagent (background)" [--<column> VALUE ...]
+        --model MODEL --effort medium --surface "subagent (background)" [--<column> VALUE ...]
     python scripts/ledger_row.py close --ledger FILE --unit U2 --status done --harness-tokens 52000 \\
         [--<column> VALUE ...]
     python scripts/ledger_row.py log   --ledger FILE [--ended-min-ago N] WORDS ...
@@ -28,6 +28,10 @@ pipe and no reader takes for a cell border; a line break becomes a space. Two ca
 time take turns, so no row is lost.
 
 Markdown ledgers only. Stdlib only. Exit code: 0, or 2 when nothing was written.
+
+Example:
+
+    python scripts/ledger_row.py log --ledger .dispatch/runs/2026-01-12-docs-sweep/ledger.md U2 landed
 """
 from __future__ import annotations
 
@@ -176,7 +180,7 @@ def render(row: dict[str, str], columns: list[str]) -> str:
 
 def add(lines: list[str], given: dict[str, str]) -> str:
     tables = unit_tables(lines)
-    table = tables[0]  # the launch guard reads the first unit table
+    table = tables[0]  # new rows go into the first unit table
     given.setdefault("status", "dispatched")
     check(given, table.columns)
     missing = [c for c in NEEDED if c in table.columns and not given.get(c)]

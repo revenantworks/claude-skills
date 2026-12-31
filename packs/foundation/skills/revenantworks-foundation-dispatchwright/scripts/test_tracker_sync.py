@@ -19,7 +19,7 @@ import tracker_sync as ts  # noqa: E402
 
 LEDGER = """# Run ledger
 
-Meters at plan (2026-11-29 09:00): weekly all-models 25%, weekly Fable 0%, resets 2026-12-03.
+Meters at plan (2026-11-29 09:00): weekly 25%, top model 0%, resets 2026-12-03.
 
 ## Wave 1
 
@@ -260,6 +260,25 @@ class Cli(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("forced", text)
             self.assertTrue(os.path.exists(out))
+
+    def test_a_wrong_file_gives_one_line_and_no_traceback(self):
+        with tempfile.TemporaryDirectory() as d:
+            led, trk = os.path.join(d, "l.md"), os.path.join(d, "t.json")
+            for ledger, tracker in ((None, "{}"), ("# x", None), ("# x", "{not json"), ("# x", "[]")):
+                for path, text in ((led, ledger), (trk, tracker)):
+                    if os.path.exists(path):
+                        os.remove(path)
+                    if text is not None:
+                        with open(path, "w", encoding="utf8") as f:
+                            f.write(text)
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    self.assertEqual(ts.main(["check", "--ledger", led, "--tracker", trk]), 2)
+                self.assertEqual(err.getvalue().count("\n"), 1, err.getvalue())
+
+    def test_the_old_meters_line_is_still_read(self):
+        old = "Meters at plan (2026-11-29 09:00): weekly all-models 25%, weekly Fable 3%, resets 2026-12-03."
+        self.assertEqual(ts.parse_ledger(old)["meters"]["weekly_top"], 3)
 
     def test_check_exit_codes_and_render_file(self):
         with tempfile.TemporaryDirectory() as d:

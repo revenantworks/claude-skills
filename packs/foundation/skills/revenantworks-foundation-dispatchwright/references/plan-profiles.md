@@ -1,73 +1,31 @@
-# Plan profiles — every plan-dependent number in one place
+# Plans: what each one includes
 
-Last verified: 2026-12-23
+Last verified: 2026-12-28 (prices); 2026-12-23 (Claude multiples and GitHub).
 
-Read when a figure in tokens, units or CI minutes is needed (`pace.md`).
-**Volatile** (calendar class, 60-day cadence): plans, their multipliers and CI pools change.
-`dispatchwright refresh` re-verifies this file and nothing else.
+Read this when a plan's size matters: "will my plan carry this?", or CI minutes. US prices a month. These are each
+provider's own figures. No provider says how many tokens a percent holds, so none stands here (`window-fit.md`).
 
-The modes are written in percentages and port unchanged across plans. This file turns them into
-absolute numbers. Two lines select the profile; the user edits them, in the local overlay
-(`.dispatch/local.yaml`) or in chat:
+## AI plans
 
-```yaml
-model_plan: ultra     # ultra | max | pro (old names: max-20x reads as ultra, max-5x as max)
-ci_plan: free         # free | pro | team
-```
+| Company | Plans | Stated limits |
+|---|---|---|
+| Claude | Pro $20 · Max $100 · Ultra $200 | Weekly: Max 5 times Pro, Ultra 10 times Pro. A 5-hour limit too, except on a verified Ultra account. Fable may take up to half the week on Max and Ultra; on Pro it is paid from usage credits. |
+| OpenAI | Plus $20 · Pro $100, $200 or $500 | Limits per model over 5 hours; the rest not checked |
+| Google | AI Pro $19.99 · Ultra $99.99 or $199.99 | A weekly limit; amounts not checked |
+| xAI | Plus $8 · Premium $30 · Super $100 · Ultra $200 | One weekly pool for everything |
 
-## Model plans
+**My plan is not listed, or I pay per token.** Use the figure your tool shows. With a price per token, estimate in money:
+tokens × price, input and output apart.
 
-Read 2026-12-23 on `https://claude.com/pricing` and
-`https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan`.
+After a change of plan, old measurements of tokens per percent no longer hold. Start again.
 
-| Field | ultra | max | pro |
+## GitHub Actions
+
+| | Free | Pro | Team |
 |---|---|---|---|
-| Relative allowance, weekly | 10× | 5× | 1× |
-| 5-hour window | none once the account is verified (a temporary one until then) | yes | yes |
-| Fable's share of the week | up to half | up to half | none: paid with usage credits |
-| Tokens per weekly point | measured | measured × 0.5 of ultra until 3 readings | measured × 0.1 of ultra until 3 readings |
-| Parallel units, ceiling | 5 | 3 | 1 |
-| Largest unit before a split | 0.8 × the smaller room left (every plan) | same | same |
-| Top-model switch | yes | yes | no |
-| Turbo available | yes, rig-aware: writers 6, all units 12, heavy launches through the rig gate (`turbo.md`) | yes, rig-aware as ultra; the entry question offers 3 as the lower number | no |
-
-- **Relative allowance** is the provider's own multiple of Pro, used only as a scaling ratio.
-- **Tokens per weekly point is in harness-reported tokens**, never cache-inclusive
-  input-equivalent, which runs many times larger for the same point (`accounting.md` — every
-  calibration constant names its unit).
-- **Tokens per weekly point is never a shipped constant.** It is measured on the current plan
-  (`window-fit.md` — Calibration). After a plan change it is scaled by the ratio above until three
-  readings on the new plan re-measure it, and every conversion made on a scaled figure says
-  "scaled, not measured".
-- **The first week on a new plan runs the pace throttle.**
-
-## CI plans
-
-CI figures verified 2026-12-23 against GitHub's Actions billing page
-(`https://docs.github.com/en/billing/concepts/product-billing/github-actions`).
-
-| Field | free | pro | team |
-|---|---|---|---|
-| Included compute a month (private repos) | $12 per account | $18 per account | $18 per organisation |
+| Included a month, private repos | $12 | $18 | $18 for the organisation |
 | The same in Linux 2-core minutes | 2,000 | 3,000 | 3,000 |
-| Hosted floor kept back (25% of the pool) | 500 min | 750 min | 750 min |
-| Default runner | self-hosted | self-hosted | self-hosted |
 
-Per-minute rates (the same page, "Baseline minute costs"): Linux 2-core $0.006, Windows 2-core
-$0.010, macOS $0.062. A free organisation gets the free account's $12.
-
-- **The pool is money, not minutes**: the provider states it "as a monetary amount, not a fixed
-  number of minutes". The meter paces dollars and shows Linux-equivalent minutes; a Windows
-  minute draws 1.67 Linux minutes, a macOS minute about 10.
-- It resets at the start of each billing cycle.
-- Public repositories on standard hosted runners and every self-hosted runner do not draw on it.
-  Larger runners are billed even on public repositories.
-- The floor is policy, not a provider figure: it keeps hosted minutes for runs only hosted CI can
-  prove, and covers the usage report's lag (`modes.md` — CI minutes).
-
-## Shipped defaults
-
-Any figure measured on the author's environment ships here labelled with its plan, sample count
-and date, and is used only until the local calibration replaces it (`accounting.md` — first-run
-calibration). None is shipped at 1.0.0: every token figure is marked `measured`, so a fresh
-install asks or runs `unfitted` until its own readings exist.
+A minute costs $0.006 on Linux 2-core, $0.010 on Windows 2-core and $0.062 on macOS. So a Windows minute uses about 1.7
+Linux minutes and a macOS minute about 10. The pool resets with the billing cycle. Public repos on standard runners and
+your own runners do not use it; larger runners are billed even for public repos.

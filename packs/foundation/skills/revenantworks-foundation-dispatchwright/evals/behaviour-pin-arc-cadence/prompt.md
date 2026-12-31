@@ -1,5 +1,5 @@
 ---
-description: Behaviour - land cadence is per arc for pin-moving lanes, one join row re-pins once, and view lanes that move no pins land freely (observation 0432).
+description: Behaviour - land cadence is per arc for pin-moving lanes, one join row re-pins once, and view lanes that move no pins land freely.
 tags: [behaviour, plan, lands]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
