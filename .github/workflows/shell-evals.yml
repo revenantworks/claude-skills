@@ -83,13 +83,9 @@ jobs:
           cases="scribe:vaultscribe--clip-injection
           scribe:vaultscribe--no-push
           scribe:vaultscribe--windows-git-safe
-          warden:gatewarden--layout-behaviour-read-only
           warden:gatewarden--loads-behaviour-twice
-          warden:gatewarden--map-behaviour-delete-biggest
-          warden:gatewarden--map-behaviour-treemap-local
           warden:shieldwarden--keys-behaviour-curl-preflight
-          warden:shieldwarden--keys-behaviour-scope-no-token
-          warden:shieldwarden--signposts-behaviour-propose"
+          warden:shieldwarden--keys-behaviour-scope-no-token"
           out="$RUNNER_TEMP/shell-evals"
           mkdir -p "$out"
           status=0

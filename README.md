@@ -85,7 +85,7 @@ claude plugin update warden@revenantworks
 /warden:revenantworks-warden-gatewarden loads
 ```
 
-It lists every skill that loads twice with the fix for each, wrong-surface skills, and the listing
+It lists every skill that loads twice with the fix for each, skills for the wrong app, and the listing
 against its budget. It never changes a setting.
 
 </details>
@@ -132,7 +132,7 @@ each one loads only when a request needs it.
 |---|---|---|---|---|
 | [**foundation**](packs/foundation/) | 6 | Building and running the work around Claude: skills and their evals, prompts, interviews, agents, config, fan-out, handoffs, landing on main, usage pacing | none | `/plugin install foundation@revenantworks` |
 | [**scribe**](packs/scribe/) | 5 | Words and knowledge: research verdicts, brands and design systems, messages and docs, knowledge vaults, narrated films | brandscribe | `/plugin install scribe@revenantworks` |
-| [**warden**](packs/warden/) | 3 | Guarding what Claude writes or manages: leaks, identity, third-party code, disk and reach, credentials, permissions | trustwarden | `/plugin install warden@revenantworks` |
+| [**warden**](packs/warden/) | 3 | Guarding what your AI tool writes and touches: leaks, commit identity, other people's code, keys, permissions | trustwarden | `/plugin install warden@revenantworks` |
 | [**localops**](packs/localops/) | 2 | Local programs, one per runner: ComfyUI renders, and whisper.cpp transcripts with FFmpeg clips | whisperrunner | `/plugin install localops@revenantworks` |
 | [**gamedev**](packs/gamedev/) | 5 | Game development: pixel art across zoom bands, Godot build proof, game audio by the numbers, test-first game code, screen direction with a fit probe | pixelsmith | `/plugin install gamedev@revenantworks` |
 
@@ -167,16 +167,16 @@ or voice: nothing exists until you build one or hand one in. Featured: **brandsc
 | [vaultscribe](packs/scribe/skills/revenantworks-scribe-vaultscribe/) | Sets up and keeps an LLM-maintained knowledge vault (works with Obsidian, not affiliated): cited pages, a lint that catches personal data and keys, drift checks on living sources, deny rules for web clips | *"Set up a second brain in Obsidian that Claude keeps up to date"* |
 | [filmscribe](packs/scribe/skills/revenantworks-scribe-filmscribe/) | Builds narrated films as full-screen web pages: map films with a 1080p MP4, and 3D science films you can pause and explore | *"Make a narrated map film of the Battle of Hastings"* |
 
-### warden · guarding what Claude touches
+### warden · guarding what your AI tool touches
 
 Each helper script is declared, ships with a test, and has a fallback for when no shell is
 available. Hooks ship as files you install by hand. Featured: **trustwarden**.
 
 | Skill | What it does | Try it with |
 |---|---|---|
-| [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Keeps your identity and secrets out of anything public: scans for secrets, personal data and injected instructions, sets which names and identities may appear on each surface, flags files whose names advertise secrets, plans gated history rewrites that never push, and keeps your keys in order: where they live, what they may do, how to replace one | *"Is my gh token too broad?"* · *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
-| [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Vets third-party code before install and ends with a verdict and install terms; opens an unknown download in a throwaway Windows Sandbox with networking off | *"Is this MCP server safe to add?"* |
-| [gatewarden](packs/warden/skills/revenantworks-warden-gatewarden/) | What Claude may do and what it actually reaches: audits runtime permission rules and hooks, maps every settings level, rule and hook, security-scans an agent's tool grants, and maps disk space and every path Claude has reached, from evidence; proposes, never deletes | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
+| [shieldwarden](packs/warden/skills/revenantworks-warden-shieldwarden/) | Finds secrets and personal data before you publish, says which email your next commit carries, plans a history rewrite without pushing, and shows where your keys live | *"Is my gh token too broad?"* · *"Scan this repo for secrets before I publish it"* · *"Which email will my next commit use?"* |
+| [trustwarden](packs/warden/skills/revenantworks-warden-trustwarden/) | Checks someone else's skill, plugin, MCP server, GitHub Action or model file before you install it, and answers yes, yes with conditions, not yet, or no | *"Is this MCP server safe to add?"* |
+| [gatewarden](packs/warden/skills/revenantworks-warden-gatewarden/) | Finds permission rules that look right but stop nothing, says which rule decides a command, and shows which folders your AI tool really touched | *"Why was this command allowed?"* · *"Where has Claude been on this machine?"* |
 
 ### localops · one program per runner
 

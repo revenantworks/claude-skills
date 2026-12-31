@@ -41,72 +41,98 @@ SKILLS = ROOT / "packs" / "warden" / "skills"
 RAN = re.compile(r"(?m)^Ran (\d+) tests?\b")
 FAILED = re.compile(r"(?m)^FAILED \(([^)]*)\)")
 
-# Measured seconds per test, by "<module>.<Class>" (gatewarden, the rig, 2026-10-23,
+# Measured seconds per test, by "<module>.<Class>" (all three members, 2026-12-31,
 # `unittest --durations 0`, modules run side by side, so
 # the figures are inflated alike). A class not listed costs DEFAULT_COST. Only the balance
 # between shards reads these; a stale figure costs speed, never a test.
 COST: dict[str, float] = {
-    "test_hooks.PushGateTests": 5.8,  # 34 tests, 198 s
-    "test_hooks.PushGateBypassTests": 8.2,  # 17 tests, 139 s
-    "test_hooks_public_branch.PublicBranchGuardTests": 6.9,  # 7 tests, 49 s
-    "test_hooks.VerifierPushTests": 3.7,  # 11 tests, 41 s
-    "test_hooks_shapes.B5": 4.1,  # 8 tests, 33 s
-    "test_hooks.HookBacklogStampTests": 5.2,  # 5 tests, 26 s
-    "test_hooks.CiStampTests": 2.3,  # 11 tests, 25 s
-    "test_hooks.HyperVLockTests": 1.3,  # 17 tests, 23 s
-    "test_cap_review.EventLogTests": 2.3,  # 10 tests, 23 s
-    "test_hooks_public_branch.PublicBranchModeTests": 7.2,  # 3 tests, 22 s
-    "test_cap_review.ClassifierTests": 2.4,  # 9 tests, 22 s
-    "test_hooks_shapes.B3": 4.1,  # 5 tests, 21 s
-    "test_hooks_shapes.B5redirect": 3.8,  # 5 tests, 19 s
-    "test_hooks.K8w3bPushTests": 2.2,  # 8 tests, 18 s
-    "test_hooks.GoLiveBlockTests": 1.8,  # 9 tests, 16 s
-    "test_hooks.PushConfigAtInstallDefaultTests": 2.7,  # 6 tests, 16 s
-    "test_hooks_shapes.B5env": 2.6,  # 6 tests, 16 s
-    "test_hooks.HiddenScriptTests": 7.5,  # 2 tests, 15 s
-    "test_hooks.Obs0384Tests": 2.1,  # 7 tests, 14 s
-    "test_hooks_public_branch.VisibilityLookupTests": 3.6,  # 4 tests, 14 s
-    "test_hooks_shapes.B9": 4.5,  # 3 tests, 14 s
-    "test_hooks.HookBacklogCapTests": 4.5,  # 3 tests, 13 s
-    "test_hooks_shapes.B8": 3.1,  # 4 tests, 13 s
-    "test_hooks.K8w3bDirectRuleTests": 2.0,  # 6 tests, 12 s
-    "test_hooks_shapes.B10": 6.0,  # 2 tests, 12 s
-    "test_hooks.HyperVBypassTests": 1.6,  # 7 tests, 11 s
+    # gatewarden
+    "test_perm_attack.AttackTests": 8.4,  # 18 tests, 151 s
+    "test_hooks_stamp_sign.StampSignTests": 8.2,  # 12 tests, 98 s
+    "test_perm_audit.NoFalseAllowTests": 4.2,  # 19 tests, 80 s
+    "test_perm_audit.RuleFormTests": 2.8,  # 28 tests, 77 s
+    "test_hooks.HookBacklogStampTests": 7.7,  # 10 tests, 77 s
+    "test_hooks.PushGateBypassTests": 3.9,  # 20 tests, 77 s
+    "test_outbound_text_guard.OutboundTextGuardTests": 3.7,  # 17 tests, 63 s
+    "test_hooks.PushGateTests": 1.7,  # 35 tests, 61 s
+    "test_hooks_shapes.GW2Candidates": 3.9,  # 15 tests, 58 s
+    "test_hooks_shapes.GW2Literal": 3.6,  # 16 tests, 58 s
+    "test_hooks_shapes.GW2": 3.8,  # 15 tests, 57 s
+    "test_hooks_public_branch.PublicBranchGuardTests": 2.4,  # 21 tests, 51 s
+    "test_hooks.CiStampTests": 2.2,  # 22 tests, 49 s
+    "test_hooks.CiStampZeroCountNoCiTests": 5.1,  # 9 tests, 46 s
+    "test_hooks_shapes.GW3ConfigWrites": 2.6,  # 17 tests, 44 s
+    "test_hooks.VerifierPushTests": 3.8,  # 11 tests, 41 s
+    "test_perm_audit.AuditTests": 1.3,  # 31 tests, 41 s
+    "test_hooks.CiStampObs0780Tests": 4.6,  # 7 tests, 32 s
+    "test_hooks_shell_reading.PushGateReadsTheLine": 3.2,  # 9 tests, 29 s
+    "test_hooks_shapes.GW2ConfigWrites": 3.5,  # 7 tests, 25 s
+    "test_cap_review.EventLogTests": 1.9,  # 13 tests, 24 s
+    "test_hooks.PushConfigAtInstallDefaultTests": 3.9,  # 6 tests, 23 s
+    "test_hooks_shapes.B5": 2.9,  # 8 tests, 23 s
+    "test_hooks_public_branch.HostAliasTests": 2.8,  # 8 tests, 22 s
+    "test_hooks_push_words.SearchPatternPasses": 2.5,  # 9 tests, 22 s
+    "test_perm_audit.HardenTests": 1.7,  # 13 tests, 22 s
+    "test_perm_friction.FrictionTests": 0.7,  # 31 tests, 21 s
+    "test_hooks.K8w3bPushTests": 2.6,  # 8 tests, 20 s
+    "test_hooks_push_words.HiddenInvocationsRefused": 2.4,  # 8 tests, 19 s
+    "test_hooks_shapes.B5env": 3.2,  # 6 tests, 19 s
+    "test_cap_review.ClassifierTests": 2.1,  # 9 tests, 19 s
+    "test_hooks_shell_reading.OtherHooksReadTheLine": 2.9,  # 6 tests, 18 s
+    "test_hooks_shapes.B5redirect": 2.9,  # 6 tests, 18 s
+    "test_hooks_run_forms.WordsInFront": 3.5,  # 5 tests, 17 s
+    "test_hooks_run_forms.ScriptOnStandardInput": 3.2,  # 5 tests, 16 s
+    "test_hooks_push_words.PowerShellFileLoop": 2.7,  # 6 tests, 16 s
+    "test_hooks_run_forms.PowerShellForms": 3.7,  # 4 tests, 15 s
+    "test_install_hooks.DirectionTests": 1.8,  # 8 tests, 15 s
+    "test_hooks_shapes.B3": 2.8,  # 5 tests, 14 s
+    "test_hooks_false_refusals.AssignmentValue": 4.4,  # 3 tests, 13 s
+    "test_hooks_push_words.SearchOutputReadPasses": 2.5,  # 5 tests, 13 s
+    "test_hooks_push_words.SearchOutputRunRefused": 2.5,  # 5 tests, 13 s
+    "test_hooks_push_fp.GuardScriptPush": 3.1,  # 4 tests, 13 s
+    "test_hooks_shapes.CasePattern0392": 2.5,  # 5 tests, 12 s
+    "test_hooks_run_forms.TextThatNeverShows": 2.9,  # 4 tests, 12 s
+    "test_hooks_shapes.B2": 1.9,  # 6 tests, 12 s
+    "test_hooks_shapes.B9": 3.8,  # 3 tests, 11 s
+    "test_hooks_shapes.ScriptInAGroup": 2.8,  # 4 tests, 11 s
+    "test_hooks_run_forms.ScriptReadIntoATextThatRuns": 3.7,  # 3 tests, 11 s
     "test_hooks_shapes.B1": 2.2,  # 5 tests, 11 s
-    "test_hooks_shapes.B2": 2.6,  # 4 tests, 10 s
-    "test_hooks_shapes.FP_D": 3.2,  # 3 tests, 10 s
-    "test_hooks.HookBacklogB1Tests": 2.9,  # 3 tests, 9 s
-    "test_hooks.Obs0403FollowTests": 2.6,  # 3 tests, 8 s
-    "test_perm_audit.AuditTests": 0.3,  # 21 tests, 7 s
-    "test_hooks.CallCapTests": 0.9,  # 7 tests, 6 s
-    "test_hooks.VerifierStdinTests": 1.2,  # 5 tests, 6 s
-    "test_hooks_shapes.GhRefs": 1.8,  # 3 tests, 5 s
-    "test_hooks.HardRulesAtInstallDefaultTests": 0.7,  # 8 tests, 5 s
-    "test_hooks.Obs0414Tests": 2.6,  # 2 tests, 5 s
-    "test_hooks_shapes.FP_A": 2.3,  # 2 tests, 5 s
-    "test_hooks.HeredocGuardTests": 0.4,  # 11 tests, 4 s
-    "test_hooks_shapes.B4": 2.2,  # 2 tests, 4 s
-    "test_hooks_shapes.FP_C": 2.2,  # 2 tests, 4 s
-    "test_hooks.RunnerPositionTests": 1.4,  # 3 tests, 4 s
-    "test_hooks_shapes.FP_B": 2.0,  # 2 tests, 4 s
-    "test_hooks.Obs0410Tests": 1.3,  # 3 tests, 4 s
-    "test_hooks.HookTestFileExemptionTests": 1.6,  # 2 tests, 3 s
-    "test_hooks.ReviewSetTests": 0.4,  # 5 tests, 2 s
-    "test_hooks.GoLiveBypassTests": 0.8,  # 2 tests, 2 s
-    "test_hooks_shapes.B6": 0.7,  # 2 tests, 1 s
-    "test_hooks.VerifierHardTextTests": 0.7,  # 2 tests, 1 s
-    "test_hooks.ReviewSnoozeTests": 0.7,  # 2 tests, 1 s
-    "test_hooks.CiStampMaskTests": 1.2,  # 1 tests, 1 s
-    "test_hooks.HookBacklogFollowTests": 0.3,  # 3 tests, 1 s
-    # shieldwarden, measured alone
-    "test_shield_scan.TestTree": 1.3,  # 13 tests, 17 s (serial)
-    "test_shield_scan.TestExposure": 1.4,  # 8 tests, 11 s (serial)
-    "test_shield_scan.TestInjectionAndControl": 1.5,  # 6 tests, 9 s (serial)
-    "test_shield_scan.TestEmitVerify": 1.5,  # 4 tests, 6 s (serial)
-    "test_shield_scan.TestHistory": 1.4,  # 3 tests, 4 s (serial)
-    "test_identity_check.IdentityMode": 0.7,  # 6 tests, 4 s (serial)
-    "test_rewrite_tools.RestoreAndSizeTests": 1.2,  # 2 tests, 2 s (serial)
-    "test_shield_scan.TestSurface": 0.3,  # 3 tests, 1 s (serial)
+    "test_hooks_public_branch.PublicBranchModeTests": 2.2,  # 5 tests, 11 s
+    "test_hooks_work_guard.UnfinishedCheckTests": 2.6,  # 4 tests, 10 s
+    "test_hooks_push_words.FeederControlsPass": 3.4,  # 3 tests, 10 s
+    "test_hooks_shapes.CaseKeyword0392R1": 2.5,  # 4 tests, 10 s
+    "test_hooks_push_words.SearcherTwinsRefused": 2.5,  # 4 tests, 10 s
+    "test_hooks_public_branch.VisibilityLookupTests": 2.5,  # 4 tests, 10 s
+    "test_hooks_push_words.RgPreRefused": 2.5,  # 4 tests, 10 s
+    "test_hooks_shapes.GroupFedByAPipe": 2.4,  # 4 tests, 10 s
+    "test_hooks_run_forms.RunTimeProgram": 3.2,  # 3 tests, 10 s
+    "test_hooks_push_words.NamedFormsControls": 3.1,  # 3 tests, 9 s
+    "test_hooks_shapes.B8": 2.3,  # 4 tests, 9 s
+    "test_hooks_shapes.UntilParser0392": 2.3,  # 4 tests, 9 s
+    "test_hooks_fail_closed.OutboundMissingListTests": 1.7,  # 5 tests, 8 s
+    "test_hooks_still_refused.PushGateStillRefused": 4.2,  # 2 tests, 8 s
+    "test_hooks_shapes.BlockComments0392": 2.8,  # 3 tests, 8 s
+    "test_hooks_shapes.FileReadBeforeThePipeline": 2.6,  # 3 tests, 8 s
+    "test_hooks_shapes.FP_D": 2.6,  # 3 tests, 8 s
+    "test_hooks_push_fp.QuotedWordsInAssignment": 2.6,  # 3 tests, 8 s
+    "test_hooks_push_fp.HeredocCommentGlob": 2.5,  # 3 tests, 8 s
+    "test_hooks_shapes.ScriptBehindAnAssignment": 2.5,  # 3 tests, 8 s
+    # shieldwarden
+    "test_shield_scan.TestHistoryPlaces": 3.5,  # 17 tests, 60 s
+    "test_shield_scan.TestInjectionAndControl": 2.4,  # 9 tests, 21 s
+    "test_shield_scan.TestTree": 1.3,  # 16 tests, 21 s
+    "test_shield_scan.TestEmitVerify": 2.0,  # 6 tests, 12 s
+    "test_shield_scan.TestFilesNotRead": 1.7,  # 7 tests, 12 s
+    "test_credentials.InventoryTests": 0.6,  # 19 tests, 11 s
+    "test_shield_scan.TestExposure": 1.3,  # 8 tests, 10 s
+    "test_rewrite_tools.WholeRewriteTests": 1.6,  # the whole file: 6 tests, 10 s
+    "test_credentials.PreflightCheckTests": 0.4,  # 16 tests, 6 s
+    "test_shield_scan.TestHistory": 1.7,  # 3 tests, 5 s
+    # trustwarden
+    "test_trust_vet.Rules": 0.8,  # 29 tests, 24 s
+    "test_trust_vet.Revet": 1.9,  # 11 tests, 21 s
+    "test_install_ways.InstallWays": 0.6,  # 19 tests, 12 s
+    "test_trust_vet.HookReach": 0.3,  # 30 tests, 10 s
 }
 DEFAULT_COST = 0.2
 
