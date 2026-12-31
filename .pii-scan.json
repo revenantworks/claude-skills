@@ -19,6 +19,9 @@
     {"rule": "secret-in-log", "file": "packs/warden/skills/revenantworks-warden-shieldwarden/scripts/test_credentials.py"},
 
     {"rule": "generic-api-key", "commit": "994eb6b"},
+    {"rule": "google-api-key", "commit": "d9f809e"},
+    {"rule": "generic-api-key", "commit": "d9f809e"},
+    {"rule": "generic-api-key", "commit": "448c842"},
     {"rule": "email-address", "commit": "7a4c82b"},
     {"rule": "email-address", "commit": "5caed2f"},
     {"rule": "email-address", "commit": "bfb6092"},
