@@ -1,6 +1,6 @@
-# Repair — a server that will not start, an extension that breaks, a model to clear
+# Repair: a server that will not start, an extension that breaks, a model to clear
 
-Read when ComfyUI will not start after an update, an extension fails to import or to update,
+**Read this file when:** ComfyUI will not start after an update, an extension fails to import or to update,
 or a model or extension is about to be added for work that will be sold. Everything here is
 read from files on disk first; the package's own Python is run only after the cause is named.
 
@@ -11,7 +11,6 @@ read from files on disk first; the package's own Python is run only after the ca
 3. Extensions: update traps and import failures
 4. Code a node downloads at first use
 5. Adding a model: licence, source, hash
-6. Launch settings worth proposing on AMD
 
 ## 1. Torch stack out of step after an update
 
@@ -80,12 +79,6 @@ that failure is the pin working, not a new break.
   two exceptions: the real import error, then the handler's `NameError`. Fixing the handler line
   lets the loader skip the one module and load the rest; say that the local patch makes the
   checkout differ from its pinned commit.
-- **`triton` is not available on Windows with an AMD card.** A node that imports it fails at
-  import; the rest of the package should load once the loader skips it. comfy-kitchen reports
-  the triton backend unavailable and uses its `hip` backend, which is expected.
-- **Deprecation warnings about `/extensions/core/*.js`** come from an extension's browser code,
-  not the HTTP API this skill calls. They break that extension's widgets only when the front end
-  drops the file; the fix is the extension author's.
 
 ## 4. Code a node downloads at first use
 
@@ -125,22 +118,4 @@ only on a match. A pickle-format file (`.pt`, `.pth`, `.ckpt`, `.pkl`) is opcode
 A duplicate download (`name (1).safetensors`) is byte-compared before removal; the manager's
 metadata sidecars may sit on the duplicate, so restore them with the manager's metadata scan.
 
-## 6. Launch settings worth proposing on AMD
-
-These are the user's settings (comfy-api.md, "Launch flags are the user's"); the skill proposes
-them with a measured before-and-after, and never applies them.
-
-- **Cross-attention:** the log names the method at startup ("Using sub quadratic optimization",
-  "Using pytorch attention"); `/system_stats` `argv` shows the flag actually in force, and a
-  manager's own attention setting writes that flag, so change it there, never as a second extra
-  argument. Measured on a 16 GB RDNA2 card (gfx1030), torch 2.14 with ROCm 10.1, SDXL at
-  1024×1024 and 24 steps (2026-10-13): quad (`--use-quad-cross-attention`) sampled at
-  1.61 it/s, PyTorch attention at 1.34 it/s, 17% slower. Keep quad on this card class; on another
-  card, measure warm runs with new seeds (an identical prompt returns from cache in 0 s).
-- **MIOpen kernel search:** "File is unreadable ... HIP.fdb.txt" means no tuning database for the
-  card, so the first run at each new size searches for kernels. `MIOPEN_FIND_MODE=FAST` in the
-  environment the server starts from shortens that search: the first 1024×1024 render fell from
-  39 s to 22.5 s on the card above. Where the manager has no environment editor, a user-level
-  variable works once the manager is restarted.
-- **"CK grouped conv library not found"** for an older card generation is informational: MIOpen
-  falls back to its standard kernels.
+Launch settings (attention, a slow first run on AMD): `comfy-api.md`, "Launch flags are the user's".

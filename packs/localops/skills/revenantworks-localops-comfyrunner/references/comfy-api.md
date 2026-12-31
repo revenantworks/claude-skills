@@ -1,8 +1,8 @@
-# ComfyUI API surface — what comfyrunner calls
+# ComfyUI API: what comfyrunner calls
 
 > **Last verified: 2026-12-24** — against `docs.comfy.org` (server routes, startup flags) and the ComfyUI master source at release
-> v0.50.0. Last live, read-only server reading: ComfyUI 0.37.0, 2026-09-28. Calendar surface, 90 days,
-> declared in `volatile.json`; `comfyrunner refresh` re-checks and restamps it.
+> v0.50.0. Last live, read-only server reading: ComfyUI 0.37.0, 2026-09-28. Good for 90 days;
+> `comfyrunner refresh` checks it again and sets the date.
 
 **Read this file when:** Discover, Run and Report need a route, a response field or a
 node's inputs, or when there is no shell and the user needs the equivalent `curl`.
@@ -40,13 +40,8 @@ before `localhost` (on Windows the name can resolve to IPv6 while the server bin
 
 `scripts/comfy_client.py` wraps the ones this skill uses and has no interrupt command.
 
-**Files move only through these routes.** Every input file goes up through `POST /upload/image`
-(any input file, not only an image-to-video frame), and the name the server returns is the one
-the graph uses. Outputs are the `filename`, `subfolder` and `type` that `/history` lists, fetched
-with `/view` by `comfy_client.py fetch PROMPT_ID --out DIR`, which URL-encodes each value and saves
-a bare basename only (a name from the server is data). A chained job (render, then upscale) passes the returned names along. The skill
-never builds, guesses or reads a disk path into ComfyUI's input, output or model folders; a
-model file's presence is read from `/models/<folder>` or `/object_info`, never from the disk.
+**Files move only through these routes.** Any input file goes up through `POST /upload/image`, and the graph uses the name the server returns. `comfy_client.py fetch PROMPT_ID --out DIR`
+brings the outputs down. A chained job (render, then upscale) passes the returned names along. Whether a model file is there is read from `/models/<folder>` or `/object_info`, never from the disk.
 
 ## 2. Workflow format
 
@@ -91,9 +86,15 @@ nodes, so a new model family with the same input shape is still guarded.
 ComfyUI's attention path is chosen at launch. Its startup-flags page lists
 `--use-quad-cross-attention`, `--use-pytorch-cross-attention`, `--use-split-cross-attention`,
 `--disable-smart-memory` and `--disable-pinned-memory`, with no advice per AMD card. The Triton backend is off unless `--enable-triton-backend` is set. **This skill never edits a launch script or
-restarts the server.** It reads which attention path is active from the startup log when
-the user shares it, and otherwise assumes the slow, memory-hungry one (math attention),
-which is what the budgets in `media-budgets.md` are sized for.
+restarts the server.**
+
+- **Which one is active:** the startup log names it ("Using sub quadratic optimization", "Using pytorch attention"), and `argv` in `/system_stats` shows the flag in force. Otherwise assume the slow,
+  memory-hungry one (math attention): the budgets in `media-budgets.md` are sized for it.
+- **A setting to propose** comes with a measured before and after, on warm runs with new seeds (the same prompt again returns from the cache in 0 s). A manager's own attention setting writes
+  the flag, so change it there and never add a second one.
+- **AMD only.** On one 16 GB RDNA2 card (gfx1030, torch 2.14, ROCm 10.1, SDXL at 1024×1024) `--use-quad-cross-attention` ran at 1.61 steps a second and PyTorch attention at 1.34.
+  "File is unreadable ... HIP.fdb.txt" means no tuning data for the card, so each new size starts slowly while MIOpen searches. `MIOPEN_FIND_MODE=FAST` in the server's environment cut the first
+  render there from 39 s to 22.5 s.
 
 ## 6. Degrading without a shell
 

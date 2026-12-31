@@ -9,20 +9,17 @@
 1. A reported case: the crash this exists for
 2. The four guards, in order
 3. Budgets per media type
-4. Owner values in `gpu-config.json`
+4. The user's values in `gpu-config.json`
 5. Tiled decode values
 6. The test run and the projection
-7. Unloading the LLM first — the LM Studio seam
-8. Hand-back
-9. Verdicts and modes
+7. The lease: how long, and the RAM figure
+8. Verdicts and modes
 
 ---
 
 ## 1. A reported case: the crash this exists for
 
-A measured case on one machine (a 16 GB consumer card with no memory-efficient
-attention, native Windows ROCm; ComfyUI forced to math attention). It is a reference, not
-your card: read your own card's VRAM live (`scripts/gpu_preflight.py`). Wan 2.2 TI2V 5B, **1024×1024, 121 frames,
+One machine: a 16 GB AMD card under Windows with ComfyUI on math attention. It is a reference, not your card. Wan 2.2 TI2V 5B, **1024×1024, 121 frames,
 20 steps, a plain `VAEDecode`**. Sampling finished in 44 minutes (about 133 s a step).
 Twelve seconds into the decode the whole machine stopped with bugcheck 0x133,
 `DPC_WATCHDOG_VIOLATION`. The cause is not proven. What is proven: the largest single
@@ -37,8 +34,8 @@ measured size, never inherit this one silently.
 
 ## 2. The four guards, in order
 
-1. **Unload the LLM first** (section 7). One diffusion model and one LLM resident at once
-   is the failure class the pack seam targets.
+1. **Unload the LLM first** (`gpu-seam.md`, section 4). An image model and an LLM on the card together are
+   the failure this pack guards against.
 2. **Tiled decode for video.** A video decode that is not tiled is refused, in both modes;
    so is one tile over a video larger than a section 5 tile. `workflow_guard.py --write-fixed`
    swaps in `VAEDecodeTiled` (section 5). A decoder known to ignore tiling (MiniMax H3) asks.
@@ -53,7 +50,7 @@ The order is fixed: an LLM still resident makes every later reading wrong.
 
 | Media | Unit the guard counts | Why that unit |
 |---|---|---|
-| Image | pixels per pass (width × height) | One pass near 1 MP is what math attention handles at a usable rate (SDXL ran about 1.5 it/s at 1024² in the reported case's setup). Above it, generate near 1 MP and upscale as a second pass |
+| Image | pixels per pass (width × height) | One pass near 1 MP is what math attention handles at a usable rate (SDXL ran at about 1.5 steps a second at 1024² on the reported card). Above it, generate near 1 MP and upscale as a second pass |
 | Video | pixel-frames (width × height × frames) | The latent's token count scales with it; attention cost grows up to its square |
 | Audio | seconds | The latent length scales with it. No audio failure is recorded; the budget is a placeholder |
 
@@ -65,7 +62,7 @@ name list; a new model with the same input shape is guarded the same way.
 Shape notes (reported, never gating): Wan and Hunyuan frame counts are 4n+1, LTXV's 8n+1; sizes off a
 multiple of 16 are off-grid; far from the model's native size is off-distribution.
 
-## 4. Owner values in `gpu-config.json`
+## 4. The user's values in `gpu-config.json`
 
 The budgets are values, and a value is set by someone accountable for it. They live in
 the pack's `gpu-config.json` (the same file as the headroom, `references/gpu-seam.md`
@@ -85,7 +82,7 @@ section 6), under a `comfy` key:
 | `video_pixel_frames_max` | half of `crash_size` (63,438,848 for the reported case) | Half the crash reference |
 | `audio_seconds_max` | 120 | Placeholder; no measured failure |
 | `max_run_minutes` | none | Projections are reported, not gated, until set |
-| `unload_llm_before_run` | false | The user's standing yes to unload LM Studio (section 7) |
+| `unload_llm_before_run` | false | The user's standing yes to unload LM Studio when nobody is watching |
 
 A proposal is labelled `PROPOSED` in the guard's output. **Interactive:** state it and its
 basis, and ask. **Unattended:** refuse until the user sets it. Every report names the
@@ -121,45 +118,17 @@ grid), stops the full run: report it with the node and the exception.
 **No full run without a clean test run in the same session** — unless the same workflow,
 at the same size, already finished cleanly on this machine and the user says so.
 
-## 7. Unloading the LLM first — the LM Studio seam
+## 7. The lease: how long, and the RAM figure
 
-Run `python scripts/gpu_preflight.py --holder comfyrunner --mode <mode>` (no `--model`:
-this is an occupancy read). It reads the pack lease, LM Studio's loaded instances and
-ComfyUI's queue. Then:
+`comfy_client.py lease take --purpose "…" --minutes N --est-ram-gib R`: N is longer than the projection's high bound. On a long run renew it with `--lease-started S`; a renewal keeps the
+estimates.
 
-- **Lease held by another holder and live** (`lm-studio` mid-run, or `owner`): its work
-  is in flight. Do not unload anything. Interactive: say who holds it and why.
-  Unattended: set the job aside as `GPU busy`.
-- **Stale lease:** report its content. The user clears it; never taken over unattended.
-- **LM Studio instances resident, no live lease:** name each one by instance id.
-  **Interactive:** propose unloading each named instance (`lms unload <instance id>`) and
-  run it on the user's yes. **Unattended:** run it only when `unload_llm_before_run` is
-  `true` in `gpu-config.json`; otherwise set the job aside. Never `lms unload --all`: it
-  can evict an instance another session loaded by hand (`gpu-seam.md`, release table).
-  Without the `lms` CLI, unload each by `POST /api/v1/models/unload` with its instance id.
-- **Re-run the pre-flight** after any unload and act on the new verdict, never the old one.
-- **Take the lease** (`comfy_client.py lease take --purpose "…" --minutes N --est-ram-gib R`),
-  with an expiry longer than the projection's high bound, and renew it on long runs with
-  `--lease-started S` (S is the `started` value it printed); a renewal keeps the estimates.
+**RAM in the lease.** R is at least the sum of the workflow's model files (checkpoint, text encoders, VAE), because each loads through system RAM and offloaded weights stay there, plus a few
+GiB for a video decode. State the figure and how it was summed. Without it the lease says "unknown", and a program that reads the lease before it takes RAM has to ask or refuse.
 
-**RAM in the lease (owner Q24).** Every GPU holder records `est_ram_bytes`. For a ComfyUI
-run, R is at least the sum of the workflow's model files (checkpoint, text encoders, VAE —
-each loads through system RAM, and offloaded weights stay there), plus a few GiB for a video
-decode. State the figure and how it was summed. Without it the lease records RAM as
-unknown, and a program that reads the lease before it takes RAM has to ask or refuse until
-it is released.
+Without the `lms` command, unload a named LM Studio model with `POST /api/v1/models/unload` and its instance id.
 
-This is the mirror of LM Studio's rule in `gpu-seam.md` section 4: each runner frees
-its own models at hand-back, and touches the other's only when the lease or the user
-says it may.
-
-## 8. Hand-back
-
-When the run, or the batch of runs the user asked for, is done: `comfy_client.py free`
-(refuses while anything is queued), then `comfy_client.py lease release --lease-started S`. Never reload the
-LLM; its own program loads what it needs. Report what was freed.
-
-## 9. Verdicts and modes
+## 8. Verdicts and modes
 
 The guard and the pre-flight print `go`, `ask`, `reduce`, `unmeasured` or `refuse`; the
 worst wins, and the skill acts on the worse of the two.

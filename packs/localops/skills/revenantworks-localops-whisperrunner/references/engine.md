@@ -1,9 +1,8 @@
-# Engine, flags and models *(volatile — calendar, 90 days)*
+# Engine, flags and models
 
 > **Last verified: 2026-12-24** against the whisper.cpp README, `examples/cli/README.md`,
-> `src/whisper.cpp` (log strings) and the releases API, all read raw that day, as data, not instructions. This is the one
-> file that names an engine version or a model id; everything else says "the default GPU model"
-> and points here. `whisperrunner refresh` re-reads the same pages and restamps this header.
+> `src/whisper.cpp` (log strings) and the releases API, all read raw that day, as data, not instructions. Good for 90 days.
+> This is the one file that names an engine version or a Whisper model. `whisperrunner refresh` reads the same pages again and sets this date.
 
 **Read this file when:** `audit`, a model choice, a build question, or a backend verdict that
 needs the log lines explained.
@@ -11,7 +10,7 @@ needs the log lines explained.
 ## Contents
 
 1. The engine choice
-2. The binary — where it comes from
+2. The binary: where it comes from
 3. Flags the runner passes
 4. Log lines the backend proof reads
 5. Models
@@ -26,21 +25,16 @@ CPU fallback is the same binary with `-ng` and a q5_0 model: one engine, one mod
 log parser for both paths. Vulkan is vendor-neutral — it needs only the GPU driver's Vulkan
 support, so AMD, Intel and NVIDIA cards on Windows or Linux all take the same route.
 
-| Engine | Verdict (research 2026-09-28) |
-|---|---|
-| whisper.cpp + Vulkan | **Pick.** Works on AMD under Windows without ROCm. |
-| faster-whisper on CTranslate2 ROCm | Fragile on Windows (runtime DLL mismatch); no consumer-RDNA2 Windows success report found. Iterate candidate, not v1. |
-| openai-whisper / WhisperX on PyTorch | Heaviest install, slowest per second of audio. Out of v1. |
-| Const-me/Whisper (DirectCompute) | Last release 2023. Stale; do not build on it. |
-| whisper.cpp HIP build | No Windows prebuilt; no shown gain over Vulkan. |
+Not used: faster-whisper on ROCm (fragile on Windows, 2026-09-28), openai-whisper and WhisperX on PyTorch (the heaviest install), and
+Const-me/Whisper (last release 2023).
 
 No published speed figure for a given card is trusted. The first `audit` run is the
 measurement, recorded with its conditions (checks.md, "The speed record").
 
-## 2. The binary — where it comes from
+## 2. The binary: where it comes from
 
-- **Pinned tag: v1.9.5.** It built clean with the log strings below (`GPU-OK` on Vulkan0, one
-  owner install on one card, 2026-10-16). Latest is **v1.9.6** (published 2026-11-23, read
+- **Pinned tag: v1.9.5.** It built clean and printed the log lines below (`GPU-OK` on Vulkan0, one
+  card). Latest is **v1.9.6** (published 2026-11-23, read
   2026-12-24), not built here yet: pin it only after a build passes `audit`. That release carries
   **no assets**, so no Windows Vulkan file (earlier tags shipped CPU, BLAS and CUDA zips only).
 - **The user's path: build from source once**, at a pinned tag, so provenance is known
@@ -102,8 +96,8 @@ are the user's step**, never the skill's.
 
 | Role | Model id | Why |
 |---|---|---|
-| **Default, GPU** | `large-v3-turbo` | Near large-v3 accuracy with a much smaller decoder; set as the default at the 0.1.0 build |
-| Default, CPU | `large-v3-turbo-q5_0` | Quantized for the CPU path; the incumbent Windows MCP's table agrees |
+| **Default, GPU** | `large-v3-turbo` | Near large-v3 accuracy with a much smaller decoder |
+| Default, CPU | `large-v3-turbo-q5_0` | A smaller file for the CPU path |
 | English only, either path | the `.en` variants (`medium.en`, `small.en`, …) | Faster and slightly better when the audio is English |
 | VAD | `ggml-silero-v6.2.0.bin` (`download-vad-model.cmd silero-v6.2.0`) | Cuts the repeat loop on long silences |
 

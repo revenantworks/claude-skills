@@ -167,8 +167,27 @@ class RunnerEndToEnd(unittest.TestCase):
     def run_cli(self, *args, kind="good"):
         env = dict(os.environ, LOCALAPPDATA=str(self.state), XDG_STATE_HOME=str(self.state), FAKE_KIND=kind)
         p = subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, text=True, env=env)
-        self.assertEqual(p.returncode, 0, p.stderr)
-        return json.loads(p.stdout)
+        r = json.loads(p.stdout)
+        self.assertEqual(p.returncode, 2 if r.get("verdict") in ("refused", "unreadable") else 0, p.stderr)
+        return r
+
+    def test_a_plain_mistake_is_one_clear_answer(self):
+        gone = str(self.media / "gone.wav")
+        for want, cmd in (("no audio or video file", ["plan", gone]), ("no clip at", ["audit", gone, "--bin", str(self.bin)]),
+                          ("gone.wav", ["backend", gone]), ("unknown format pdf", self.base_args("--formats", "srt,pdf"))):
+            r = self.run_cli(*cmd)
+            self.assertIn(r["verdict"], ("refused", "unreadable"), cmd)
+            self.assertIn(want, r["reasons"][0])
+        self.assertFalse(self.out.exists())
+
+    def test_the_transcript_check_names_a_file_it_cannot_read(self):
+        bad = self.media / "bad.json"
+        bad.write_text("[1, 2]", encoding="utf-8")
+        for path in (bad, self.media / "gone.json"):
+            p = subprocess.run([sys.executable, str(HERE / "transcript_check.py"), str(path), "--duration", "9"],
+                               capture_output=True, text=True)
+            self.assertEqual((p.returncode, p.stderr), (2, ""))
+            self.assertIn("unreadable transcript", json.loads(p.stdout)["reasons"][0])
 
     def write_lease(self, holder, minutes):
         self.lease.parent.mkdir(parents=True, exist_ok=True)
@@ -193,7 +212,7 @@ class RunnerEndToEnd(unittest.TestCase):
                 "--out", str(self.out), *extra]
 
     def test_lease_records_vram_and_ram_estimates(self):
-        # Owner Q24: every GPU holder writes est_ram_bytes, so a program that reads it
+        # Every GPU holder writes est_ram_bytes, so a program that reads it
         # before taking RAM reserves it instead of treating the lease as unknown.
         from unittest import mock
         with mock.patch.object(whisper_run, "state_dir", return_value=self.lease.parent):
@@ -440,7 +459,7 @@ class RunnerEndToEnd(unittest.TestCase):
         self.assertIsNotNone(plan["estimate"]["gpu"]["minutes"])
 
 
-class Configure(unittest.TestCase):  # observation 0443
+class Configure(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
