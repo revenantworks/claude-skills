@@ -13,7 +13,7 @@ Caps come from `<state>/call-caps.json` (state = GATEWARDEN_STATE or
    "grace": 10,                      # calls allowed past the cap to commit and report
    "warn_at": 0.85,                  # fraction of the cap where the warning starts
    "always_allow": ["SubagentHandback"]}
-An agent with no entry reads its cap from its launch (B5, observation 0371): the first user message
+An agent with no entry reads its cap from its launch: the first user message
 of its own transcript (`agent_transcript_path`) naming `Call cap N`, `call cap N` or `call_cap: N`,
 enforced with the same grace. With no entry and no number in the launch, it is counted and never
 stopped.
@@ -432,7 +432,7 @@ def main() -> None:
                     "count": count, "tool": safe(tool), "sig": sig}
         except Exception:
             pass
-        if cap is None:  # B5 (observation 0371): the cap the brief gave at launch
+        if cap is None:  # B5: the cap the brief gave at launch
             if rec.get("launch_cap") is None and int(rec.get("launch_reads", 0)) < LAUNCH_READS:
                 rec["launch_reads"] = int(rec.get("launch_reads", 0)) + 1
                 rec["launch_cap"] = launch_cap(ev, agent)
@@ -474,4 +474,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):  # typed by a person; a hook call has no argument
+        print(__doc__.strip() + "\n\nexample: echo '{}' | python call_cap.py  (Claude Code sends the event on stdin)")
+        sys.exit(0)
     main()

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """outbound_text_guard.py: PreToolUse hook (matcher Bash|PowerShell|mcp__.*) that refuses text bound
-for a GitHub page when it holds an entry of the private names list (observation 0561).
+for a GitHub page when it holds an entry of the private names list.
 
 The pii_guard git hook reads commits only. A PR title, a PR body, an issue or a comment goes out
 through `gh` or a GitHub MCP tool and never meets it, and GitHub keeps a body's edit history, so a
@@ -32,7 +32,7 @@ the call runs). With `WARDEN_NAMES_FILE` unset and no `~/.warden/wordlist.txt` t
 it allows with a "not checked" warning. A configured list that is missing, unreadable, empty or
 comments only, an unreadable event that reads like a writer, a crash, a missing or broken hooklib,
 or a check that runs past its time budget refuses an outward writer and allows every other tool, so a
-crash never blocks every call (red-team R16 and S8-06/S8-07, 2026-12-18). Where even the tool cannot
+crash never blocks every call. Where even the tool cannot
 be told (a crash before the event was read, or in the writer test itself) the call is refused. Every
 path ends in exit 0 or 2.
 """
@@ -47,7 +47,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     import hooklib as hl  # noqa: E402
-except Exception:  # S8-06: a missing or broken hooklib still ends in a decision (see run())
+except Exception:  # a missing or broken hooklib still ends in a decision (see run())
     hl = None
 
 RULE = "outbound_text_guard"
@@ -73,7 +73,7 @@ READ_VERBS = {"get", "list", "search", "read"}
 REASON = ("outbound text holds an entry of the private names list ({where}). PR and issue titles, "
           "bodies and comments are published, and GitHub keeps their edit history: remove the name "
           "(write \"the owner\"), drop any attribution line that names the owner or the account, and "
-          "send again (observation 0561).")
+          "send again.")
 UNREAD = ("the text bound for GitHub comes from a file this hook could not read, or that the same line "
           "fills from somewhere else ({name}), so it was not checked for names. Write the text to a file "
           "with a plain name in one call, then pass that file with -F (`--input` for `gh api`) in the next.")
@@ -93,11 +93,11 @@ LIST_EMPTY = ("outbound_text_guard: the configured names list ({var}) has no ent
               "unset {var} to turn the check off.")
 NO_HELPER = ("outbound_text_guard: the check could not run (its helper module hooklib is missing or "
              "broken), so this call, bound for GitHub or not told apart, was refused to be safe.")
-EMPTY = "empty"  # load_names(): a configured list with no entries (S8-07)
+EMPTY = "empty"  # load_names(): a configured list with no entries
 
 
 def names_pattern(entries: list[str]) -> re.Pattern:
-    """One compiled pattern for the whole list (S8-06): the entries as a prefix tree, so each text
+    """One compiled pattern for the whole list: the entries as a prefix tree, so each text
     position costs the length of the longest shared prefix, not one search per entry. Each entry still
     matches case-insensitively as a whole word, exactly as one `re.escape(entry)` pattern did."""
     trie: dict = {}
@@ -124,7 +124,7 @@ def load_names() -> re.Pattern | str | None:
     """The compiled list; None when missing or unreadable; EMPTY when it has no entries."""
     path = os.environ.get(NAMES_VAR) or os.path.join(os.path.expanduser("~"), ".warden", "wordlist.txt")
     try:
-        with open(path, encoding="utf-8-sig") as f:  # S8-07: a byte order mark is stripped
+        with open(path, encoding="utf-8-sig") as f:  # a byte order mark is stripped
             entries = [s.strip() for s in f if s.strip() and not s.strip().startswith("#")]
     except (OSError, UnicodeError, ValueError):  # R16: unreadable counts as missing
         return None
@@ -756,7 +756,7 @@ def mcp_writer(tool: str) -> bool:
 
 
 def raw_writer(raw: str) -> bool:
-    """An unreadable event that still reads like an outward writer (R16)."""
+    """An unreadable event that still reads like an outward writer."""
     low = (raw or "").lower()
     return bool(GH_VERB.search(raw or "") or GH_API.search(raw or "")) or (
         "mcp__" in low and "github" in low and any(w in low for w in MCP_WRITERS)) or any(
@@ -777,7 +777,7 @@ def outward(ev) -> bool:
 
 _SEEN = None  # the event main() read, for the crash path
 _RAW = ""
-_READ = False  # S8-06: False until the event was read; a crash before that cannot tell the tool
+_READ = False  # False until the event was read; a crash before that cannot tell the tool
 
 
 def main() -> None:
@@ -797,7 +797,7 @@ def main() -> None:
         hl.allow()
         return
     names = load_names()
-    if names is EMPTY:  # S8-07: a configured list with no entries checks nothing, so it refuses
+    if names is EMPTY:  # a configured list with no entries checks nothing, so it refuses
         if os.environ.get(NAMES_VAR):
             hl.block(LIST_EMPTY.format(var=NAMES_VAR), rule=RULE, hard=True)
         hl.allow()  # the default list, unconfigured, keeps its old verdict
@@ -820,7 +820,7 @@ def main() -> None:
 
 
 def no_helper() -> None:
-    """S8-06: hooklib is missing or broken. Read the event here; refuse an outward writer, or any
+    """hooklib is missing or broken. Read the event here; refuse an outward writer, or any
     call whose tool cannot be told; allow the rest. Always ends in exit 0 or 2."""
     global _RAW
     try:
@@ -846,7 +846,7 @@ def run() -> None:
     except SystemExit:
         raise
     except Exception:  # R16: a crash refuses an outward writer and lets every other tool through
-        try:  # S8-06: a crash before the event was read, or one in outward(), cannot tell: refuse
+        try:  # a crash before the event was read, or one in outward(), cannot tell: refuse
             refuse = outward(_SEEN) if _READ else True
         except Exception:
             refuse = True
@@ -863,4 +863,7 @@ def run() -> None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):  # typed by a person; a hook call has no argument
+        print(__doc__.strip() + "\n\nexample: echo '{}' | python outbound_text_guard.py  (Claude Code sends the event on stdin)")
+        sys.exit(0)
     run()

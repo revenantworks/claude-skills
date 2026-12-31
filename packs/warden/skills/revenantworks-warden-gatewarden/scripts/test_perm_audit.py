@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -327,6 +328,9 @@ class AuditTests(Base):
         self.assertEqual(row["pointer"], "/permissions/deny/0")
 
 
+ALL_HOOKS = "push_gate,call_cap,outbound_text_guard,work_guard"
+
+
 class HardenTests(Base):
     def test_harden_writes_twins_beside_original_and_one_copy_line(self):
         p = self.settings({"permissions": {"deny": ["Bash(git push *)"]}})
@@ -354,24 +358,19 @@ class HardenTests(Base):
     def test_harden_can_add_credential_denies_and_hook_entries(self):
         p = self.settings({"permissions": {"allow": ["Read"]}})
         code, _, err = run("perm_audit.py", "harden", "--platform", "windows", "--settings", str(p),
-                           "--credential-denies", "--add-hooks", "~/.claude/hooks/gatewarden")
+                           "--credential-denies", "--add-hooks", "~/.claude/hooks/gatewarden", "--hooks", ALL_HOOKS)
         self.assertEqual(code, 0, err)
         data = json.loads(p.with_name("settings.hardened.json").read_text())
         self.assertIn("Read(~/.ssh/**)", data["permissions"]["deny"])
         cmds = json.dumps(data["hooks"])
-        for hook in ("push_gate.py", "hyperv_lock.py", "call_cap.py", "launch_throttle.py",
-                     "heredoc_guard.py", "golive_block.py", "outbound_text_guard.py", "work_guard.py",
-                     "compact_gate.py"):
-            self.assertIn(hook, cmds)
-        # Observations 0563, 0632, 0671, 0711: work_guard reads shell lines only.
+        for hook in ALL_HOOKS.split(","):
+            self.assertIn(hook + ".py", cmds)
+        # work_guard reads shell lines only.
         self.assertEqual([e["matcher"] for e in data["hooks"]["PreToolUse"] if "work_guard.py" in json.dumps(e)],
                          ["Bash|PowerShell"])
-        # Observation 0730: compact_gate reads the write tools only.
-        self.assertEqual([e["matcher"] for e in data["hooks"]["PreToolUse"] if "compact_gate.py" in json.dumps(e)],
-                         ["Write|Edit|MultiEdit|NotebookEdit"])
-        self.assertIn("Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|mcp__.*", cmds)
+        self.assertIn("Bash|PowerShell|mcp__.*", cmds)
         self.assertIn("call_cap.py", json.dumps(data["hooks"]["SubagentStop"]))
-        # Observation 0399: push_gate also checks after the push that the remote moved.
+        # push_gate also checks after the push that the remote moved.
         post = data["hooks"]["PostToolUse"]
         self.assertEqual([e["matcher"] for e in post if "push_gate.py" in json.dumps(e)], ["Bash|PowerShell"])
         self.assertEqual(data["permissions"]["allow"], ["Read"])
@@ -379,69 +378,91 @@ class HardenTests(Base):
     def test_harden_can_add_a_chosen_subset_of_hooks(self):
         p = self.settings({})
         code, _, err = run("perm_audit.py", "harden", "--platform", "other", "--settings", str(p),
-                           "--add-hooks", "~/.claude/hooks/gatewarden", "--hooks", "hyperv_lock,heredoc_guard")
+                           "--add-hooks", "~/.claude/hooks/gatewarden", "--hooks", "work_guard,outbound_text_guard")
         self.assertEqual(code, 0, err)
         cmds = json.dumps(json.loads(p.with_name("settings.hardened.json").read_text())["hooks"])
-        self.assertIn("hyperv_lock.py", cmds)
-        self.assertIn("heredoc_guard.py", cmds)
+        self.assertIn("work_guard.py", cmds)
+        self.assertIn("outbound_text_guard.py", cmds)
         self.assertNotIn("push_gate.py", cmds)
         self.assertNotIn("call_cap.py", cmds)
         self.assertNotIn("PostToolUse", cmds)
 
+    def test_harden_wires_only_the_hooks_that_were_named(self):
+        for named, want in (("push_gate", {"push_gate.py"}), ("push_gate,call_cap.py", {"push_gate.py", "call_cap.py"}),
+                            ("work_guard", {"work_guard.py"})):
+            with self.subTest(named=named):
+                p = self.settings({})
+                code, out, err = run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", "--hooks", named)
+                self.assertEqual(code, 0, err)
+                text = p.with_name("settings.hardened.json").read_text()
+                self.assertEqual(set(re.findall(r"/(\w+\.py)", text)), want)
+                self.assertNotIn("SessionStart", text)
+                self.assertEqual({ln.split()[2] for ln in out.splitlines() if ln.startswith("- hook ")}, want)
+
+    def test_harden_wires_nothing_when_no_hook_or_an_unknown_one_is_named(self):
+        for extra in ((), ("--hooks", ""), ("--hooks", "push_gate,no_such_hook")):
+            with self.subTest(extra=extra):
+                p = self.settings({})
+                code, out, err = run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", *extra)
+                self.assertEqual(code, 3)
+                self.assertEqual(len(err.strip().splitlines()), 1, err)
+                self.assertIn("push_gate, call_cap, outbound_text_guard, work_guard", err)
+                self.assertFalse(p.with_name("settings.hardened.json").exists())
+
     def test_harden_twice_adds_no_duplicate_hooks(self):
         p = self.settings({})
-        run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h")
+        run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", "--hooks", ALL_HOOKS)
         h = p.with_name("settings.hardened.json")
         p.write_text(h.read_text())
-        run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h")
+        run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", "--hooks", ALL_HOOKS)
         data = json.loads(h.read_text())
-        self.assertEqual(len(data["hooks"]["PreToolUse"]), 9)
+        self.assertEqual(len(data["hooks"]["PreToolUse"]), 4)
         self.assertEqual(data["permissions"]["deny"].count("Edit(~/.claude/hooks/**)"), 1)
 
-    # Finding A6b-09: the profile guard gained Grep; an entry from before would never send it that tool.
+    # An entry from before a hook gained a tool would never send it that tool.
     def test_a_hook_wired_before_its_matcher_grew_gets_the_new_tools(self):
         def entry(matcher, *scripts):
             return {"matcher": matcher, "hooks": [{"type": "command", "command": f'python "~/h/{s}"', "timeout": 30} for s in scripts]}
 
-        def hardened(*groups, only=()):
+        def hardened(*groups, only=ALL_HOOKS):
             p = self.settings({"hooks": {"PreToolUse": list(groups)}})
-            code, out, err = run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", *only)
+            code, out, err = run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", "--hooks", only)
             self.assertEqual(code, 0, err)
             got = json.loads(p.with_name("settings.hardened.json").read_text())["hooks"]["PreToolUse"]
-            return [g["matcher"] for g in got if "golive_block.py" in json.dumps(g)], out
+            return [g["matcher"] for g in got if "outbound_text_guard.py" in json.dumps(g)], out
 
-        old, new = "Bash|PowerShell|Read|Write|Edit|MultiEdit|mcp__.*", "Bash|PowerShell|Read|Write|Edit|MultiEdit|mcp__.*|Grep"
-        got, out = hardened(entry(old, "golive_block.py"))
+        old, new = "Bash|mcp__.*", "Bash|mcp__.*|PowerShell"
+        got, out = hardened(entry(old, "outbound_text_guard.py"))
         self.assertEqual(got, [new])
-        self.assertIn("hook golive_block.py now also on Grep", out)
-        for matcher in (new, "*", "", ".*", "Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|mcp__.*__.*", "(["):
+        self.assertIn("hook outbound_text_guard.py now also on PowerShell", out)
+        for matcher in (new, "*", "", ".*", "PowerShell|Bash|mcp__.*__.*", "(["):
             with self.subTest(matcher=matcher):
-                self.assertEqual(hardened(entry(matcher, "golive_block.py"))[0], [matcher])
+                self.assertEqual(hardened(entry(matcher, "outbound_text_guard.py"))[0], [matcher])
         # Wired in two entries that see every tool between them: nothing to add, or it would run twice.
-        self.assertEqual(hardened(entry(old, "golive_block.py"), entry("Grep", "golive_block.py"))[0], [old, "Grep"])
+        self.assertEqual(hardened(entry(old, "outbound_text_guard.py"), entry("PowerShell", "outbound_text_guard.py"))[0], [old, "PowerShell"])
         # Beside another hook: that one would run on the new tool too, so the entry stays and the note says so.
-        got, out = hardened(entry(old, "golive_block.py", "other.py"))
+        got, out = hardened(entry(old, "outbound_text_guard.py", "other.py"))
         self.assertEqual(got, [old])
-        self.assertIn("golive_block.py does not run on Grep", out)
+        self.assertIn("outbound_text_guard.py does not run on PowerShell", out)
         # A hook that was not asked for keeps its entry.
-        self.assertEqual(hardened(entry(old, "golive_block.py"), only=("--hooks", "push_gate"))[0], [old])
+        self.assertEqual(hardened(entry(old, "outbound_text_guard.py"), only="push_gate")[0], [old])
 
     def with_hooks(self, rows, event="PreToolUse"):
         """The rows of one event after harden --add-hooks and what it said; a second run must change nothing."""
         top = {"model": "m", "hooks": {event: rows, "Stop": [{"hooks": [{"type": "command", "command": "z"}]}]}, "future": [1, None]}
         p = self.settings(top)
-        code, out, err = run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h")
+        code, out, err = run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", "--hooks", ALL_HOOKS)
         self.assertEqual(code, 0, err)
         h = p.with_name("settings.hardened.json")
         first = h.read_text()
         got = json.loads(first)
         self.assertEqual((got["model"], got["hooks"]["Stop"], got["future"]), (top["model"], top["hooks"]["Stop"], top["future"]))
         p.write_text(first)
-        run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h")
+        run("perm_audit.py", "harden", "--settings", str(p), "--add-hooks", "~/h", "--hooks", ALL_HOOKS)
         self.assertEqual(h.read_text(), first)
         return got["hooks"][event], out
 
-    # Finding REV32-13: a user's own hook with one of our names inside its own is left alone, and ours is wired.
+    # A user's own hook with one of our names inside its own is left alone, and ours is wired.
     def test_a_hook_of_the_user_is_not_taken_for_ours(self):
         for matcher, cmd, ours in (
                 ("WebFetch", 'python "~/x/net' + 'work_guard.py"', "work_guard.py"), ("Bash", "python ~/x/my_push_gate.py", "push_gate.py"),
@@ -455,7 +476,7 @@ class HardenTests(Base):
                 self.assertEqual([g["matcher"] for g in got if f'"~/h/{ours}"' in g["hooks"][0]["command"]], ["Bash|PowerShell"])
                 self.assertIn(f"hook {ours} on Bash|PowerShell", out)
                 self.assertNotIn("now also on", out)
-        for event, ours in (("PostToolUse", "push_gate.py"), ("SubagentStop", "call_cap.py"), ("SessionStart", "warden_digest.py")):
+        for event, ours in (("PostToolUse", "push_gate.py"), ("SubagentStop", "call_cap.py")):
             with self.subTest(event=event):
                 row = {"hooks": [{"type": "command", "command": f"python ~/x/my_{ours}"}]}
                 got, _ = self.with_hooks([row], event)
@@ -478,27 +499,24 @@ class HardenTests(Base):
         self.assertEqual(got[0]["matcher"], "Bash")
         self.assertIn("push_gate.py does not run on PowerShell", out)
 
-    # Finding REV32-16: a row narrower than any release wrote may be narrow on purpose, so the note says so.
+    # A row narrower than ours may be narrow on purpose, so the note says so.
     def test_a_row_the_user_narrowed_is_named_in_the_note(self):
         def row(matcher):
-            return {"matcher": matcher, "hooks": [{"type": "command", "command": "python ~/h/golive_block.py"}]}
+            return {"matcher": matcher, "hooks": [{"type": "command", "command": "python ~/h/outbound_text_guard.py"}]}
 
-        for matcher in ("mcp__obs.*", "Bash"):
+        for matcher in ("mcp__github.*", "Bash"):
             with self.subTest(matcher=matcher):
                 got, out = self.with_hooks([row(matcher)])
                 self.assertTrue(got[0]["matcher"].startswith(matcher + "|"))
-                line = next(x for x in out.splitlines() if "golive_block.py now also on" in x)
+                line = next(x for x in out.splitlines() if "outbound_text_guard.py now also on" in x)
                 self.assertIn("on purpose or by age", line)
                 self.assertIn(f"`{matcher}`", line)
-        _, out = self.with_hooks([row("Bash|PowerShell|Read|Write|Edit|MultiEdit|mcp__.*")])  # as the last release wrote it
-        self.assertIn("hook golive_block.py now also on Grep", out)
-        self.assertNotIn("on purpose or by age", out)
 
-    # Owner HV2 / warden audit G-2: installing the hooks also denies Claude's writes to them.
+    # Installing the hooks also denies Claude's writes to them.
     def test_add_hooks_writes_the_hooks_folder_denies(self):
         p = self.settings({})
         code, _, err = run("perm_audit.py", "harden", "--platform", "windows", "--settings", str(p),
-                           "--add-hooks", "~/.claude/hooks/gatewarden")
+                           "--add-hooks", "~/.claude/hooks/gatewarden", "--hooks", "work_guard")
         self.assertEqual(code, 0, err)
         deny = json.loads(p.with_name("settings.hardened.json").read_text())["permissions"]["deny"]
         self.assertIn("Edit(~/.claude/hooks/**)", deny)
@@ -512,7 +530,7 @@ class HardenTests(Base):
         self.assertIn("Edit(~/.claude/hooks/**)", data["permissions"]["deny"])
         self.assertNotIn("hooks", data)
         code, _, err = run("perm_audit.py", "harden", "--platform", "other", "--settings", str(p),
-                           "--add-hooks", "X" + ":/rig/hooks")  # placeholder drive, joined so no tracked line holds a drive path
+                           "--add-hooks", "X" + ":/rig/hooks", "--hooks", "work_guard")  # joined: no tracked line holds a drive path
         self.assertEqual(code, 0, err)
         deny = json.loads(p.with_name("settings.hardened.json").read_text())["permissions"]["deny"]
         self.assertIn("Edit(//x/rig/hooks/**)", deny)  # permissions.md: Windows paths match in POSIX form

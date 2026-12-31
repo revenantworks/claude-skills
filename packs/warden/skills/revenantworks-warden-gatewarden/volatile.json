@@ -5,9 +5,14 @@
     "cadence_days": 60
   },
   {
-    "file": "references/evidence-sources.md",
+    "file": "references/footprint.md",
     "class": "calendar",
     "cadence_days": 60
+  },
+  {
+    "file": "references/loads.md",
+    "class": "calendar",
+    "cadence_days": 90
   },
   {
     "file": "SOURCES.md",

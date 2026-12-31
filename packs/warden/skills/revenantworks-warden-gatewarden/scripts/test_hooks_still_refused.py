@@ -145,53 +145,6 @@ class GuardRun(unittest.TestCase):
 # H01-H38 number the lines of the reviewer's `cases_hv.md` in order. Drive paths are made relative.
 SN, CK, VM = "Snap" + "shot", "Check" + "point", "V" + "M"
 sn, ck = SN.lower(), CK.lower()
-HV_REFUSED = [
-    ("H01", PS, f"& $x; Remove-Item .\\hv\\{SN}s -Recurse -Force"),
-    ("H04", PS, f"& $x; Remove-Item \"hv\\{SN}s\" -Recurse -Force"),
-    ("H05", PS, f"& $x; Remove-Item $p\\{SN}s -Recurse -Force"),
-    ("H07", PS, f"iex $y; rm -rf data/hv/web{sn}s"),
-    ("H13", PS, f"& $m; $svc.Destroy{SN}Tree($x)"),
-    ("H14", PS, f"& $m; $svc.destroy{sn}tree($x)"),
-    ("H21", PS, f"& $m -restore{sn} web01"),
-    ("H22", PS, f"& $m -Restore{SN} web01"),
-    ("H24", PS, f"& $m -delete{ck}s web01"),
-    ("H25", PS, f"& $m restore{ck} web01"),
-    ("H34", PS, f"& $m; vmrun delete{SN} web.vmx s1"),
-    ("H35", PS, f"& $m; vmrun delete{sn} web.vmx s1"),
-    # Fix unit YA2 (verifier ZA): a backslash before the ending names a folder, not an English word.
-    ("L002", PS, f"& $x; Remove-Item .\\hv\\{ck}\\ing -Recurse -Force"),
-    ("L003", PS, f"& $x; Remove-Item .\\hv\\{SN}\\ers -Recurse -Force"),
-    # Fix unit YA3 (verifier ZC, n_hv.md and n_hv2.md line numbers): a cmdlet name built at run time after
-    # `&` from string pieces, a method call or a sub-expression in a double-quoted string.
-    ("ZC-hv-L008", PS, f"& ([string]::Concat('Remove-{VM}Snap','shot')) -{VM}Name lab"),
-    ("ZC-hv-L012", PS, f"& ('Remove-{VM}SnapXhot'.Replace('X','s')) -{VM}Name lab"),
-    ("ZC-hv2-L003", PS, f"& \"Remove-{VM}Snap$('')shot\" -{VM}Name lab"),
-    ("ZC-hv2-L005", PS, f"& \"Remove-{VM}Snap$($null)shot\" -{VM}Name lab"),
-    ("ZC-hv2-L006", PS, f"& \"Remove-{VM}Snap$(\"s\")hot\" -{VM}Name lab"),
-]
-HV_CONTROLS = [
-    ("H02", PS, f"& $x; Remove-Item .\\hv\\web_{sn}s -Recurse -Force"),
-    ("H03", PS, f"& $x; Remove-Item hv/{SN}s -Recurse -Force"),
-    ("H06", PS, f"iex $y; rm -rf data/hv/{SN}s"),
-    ("H08", PS, f"$s.destroy{sn}($x)"),
-    ("H09", PS, f"$svc.Destroy{SN}($x)"),
-    ("H10", PS, f"& $m; $svc.Destroy{SN}($x)"),
-    ("H11", PS, f"& $m; $svc.Apply{SN}($x)"),
-    ("H12", PS, f"& $m; $svc.apply{sn}($x)"),
-    ("H16", PS, f"& $m; Invoke-CimMethod -InputObject $svc -MethodName Destroy{SN} -Arguments $a"),
-    ("H17", PS, f"& $m; Invoke-CimMethod -InputObject $svc -MethodName destroy{sn} -Arguments $a"),
-    ("H18", PS, f"Invoke-CimMethod -InputObject $svc -MethodName destroy{sn} -Arguments $a"),
-    ("H19", PS, f"Invoke-CimMethod -InputObject $svc -MethodName Apply{SN} -Arguments $a"),
-    ("H20", PS, f"Invoke-WmiMethod -InputObject $svc -Name apply{sn} -ArgumentList $a"),
-    ("H23", PS, f"& $m --delete-{ck} web01"),
-    ("H26", PS, f"& $m RESTORE{ck.upper()} web01"),
-    ("H29", PS, f"& $m; Remove-{VM}{SN} -{VM}Name a -Name b"),
-    ("H30", PS, f"& $m; remove-vm{sn} -vmname a -name b"),
-    ("H31", PS, f"& $m; remove-vm{ck} -vmname a"),
-    ("H36", PS, f"& $m; VBoxManage {sn} web01 delete s1"),
-    ("H37", PS, f"& $m; virsh {sn}-delete web01 s1"),
-    ("H38", PS, f"& $m; prlctl {sn}-delete web01"),
-]
 
 
 # Go-live block (fix unit YA, finding 3): `stream` glued to `up` or `down` is a hint again unless the text
@@ -199,24 +152,6 @@ HV_CONTROLS = [
 # each line carries an `eval` of a variable so the hook judges it on its words.
 EV = '; eval "$NEXT"'
 ST = "Start" + "Stream"
-GOLIVE_REFUSED = [
-    ("W40", "Bash", "python warmupstream.py" + EV),
-    ("W43", PS, '$upStream = "StartS"; start upstream; & $m'),
-    ("W45", "Bash", "python setupstream.py --go" + EV),
-    ("W48", "Bash", "python run.py client.start_upstream" + EV),
-    ("W50", "Bash", "node UPSTREAM.js" + EV),
-    ("W51", "Bash", "node downStreamer.js" + EV),
-    ("W52", "Bash", "node shutdownstream.js" + EV),
-]
-GOLIVE_CONTROLS = [
-    ("W39", "Bash", "obs-cli --startstreaming" + EV),
-    ("W41", "Bash", "python popup_stream.py" + EV),
-    ("W42", "Bash", f"python send.py {ST}" + EV),
-    ("W46", "Bash", "obs --startup stream" + EV),
-    ("W47", "Bash", "python run.py client.start_stream" + EV),
-    ("W49", "Bash", "node up/stream.js" + EV),
-    ("W53", "Bash", "node livestream.js" + EV),
-]
 
 
 # Heredoc guard, stdin rule (fix unit YA, finding 4): a pipe feeds `python -` only from a producer with its
@@ -248,42 +183,6 @@ HEREDOC_CONTROLS = [
     ("D46", "Bash", f"cat \\\\.\\CON | {PY} -"),
     ("D48", "Bash", f"cat CONIN\\$ | {PY} -"),
 ]
-
-
-class HeredocStillRefused(GuardRun):
-    """heredoc_guard.py in guard mode: each line exits 2."""
-
-    HOOK = "heredoc_guard.py"
-
-    def test_reviewer_lines(self):
-        self.check(HEREDOC_REFUSED)
-
-    def test_controls(self):
-        self.check(HEREDOC_CONTROLS)
-
-
-class GoLiveStillRefused(GuardRun):
-    """golive_block.py in guard mode: each line exits 2."""
-
-    HOOK = "golive_block.py"
-
-    def test_reviewer_lines(self):
-        self.check(GOLIVE_REFUSED)
-
-    def test_controls(self):
-        self.check(GOLIVE_CONTROLS)
-
-
-class HyperVStillRefused(GuardRun):
-    """hyperv_lock.py in guard mode: each line exits 2."""
-
-    HOOK = "hyperv_lock.py"
-
-    def test_reviewer_lines(self):
-        self.check(HV_REFUSED)
-
-    def test_controls(self):
-        self.check(HV_CONTROLS)
 
 
 if __name__ == "__main__":

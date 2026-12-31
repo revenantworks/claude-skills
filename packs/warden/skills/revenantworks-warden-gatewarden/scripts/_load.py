@@ -30,19 +30,6 @@ CLONE_BACKOFF = (0.5, 1.0, 2.0)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def sed_sandbox_works() -> bool:
-    """Whether the sed on PATH is a GNU sed that takes --sandbox (observation 0894)."""
-    sed = shutil.which("sed")
-    if not sed:
-        return False
-    try:
-        p = subprocess.run([sed, "--sandbox", "-e", "s/a/b/"], input="a\n", capture_output=True, text=True,
-                           timeout=10, creationflags=NO_WINDOW)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return p.returncode == 0 and p.stdout == "b\n"
-
-
 def budget_env(env: dict) -> dict:
     """env with GATEWARDEN_BUDGET defaulted to TEST_BUDGET (a value the case set wins)."""
     env.setdefault("GATEWARDEN_BUDGET", TEST_BUDGET)
@@ -56,7 +43,7 @@ def _listing(folder: str) -> list:
 
 def make_template(cls, build) -> None:
     """From setUpClass: build(folder) makes the git fixture once for the class, each test works on its own
-    copy (copy_template), and the class fails when a test wrote to the template (observation 0725)."""
+    copy (copy_template), and the class fails when a test wrote to the template."""
     cls.template = tempfile.mkdtemp(prefix="gw-template-")
     cls.addClassCleanup(force_rmtree, cls.template)
     build(cls.template)

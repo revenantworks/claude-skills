@@ -748,10 +748,10 @@ class B8(PushShapeBase):
     hooks cannot read, so every hard-rule hook refuses it; decode alone or run alone still passes."""
 
     def each_hook(self, code, cmd, reason=None):
-        for hook in ("push_gate.py", "hyperv_lock.py", "golive_block.py"):
+        for hook in ("push_gate.py",):
             got, _, err = run_hook(hook, bash(cmd, self.work), env=self.env)
             self.assertEqual(got, code, f"{hook}: {cmd!r}: {err.strip()}")
-            if reason and hook != "golive_block.py":
+            if reason:
                 self.assertIn(reason, err, f"{hook}: {cmd!r}: {err.strip()}")
 
     def test_refuses_python_inline_code_that_decodes_and_runs(self):
@@ -781,10 +781,10 @@ class B2(PushShapeBase):
     hooks cannot read, so every hard-rule hook refuses it; running a file or a file's text still passes."""
 
     def each_hook(self, code, cmd, reason=None):
-        for hook in ("push_gate.py", "hyperv_lock.py", "golive_block.py"):
+        for hook in ("push_gate.py",):
             got, _, err = run_hook(hook, bash(cmd, self.work, "PowerShell"), env=self.env)
             self.assertEqual(got, code, f"{hook}: {cmd!r}: {err.strip()}")
-            if reason and hook != "golive_block.py":
+            if reason:
                 self.assertIn(reason, err, f"{hook}: {cmd!r}: {err.strip()}")
 
     def test_refuses_run_of_a_decoded_string(self):
@@ -824,10 +824,10 @@ class B1(PushShapeBase):
     decode that only prints, a literal `bash -c` and `eval "$(ssh-agent -s)"` still pass."""
 
     def each_hook(self, code, cmd, reason=None):
-        for hook in ("push_gate.py", "hyperv_lock.py", "golive_block.py"):
+        for hook in ("push_gate.py",):
             got, _, err = run_hook(hook, bash(cmd, self.work), env=self.env)
             self.assertEqual(got, code, f"{hook}: {cmd!r}: {err.strip()}")
-            if reason and hook != "golive_block.py":
+            if reason:
                 self.assertIn(reason, err, f"{hook}: {cmd!r}: {err.strip()}")
 
     def test_refuses_eval_of_a_decoded_command_substitution(self):
@@ -847,10 +847,7 @@ class B1(PushShapeBase):
 
 
 # ---------------------------------------------------------------- M14d (2026-10-09)
-# The V-K8w2 rows K8w3b fixed in place (B6, B10, gh remote refs, FP-A..FP-D): their case strings are
-# copied from test_hooks.py (K8w3bPushTests, K8w3bDirectRuleTests; the originals stay) so every
-# verifier row has a class here. B7's cases stay in test_hooks.py only (K8w3bDirectRuleTests): the
-# live hyperv_lock refuses writing them into a new file, by design. Push fixtures inside heredocs are
+# Remote refs changed through gh, and harmless lines once refused. Push fixtures inside heredocs are
 # plain pushes, never a force: the shape is refused whatever the body holds. The guarded words are
 # built by concatenation.
 
@@ -883,51 +880,8 @@ OBS64, OBS_CMD, OBS_CLI = "obs" + "64", "obs" + "-cmd", "obs" + "-cli"
 START_STREAM, START_VCAM = "--start" + "streaming", "--start" + "virtualcam"
 
 
-class B6(DirectShapeBase):
-    """V-K8w2 B6: OBS started from the command line with a go-live flag, or the obs-cmd / obs-cli verbs that
-    start or toggle a stream or the virtual camera, are the same go-live request as the WebSocket call."""
-
-    def test_refuses_obs_command_line_go_live(self):
-        self.expect("golive_block.py", 2, [f"{OBS64}.exe {START_STREAM}", f"{OBS64} {START_VCAM} --minimize-to-tray",
-                                           f"{OBS_CMD} stream" + "ing start", f"{OBS_CMD} virtual-camera toggle",
-                                           f"{OBS_CLI} stream start", f"{OBS_CLI} virtualcam start"], reason=GO_LIVE)
-
-    def test_other_obs_command_lines_pass(self):
-        self.expect("golive_block.py", 0, [f"{OBS64}.exe --minimize-to-tray", f"{OBS_CMD} recording start",
-                                           f"{OBS_CMD} stream" + "ing status", f"{OBS_CLI} scene current"])
-
-
 NO_INPUT = "standard input"
 PYN = "py" + "thon"
-
-
-class B10(DirectShapeBase):
-    """V-K8w2 B10: a shell or REPL started with nothing on standard input (`node -`, bare `node` / `sh`,
-    `bash -s`, `pwsh -Command -`, ipython, `python -m code`, a winpty launcher) waits until the call times
-    out. Refused by heredoc_guard's stdin rule; a fed, scripted or inline call still passes."""
-
-    def test_refuses_shells_and_repls_with_no_input(self):
-        self.expect("heredoc_guard.py", 2, ["node", "node -", "node -i", "sh", "bash -s", "bash -i",
-                                            "pwsh -Command -", "ipython", f"{PYN} -m code", f"winpty {PYN}"],
-                    reason=NO_INPUT)
-        self.expect("heredoc_guard.py", 2, ["node"], tool="PowerShell", reason=NO_INPUT)
-
-    def test_fed_or_scripted_calls_pass(self):
-        self.expect("heredoc_guard.py", 0, ["node x.js", "node -e 1", "node --test", "node --version", "echo 1 | node",
-                                            "node < x.js", "bash x.sh", "bash -c 'echo hi'", "bash -s < x.sh",
-                                            "cat x.sh | bash -s", "bash <<'EOF'\necho hi\nEOF", "ipython x.py",
-                                            f"winpty {PYN} x.py", "which sh", "bash --version",
-                                            "pwsh -Command Get-Date", "pwsh -File x.ps1", f"{PYN} -m json.tool x.json"])
-
-    def test_quoted_program_path_keeps_its_arguments(self):
-        """A quoted program path is the program, not a string a wrapper runs: unwrapping it read
-        `"$X/pwsh.exe" -Command ...` as a bare pwsh with no arguments and refused it."""
-        app = '"$LOCALAPPDATA/Microsoft/WindowsApps/pwsh.exe"'
-        self.expect("heredoc_guard.py", 0, [f"{app} -NoProfile -NonInteractive -Command '$PSVersionTable'",
-                                            f'{app} -NoProfile -File "$s"', f"{app} -Command Get-Date < /dev/null",
-                                            '"/usr/bin/bash" -c "echo hi"'])
-        self.expect("heredoc_guard.py", 2, [f"{app} -NoProfile", '"/usr/bin/bash"', 'bash -c "pwsh"',
-                                            f'"/usr/bin/bash" -c "{PYN} -"', "sh -c 'node'"], reason=NO_INPUT)
 
 
 class FlatPushBase(PushShapeBase):
@@ -1112,7 +1066,7 @@ REQ = "Start" + "Stream"
 
 
 class SedDerive0392(DirectShapeBase):
-    """Observation 0392, 2026-11-13/17/19: golive_block, hyperv_lock and push_gate refused
+    """Observation 0392, 2026-11-13/17/19: push_gate refused
     `sed -e 's#a#b#' prior/x.py > x.py && python x.py` as "a script this line writes from content the hook
     cannot see". The hook can read the source, and the replacement is on the line: that is what it checks.
     Any sed that runs or writes (e, w), any other option or source shape keeps the refusal."""
@@ -1124,29 +1078,16 @@ class SedDerive0392(DirectShapeBase):
         os.makedirs(os.path.join(self.tmp, "prior"))
         Path(self.tmp, "prior", "build.py").write_text('print("2026-11-18")\n', encoding="utf-8")
         Path(self.tmp, "prior", "build.sh").write_text("echo 2026-11-18\n", encoding="utf-8")
-        Path(self.tmp, "prior", "live.py").write_text(f'req = "{REQ}"\n', encoding="utf-8")
         Path(self.tmp, "prior", "send.sh").write_text(f"{G} {U} --force origin main\n", encoding="utf-8")
 
     def test_a_sed_derived_script_from_a_readable_file_passes(self):
-        for hook in ("golive_block.py", "hyperv_lock.py", "push_gate.py"):
+        for hook in ("push_gate.py",):
             self.expect(hook, 0, [self.LINE.format(ext="py", run="python"),
                                   self.LINE.format(ext="sh", run="bash"),
                                   "sed 's/18/19/g' prior/build.py > build.py && python build.py"])
 
     def test_the_source_and_the_replacement_are_still_read(self):
-        self.expect("golive_block.py", 2, ["sed -e 's#x#y#' prior/live.py > live.py && python live.py",
-                                           f"sed -e 's#18#{REQ}#' prior/build.py > b.py && python b.py"])
         self.expect("push_gate.py", 2, ["sed -e 's#x#y#' prior/send.sh > send.sh && bash send.sh"])
-
-    def test_sed_that_runs_writes_or_cannot_be_read_stays_hidden(self):
-        for line in ("sed -e 's#18#19#e' prior/build.py > b.py && python b.py",
-                     "sed -e 's#18#19#w out.txt' prior/build.py > b.py && python b.py",
-                     "sed -e '1e date' prior/build.py > b.py && python b.py",
-                     "sed -f edits.sed prior/build.py > b.py && python b.py",
-                     "sed -e 's#18#19#' prior/missing.py > b.py && python b.py",
-                     "sed -e 's#18#19#' prior/*.py > b.py && python b.py",
-                     "cat prior/build.py | sed -e 's#18#19#' > b.py && python b.py"):
-            self.expect("hyperv_lock.py", 2, [line])
 
 
 class BlockComments0392(PushShapeBase):
@@ -1209,11 +1150,9 @@ class SedResult0392R1(DirectShapeBase):
     patterns in the exact regex subset (1.1.24) and plain replacements are applied; anything after the
     first redirection but a redirection, and an append, keep the file hidden."""
 
-    HOOKS = {"push_gate.py": FORCE, "golive_block.py": f'req = "{REQ}"', "hyperv_lock.py": "Remove-VM -Name lab"}
-    SPLIT = {"push_gate.py": (f"{G} pXsh --force origin main", "u"),
-             "golive_block.py": (f'req = "StartX{REQ[5:]}"', ""),
-             "hyperv_lock.py": ("Remove-VMX -Name lab", "")}
-    RUN = {"push_gate.py": "bash", "golive_block.py": "bash", "hyperv_lock.py": "bash"}
+    HOOKS = {"push_gate.py": FORCE}
+    SPLIT = {"push_gate.py": (f"{G} pXsh --force origin main", "u")}
+    RUN = {"push_gate.py": "bash"}
 
     def setUp(self):
         super().setUp()
@@ -1251,7 +1190,7 @@ class SedResult0392R1(DirectShapeBase):
             self.expect(hook, 2, ["cp prior/evil.sh prior/ok2.sh && sed -e 's/a/a/' prior/ok2.sh > b.sh && bash b.sh"])
 
     def test_with_an_e_option_the_first_word_is_an_input_not_a_script(self):
-        for hook, neuter in (("golive_block.py", "s/Start/Stop/"), ("hyperv_lock.py", "s/Remove/Get/")):
+        for hook, neuter in (("push_gate.py", "s/--force/--dry-run/"),):
             self.files(hook)
             self.expect(hook, 2, [f"sed '{neuter}' -e 's/q/q/' prior/evil.sh > b.sh && bash b.sh"])
 
@@ -1314,14 +1253,6 @@ class CaseCommentR1b(PushShapeBase):
 
     def test_a_case_in_a_heredoc_body_hides_nothing(self):
         self.expect(2, ["echo $(cat <<';;'\ncase x in\na)\n;;\n./run.sh|./run.sh)"])
-
-
-class CaseCommentHypervR1b(DirectShapeBase):
-    """R1b must-fix 1, hyperv_lock: the same `)#;case` comment shape hides a script that removes a VM."""
-
-    def test_a_case_in_a_comment_hides_no_vm_script(self):
-        Path(self.tmp, "hv.sh").write_text(SedResult0392R1.HOOKS["hyperv_lock.py"] + "\n", encoding="utf-8")
-        self.expect("hyperv_lock.py", 2, ["echo $( (true)#;case x in\n./hv.sh)"])
 
 
 class PsBlockR1b(PushShapeBase):
@@ -1478,9 +1409,7 @@ class ProcessSmoke(DirectShapeBase):
     """Observation 0725: the cases above run in process; these prove each hook's real entry point as a
     new process, one refusal and one pass apiece, with the same verdict in process."""
 
-    CASES = {"push_gate.py": (f"{G}-p?sh origin main", f"{G} status"),
-             "golive_block.py": (f"obs-cmd stream" + "ing start", "echo hi"),
-             "hyperv_lock.py": ("cat x.sh | bash", "echo hi")}
+    CASES = {"push_gate.py": (f"{G}-p?sh origin main", f"{G} status")}
 
     def test_each_hook_as_a_process_matches_in_process(self):
         for hook, (refused, passed) in self.CASES.items():

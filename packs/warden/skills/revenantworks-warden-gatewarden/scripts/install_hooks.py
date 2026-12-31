@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """gatewarden install_hooks: put the repo's hook files into the live hooks folder, or check them.
 
-Run, never read into context. Stdlib only, no network, windowless. The owner runs this;
-gatewarden itself installs nothing.
+Run, never read into context. Stdlib only, no network, windowless. The user runs this;
+gatewarden itself installs nothing. Claude Code only: `push_gate.py` and `ci_stamp.py` also work
+from any other folder, with any tool.
+
+Example: python install_hooks.py --check
 
     install_hooks.py --check [--hooks DIR] [--source DIR]
     install_hooks.py [--hooks DIR] [--source DIR] [--allow-branch] [--force-older]
@@ -10,24 +13,22 @@ gatewarden itself installs nothing.
 
 --check lists each hook file in the source (`scripts/hooks/*.py` beside this script) with its
 live hash, its repo hash and `same`, `differs`, `rig newer`, `repo newer` or `missing`; it writes
-nothing and exits 1 on any difference (a scheduled drift check can call it). Direction comes from
+nothing and exits 1 on any difference (a scheduled check can call it). Direction comes from
 the repo's git history of that file: a live file whose content is any older version of it reads
-`repo newer`; a live file that is not in the history at all reads `rig newer` (an edit made on the
-rig that never reached the repo); with no history to read (no git, a shallow clone, an untracked
+`repo newer`; a live file that is not in the history at all reads `rig newer` (an edit made on this
+machine that never reached the repo); with no history to read (no git, a shallow clone, an untracked
 file) it stays `differs`. Without --check it installs: one `rig newer` file stops the whole
 install before the first copy (exit 2), unless --force-older is given, because the copy would
-silently discard the rig's edit. Each live file that differs is copied first to `<hooks>/.backup/<UTC stamp>/`, the repo
+silently discard that edit. Each live file that differs is copied first to `<hooks>/.backup/<UTC stamp>/`, the repo
 version is written in, the live file is read back and its hash verified, and one line per file
 prints. It refuses to run from a checkout that is dirty or not on `main` unless
 --allow-branch is given, and refuses outside a git checkout. It never writes settings.json:
 it only reads it to say which documented hooks the settings do not register. Files in the
-hooks folder that the repo does not ship (pin files, other hooks) are left alone. A rig setting,
-`<hook>.local.json` (for example `launch_throttle.local.json`), is the owner's configuration: both
-modes print what it holds as a `config` line and never write, copy or compare it, so a setting
-survives every reinstall and never reads as a rig-newer edit.
+hooks folder that the repo does not ship (retired hooks, pin files, your own hooks) are left alone. A local
+setting, `<hook>.local.json`, is yours: both modes print what it holds as a `config` line and never
+write, copy or compare it, so it survives every reinstall.
 
---hooks defaults to `~/.claude/hooks/gatewarden`. Hashes ignore CRLF against LF, as drift.py
-does, so a Windows checkout with autocrlf reads `same`.
+--hooks defaults to `~/.claude/hooks/gatewarden`. Hashes ignore CRLF against LF, so a Windows checkout with autocrlf reads `same`.
 Exit codes: 0 same or installed, 1 a difference (--check) or a failed verify, 2 refusal or input error.
 """
 from __future__ import annotations
@@ -187,7 +188,7 @@ def settings_note(settings: Path, shipped: set[str]) -> list[str]:
 def config_lines(hooks: Path) -> list[str]:
     """One line per rig setting (`<hook>.local.json`) in the live folder. A setting is the owner's
     configuration, never a hook edit: the installer reads it to say what it holds and never writes,
-    copies or compares it (owner 2026-12-09, LTFOLD)."""
+    copies or compares it."""
     out = []
     for p in sorted(hooks.glob("*.local.json")) if hooks.is_dir() else []:
         try:
@@ -256,7 +257,8 @@ def run_install(source: Path, hooks: Path, stamp: str, force_older: bool = False
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Install or check the gatewarden hook files.")
+    ap = argparse.ArgumentParser(description="Install or check the gatewarden hook files.",
+                                 epilog='example: python install_hooks.py --check')
     ap.add_argument("--check", action="store_true", help="compare only; exit 1 on any difference")
     ap.add_argument("--hooks", type=Path, default=DEFAULT_HOOKS, help="live hooks folder")
     ap.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="repo hooks folder")

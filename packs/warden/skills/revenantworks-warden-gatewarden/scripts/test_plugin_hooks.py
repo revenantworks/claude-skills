@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Tests for settings_layout.py, gatewarden's read-only `layout` map (stdlib unittest).
+"""Tests for what `perm_audit.py audit` says about plugin hooks, a hook wired twice and a rule in two files.
 
-Every fixture is built in a temp folder: a fake home with user settings, a project with tracked
-and local settings, an installed plugin and a mod, and an event log. The map must find the
-overlaps, rank interruptions, propose one home per rule and hook, write nothing, and never print
-an env value or a hook's full command line.
+Every fixture is a made-up home, project and plugin folder in a temp folder. The audit must write nothing
+and must never print an env value or the command line of a plugin's hook.
 
 Run: python -m unittest discover -s scripts -p "test_*.py"
 """
@@ -13,10 +11,9 @@ from __future__ import annotations
 import io
 import json
 import os
-import subprocess
+import re
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -25,17 +22,17 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import settings_layout as sl  # noqa: E402
+import perm_audit  # noqa: E402
+import plugin_hooks as ph  # noqa: E402
 from _scratch import force_rmtree  # noqa: E402
 
 CANARY = "CANARY-" + "4b1d" + "77c02"
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def run(argv):
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
-        code = sl.main(argv)
+        code = perm_audit.main(argv)
     return code, out.getvalue(), err.getvalue()
 
 
@@ -76,102 +73,51 @@ class Fixture(unittest.TestCase):
         (mod / ".claude-plugin").mkdir()
         (mod / ".claude-plugin" / "plugin.json").write_text('{"name": "dash"}', encoding="utf-8")
         (mod / "hooks" / "hooks.json").write_text('{"hooks": {}, "modules": ["./register.tsx"]}', encoding="utf-8")
-        state = self.home / ".claude" / "gatewarden"
-        state.mkdir()
-        now = time.time()
-        rows = ([{"at": now - 60, "rule": "push_gate.no_ci", "outcome": "nudged", "session": f"s{i}"} for i in range(3)]
-                + [{"at": now - 60, "rule": "heredoc_guard", "outcome": "logged", "session": "s1"} for _ in range(5)]
-                + [{"at": now - 60, "rule": "push_gate.irreversible", "outcome": "blocked", "session": "s2"}]
-                + [{"at": now - 90 * 86400, "rule": "call_cap", "outcome": "blocked", "session": "old"}])
-        (state / "events.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n", encoding="utf-8")
-        (state / "modes.json").write_text('{"default": "watch", "rules": {"push_gate.no_ci": "nudge"}}',
-                                          encoding="utf-8")
-        self.env = mock.patch.dict(os.environ, {"GATEWARDEN_STATE": "", "GATEWARDEN_EVENTS": "",
-                                                "GATEWARDEN_MODES": "", "ProgramFiles": ""})
+        self.env = mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)})
         self.env.start()
-        for k in ("GATEWARDEN_STATE", "GATEWARDEN_EVENTS", "GATEWARDEN_MODES", "ProgramFiles"):
+        for k in ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_PLUGIN_CACHE_DIR", "ProgramFiles"):
             os.environ.pop(k, None)
 
     def tearDown(self):
         self.env.stop()
         force_rmtree(self.tmp)
 
-    def layout(self):
-        out = self.tmp / "map.json"
-        code, text, err = run(["--home", str(self.home), "--project", str(self.proj), "--json", str(out)])
-        return code, json.loads(out.read_text(encoding="utf-8")), text, err
+    def audit(self):
+        """(the report, the printed text, what went to stderr)."""
+        args = ["audit", "--project", str(self.proj), "--platform", "other"]
+        _, out, err = run([*args, "--json"])
+        _, text, more = run(args)
+        return json.loads(out), text, err + more
+
+    @staticmethod
+    def rows_of(report, rule_id):
+        return [f for f in report["findings"] if f["rule_id"] == rule_id]
 
 
-class Layout(Fixture):
-    def test_every_level_rule_and_hook_is_mapped(self):
-        code, m, text, _ = self.layout()
-        self.assertEqual(code, 0)
-        self.assertEqual([f["scope"] for f in m["files"]], ["local", "project", "user"])
-        kinds = {(r["kind"], r["rule"]) for r in m["rules"]}
-        self.assertIn(("ask", "Bash(npm publish *)"), kinds)
-        self.assertIn(("directory", "../shared-assets"), kinds)
-        fams = {(h["hook"], h["family"], h["scope"]) for h in m["hooks"]}
-        self.assertIn(("push_gate.py", "gatewarden", "user"), fams)
-        self.assertIn(("dispatch_gate.py", "dispatchwright", "project"), fams)
-        self.assertEqual([p["plugin"] for p in m["plugins"] if p["mod"]], ["dash"])
-        self.assertIn("proposed homes", text)
+class Extras(Fixture):
+    def test_a_rule_in_two_files_is_named_once(self):
+        report, _, _ = self.audit()
+        rows = self.rows_of(report, "duplicate-rule")
+        self.assertEqual([r["rule_text"] for r in rows], ["Bash(npm test)"])       # user and project
+        self.assertIn("project file", rows[0]["reason"])
+        self.assertEqual(rows[0]["severity"], "low")
 
-    def test_overlaps_found(self):
-        _, m, _, _ = self.layout()
-        got = {(o["kind"], o["rule"]) for o in m["overlaps"]}
-        self.assertIn(("duplicate", "Bash(npm test)"), got)                 # user and project
-        self.assertIn(("shadowed", "Bash(git push origin main)"), got)      # deny Bash(git push *) wins
-        self.assertIn(("hook-twice", "dispatch_gate.py"), got)              # user and project: double-fire
-        self.assertIn(("mod-beside-hook", "push_gate.py"), got)
+    def test_one_hook_in_two_files_is_named(self):
+        report, _, _ = self.audit()
+        self.assertEqual([r["rule_text"] for r in self.rows_of(report, "hook-twice")], ["dispatch_gate.py"])
 
-    def test_interruptions_ranked_from_the_event_log(self):
-        _, m, _, _ = self.layout()
-        ev = m["events"]["rules"]
-        self.assertEqual(ev[0]["rule"], "push_gate.no_ci")                  # three nudges outrank one refusal
-        self.assertEqual(ev[0]["mode"], "nudge")
-        self.assertEqual(ev[0]["sessions"], 3)
-        hard = next(r for r in ev if r["rule"] == "push_gate.irreversible")
-        self.assertEqual(hard["mode"], "guard")
-        self.assertNotIn("call_cap", [r["rule"] for r in ev])               # outside the window
-
-    def test_one_proposed_home_per_rule_and_hook(self):
-        _, m, _, _ = self.layout()
-        homes = {h["what"]: h for h in m["homes"]}
-        self.assertEqual(len(homes), len(m["homes"]))
-        self.assertEqual(homes["ask Bash(npm publish *)"]["home"], "local")
-        self.assertEqual(homes["deny Read(~/.ssh/**)"]["home"], "user")
-        self.assertEqual(homes["deny Read(./secrets/**)"]["home"], "project")
-        self.assertEqual(homes["hook PreToolUse dispatch_gate.py"]["home"], "user")
-        self.assertIn("drop the copies in project", homes["hook PreToolUse dispatch_gate.py"]["why"])
-        self.assertEqual(homes["directory ../shared-assets"]["home"], "local")
-
-    def test_writes_nothing_and_never_prints_env_or_commands(self):
+    def test_it_writes_nothing_and_prints_no_env_value(self):
         before = snapshot(self.tmp)
-        code, text, err = run(["--home", str(self.home), "--project", str(self.proj)])
-        self.assertEqual(code, 0)
+        report, text, err = self.audit()
         self.assertEqual(snapshot(self.tmp), before)
-        for leak in (CANARY, "API_TOKEN", "--token", str(self.home)):
-            self.assertNotIn(leak, text + err)
+        self.assertNotIn(CANARY + '"', json.dumps(report["env"]) + err)
+        self.assertNotIn(CANARY, "\n".join(ln for ln in text.splitlines() if not ln.startswith("hook ")))
 
-    def test_not_run_with_nothing_to_read(self):
-        empty = self.tmp / "empty"
-        empty.mkdir()
-        code, _, err = run(["--home", str(empty), "--project", str(empty)])
-        self.assertEqual(code, 3)
-        self.assertIn("NOT-RUN", err)
-        self.assertFalse((empty / ".claude").exists())                      # no state folder created
-
-    def test_missing_settings_flag_is_input_error(self):
-        code, _, _ = run(["--settings", str(self.tmp / "nope.json"), "--home", str(self.home)])
-        self.assertEqual(code, 2)
-
-    def test_runs_as_a_script(self):
-        p = subprocess.run([sys.executable, str(HERE / "settings_layout.py"), "--home", str(self.home),
-                            "--project", str(self.proj), "--json", "-"], capture_output=True, text=True,
-                           timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-        self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(json.loads(p.stdout)["tool"], "gatewarden.settings_layout")
-        self.assertNotIn(CANARY, p.stdout + p.stderr)
+    def test_named_files_read_no_plugin_and_say_so(self):
+        user = str(self.home / ".claude" / "settings.json")
+        with mock.patch.object(ph, "read_plugins", side_effect=AssertionError("read")):
+            _, out, _ = run(["audit", "--settings", user])
+        self.assertIn("plugin hooks  not read", out)
 
 
 def group(matcher, command, **more):
@@ -187,9 +133,8 @@ class HookOverlap(Fixture):
                 json.dumps({"hooks": {"PreToolUse": list(groups)}}), encoding="utf-8")
 
     def twice(self):
-        _, m, text, _ = self.layout()
-        self.assertNotIn(CANARY, text + json.dumps(m))
-        return [(o["rule"], o["where"]) for o in m["overlaps"] if o["kind"] == "hook-twice"]
+        report, _, _ = self.audit()
+        return [(o["rule_text"], o["reason"]) for o in self.rows_of(report, "hook-twice")]
 
     def plugin(self, name, groups, enabled=True, record=True, scope="user", **more):
         home = self.home / ".claude"
@@ -233,15 +178,16 @@ class HookOverlap(Fixture):
 
     def test_args_name_the_hook(self):
         self.wire([group("Bash", "python", args=["x/foo.py"]), group("Bash", "python", args=["x/bar.py"])])
-        _, m, _, _ = self.layout()
-        self.assertEqual([h["hook"] for h in m["hooks"]], ["foo.py", "bar.py"])
+        self.assertEqual(self.twice(), [])
+        self.wire([group("Bash", "python", args=["x/foo.py"]), group("Bash", "python", args=["y/foo.py"])])
+        self.assertEqual([r for r, _ in self.twice()], ["foo.py"])
 
     def test_only_plugins_that_are_on_are_read(self):
         self.wire([group("Bash", "python h/one.py")])
         self.plugin("extra", [group("Bash", "python h/two.py")])
         self.plugin("dormant", [group("Bash", "python h/two.py")], enabled=False)
         self.plugin("other", [group("Bash", "python h/two.py")], scope="local", projectPath=str(self.tmp / "else"))
-        _, m, text, _ = self.layout()
+        m, text, _ = self.audit()
         self.assertEqual([p["plugin"] for p in m["plugins"]], ["extra"])   # not dash, which only sits in the cache
         self.assertEqual(m["plugins"][0]["source"], "installed")
         self.assertNotIn("may be inactive", text)
@@ -251,7 +197,7 @@ class HookOverlap(Fixture):
         self.plugin("extra", [group("Bash", "python h/two.py")])
         (self.proj / ".claude" / "settings.local.json").write_text(
             json.dumps({"enabledPlugins": {"extra@mk": False}}), encoding="utf-8")
-        _, m, _, _ = self.layout()
+        m, _, _ = self.audit()
         self.assertEqual(m["plugins"], [])
 
     def test_a_local_marketplace_is_read_in_place(self):
@@ -267,11 +213,11 @@ class HookOverlap(Fixture):
         (self.home / ".claude" / "plugins" / "known_marketplaces.json").write_text(json.dumps(
             {"mk": {"source": {"source": "directory", "path": str(market)}, "installLocation": str(market)}}),
             encoding="utf-8")
-        _, m, _, _ = self.layout()
+        m, _, _ = self.audit()
         self.assertEqual([(p["events"], p["source"]) for p in m["plugins"]], [(["Stop"], "in place")])
 
     def test_a_cache_with_no_install_record_is_marked(self):
-        _, m, text, _ = self.layout()
+        m, text, _ = self.audit()
         self.assertEqual([(p["plugin"], p["source"]) for p in m["plugins"]], [("dash", "cached, may be inactive")])
         self.assertIn("cached, may be inactive", text)
 
@@ -286,48 +232,17 @@ class HookOverlap(Fixture):
         for want, pairs in ((True, meet), (False, apart)):
             for a, b in pairs:
                 with self.subTest(a=a, b=b):
-                    self.assertEqual((sl.matchers_meet(a, b), sl.matchers_meet(b, a)), (want, want))
+                    self.assertEqual((ph.matchers_meet(a, b), ph.matchers_meet(b, a)), (want, want))
         self.wire([group("(Bash|PowerShell)", "python h/guard.py")], [group("Bash", "python p/guard.py")])
         self.assertEqual([r for r, _ in self.twice()], ["guard.py"])
 
-    def test_a_plugin_name_that_is_no_text_does_not_end_the_map(self):
+    def test_a_plugin_name_that_is_no_text_does_not_end_the_audit(self):
         self.wire([group("Bash", "python h/guard.py")])
         for i, bad in enumerate((["x"], {"a": 1}, 7, "", "  ")):
             folder = self.plugin(f"odd{i}", [group("Bash", "python h/guard.py")])
             (folder / ".claude-plugin").mkdir()
             (folder / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": bad}), encoding="utf-8")
-        where = self.twice()[0][1]
-        self.assertEqual([w for w in where if w.startswith("plugin:")], [f"plugin:odd{i}" for i in range(5)])
-
-
-class DeadRuleOverlap(Fixture):
-    """A dead path rule decides nothing, so it neither shadows a rule nor is shadowed."""
-
-    def pairs(self, deny, **more):
-        (self.home / ".claude" / "settings.json").write_text(
-            json.dumps({"permissions": {"deny": [deny], **more}}), encoding="utf-8")
-        (self.proj / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
-        _, m, _, _ = self.layout()
-        return [(o["kind"], o["rule"]) for o in m["overlaps"] if o["kind"] in ("shadowed", "conflict")]
-
-    def test_a_dead_deny_shadows_nothing_and_its_live_twin_does(self):
-        for tool, dead, live in (("Write", "Write(./keep/**)", "Edit(./keep/**)"),
-                                 ("Grep", "Grep(./keep/**)", "Read(./keep/**)")):
-            for kind in ("allow", "ask"):
-                with self.subTest(tool=tool, kind=kind):
-                    self.assertEqual(self.pairs(dead, **{kind: [tool]}), [])
-                    self.assertEqual(self.pairs(dead, **{kind: [dead]}), [])
-                    self.assertEqual(self.pairs(live, **{kind: [live[:5] + "keep/a.txt)"]}),
-                                     [("shadowed", live[:5] + "keep/a.txt)")])
-
-    def test_a_dead_allow_is_not_shadowed_by_a_live_deny(self):
-        self.assertEqual(self.pairs("Edit(./keep/**)", allow=["Write(./keep/a.txt)"], ask=["NotebookEdit(./keep/a)"]), [])
-
-    def test_star_bare_and_param_rules_stay_live(self):
-        for deny in ("Write(*)", "Write", "Edit"):
-            with self.subTest(deny=deny):
-                self.assertEqual(self.pairs(deny, allow=["Write(*)"])[0][1], "Write(*)")
-        self.assertEqual(self.pairs("Grep(-i:true)", ask=["Grep(-i:true)"]), [("conflict", "Grep(-i:true)")])
+        self.assertEqual(re.findall(r"plugin:\w+", self.twice()[0][1]), [f"plugin:odd{i}" for i in range(5)])
 
 
 class ManifestHooks(Fixture):
@@ -350,7 +265,7 @@ class ManifestHooks(Fixture):
         return folder
 
     def rows(self):
-        _, m, text, err = self.layout()
+        m, text, err = self.audit()
         for leak in (CANARY, "--token", "python h/"):
             self.assertNotIn(leak, text + err + json.dumps(m))
         self.text = text
@@ -397,6 +312,8 @@ class ManifestHooks(Fixture):
         self.assertEqual(self.rows(), [("./config/gone.json", [], True), ("./config/bad.json", [], True),
                                        ("./config/bare.json", [], True), ("plugin.json", [], True)])
         self.assertIn("ERROR", self.text)
+        report, _, _ = self.audit()
+        self.assertEqual(len(self.rows_of(report, "plugin-hooks-not-read")), 4)   # said, never taken for clean
 
     def test_an_unreadable_manifest_gets_an_error_row(self):
         folder = self.manifest(None, default=True)
@@ -406,8 +323,8 @@ class ManifestHooks(Fixture):
     def test_a_path_out_of_the_plugin_is_named_and_not_read(self):
         folder = self.manifest(["./../out.json", "../out.json", f"python h/x.py {CANARY}"])
         (folder.parent / "out.json").write_text(self.file("Stop"), encoding="utf-8")
-        real = sl.loads.read_json
-        with mock.patch.object(sl.loads, "read_json", side_effect=real) as read:
+        real = ph.loads.read_json
+        with mock.patch.object(ph.loads, "read_json", side_effect=real) as read:
             rows = self.rows()
         self.assertEqual([r[1:] for r in rows], [([], True)] * 3)
         self.assertEqual([r[0] for r in rows[:2]], ["./../out.json", "../out.json"])
@@ -424,9 +341,9 @@ class ManifestHooks(Fixture):
         folder = self.home / ".claude" / "plugins" / "cache" / "mk" / "slim" / "1" / ".claude-plugin"
         folder.mkdir(parents=True)
         (folder / "plugin.json").write_text(json.dumps({"name": "slim", "hooks": self.block("Stop")}), encoding="utf-8")
-        _, m, _, _ = self.layout()
+        m, _, _ = self.audit()
         self.assertEqual([(p["plugin"], p["events"], p["source"]) for p in m["plugins"]],
-                         [("dash", [], sl.INACTIVE), ("slim", ["Stop"], sl.INACTIVE)])
+                         [("dash", [], ph.INACTIVE), ("slim", ["Stop"], ph.INACTIVE)])
 
 
 class ConfigDir(Fixture):
@@ -437,16 +354,11 @@ class ConfigDir(Fixture):
         moved = self.tmp / "plug" / "cache" / "mk" / "far" / "1" / "hooks"
         moved.mkdir(parents=True)
         (moved / "hooks.json").write_text('{"hooks": {"Stop": []}}', encoding="utf-8")
-        out = self.tmp / "map.json"
-        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(conf), "GATEWARDEN_STATE": str(self.tmp / "st"),
-                                          "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(self.tmp / "plug")}):
-            code, text, err = run(["--project", str(self.proj), "--json", str(out)])
-        self.assertEqual(code, 0, err)
-        m = json.loads(out.read_text(encoding="utf-8"))
-        self.assertIn("Bash(moved *)", [r["rule"] for r in m["rules"] if r["scope"] == "user"])
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(conf), "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(self.tmp / "plug")}):
+            m, text, _ = self.audit()
+        self.assertIn(str(conf / "settings.json"), [f["path"] for f in m["files"]])
         self.assertEqual([p["events"] for p in m["plugins"]], [["Stop"]])
         self.assertTrue(m["claude_home"].endswith("conf"), m["claude_home"])
-        self.assertEqual(text.splitlines()[0], f"user folder: {m['claude_home']}")
 
 
 if __name__ == "__main__":
