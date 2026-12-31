@@ -9,5 +9,6 @@ One line per run of `claude plugin eval` over the native cases, one try a case. 
 | 2026-12-24 | 1.0.5 | 2.1.353, Windows | claude-opus-5-6 | 6 of 8 | `behaviour-done-gate-short-total`, `behaviour-stacked-pin-round` |
 | 2026-12-24 | 1.0.15 | 2.1.353, Windows | claude-opus-5-6 | 8 of 8 | none |
 | 2026-12-24 | 1.0.18 | 2.1.353, Windows | claude-opus-5-6 | 7 of 8 | one case, not named in the record (later) |
+| 2026-12-31 | text of 2026-12-31 | 2.1.358, Windows | claude-opus-5-6 | 6 of 7 | later: `behaviour-red-first` (second try) |
 
-**What was never run.** The pages and the description were rewritten on 2026-12-29, and no case ran on them since. `behaviour-fix-three-fixes` is new: `fix` now stops after three failed fixes, where the older runs tested a stop after two failed ideas. `behaviour-stacked-pin-round` moved to godotsmith. The hand cases in `test-cases.md` and the rows in `trigger-evals.md` were never run. No run used a small model, and none used Codex, Antigravity or Grok Build.
+**What was never run.** The run of 2026-12-31 is the first on the shortened text. `behaviour-fix-three-fixes` was new in it: `fix` now stops after three failed fixes, where the older runs tested a stop after two failed ideas. `behaviour-stacked-pin-round` moved to godotsmith. The hand cases in `test-cases.md` and the rows in `trigger-evals.md` were never run. No run used a small model, and none used Codex, Antigravity or Grok Build.

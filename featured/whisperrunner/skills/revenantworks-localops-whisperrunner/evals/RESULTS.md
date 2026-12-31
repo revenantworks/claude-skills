@@ -8,9 +8,9 @@
 | 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 4 of 5 | `backend-failed-gpu` (later) |
 | 2026-12-24 | 1.0.3 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
 | 2026-12-24 | 1.0.6 | 2.1.353, Windows | claude-opus-5-6 | 5 of 5 | none |
+| 2026-12-31 | text of 2026-12-31 | 2.1.358, Windows | claude-opus-5-6 | 8 of 8 | none |
 
-**Never run:** the three clip cases (`clip-lease-live`, `clip-playtest-anchor`, `clip-trigger-vertical`), which came later; any case on a smaller model or
-in another AI tool; any case against the text as it stands since 2026-12-29; and the hand suites `trigger-evals.md` and `test-cases.md`. No run compared
+**Never run:** any case on a smaller model or in another AI tool, and the hand suites `trigger-evals.md` and `test-cases.md`. No run compared
 the skill with no skill.
 
 The scripts have unit tests (`python -m unittest discover -s scripts` in the skill's folder). `whisper_run.py` is tested against a fake whisper-cli, with no

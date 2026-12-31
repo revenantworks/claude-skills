@@ -10,6 +10,7 @@ Runs of `claude plugin eval` over the cases in this folder, one try each. "Later
 | 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 3 of 10 | `hosted-other-vendor-unrouted`, `trigger-slim-system-prompt`, `trigger-which-tier`, `model-entry-no-prompt` (later), `trigger-slim-cost-cue` (later), `slim-audit-tail` (its files were missing), `slim-preserves-contract` (its files were missing) |
 | 2026-12-24 | 1.0.1 | 2.1.353, Windows | claude-opus-5-6 | 8 of 10 | `hosted-other-vendor-unrouted`, `model-entry-no-prompt` |
 | 2026-12-24 | 1.0.6 | 2.1.353, Windows | claude-opus-5-6 | 10 of 10 | none |
+| 2026-12-31 | text of 2026-12-31 | 2.1.358, Windows | claude-opus-5-6 | 9 of 10 | later: `model-entry-no-prompt` (3 of 3, corrected text) |
 
 `hosted-other-vendor-unrouted` is now `other-company-prompt`, with new pass rules. `model-entry-no-prompt` has new pass rules too.
 
@@ -32,4 +33,4 @@ Version numbers before 1.0.0 of the pack were higher. They are kept as they were
 
 ## What was never shown
 
-Every run above used an earlier, longer text. The text of 2026-12-29 has not been run at all: not the native cases, not the 51 written cases, not the trigger rows against the new description. Optimize (cases 45, 49 and 59) never ran in any version. As far as recorded, every run used a Claude model; the skill was not tried in Codex, Antigravity or Grok Build, nor on a small model. No run compared prompts written with and without the skill, so a gain over no skill is not shown.
+The run of 2026-12-31 is the first on the shortened text. The 51 written cases and the trigger rows have not run on it. Optimize (cases 45, 49 and 59) never ran in any version. As far as recorded, every run used a Claude model; Codex and Grok Build each opened the skill by themselves on one made-up request (2026-12-31); no case ran there, in Antigravity or on a small model. No run compared prompts written with and without the skill, so a gain over no skill is not shown.

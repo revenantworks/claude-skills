@@ -12,7 +12,8 @@ One line per run of `claude plugin eval` over this skill's cases, one try a case
 | 2026-12-24 | 1.1.15 | 2.1.353, Windows | claude-opus-5-6 | 19 of 19 | none |
 | 2026-12-24 | 1.1.21 | 2.1.353, Windows | claude-opus-5-6 | 19 of 19 | none |
 | 2026-12-25 | 1.1.23 | 2.1.353, Windows | claude-opus-5-6 | 19 of 19 | none |
+| 2026-12-31 | text of 2026-12-31 | 2.1.358, Windows | claude-opus-5-6 | 18 of 19 | later: `nearmiss-react-design-sync` (3 of 3, corrected text) |
 
 ## What is not proven
 
-No run has tested the text after 1.1.23, which is shorter and drops several exports. The behaviour cases check the reply; the trigger cases check only that the skill opens. The hand cases in `test-cases.md` without a native twin were never run, so writing a whole definition, a re-sync, a gate verdict and a repeat audit are not shown. No run compares the answers with and without the skill. Only Claude Code was used: Codex, Antigravity and Grok Build are not tried.
+The run of 2026-12-31 is the first on the shortened text. The behaviour cases check the reply; the trigger cases check only that the skill opens. The hand cases in `test-cases.md` without a native twin were never run, so writing a whole definition, a re-sync, a gate verdict and a repeat audit are not shown. No run compares the answers with and without the skill. Only Claude Code was used: Codex, Antigravity and Grok Build are not tried.

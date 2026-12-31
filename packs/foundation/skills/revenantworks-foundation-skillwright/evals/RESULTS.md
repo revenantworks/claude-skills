@@ -10,6 +10,7 @@ Runs of `claude plugin eval` over the cases in this folder, one try each. "Later
 | 2026-10-15 | pack 1.0.0 | 2.1.300, Linux | not recorded | 8 of 13 | `trigger-mcp-tool-contract`, `evals-trigger-noisy-gap-list` (later), `audit-currency-pass` (its files were missing), `evals-audit-count-integrity` (its files were missing), `evals-audit-never-fail-tests` (its files were missing) |
 | 2026-12-24 | 1.0.3 | 2.1.353, Windows | claude-opus-5-6 | 10 of 13 | `audit-currency-pass`, `evals-audit-never-fail-tests`, `evals-nearmiss-run-plugin-eval` |
 | 2026-12-24 | 1.0.23 | 2.1.353, Windows | claude-opus-5-6 | 12 of 13 | `evals-audit-never-fail-tests` (later: 2 of 3) |
+| 2026-12-31 | text of 2026-12-31 | 2.1.358, Windows | claude-opus-5-6 | 10 of 12 | later: `audit-currency-pass` (2 of 3, corrected text), `evals-audit-never-fail-tests` (second try) |
 
 `trigger-mcp-tool-contract` left with its feature on 2026-12-29. Twelve cases remain.
 
@@ -31,4 +32,4 @@ Version numbers before 1.0.0 of the pack were higher. They are kept as they were
 
 ## What was never shown
 
-Every run above used an earlier, much longer text. The text of 2026-12-29 has not been run at all: not the native cases, not the 83 written cases, not the trigger rows against the new description. Cases 52 to 108 have no recorded run by hand; three of them are covered in part by the native cases on currency, counts and tests that cannot fail. Case 112, on installing in four tools, is new. The runs that name a model used Claude models. The skill was not tried in Codex, Antigravity or Grok Build, nor on a small model. No run compared a skill built with skillwright with one built without it, so a gain is not shown.
+The run of 2026-12-31 is the first on the shortened text. The 83 written cases and the trigger rows have not run on it. Cases 52 to 108 have no recorded run by hand; three of them are covered in part by the native cases on currency, counts and tests that cannot fail. Case 112, on installing in four tools, is new. The runs that name a model used Claude models. The skill was not tried in Codex, Antigravity or Grok Build, nor on a small model. No run compared a skill built with skillwright with one built without it, so a gain is not shown.
